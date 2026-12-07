@@ -1,0 +1,1470 @@
+{
+  "icf_1a": {
+    "doors": [
+      {
+        "point": [
+          1.5875,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal"
+      },
+      {
+        "point": [
+          1.5875,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.001"
+      },
+      {
+        "point": [
+          -1.6005,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal.002"
+      },
+      {
+        "point": [
+          -1.6005,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.003"
+      }
+    ],
+    "source_sha256": "a945a7fa639996aaa13fe19a8cdd9d022b2efd1c35de81795b98010c8578756b",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "icf_2a": {
+    "doors": [
+      {
+        "point": [
+          1.5875,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal"
+      },
+      {
+        "point": [
+          1.5875,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.001"
+      },
+      {
+        "point": [
+          -1.6005,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal.002"
+      },
+      {
+        "point": [
+          -1.6005,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.003"
+      }
+    ],
+    "source_sha256": "f8769d5b8af7d25b3f688a8eeded031394271f6ed47abadcc0f25b753127a073",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "icf_2s": {
+    "doors": [
+      {
+        "point": [
+          1.5875,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal"
+      },
+      {
+        "point": [
+          1.5875,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.001"
+      },
+      {
+        "point": [
+          -1.6005,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal.002"
+      },
+      {
+        "point": [
+          -1.6005,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.003"
+      }
+    ],
+    "source_sha256": "1885cbd484e24b1a05937cd1fdfba0cd938d28f928f21e3da6dcd65262cf302c",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "icf_3a": {
+    "doors": [
+      {
+        "point": [
+          1.5875,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal"
+      },
+      {
+        "point": [
+          1.5875,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.001"
+      },
+      {
+        "point": [
+          -1.6005,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal.002"
+      },
+      {
+        "point": [
+          -1.6005,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.003"
+      }
+    ],
+    "source_sha256": "ade75fe27c9655654426d9ff70288d705b9710bc9069e9ce083f165dbb10c571",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "icf_cc": {
+    "doors": [
+      {
+        "point": [
+          1.5875,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal"
+      },
+      {
+        "point": [
+          1.5875,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.001"
+      },
+      {
+        "point": [
+          -1.6005,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal.002"
+      },
+      {
+        "point": [
+          -1.6005,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.003"
+      }
+    ],
+    "source_sha256": "40812066ecc01ec1814cfa08ec3028f6465b501098feeb0f4140874d4b1ec02d",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "icf_gs": {
+    "doors": [
+      {
+        "point": [
+          1.5875,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal"
+      },
+      {
+        "point": [
+          1.5875,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.001"
+      },
+      {
+        "point": [
+          -1.6005,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal.002"
+      },
+      {
+        "point": [
+          -1.6005,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.003"
+      }
+    ],
+    "source_sha256": "d14ef4d920a4da37a5ba21080784814678ecef52e40a8464b7c9c77aa0d9d715",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "icf_sl": {
+    "doors": [
+      {
+        "point": [
+          1.5875,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal"
+      },
+      {
+        "point": [
+          1.5875,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.001"
+      },
+      {
+        "point": [
+          -1.6005,
+          9.12
+        ],
+        "source_object": "Entrance door weatherseal.002"
+      },
+      {
+        "point": [
+          -1.6005,
+          -9.12
+        ],
+        "source_object": "Entrance door weatherseal.003"
+      }
+    ],
+    "source_sha256": "8c30e540a9642422921c2c2e2f3d48f8ef568393032e5fc0e4473182b8f4da60",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "lhb_1a": {
+    "doors": [
+      {
+        "point": [
+          1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb + DOOR_portal_jamb.001"
+      },
+      {
+        "point": [
+          1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.002 + DOOR_portal_jamb.003"
+      },
+      {
+        "point": [
+          -1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb.004 + DOOR_portal_jamb.005"
+      },
+      {
+        "point": [
+          -1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.006 + DOOR_portal_jamb.007"
+      }
+    ],
+    "source_sha256": "12dfa0eb3e67abe3c0bb53744577c632162f935422d033b62321d5dd833862e8",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "lhb_2a": {
+    "doors": [
+      {
+        "point": [
+          1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb + DOOR_portal_jamb.001"
+      },
+      {
+        "point": [
+          1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.002 + DOOR_portal_jamb.003"
+      },
+      {
+        "point": [
+          -1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb.004 + DOOR_portal_jamb.005"
+      },
+      {
+        "point": [
+          -1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.006 + DOOR_portal_jamb.007"
+      }
+    ],
+    "source_sha256": "691214f8ac28b7dc835310016be69deeac7922c167d0b369f1abc70884f08ae4",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "lhb_2s": {
+    "doors": [
+      {
+        "point": [
+          1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb + DOOR_portal_jamb.001"
+      },
+      {
+        "point": [
+          1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.002 + DOOR_portal_jamb.003"
+      },
+      {
+        "point": [
+          -1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb.004 + DOOR_portal_jamb.005"
+      },
+      {
+        "point": [
+          -1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.006 + DOOR_portal_jamb.007"
+      }
+    ],
+    "source_sha256": "d52a647182f522740a642947a7b1a614b685a44d485e9c98b8affbb42e52deaf",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "lhb_3a": {
+    "doors": [
+      {
+        "point": [
+          1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb + DOOR_portal_jamb.001"
+      },
+      {
+        "point": [
+          1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.002 + DOOR_portal_jamb.003"
+      },
+      {
+        "point": [
+          -1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb.004 + DOOR_portal_jamb.005"
+      },
+      {
+        "point": [
+          -1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.006 + DOOR_portal_jamb.007"
+      }
+    ],
+    "source_sha256": "966833157d601dc2d04971000b7c3091f0dc03fee7e153e7fb1326fe6ef4b7a7",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "lhb_cc": {
+    "doors": [
+      {
+        "point": [
+          1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb + DOOR_portal_jamb.001"
+      },
+      {
+        "point": [
+          1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.002 + DOOR_portal_jamb.003"
+      },
+      {
+        "point": [
+          -1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb.004 + DOOR_portal_jamb.005"
+      },
+      {
+        "point": [
+          -1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.006 + DOOR_portal_jamb.007"
+      }
+    ],
+    "source_sha256": "3c99c3ef40310683c122130ce4fe3443177cc33ddf4d54a69c5186418e5cc40e",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "lhb_gs": {
+    "doors": [
+      {
+        "point": [
+          1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb + DOOR_portal_jamb.001"
+      },
+      {
+        "point": [
+          1.578,
+          -0.0
+        ],
+        "source_object": "DOOR_portal_jamb.004 + DOOR_portal_jamb.005"
+      },
+      {
+        "point": [
+          1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.002 + DOOR_portal_jamb.003"
+      },
+      {
+        "point": [
+          -1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb.006 + DOOR_portal_jamb.007"
+      },
+      {
+        "point": [
+          -1.578,
+          -0.0
+        ],
+        "source_object": "DOOR_portal_jamb.010 + DOOR_portal_jamb.011"
+      },
+      {
+        "point": [
+          -1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.008 + DOOR_portal_jamb.009"
+      }
+    ],
+    "source_sha256": "c4960404d425bfb5dcd4bb5b552237a3f30777050a9ebef9ddda62870ce2eaab",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "lhb_sl": {
+    "doors": [
+      {
+        "point": [
+          1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb + DOOR_portal_jamb.001"
+      },
+      {
+        "point": [
+          1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.002 + DOOR_portal_jamb.003"
+      },
+      {
+        "point": [
+          -1.578,
+          10.07
+        ],
+        "source_object": "DOOR_portal_jamb.004 + DOOR_portal_jamb.005"
+      },
+      {
+        "point": [
+          -1.578,
+          -10.07
+        ],
+        "source_object": "DOOR_portal_jamb.006 + DOOR_portal_jamb.007"
+      }
+    ],
+    "source_sha256": "46a92ed022b59952e6a3037836799927740cab4bed2bec7580aebe737d8e9e0d",
+    "revision": "e209ff54ff5cd00bb0761761bdbe124cac6bf7cd"
+  },
+  "vb_dtc": {
+    "doors": [
+      {
+        "point": [
+          1.624,
+          -8.25
+        ],
+        "source_object": "VB02_EXT_cab_entry_door_seal"
+      },
+      {
+        "point": [
+          -1.624,
+          -8.25
+        ],
+        "source_object": "VB02_EXT_cab_entry_door_seal.001"
+      },
+      {
+        "point": [
+          1.58,
+          10.75
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf"
+      },
+      {
+        "point": [
+          1.58,
+          -4.03
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.001"
+      },
+      {
+        "point": [
+          -1.58,
+          10.75
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.002"
+      },
+      {
+        "point": [
+          -1.58,
+          -4.03
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.003"
+      }
+    ],
+    "source_sha256": "88b246772e7ac1dc88c5a8fcf407c2fd0e4bc92ed35cc4187868876e292d65e6",
+    "revision": "91bcc2899eeedccb7497374227d1c81562279640"
+  },
+  "vb_mc": {
+    "doors": [
+      {
+        "point": [
+          1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf"
+      },
+      {
+        "point": [
+          1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.001"
+      },
+      {
+        "point": [
+          -1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.002"
+      },
+      {
+        "point": [
+          -1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.003"
+      }
+    ],
+    "source_sha256": "d57c622a4ead092801d947c3c4e83ac5d7e15da64d6fbe6fe013764da14235aa",
+    "revision": "91bcc2899eeedccb7497374227d1c81562279640"
+  },
+  "vb_mc2": {
+    "doors": [
+      {
+        "point": [
+          1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf"
+      },
+      {
+        "point": [
+          1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.001"
+      },
+      {
+        "point": [
+          -1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.002"
+      },
+      {
+        "point": [
+          -1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.003"
+      }
+    ],
+    "source_sha256": "db62fc7a97c001afd705c5895031fbfe20b7ab3d6084668fce2c0adf6fb3d992",
+    "revision": "91bcc2899eeedccb7497374227d1c81562279640"
+  },
+  "vb_ndtc_ec": {
+    "doors": [
+      {
+        "point": [
+          1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf"
+      },
+      {
+        "point": [
+          1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.001"
+      },
+      {
+        "point": [
+          -1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.002"
+      },
+      {
+        "point": [
+          -1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.003"
+      }
+    ],
+    "source_sha256": "54ab2f62f14a720bc76288bfcf454e077969b72c530301f206ec06b93ce2c09c",
+    "revision": "91bcc2899eeedccb7497374227d1c81562279640"
+  },
+  "vb_ndtc_ec2": {
+    "doors": [
+      {
+        "point": [
+          1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf"
+      },
+      {
+        "point": [
+          1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.001"
+      },
+      {
+        "point": [
+          -1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.002"
+      },
+      {
+        "point": [
+          -1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.003"
+      }
+    ],
+    "source_sha256": "e38778888869c9c6787f16e3a4d2ef2b19cebaa1ec776c252d5f6ca0bad21edd",
+    "revision": "91bcc2899eeedccb7497374227d1c81562279640"
+  },
+  "vb_tc_cc": {
+    "doors": [
+      {
+        "point": [
+          1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf"
+      },
+      {
+        "point": [
+          1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.001"
+      },
+      {
+        "point": [
+          -1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.002"
+      },
+      {
+        "point": [
+          -1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.003"
+      }
+    ],
+    "source_sha256": "4d66f26c14fca7a836ade8bde9816546d0bf4f79fa45e19532a14939f1270a8b",
+    "revision": "91bcc2899eeedccb7497374227d1c81562279640"
+  },
+  "vb_tc_ec": {
+    "doors": [
+      {
+        "point": [
+          1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf"
+      },
+      {
+        "point": [
+          1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.001"
+      },
+      {
+        "point": [
+          -1.58,
+          10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.002"
+      },
+      {
+        "point": [
+          -1.58,
+          -10.73
+        ],
+        "source_object": "VB02_EXT_continuous_passenger_door_leaf.003"
+      }
+    ],
+    "source_sha256": "9d7fb01cb88935e820ee19d813d07dcb6e8d2959386fce7f9b731ad6b83dfc4a",
+    "revision": "91bcc2899eeedccb7497374227d1c81562279640"
+  },
+  "wap7": {
+    "doors": [
+      {
+        "point": [
+          1.5705,
+          7.8
+        ],
+        "source_object": "Cab door leaf"
+      },
+      {
+        "point": [
+          1.5705,
+          -7.8
+        ],
+        "source_object": "Cab door leaf.001"
+      },
+      {
+        "point": [
+          -1.5705,
+          7.8
+        ],
+        "source_object": "Cab door leaf.002"
+      },
+      {
+        "point": [
+          -1.5705,
+          -7.8
+        ],
+        "source_object": "Cab door leaf.003"
+      }
+    ],
+    "source_sha256": "25aa1f264f7dbab9f25e9e2fe27ff2f2e9d6b8ab513133d374717fcff0e24930",
+    "revision": "de45b4e0e4194af47b1182800b7d103409c69478"
+  },
+  "ab2_wap5": {
+    "doors": [
+      {
+        "point": [
+          -1.542,
+          -7.625
+        ],
+        "source_object": "AB2_WAP5_Door_L_F"
+      },
+      {
+        "point": [
+          -1.542,
+          6.535
+        ],
+        "source_object": "AB2_WAP5_Door_L_R"
+      },
+      {
+        "point": [
+          1.542,
+          -7.625
+        ],
+        "source_object": "AB2_WAP5_Door_R_F"
+      },
+      {
+        "point": [
+          1.542,
+          6.535
+        ],
+        "source_object": "AB2_WAP5_Door_R_R"
+      }
+    ],
+    "source_sha256": "cfaec1ff177c29dd6c050298d195d2fe2d76170552322edf2682cd96b1c290cc",
+    "revision": "7bda9a9dd7b88064245960411b751a98f4cca1df"
+  },
+  "ab2_slrd": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "AB2_SLRD_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "AB2_SLRD_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "AB2_SLRD_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "AB2_SLRD_Door_R_R"
+      }
+    ],
+    "source_sha256": "a8e3369ba7688702d9bc44e9796f1a3251862880120315cc7f250d8a901b3df3",
+    "revision": "7bda9a9dd7b88064245960411b751a98f4cca1df"
+  },
+  "ab2_gs": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "AB2_GS_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "AB2_GS_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "AB2_GS_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "AB2_GS_Door_R_R"
+      }
+    ],
+    "source_sha256": "b77b75fb3bea77d4a4ab6ea81552f40493b4a32ac812aeb67ac871855999d671",
+    "revision": "7bda9a9dd7b88064245960411b751a98f4cca1df"
+  },
+  "ab2_sl": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "AB2_SL_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "AB2_SL_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "AB2_SL_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "AB2_SL_Door_R_R"
+      }
+    ],
+    "source_sha256": "0736a1535e1b05550866bdcb8aa35cca8e62a3fd1696e6ca4a06b90f6482af72",
+    "revision": "7bda9a9dd7b88064245960411b751a98f4cca1df"
+  },
+  "ir_wap4": {
+    "doors": [
+      {
+        "point": [
+          -1.5235,
+          -7.38
+        ],
+        "source_object": "IR_WAP4_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5235,
+          7.38
+        ],
+        "source_object": "IR_WAP4_Door_L_R"
+      },
+      {
+        "point": [
+          1.5235,
+          -7.38
+        ],
+        "source_object": "IR_WAP4_Door_R_F"
+      },
+      {
+        "point": [
+          1.5235,
+          7.38
+        ],
+        "source_object": "IR_WAP4_Door_R_R"
+      }
+    ],
+    "source_sha256": "fd9194b46e02831fcb605e71678ca5cbb7e748f27262f559e87f260bec839955",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_wap5": {
+    "doors": [
+      {
+        "point": [
+          -1.567,
+          -6.85
+        ],
+        "source_object": "IR_WAP5_Door_L_F"
+      },
+      {
+        "point": [
+          -1.567,
+          6.85
+        ],
+        "source_object": "IR_WAP5_Door_L_R"
+      },
+      {
+        "point": [
+          1.567,
+          -6.85
+        ],
+        "source_object": "IR_WAP5_Door_R_F"
+      },
+      {
+        "point": [
+          1.567,
+          6.85
+        ],
+        "source_object": "IR_WAP5_Door_R_R"
+      }
+    ],
+    "source_sha256": "df360833c85beaf81009fa1f193cec7535e2f7e1b95b2b231fa35d5194841024",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_wdm3a": {
+    "doors": [
+      {
+        "point": [
+          1.58,
+          -4.98
+        ],
+        "source_object": "cab side"
+      },
+      {
+        "point": [
+          -1.58,
+          -4.98
+        ],
+        "source_object": "cab side"
+      }
+    ],
+    "source_sha256": "7b8831e78ed75980c5bd9830c445033347c142dd57b6dc9f4952684993008f7f",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_wdm3d": {
+    "doors": [
+      {
+        "point": [
+          1.6,
+          -5.28
+        ],
+        "source_object": "cab side"
+      },
+      {
+        "point": [
+          -1.6,
+          -5.28
+        ],
+        "source_object": "cab side"
+      }
+    ],
+    "source_sha256": "26fac1abfb1a3b848ec26eb5fc5c4650c087e5a990a64201982de702da466f0e",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_wdp4": {
+    "doors": [
+      {
+        "point": [
+          1.6,
+          -7.66
+        ],
+        "source_object": "cab side"
+      },
+      {
+        "point": [
+          -1.6,
+          -7.66
+        ],
+        "source_object": "cab side"
+      }
+    ],
+    "source_sha256": "8692edd05e8261acc0ec81a812ab759bae878912accc499cd5b3013b8c904cdc",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_wdp4b": {
+    "doors": [
+      {
+        "point": [
+          1.68,
+          -7.66
+        ],
+        "source_object": "cab side"
+      },
+      {
+        "point": [
+          -1.68,
+          -7.66
+        ],
+        "source_object": "cab side"
+      }
+    ],
+    "source_sha256": "3ec465e5721e0214bbc91157c3c6cfa2084d0f93b662d041173af8f929ac8892",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_wdp4d": {
+    "doors": [
+      {
+        "point": [
+          1.68,
+          -9.41
+        ],
+        "source_object": "cab side"
+      },
+      {
+        "point": [
+          1.68,
+          9.48
+        ],
+        "source_object": "cab side"
+      },
+      {
+        "point": [
+          -1.68,
+          -9.41
+        ],
+        "source_object": "cab side"
+      },
+      {
+        "point": [
+          -1.68,
+          9.48
+        ],
+        "source_object": "cab side"
+      }
+    ],
+    "source_sha256": "679353a411fbe58f7c58030cbd2672d61570548e0e8e2576ad90d3a9bf3809f9",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_tejas_cc": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_TEJAS_CC_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_TEJAS_CC_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_TEJAS_CC_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_TEJAS_CC_Door_R_R"
+      }
+    ],
+    "source_sha256": "385525dbd14b544afc385af38349cf7f8d869b4403c727fe55120995e1f26f58",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_humsafar_3a": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_HUMSAFAR_3A_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_HUMSAFAR_3A_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_HUMSAFAR_3A_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_HUMSAFAR_3A_Door_R_R"
+      }
+    ],
+    "source_sha256": "b0d104ded079670f708078ff9f878d6843c6709a24153f170cf71a762768e143",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_garibrath_3a": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_GARIBRATH_3A_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_GARIBRATH_3A_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_GARIBRATH_3A_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_GARIBRATH_3A_Door_R_R"
+      }
+    ],
+    "source_sha256": "9ee792d83e76413dcef30c0daaad1aed96aeba73f02046d33d5282d6f54daf56",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_antyodaya_gs": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_ANTYODAYA_GS_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_ANTYODAYA_GS_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_ANTYODAYA_GS_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_ANTYODAYA_GS_Door_R_R"
+      }
+    ],
+    "source_sha256": "8dc4f0c62e04dd5b1190a1c2d64682e8bb32dbfefe43481e57d61034034f8e35",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_vistadome": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_VISTADOME_Door_L_F"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_VISTADOME_Door_R_F"
+      }
+    ],
+    "source_sha256": "33876afd8543c6c1e6b1d8db6000b39becf33db10687b315c79ac43d301a5ab3",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_pantry": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_PANTRY_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_PANTRY_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_PANTRY_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_PANTRY_Door_R_R"
+      }
+    ],
+    "source_sha256": "3a65d6b6e61c0f479b302e7c66535a9a480f1282abd53b0bfd8ea9bef9df9fe7",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_eog": {
+    "doors": [
+      {
+        "point": [
+          -1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_EOG_Door_L_F"
+      },
+      {
+        "point": [
+          -1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_EOG_Door_L_R"
+      },
+      {
+        "point": [
+          1.5885,
+          -10.9
+        ],
+        "source_object": "IR_LHB_EOG_Door_R_F"
+      },
+      {
+        "point": [
+          1.5885,
+          10.9
+        ],
+        "source_object": "IR_LHB_EOG_Door_R_R"
+      }
+    ],
+    "source_sha256": "f78058a963c4ae0d2879fd68474e957a16bdf5e2188bd7d4d5f3e41dabf4c600",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_ddeck": {
+    "doors": [
+      {
+        "point": [
+          1.53,
+          10.85
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.53,
+          -10.95
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.53,
+          10.85
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.53,
+          -10.95
+        ],
+        "source_object": "side doorway"
+      }
+    ],
+    "source_sha256": "6704c2f5147f78a9243456b273292b3fa97a475ae9cc577e49c52b47423961ce",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_emu_dmc": {
+    "doors": [
+      {
+        "point": [
+          1.83,
+          6.15
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          0.45
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          -5.25
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          6.15
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          0.45
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          -5.25
+        ],
+        "source_object": "side doorway"
+      }
+    ],
+    "source_sha256": "e55a7354f044f020fe85d7e7770d77d7dfa703f1e504bd2dfbb59dd662bafc5d",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_memu_dmc": {
+    "doors": [
+      {
+        "point": [
+          1.62,
+          6.35
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.62,
+          -5.35
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.62,
+          6.35
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.62,
+          -5.35
+        ],
+        "source_object": "side doorway"
+      }
+    ],
+    "source_sha256": "6ad134f9ed95803331ea500a3d08e0f9c3ca1cdae460492bd2a18b2ca49f0d37",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_demu_dpc": {
+    "doors": [
+      {
+        "point": [
+          1.62,
+          6.35
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.62,
+          -1.65
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.62,
+          6.35
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.62,
+          -1.65
+        ],
+        "source_object": "side doorway"
+      }
+    ],
+    "source_sha256": "77b472011f20e4b493932997b11350e9d6f7e77feef2edcf5d377368670aa411",
+    "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  }
+}

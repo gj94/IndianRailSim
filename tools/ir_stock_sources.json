@@ -1,0 +1,133 @@
+{
+ "repository": "https://github.com/gj94/Amrit-Bharat",
+ "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
+ "note": "Passenger stock under stock/: one Blender file per vehicle. sha is the Git blob id of each file at this revision.",
+ "models": [
+  {
+   "id": "ir_wap4",
+   "path": "stock/WAP4/IR_WAP4.blend",
+   "object": "IR_WAP4",
+   "kind": "eloco",
+   "sha": "17814fe596448206fd21694214903f8b34a319cb"
+  },
+  {
+   "id": "ir_wap5",
+   "path": "stock/WAP5/IR_WAP5.blend",
+   "object": "IR_WAP5",
+   "kind": "eloco",
+   "sha": "c5c647352debb2fc54fe38c82d22ab03430a2bc1"
+  },
+  {
+   "id": "ir_wdm3a",
+   "path": "stock/WDM3A/IR_WDM3A.blend",
+   "object": "IR_WDM3A",
+   "kind": "dloco",
+   "sha": "e7e9df30202bd3aa2fdbe5e9a340593aa3f07603"
+  },
+  {
+   "id": "ir_wdm3d",
+   "path": "stock/WDM3D/IR_WDM3D.blend",
+   "object": "IR_WDM3D",
+   "kind": "dloco",
+   "sha": "8a65d7e5a9d773c1dbad3bbff3fbd8382902562d"
+  },
+  {
+   "id": "ir_wdp4",
+   "path": "stock/WDP4/IR_WDP4.blend",
+   "object": "IR_WDP4",
+   "kind": "dloco",
+   "sha": "86791e6085f3276e9d7f6ed55933d4353a103298"
+  },
+  {
+   "id": "ir_wdp4b",
+   "path": "stock/WDP4B/IR_WDP4B.blend",
+   "object": "IR_WDP4B",
+   "kind": "dloco",
+   "sha": "281dabb0b1527d8b03bfd35ac5bff4bd56ee2522"
+  },
+  {
+   "id": "ir_wdp4d",
+   "path": "stock/WDP4D/IR_WDP4D.blend",
+   "object": "IR_WDP4D",
+   "kind": "dloco",
+   "sha": "54f8cf0e82b0316f8e54c4918dfbcfaec84efe56"
+  },
+  {
+   "id": "ir_tejas_cc",
+   "path": "stock/TEJAS_CC/IR_LHB_TEJAS_CC.blend",
+   "object": "IR_LHB_TEJAS_CC",
+   "kind": "coach",
+   "sha": "7c968a72e05c1b15ef5d6d97194a6c55df4c16d2"
+  },
+  {
+   "id": "ir_humsafar_3a",
+   "path": "stock/HUMSAFAR_3A/IR_LHB_HUMSAFAR_3A.blend",
+   "object": "IR_LHB_HUMSAFAR_3A",
+   "kind": "coach",
+   "sha": "1c075358f999e85c665d75c5976270d0dbd7daf7"
+  },
+  {
+   "id": "ir_garibrath_3a",
+   "path": "stock/GARIBRATH_3A/IR_LHB_GARIBRATH_3A.blend",
+   "object": "IR_LHB_GARIBRATH_3A",
+   "kind": "coach",
+   "sha": "e31eb8552396a3ed52249f5788902705a38f61b1"
+  },
+  {
+   "id": "ir_antyodaya_gs",
+   "path": "stock/ANTYODAYA_GS/IR_LHB_ANTYODAYA_GS.blend",
+   "object": "IR_LHB_ANTYODAYA_GS",
+   "kind": "coach",
+   "sha": "65ce2c142879f1545ce1e3df45a9a92b3964b2c9"
+  },
+  {
+   "id": "ir_vistadome",
+   "path": "stock/VISTADOME/IR_LHB_VISTADOME.blend",
+   "object": "IR_LHB_VISTADOME",
+   "kind": "coach",
+   "sha": "34160923e8e46f5a294a0157b39d48ffdbc765d9"
+  },
+  {
+   "id": "ir_pantry",
+   "path": "stock/PANTRY/IR_LHB_PANTRY.blend",
+   "object": "IR_LHB_PANTRY",
+   "kind": "coach",
+   "sha": "870daa1230c2455250acc77da665d4a0989f29e0"
+  },
+  {
+   "id": "ir_eog",
+   "path": "stock/EOG/IR_LHB_EOG.blend",
+   "object": "IR_LHB_EOG",
+   "kind": "coach",
+   "sha": "133bcc47ee10a3c5d226eafffc3097dc4bfff72f"
+  },
+  {
+   "id": "ir_ddeck",
+   "path": "stock/DOUBLEDECKER/IR_LHB_DOUBLEDECKER.blend",
+   "object": "IR_LHB_DOUBLEDECKER",
+   "kind": "coach",
+   "sha": "f0968a0eabbf8efa644cf5e376de1df74ac0fffc"
+  },
+  {
+   "id": "ir_emu_dmc",
+   "path": "stock/EMU/IR_EMU_DMC.blend",
+   "object": "IR_EMU_DMC",
+   "kind": "mu",
+   "sha": "a47136b134f4e1956aaf6b2c29f5309fd46ad149"
+  },
+  {
+   "id": "ir_memu_dmc",
+   "path": "stock/MEMU/IR_MEMU_DMC.blend",
+   "object": "IR_MEMU_DMC",
+   "kind": "mu",
+   "sha": "e4c52e602d185c2aa7e3740fa7a521dda86577d5"
+  },
+  {
+   "id": "ir_demu_dpc",
+   "path": "stock/DEMU/IR_DEMU_DPC.blend",
+   "object": "IR_DEMU_DPC",
+   "kind": "mu",
+   "sha": "95eefab26418c8ca9b68553ebcf741a66a88698a"
+  }
+ ]
+}

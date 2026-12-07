@@ -1,0 +1,24 @@
+{
+	"format": "ttb/1",
+	"name": "Checks sample: Ernakulam to Alappuzha",
+	"notes": "A small document with some deliberate mistakes, for tools/tt_builder/check/check_cli.gd.",
+	"services": [
+		{"id": "S001", "name": "Ernakulam-Ezhupunna MEMU", "stock": "memu3", "calls": [
+			{"station": "ERS", "platform": "ERS_P1", "arr": -1, "dep": 21600, "pass": false},
+			{"station": "KUMM", "platform": "", "arr": 22020, "dep": 22080, "pass": false},
+			{"station": "AROR", "platform": "", "arr": 22380, "dep": 22440, "pass": false},
+			{"station": "EZP", "platform": "", "arr": 22800, "dep": -1, "pass": false}]},
+		{"id": "S002", "name": "Ernakulam-Alappuzha passenger", "stock": "icf", "calls": [
+			{"station": "ERS", "platform": "ERS_P1", "arr": -1, "dep": 22200, "pass": false},
+			{"station": "AROR", "platform": "", "arr": 22800, "dep": 22860, "pass": false},
+			{"station": "SRTL", "platform": "", "arr": 23700, "dep": 23760, "pass": false},
+			{"station": "ALLP", "platform": "", "arr": 24600, "dep": -1, "pass": false}]},
+		{"id": "S003", "name": "Alappuzha-Ernakulam express", "stock": "lhb", "calls": [
+			{"station": "ALLP", "platform": "", "arr": -1, "dep": 23400, "pass": false},
+			{"station": "SRTL", "platform": "", "arr": -1, "dep": 24000, "pass": true},
+			{"station": "ERS", "platform": "", "arr": 25500, "dep": -1, "pass": false}]},
+		{"id": "S004", "name": "Ernakulam-Kottayam MEMU", "stock": "memu3", "calls": [
+			{"station": "ERS", "platform": "", "arr": -1, "dep": 22500, "pass": false},
+			{"station": "KTYM", "platform": "", "arr": 24600, "dep": -1, "pass": false}]}
+	]
+}

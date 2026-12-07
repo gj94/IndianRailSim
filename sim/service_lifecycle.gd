@@ -1,0 +1,138 @@
+extends RefCounted
+## Timed depot supply. Future services do not occupy, reserve or render track.
+## Entry is a scenario boundary at a free origin berth, not authority to move.
+const PREPARATION := 120.0
+const STORAGE_SECONDS := 600.0
+
+## What service entry reads of the railway, kept while nothing changes it (perf:
+## each service near its departure asked for the routed signals, the occupancy
+## and the active trains afresh, several times over, and walked every locked
+## route each time). One `seen` serves one update(), which empties it whenever a
+## service starts: that is the only change made to the railway in between, so
+## each answer is the one a fresh look would give. Without one, a call looks
+## afresh as before.
+static func seen_occupancy(w, seen: Dictionary) -> Dictionary:
+	if not seen.has("occupancy") and not _seen_trains(w, seen): seen.occupancy = w.occupancy()
+	return seen.occupancy
+
+static func seen_active(w, seen: Dictionary) -> Array:
+	if not seen.has("active") and not _seen_trains(w, seen): seen.active = w.active_trains()
+	return seen.active
+
+## Both of the above in one pass over the trains (RailTrack.list_active), when
+## the world would look afresh (no step's lists kept): the list active_trains()
+## makes and the dictionary occupancy() makes, in the same order. What `seen`
+## holds already stays (it is the same railway until `seen` is emptied).
+static func _seen_trains(w, seen: Dictionary) -> bool:
+	if w._cache_occupancy or not w.native_core or w._core == null or w.verify_native: return false
+	var occupancy := {}
+	var active: Array = w._core.list_active(w.trains, occupancy)
+	if not seen.has("active"): seen.active = active
+	if not seen.has("occupancy"): seen.occupancy = occupancy
+	return true
+
+## Every road in a locked route (and seen.origins: every road a locked route
+## starts from). The routed signals are the ones with a route, so the signals are
+## walked directly (no list of them is made first).
+static func seen_reserved(w, seen: Dictionary) -> Dictionary:
+	if not seen.has("reserved"):
+		var roads := {}
+		var origins := {}
+		for sig in w.signals.values():
+			var route: Array = sig.route
+			if route.is_empty(): continue
+			origins[sig.edge] = true
+			for r in route: roads[r.edge] = true
+		seen.reserved = roads
+		seen.origins = origins
+	return seen.reserved
+
+## Where each active service calls next: block -> the trains calling there.
+static func seen_calling(w, seen: Dictionary) -> Dictionary:
+	if not seen.has("calling"):
+		var by_block := {}
+		for other: Train in seen_active(w, seen):
+			if other.timetable == null or other.service_complete: continue
+			var block = other.timetable.stop_ahead().block
+			if not by_block.has(block): by_block[block] = []
+			by_block[block].append(other)
+		seen.calling = by_block
+	return seen.calling
+
+static func can_enter(w, t: Train, seen = null) -> bool:
+	if seen == null: seen = {}
+	var road: String = t.path[0].edge
+	if seen_occupancy(w, seen).has(road): return false
+	if not preload("res://sim/berth_clearance.gd").fits(w,t,road,t.head_s,t.path[0].dir): return false
+	# Both tests need a route: only signals with one are looked at (Job D). A
+	# route through this berth, or one departing it (which also needs the origin
+	# clear): every routed signal has a route, so these are its roads and its edge.
+	var reserved: Dictionary = seen_reserved(w, seen)
+	if reserved.has(road) or seen.origins.has(road): return false
+	if not w.dispatcher().future_clearances.owner(road).is_empty(): return false
+	var station: Dictionary=preload("res://sim/priority_dispatch.gd").station(w,road)
+	if station.is_empty():return true
+	var occupied: Dictionary=seen_occupancy(w, seen)
+	var free: Array=station.platform_tracks.filter(func(r):return r!=road and not occupied.has(r) and not reserved.has(r))
+	var claims:=[]
+	var planner=w.dispatcher()._planner
+	for other: Train in seen_active(w, seen):
+		if other.path[0].edge in station.platform_tracks:continue
+		var ns: Dictionary=w.next_signal(other)
+		var route: Array=w.signals[ns.id].route if not ns.is_empty() else []
+		if route.any(func(r):return r.edge in station.platform_tracks):continue
+		# A junction route set for it ahead (several lines only, Planner.gates).
+		if not planner.gates(w).is_empty():route=route+planner.gate_committed(w,other)
+		for seg in other.path+route:
+			var section: String=w.single_line_sections.get(seg.edge,"")
+			if section.is_empty() or planner._exit_station(w,section,seg.dir).get("code","")!=station.code:continue
+			claims.append({id=other.id,roads=planner._receiving_roads(w,other,station,seg.edge,seg.dir,free)})
+			break
+	if not planner._can_berth(claims):return false
+	# Several lines only: a starter for a single line leaves a road for trains off it.
+	if planner._network(w) and not planner.old_coast_station(station) and not planner.keep_crossing_road(w,t,station,t.path[0].dir,[road]).is_empty():return false
+	return true
+
+static func update(w) -> void:
+	var scheduled := []
+	# Native (RailTrack.lifecycle_scan): the scheduled services in order, and only
+	# the active trains this walk could change, in order: it visits just those.
+	var visit = null
+	if not w.verify_native and w.native_core and w._core != null:
+		var attention := []
+		if w._core.lifecycle_scan(w.trains, scheduled, attention):visit = attention
+	if visit == null:visit = w.trains.values()
+	for t: Train in visit:
+		if t.lifecycle=="active" and preload("res://sim/boundary_services.gd").retire(w,t):continue
+		if t.lifecycle == "scheduled": scheduled.append(t)
+		elif t.lifecycle == "active" and t.depot.get("phase", "") == "stabled":
+			if w.clock_seconds() < t.depot.stabled_at + STORAGE_SECONDS: continue
+			if t.id == w.dispatcher().manual_service or not t.automatic: continue
+			if w.signals.values().any(func(s): return s.owner == t.id): continue
+			# Only a full train inside a dedicated depot can enter offstage storage.
+			# Or a rake standing on the roads of a terminus that stables in place (Guruvayur).
+			if t.path.size() != 1 or not (w.depots.has(t.path[0].edge) or preload("res://sim/priority_dispatch.gd").station(w, t.path[0].edge).get("stable_in_place", false)): continue
+			t.lifecycle = "stored"
+			t.status = "Service complete · in depot storage"
+			w.depot_reservations.erase(t.path[0].edge)
+	var DepotStarts := preload("res://sim/depot_starts.gd")
+	var horizon: float=DepotStarts.SINGLE_LINE_EARLY_LEAD if DepotStarts.enabled(w) else PREPARATION
+	# Only services already within the horizon are sorted (perf): in departure order the
+	# walk below stopped at the first one beyond it, so it visits exactly these, in order.
+	var now: float = w.clock_seconds()
+	scheduled = scheduled.filter(func(t): return now >= t.timetable.departure - horizon)
+	scheduled.sort_custom(func(a,b): return a.timetable.departure < b.timetable.departure if a.timetable.departure != b.timetable.departure else a.id.naturalnocasecmp_to(b.id) < 0)
+	# What these services read of the railway, kept until one of them starts (perf).
+	var seen := {}
+	for t: Train in scheduled:
+		# From a depot when it can (Job C Stage 2); else on its platform, as before.
+		if DepotStarts.try_start(w,t,seen):
+			seen.clear()
+			continue
+		if w.clock_seconds() < t.timetable.departure - PREPARATION: continue
+		if not can_enter(w,t,seen):
+			t.status = "Awaiting a clear origin berth · " + t.path[0].edge
+			continue
+		t.lifecycle = "active"
+		t.status = "Preparing for booked departure"
+		seen.clear()

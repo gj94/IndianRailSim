@@ -1,0 +1,72 @@
+[
+ {
+  "file": "clank-0.wav",
+  "source_time": 51.23,
+  "centroid_hz": 2509,
+  "snr_db": 34.3,
+  "original_peak_dbfs": -8.4
+ },
+ {
+  "file": "clank-1.wav",
+  "source_time": 48.92,
+  "centroid_hz": 2587,
+  "snr_db": 35.6,
+  "original_peak_dbfs": -2.7
+ },
+ {
+  "file": "clank-2.wav",
+  "source_time": 61.82,
+  "centroid_hz": 2633,
+  "snr_db": 29.8,
+  "original_peak_dbfs": -3.9
+ },
+ {
+  "file": "clank-3.wav",
+  "source_time": 26.72,
+  "centroid_hz": 2819,
+  "snr_db": 32.6,
+  "original_peak_dbfs": -9.1
+ },
+ {
+  "file": "clank-4.wav",
+  "source_time": 22.05,
+  "centroid_hz": 2869,
+  "snr_db": 37.2,
+  "original_peak_dbfs": -5.5
+ },
+ {
+  "file": "clank-5.wav",
+  "source_time": 9.01,
+  "centroid_hz": 2958,
+  "snr_db": 34.3,
+  "original_peak_dbfs": -7.3
+ },
+ {
+  "file": "clank-6.wav",
+  "source_time": 59.31,
+  "centroid_hz": 2959,
+  "snr_db": 29.4,
+  "original_peak_dbfs": -8.7
+ },
+ {
+  "file": "clank-7.wav",
+  "source_time": 64.15,
+  "centroid_hz": 3037,
+  "snr_db": 38.0,
+  "original_peak_dbfs": -5.5
+ },
+ {
+  "file": "clank-8.wav",
+  "source_time": 24.27,
+  "centroid_hz": 3204,
+  "snr_db": 34.1,
+  "original_peak_dbfs": -3.7
+ },
+ {
+  "file": "clank-9.wav",
+  "source_time": 25.23,
+  "centroid_hz": 4180,
+  "snr_db": 29.7,
+  "original_peak_dbfs": -3.8
+ }
+]

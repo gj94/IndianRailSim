@@ -1,0 +1,3070 @@
+{
+  "shop_row": {
+    "triangles": 5656,
+    "surfaces": 1,
+    "godot_size": [
+      13.12600040435791,
+      5.509999752044678,
+      11.40450382232666
+    ],
+    "godot_min": [
+      -6.563000202178955,
+      0.0,
+      -6.259503364562988
+    ],
+    "godot_max": [
+      6.563000202178955,
+      5.509999752044678,
+      5.145000457763672
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "shop_house": {
+    "triangles": 11496,
+    "surfaces": 1,
+    "godot_size": [
+      11.72599983215332,
+      8.660000801086426,
+      12.40450382232666
+    ],
+    "godot_min": [
+      -5.86299991607666,
+      0.0,
+      -6.759503364562988
+    ],
+    "godot_max": [
+      5.86299991607666,
+      8.660000801086426,
+      5.645000457763672
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "corner_shop": {
+    "triangles": 20640,
+    "surfaces": 1,
+    "godot_size": [
+      14.326000213623047,
+      11.8100004196167,
+      12.40450382232666
+    ],
+    "godot_min": [
+      -7.163000106811523,
+      0.0,
+      -6.759503364562988
+    ],
+    "godot_max": [
+      7.163000106811523,
+      11.8100004196167,
+      5.645000457763672
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "townhouse": {
+    "triangles": 8668,
+    "surfaces": 1,
+    "godot_size": [
+      9.326000213623047,
+      8.660000801086426,
+      12.275000095367432
+    ],
+    "godot_min": [
+      -4.663000106811523,
+      0.0,
+      -6.430000305175781
+    ],
+    "godot_max": [
+      4.663000106811523,
+      8.660000801086426,
+      5.84499979019165
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "apartments_3": {
+    "triangles": 23072,
+    "surfaces": 1,
+    "godot_size": [
+      18.326000213623047,
+      11.8100004196167,
+      13.875000476837158
+    ],
+    "godot_min": [
+      -9.163000106811523,
+      0.0,
+      -7.230000019073486
+    ],
+    "godot_max": [
+      9.163000106811523,
+      11.8100004196167,
+      6.645000457763672
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "apartments_4": {
+    "triangles": 31452,
+    "surfaces": 1,
+    "godot_size": [
+      19.826000213623047,
+      14.960000038146973,
+      14.875000476837158
+    ],
+    "godot_min": [
+      -9.913000106811523,
+      0.0,
+      -7.730000019073486
+    ],
+    "godot_max": [
+      9.913000106811523,
+      14.960000038146973,
+      7.145000457763672
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "railway_quarters": {
+    "triangles": 6440,
+    "surfaces": 1,
+    "godot_size": [
+      16.326000213623047,
+      5.509999752044678,
+      9.290000438690186
+    ],
+    "godot_min": [
+      -8.163000106811523,
+      0.0,
+      -4.644999980926514
+    ],
+    "godot_max": [
+      8.163000106811523,
+      5.509999752044678,
+      4.645000457763672
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "school_block": {
+    "triangles": 18036,
+    "surfaces": 1,
+    "godot_size": [
+      23.326000213623047,
+      8.660000801086426,
+      10.875000953674316
+    ],
+    "godot_min": [
+      -11.663000106811523,
+      0.0,
+      -5.730000019073486
+    ],
+    "godot_max": [
+      11.663000106811523,
+      8.660000801086426,
+      5.14500093460083
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "tiled_house": {
+    "triangles": 5470,
+    "surfaces": 1,
+    "godot_size": [
+      9.789999961853027,
+      4.78000020980835,
+      9.859999656677246
+    ],
+    "godot_min": [
+      -4.860000133514404,
+      0.0,
+      -5.549999713897705
+    ],
+    "godot_max": [
+      4.929999828338623,
+      4.78000020980835,
+      4.309999942779541
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "courtyard_house": {
+    "triangles": 6402,
+    "surfaces": 1,
+    "godot_size": [
+      14.180000305175781,
+      4.78000020980835,
+      13.09000015258789
+    ],
+    "godot_min": [
+      -7.090000152587891,
+      0.0,
+      -6.590000152587891
+    ],
+    "godot_max": [
+      7.090000152587891,
+      4.78000020980835,
+      6.5
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "tiled_cottage": {
+    "triangles": 4954,
+    "surfaces": 1,
+    "godot_size": [
+      7.519999980926514,
+      4.78000020980835,
+      9.260000228881836
+    ],
+    "godot_min": [
+      -3.759999990463257,
+      0.0,
+      -5.25
+    ],
+    "godot_max": [
+      3.759999990463257,
+      4.78000020980835,
+      4.010000228881836
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "warehouse": {
+    "triangles": 4620,
+    "surfaces": 1,
+    "godot_size": [
+      20.0,
+      7.142372131347656,
+      30.102105140686035
+    ],
+    "godot_min": [
+      -10.0,
+      0.0,
+      -16.899999618530273
+    ],
+    "godot_max": [
+      10.0,
+      7.142372131347656,
+      13.202105522155762
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "sign",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "workshop": {
+    "triangles": 3828,
+    "surfaces": 1,
+    "godot_size": [
+      13.0,
+      7.142133712768555,
+      19.103559494018555
+    ],
+    "godot_min": [
+      -6.5,
+      0.0,
+      -11.399999618530273
+    ],
+    "godot_max": [
+      6.5,
+      7.142133712768555,
+      7.703559875488281
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "sign",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "rice_mill": {
+    "triangles": 5196,
+    "surfaces": 1,
+    "godot_size": [
+      26.0,
+      7.142427921295166,
+      39.10157775878906
+    ],
+    "godot_min": [
+      -13.0,
+      0.0,
+      -21.400001525878906
+    ],
+    "godot_max": [
+      13.0,
+      7.142427921295166,
+      17.701576232910156
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "sign",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "water_tower": {
+    "triangles": 1204,
+    "surfaces": 1,
+    "godot_size": [
+      5.699999809265137,
+      13.800000190734863,
+      5.699999809265137
+    ],
+    "godot_min": [
+      -2.8499999046325684,
+      0.0,
+      -2.8499999046325684
+    ],
+    "godot_max": [
+      2.8499999046325684,
+      13.800000190734863,
+      2.8499999046325684
+    ],
+    "materials": [
+      "masonry",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "hatchback": {
+    "triangles": 24588,
+    "surfaces": 1,
+    "godot_size": [
+      2.0025999546051025,
+      1.9205565266311169,
+      3.996999979019165
+    ],
+    "godot_min": [
+      -1.0012999773025513,
+      0.019999999552965164,
+      -1.9984999895095825
+    ],
+    "godot_max": [
+      1.0012999773025513,
+      1.940556526184082,
+      1.9984999895095825
+    ],
+    "materials": [
+      "metal",
+      "glass",
+      "detail",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "auto_rickshaw": {
+    "triangles": 21326,
+    "surfaces": 1,
+    "godot_size": [
+      1.5299999713897705,
+      2.039999943226576,
+      2.6825000047683716
+    ],
+    "godot_min": [
+      -0.7649999856948853,
+      0.019999999552965164,
+      -1.399999976158142
+    ],
+    "godot_max": [
+      0.7649999856948853,
+      2.059999942779541,
+      1.2825000286102295
+    ],
+    "materials": [
+      "metal",
+      "detail",
+      "glass"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "local_bus": {
+    "triangles": 25092,
+    "surfaces": 1,
+    "godot_size": [
+      2.8600001335144043,
+      3.02500007674098,
+      10.462159633636475
+    ],
+    "godot_min": [
+      -1.4300000667572021,
+      0.019999999552965164,
+      -5.23613977432251
+    ],
+    "godot_max": [
+      1.4300000667572021,
+      3.0450000762939453,
+      5.226019859313965
+    ],
+    "materials": [
+      "metal",
+      "detail",
+      "glass",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "goods_lorry": {
+    "triangles": 33090,
+    "surfaces": 1,
+    "godot_size": [
+      2.4310197830200195,
+      2.914000015705824,
+      7.204999923706055
+    ],
+    "godot_min": [
+      -1.2155098915100098,
+      0.019999999552965164,
+      -3.674999952316284
+    ],
+    "godot_max": [
+      1.2155098915100098,
+      2.934000015258789,
+      3.5299999713897705
+    ],
+    "materials": [
+      "metal",
+      "glass",
+      "detail",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "motorcycle": {
+    "triangles": 2084,
+    "surfaces": 1,
+    "godot_size": [
+      0.8600000143051147,
+      1.2863721698522568,
+      2.0199999809265137
+    ],
+    "godot_min": [
+      -0.4300000071525574,
+      0.008627787232398987,
+      -1.0099999904632568
+    ],
+    "godot_max": [
+      0.4300000071525574,
+      1.2949999570846558,
+      1.0099999904632568
+    ],
+    "materials": [
+      "detail",
+      "metal",
+      "glass"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "bus_shelter": {
+    "triangles": 204,
+    "surfaces": 1,
+    "godot_size": [
+      7.099999904632568,
+      3.298691749572754,
+      3.11943781375885
+    ],
+    "godot_min": [
+      -3.549999952316284,
+      0.0,
+      -1.5699999332427979
+    ],
+    "godot_max": [
+      3.549999952316284,
+      3.298691749572754,
+      1.5494378805160522
+    ],
+    "materials": [
+      "masonry",
+      "metal",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "utility_pole": {
+    "triangles": 760,
+    "surfaces": 1,
+    "godot_size": [
+      1.8650000095367432,
+      7.650000095367432,
+      1.245000034570694
+    ],
+    "godot_min": [
+      -0.875,
+      0.0,
+      -1.0850000381469727
+    ],
+    "godot_max": [
+      0.9900000095367432,
+      7.650000095367432,
+      0.1599999964237213
+    ],
+    "materials": [
+      "masonry",
+      "metal",
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "transformer": {
+    "triangles": 740,
+    "surfaces": 1,
+    "godot_size": [
+      3.299999952316284,
+      2.630000114440918,
+      2.700000047683716
+    ],
+    "godot_min": [
+      -1.649999976158142,
+      0.0,
+      -1.350000023841858
+    ],
+    "godot_max": [
+      1.649999976158142,
+      2.630000114440918,
+      1.350000023841858
+    ],
+    "materials": [
+      "masonry",
+      "metal",
+      "detail",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "tea_kiosk": {
+    "triangles": 1808,
+    "surfaces": 1,
+    "godot_size": [
+      4.199999809265137,
+      2.7715117931365967,
+      3.9988596439361572
+    ],
+    "godot_min": [
+      -2.0999999046325684,
+      0.0,
+      -2.4099998474121094
+    ],
+    "godot_max": [
+      2.0999999046325684,
+      2.7715117931365967,
+      1.5888597965240479
+    ],
+    "materials": [
+      "metal",
+      "detail",
+      "wood",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "coconut_palm": {
+    "triangles": 10640,
+    "surfaces": 2,
+    "godot_size": [
+      9.16954255104065,
+      12.414257559925318,
+      9.194579601287842
+    ],
+    "godot_min": [
+      -3.543548822402954,
+      -0.010280165821313858,
+      -4.557782173156738
+    ],
+    "godot_max": [
+      5.625993728637695,
+      12.403977394104004,
+      4.6367974281311035
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "young_palm": {
+    "triangles": 10000,
+    "surfaces": 2,
+    "godot_size": [
+      7.7924065589904785,
+      7.612590320408344,
+      8.209001302719116
+    ],
+    "godot_min": [
+      -2.185810089111328,
+      -0.018773086369037628,
+      -3.382720708847046
+    ],
+    "godot_max": [
+      5.60659646987915,
+      7.593817234039307,
+      4.82628059387207
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "mango_tree": {
+    "triangles": 63060,
+    "surfaces": 2,
+    "godot_size": [
+      10.691144466400146,
+      7.930229555815458,
+      10.05225658416748
+    ],
+    "godot_min": [
+      -4.9577555656433105,
+      -0.030049216002225876,
+      -4.553894996643066
+    ],
+    "godot_max": [
+      5.733388900756836,
+      7.900180339813232,
+      5.498361587524414
+    ],
+    "materials": [
+      "bark",
+      "broadleaf"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "rain_tree": {
+    "triangles": 63060,
+    "surfaces": 2,
+    "godot_size": [
+      12.104472637176514,
+      9.110560309141874,
+      12.553895950317383
+    ],
+    "godot_min": [
+      -6.131084442138672,
+      -0.030049216002225876,
+      -6.291355609893799
+    ],
+    "godot_max": [
+      5.973388195037842,
+      9.080511093139648,
+      6.262540340423584
+    ],
+    "materials": [
+      "bark",
+      "broadleaf"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "shrub": {
+    "triangles": 2520,
+    "surfaces": 2,
+    "godot_size": [
+      1.690959632396698,
+      1.7607025019824505,
+      1.4677881002426147
+    ],
+    "godot_min": [
+      -0.877760648727417,
+      -0.010743629187345505,
+      -0.8022276163101196
+    ],
+    "godot_max": [
+      0.813198983669281,
+      1.749958872795105,
+      0.6655604839324951
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "grass_tuft": {
+    "triangles": 72,
+    "surfaces": 1,
+    "godot_size": [
+      0.6543406248092651,
+      0.6325531005859375,
+      0.7780064940452576
+    ],
+    "godot_min": [
+      -0.3563588857650757,
+      0.0,
+      -0.35198646783828735
+    ],
+    "godot_max": [
+      0.29798173904418945,
+      0.6325531005859375,
+      0.4260200262069702
+    ],
+    "materials": [
+      "grass"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "reeds": {
+    "triangles": 720,
+    "surfaces": 2,
+    "godot_size": [
+      1.33269864320755,
+      1.7833471827907488,
+      1.5487754344940186
+    ],
+    "godot_min": [
+      -0.6881861090660095,
+      -0.0015318923396989703,
+      -0.7849118709564209
+    ],
+    "godot_max": [
+      0.6445125341415405,
+      1.7818152904510498,
+      0.7638635635375977
+    ],
+    "materials": [
+      "grass",
+      "bark"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "temple_gateway": {
+    "triangles": 40668,
+    "surfaces": 1,
+    "godot_size": [
+      8.149999618530273,
+      15.949999809265137,
+      5.3500001430511475
+    ],
+    "godot_min": [
+      -4.074999809265137,
+      0.0,
+      -2.674999952316284
+    ],
+    "godot_max": [
+      4.074999809265137,
+      15.949999809265137,
+      2.6750001907348633
+    ],
+    "materials": [
+      "masonry",
+      "detail",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "temple_hall": {
+    "triangles": 792,
+    "surfaces": 1,
+    "godot_size": [
+      14.399999618530273,
+      6.445000171661377,
+      21.179999351501465
+    ],
+    "godot_min": [
+      -7.199999809265137,
+      0.0,
+      -11.179999351501465
+    ],
+    "godot_max": [
+      7.199999809265137,
+      6.445000171661377,
+      10.0
+    ],
+    "materials": [
+      "masonry",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "telecom_mast": {
+    "triangles": 3048,
+    "surfaces": 1,
+    "godot_size": [
+      4.099999904632568,
+      26.451054453849792,
+      4.099999904632568
+    ],
+    "godot_min": [
+      -2.049999952316284,
+      -0.023554682731628418,
+      -2.049999952316284
+    ],
+    "godot_max": [
+      2.049999952316284,
+      26.427499771118164,
+      2.049999952316284
+    ],
+    "materials": [
+      "masonry",
+      "metal",
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_man": {
+    "triangles": 8388,
+    "surfaces": 1,
+    "godot_size": [
+      0.7280000150203705,
+      1.6729999426752329,
+      0.44999998807907104
+    ],
+    "godot_min": [
+      -0.2980000078678131,
+      0.012000000104308128,
+      -0.23999999463558197
+    ],
+    "godot_max": [
+      0.4300000071525574,
+      1.684999942779541,
+      0.20999999344348907
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_phone": {
+    "triangles": 8232,
+    "surfaces": 1,
+    "godot_size": [
+      0.6188760697841644,
+      1.6729999426752329,
+      0.44999998807907104
+    ],
+    "godot_min": [
+      -0.3208760619163513,
+      0.012000000104308128,
+      -0.23999999463558197
+    ],
+    "godot_max": [
+      0.2980000078678131,
+      1.684999942779541,
+      0.20999999344348907
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_sari": {
+    "triangles": 8126,
+    "surfaces": 1,
+    "godot_size": [
+      0.7280000150203705,
+      1.6809999425895512,
+      0.35297760367393494
+    ],
+    "godot_min": [
+      -0.2980000078678131,
+      0.004000000189989805,
+      -0.1850000023841858
+    ],
+    "godot_max": [
+      0.4300000071525574,
+      1.684999942779541,
+      0.16797760128974915
+    ],
+    "materials": [
+      "detail",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_sari_blue": {
+    "triangles": 7958,
+    "surfaces": 1,
+    "godot_size": [
+      0.5960000157356262,
+      1.6809999425895512,
+      0.35297760367393494
+    ],
+    "godot_min": [
+      -0.2980000078678131,
+      0.004000000189989805,
+      -0.1850000023841858
+    ],
+    "godot_max": [
+      0.2980000078678131,
+      1.684999942779541,
+      0.16797760128974915
+    ],
+    "materials": [
+      "detail",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_seated": {
+    "triangles": 8388,
+    "surfaces": 1,
+    "godot_size": [
+      0.7082882523536682,
+      1.3629999998956919,
+      0.7400000020861626
+    ],
+    "godot_min": [
+      -0.27828824520111084,
+      0.012000000104308128,
+      -0.6200000047683716
+    ],
+    "godot_max": [
+      0.4300000071525574,
+      1.375,
+      0.11999999731779099
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "motorcycle_rider": {
+    "triangles": 5328,
+    "surfaces": 1,
+    "godot_size": [
+      0.8600000143051147,
+      1.7033721059560776,
+      2.0199999809265137
+    ],
+    "godot_min": [
+      -0.4300000071525574,
+      0.008627787232398987,
+      -1.0099999904632568
+    ],
+    "godot_max": [
+      0.4300000071525574,
+      1.7119998931884766,
+      1.0099999904632568
+    ],
+    "materials": [
+      "detail",
+      "metal",
+      "glass"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "produce_cart": {
+    "triangles": 6036,
+    "surfaces": 1,
+    "godot_size": [
+      2.0999999046325684,
+      2.448786249384284,
+      1.953890085220337
+    ],
+    "godot_min": [
+      -1.0499999523162842,
+      0.009999999776482582,
+      -0.8533258438110352
+    ],
+    "godot_max": [
+      1.0499999523162842,
+      2.4587862491607666,
+      1.1005642414093018
+    ],
+    "materials": [
+      "detail",
+      "metal",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "verge_patch": {
+    "triangles": 3024,
+    "surfaces": 1,
+    "godot_size": [
+      3.6352694034576416,
+      0.4423196017742157,
+      3.912361741065979
+    ],
+    "godot_min": [
+      -1.72490656375885,
+      0.0,
+      -1.8749226331710815
+    ],
+    "godot_max": [
+      1.9103628396987915,
+      0.4423196017742157,
+      2.0374391078948975
+    ],
+    "materials": [
+      "grass"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_tvc_heritage": {
+    "triangles": 122464,
+    "surfaces": 1,
+    "godot_size": [
+      111.0,
+      16.09000015258789,
+      20.002490043640137
+    ],
+    "godot_min": [
+      -55.5,
+      0.0,
+      -10.0
+    ],
+    "godot_max": [
+      55.5,
+      16.09000015258789,
+      10.002490043640137
+    ],
+    "materials": [
+      "masonry",
+      "detail",
+      "wood",
+      "glass",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_ers_entry": {
+    "triangles": 23884,
+    "surfaces": 1,
+    "godot_size": [
+      94.0,
+      10.339903831481934,
+      20.0
+    ],
+    "godot_min": [
+      -47.0,
+      0.0,
+      -10.0
+    ],
+    "godot_max": [
+      47.0,
+      10.339903831481934,
+      10.0
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_ncj_entry": {
+    "triangles": 9568,
+    "surfaces": 1,
+    "godot_size": [
+      82.0,
+      9.97499942779541,
+      21.0
+    ],
+    "godot_min": [
+      -41.0,
+      0.0,
+      -10.5
+    ],
+    "godot_max": [
+      41.0,
+      9.97499942779541,
+      10.5
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_coastal_station": {
+    "triangles": 6920,
+    "surfaces": 1,
+    "godot_size": [
+      66.0,
+      7.1166253089904785,
+      15.0
+    ],
+    "godot_min": [
+      -33.0,
+      0.0,
+      -7.5
+    ],
+    "godot_max": [
+      33.0,
+      7.1166253089904785,
+      7.5
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "roof",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_seated_sari": {
+    "triangles": 7958,
+    "surfaces": 1,
+    "godot_size": [
+      0.5565764904022217,
+      1.3709999998100102,
+      0.6929775774478912
+    ],
+    "godot_min": [
+      -0.27828824520111084,
+      0.004000000189989805,
+      -0.5249999761581421
+    ],
+    "godot_max": [
+      0.27828824520111084,
+      1.375,
+      0.16797760128974915
+    ],
+    "materials": [
+      "detail",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_seated_blue": {
+    "triangles": 7958,
+    "surfaces": 1,
+    "godot_size": [
+      0.5565764904022217,
+      1.3709999998100102,
+      0.6929775774478912
+    ],
+    "godot_min": [
+      -0.27828824520111084,
+      0.004000000189989805,
+      -0.5249999761581421
+    ],
+    "godot_max": [
+      0.27828824520111084,
+      1.375,
+      0.16797760128974915
+    ],
+    "materials": [
+      "detail",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_seated_man": {
+    "triangles": 8220,
+    "surfaces": 1,
+    "godot_size": [
+      0.5565764904022217,
+      1.3629999998956919,
+      0.7400000020861626
+    ],
+    "godot_min": [
+      -0.27828824520111084,
+      0.012000000104308128,
+      -0.6200000047683716
+    ],
+    "godot_max": [
+      0.27828824520111084,
+      1.375,
+      0.11999999731779099
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "passenger_seated_phone": {
+    "triangles": 8220,
+    "surfaces": 1,
+    "godot_size": [
+      0.5565764904022217,
+      1.3629999998956919,
+      0.7400000020861626
+    ],
+    "godot_min": [
+      -0.27828824520111084,
+      0.012000000104308128,
+      -0.6200000047683716
+    ],
+    "godot_max": [
+      0.27828824520111084,
+      1.375,
+      0.11999999731779099
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_bungalow": {
+    "triangles": 5824,
+    "surfaces": 1,
+    "godot_size": [
+      10.826000213623047,
+      5.509999752044678,
+      11.195000171661377
+    ],
+    "godot_min": [
+      -5.413000106811523,
+      0.0,
+      -6.449999809265137
+    ],
+    "godot_max": [
+      5.413000106811523,
+      5.509999752044678,
+      4.74500036239624
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_veranda": {
+    "triangles": 10762,
+    "surfaces": 1,
+    "godot_size": [
+      11.329999923706055,
+      5.341858386993408,
+      11.334999561309814
+    ],
+    "godot_min": [
+      -5.664999961853027,
+      0.0,
+      -5.989999771118164
+    ],
+    "godot_max": [
+      5.664999961853027,
+      5.341858386993408,
+      5.34499979019165
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "laterite_cottage": {
+    "triangles": 10294,
+    "surfaces": 1,
+    "godot_size": [
+      8.23515796661377,
+      4.892345428466797,
+      9.34499979019165
+    ],
+    "godot_min": [
+      -4.116845607757568,
+      0.0,
+      -4.900000095367432
+    ],
+    "godot_max": [
+      4.118312358856201,
+      4.892345428466797,
+      4.444999694824219
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "coastal_shop": {
+    "triangles": 9386,
+    "surfaces": 1,
+    "godot_size": [
+      10.289999961853027,
+      4.811539173126221,
+      8.412499904632568
+    ],
+    "godot_min": [
+      -5.144999980926514,
+      0.0,
+      -4.767499923706055
+    ],
+    "godot_max": [
+      5.144999980926514,
+      4.811539173126221,
+      3.6449999809265137
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "roof",
+      "wood",
+      "sign"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "balcony_villa": {
+    "triangles": 14666,
+    "surfaces": 1,
+    "godot_size": [
+      10.526000022888184,
+      8.660000801086426,
+      12.045000076293945
+    ],
+    "godot_min": [
+      -5.263000011444092,
+      0.0,
+      -7.199999809265137
+    ],
+    "godot_max": [
+      5.263000011444092,
+      8.660000801086426,
+      4.845000267028809
+    ],
+    "materials": [
+      "masonry",
+      "glass",
+      "detail",
+      "metal",
+      "wood",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "banana_clump": {
+    "triangles": 6918,
+    "surfaces": 3,
+    "godot_size": [
+      4.940367698669434,
+      3.430776664055884,
+      3.7943092584609985
+    ],
+    "godot_min": [
+      -2.3225691318511963,
+      -0.008369752205908298,
+      -1.6798607110977173
+    ],
+    "godot_max": [
+      2.6177985668182373,
+      3.4224069118499756,
+      2.1144485473632812
+    ],
+    "materials": [
+      "bark",
+      "leaves",
+      "banana_leaf"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "country_canoe": {
+    "triangles": 648,
+    "surfaces": 1,
+    "godot_size": [
+      0.9260332584381104,
+      0.8528752028942108,
+      5.530886650085449
+    ],
+    "godot_min": [
+      -0.4630166292190552,
+      -0.2199999988079071,
+      -2.7654433250427246
+    ],
+    "godot_max": [
+      0.4630166292190552,
+      0.6328752040863037,
+      2.7654433250427246
+    ],
+    "materials": [
+      "wood"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "fishing_skiff": {
+    "triangles": 708,
+    "surfaces": 1,
+    "godot_size": [
+      1.715527057647705,
+      1.1252257823944092,
+      6.737821102142334
+    ],
+    "godot_min": [
+      -0.8577635288238525,
+      -0.49411964416503906,
+      -3.368910551071167
+    ],
+    "godot_max": [
+      0.8577635288238525,
+      0.6311061382293701,
+      3.368910551071167
+    ],
+    "materials": [
+      "wood",
+      "metal",
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "courtyard_well": {
+    "triangles": 1186,
+    "surfaces": 1,
+    "godot_size": [
+      2.4343338012695312,
+      3.8410871028900146,
+      1.9900000095367432
+    ],
+    "godot_min": [
+      -1.2157604694366455,
+      0.0,
+      -0.9950000047683716
+    ],
+    "godot_max": [
+      1.2185733318328857,
+      3.8410871028900146,
+      0.9950000047683716
+    ],
+    "materials": [
+      "masonry",
+      "wood",
+      "detail",
+      "metal",
+      "roof"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "fishing_net_rack": {
+    "triangles": 900,
+    "surfaces": 1,
+    "godot_size": [
+      3.999999761581421,
+      2.200000047683716,
+      0.9066767692565918
+    ],
+    "godot_min": [
+      -1.9999998807907104,
+      0.0,
+      -0.4533383846282959
+    ],
+    "godot_max": [
+      1.9999998807907104,
+      2.200000047683716,
+      0.4533383846282959
+    ],
+    "materials": [
+      "wood",
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "rice_green": {
+    "triangles": 189,
+    "surfaces": 1,
+    "godot_size": [
+      1.140095829963684,
+      0.7399106025695801,
+      1.2527899742126465
+    ],
+    "godot_min": [
+      -0.5892095565795898,
+      0.0,
+      -0.6294969320297241
+    ],
+    "godot_max": [
+      0.5508862733840942,
+      0.7399106025695801,
+      0.6232930421829224
+    ],
+    "materials": [
+      "grass"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "rice_ripe": {
+    "triangles": 261,
+    "surfaces": 1,
+    "godot_size": [
+      1.2274990677833557,
+      0.7599106431007385,
+      1.3312851786613464
+    ],
+    "godot_min": [
+      -0.634689211845398,
+      0.0,
+      -0.6863766312599182
+    ],
+    "godot_max": [
+      0.5928098559379578,
+      0.7599106431007385,
+      0.6449085474014282
+    ],
+    "materials": [
+      "grass"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_church": {
+    "triangles": 5637,
+    "surfaces": 1,
+    "godot_size": [
+      11.5,
+      16.5,
+      23.91999912261963
+    ],
+    "godot_min": [
+      -5.75,
+      0.0,
+      -12.59999942779541
+    ],
+    "godot_max": [
+      5.75,
+      16.5,
+      11.319999694824219
+    ],
+    "materials": [
+      "masonry",
+      "roof",
+      "wood",
+      "glass"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_mosque": {
+    "triangles": 4056,
+    "surfaces": 1,
+    "godot_size": [
+      12.600000381469727,
+      17.0,
+      16.600000381469727
+    ],
+    "godot_min": [
+      -6.300000190734863,
+      0.0,
+      -8.300000190734863
+    ],
+    "godot_max": [
+      6.300000190734863,
+      17.0,
+      8.300000190734863
+    ],
+    "materials": [
+      "masonry",
+      "detail",
+      "glass",
+      "roof",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_temple": {
+    "triangles": 15002,
+    "surfaces": 1,
+    "godot_size": [
+      14.200000762939453,
+      11.0,
+      20.9950008392334
+    ],
+    "godot_min": [
+      -7.100000381469727,
+      0.0,
+      -10.895000457763672
+    ],
+    "godot_max": [
+      7.100000381469727,
+      11.0,
+      10.100000381469727
+    ],
+    "materials": [
+      "masonry",
+      "roof",
+      "wood",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "cow_white": {
+    "triangles": 2212,
+    "surfaces": 1,
+    "godot_size": [
+      0.7799999713897705,
+      1.5,
+      2.505595088005066
+    ],
+    "godot_min": [
+      -0.38999998569488525,
+      0.0,
+      -1.4655951261520386
+    ],
+    "godot_max": [
+      0.38999998569488525,
+      1.5,
+      1.0399999618530273
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "cow_brown_grazing": {
+    "triangles": 2212,
+    "surfaces": 1,
+    "godot_size": [
+      0.7799999713897705,
+      1.5,
+      2.30559504032135
+    ],
+    "godot_min": [
+      -0.38999998569488525,
+      0.0,
+      -1.2655950784683228
+    ],
+    "godot_max": [
+      0.38999998569488525,
+      1.5,
+      1.0399999618530273
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "cow_grey_grazing": {
+    "triangles": 2212,
+    "surfaces": 1,
+    "godot_size": [
+      0.7799999713897705,
+      1.5,
+      2.30559504032135
+    ],
+    "godot_min": [
+      -0.38999998569488525,
+      0.0,
+      -1.2655950784683228
+    ],
+    "godot_max": [
+      0.38999998569488525,
+      1.5,
+      1.0399999618530273
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "goat_black": {
+    "triangles": 900,
+    "surfaces": 1,
+    "godot_size": [
+      0.36000001430511475,
+      0.7667249143123627,
+      1.1367249488830566
+    ],
+    "godot_min": [
+      -0.18000000715255737,
+      0.02000001072883606,
+      -0.6299999952316284
+    ],
+    "godot_max": [
+      0.18000000715255737,
+      0.7867249250411987,
+      0.5067249536514282
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "goat_brown": {
+    "triangles": 1020,
+    "surfaces": 1,
+    "godot_size": [
+      0.375,
+      0.8537614047527313,
+      1.2567249536514282
+    ],
+    "godot_min": [
+      -0.18000000715255737,
+      0.02000001072883606,
+      -0.75
+    ],
+    "godot_max": [
+      0.19499999284744263,
+      0.8737614154815674,
+      0.5067249536514282
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "egret_standing": {
+    "triangles": 452,
+    "surfaces": 1,
+    "godot_size": [
+      0.17000000178813934,
+      0.8843718469142914,
+      0.600263386964798
+    ],
+    "godot_min": [
+      -0.08500000089406967,
+      -0.0003718435764312744,
+      -0.31026339530944824
+    ],
+    "godot_max": [
+      0.08500000089406967,
+      0.8840000033378601,
+      0.28999999165534973
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "egret_foraging": {
+    "triangles": 452,
+    "surfaces": 1,
+    "godot_size": [
+      0.17000000178813934,
+      0.6003718674182892,
+      0.7314411699771881
+    ],
+    "godot_min": [
+      -0.08500000089406967,
+      -0.0003718435764312744,
+      -0.4414411783218384
+    ],
+    "godot_max": [
+      0.08500000089406967,
+      0.6000000238418579,
+      0.28999999165534973
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "villager_mundu": {
+    "triangles": 8420,
+    "surfaces": 1,
+    "godot_size": [
+      0.5960000157356262,
+      1.6729999426752329,
+      0.44999998807907104
+    ],
+    "godot_min": [
+      -0.2980000078678131,
+      0.012000000104308128,
+      -0.23999999463558197
+    ],
+    "godot_max": [
+      0.2980000078678131,
+      1.684999942779541,
+      0.20999999344348907
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "villager_umbrella": {
+    "triangles": 8452,
+    "surfaces": 1,
+    "godot_size": [
+      1.0729999840259552,
+      2.1380000952631235,
+      1.0399999618530273
+    ],
+    "godot_min": [
+      -0.2980000078678131,
+      0.012000000104308128,
+      -0.5899999737739563
+    ],
+    "godot_max": [
+      0.7749999761581421,
+      2.1500000953674316,
+      0.44999998807907104
+    ],
+    "materials": [
+      "detail",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "villager_checked": {
+    "triangles": 8420,
+    "surfaces": 1,
+    "godot_size": [
+      0.5960000157356262,
+      1.6729999426752329,
+      0.44999998807907104
+    ],
+    "godot_min": [
+      -0.2980000078678131,
+      0.012000000104308128,
+      -0.23999999463558197
+    ],
+    "godot_max": [
+      0.2980000078678131,
+      1.684999942779541,
+      0.20999999344348907
+    ],
+    "materials": [
+      "detail"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "kerala_shrine": {
+    "triangles": 7746,
+    "surfaces": 1,
+    "godot_size": [
+      6.599999904632568,
+      7.480000019073486,
+      9.0
+    ],
+    "godot_min": [
+      -3.299999952316284,
+      0.0,
+      -4.5
+    ],
+    "godot_max": [
+      3.299999952316284,
+      7.480000019073486,
+      4.5
+    ],
+    "materials": [
+      "masonry",
+      "wood",
+      "roof",
+      "metal"
+    ],
+    "surface_ids": {
+      "detail": 0,
+      "masonry": 1,
+      "roof": 2,
+      "metal": 3,
+      "glass": 4,
+      "bark": 5,
+      "leaves": 6,
+      "grass": 7,
+      "sign": 8,
+      "wood": 9,
+      "broadleaf": 10,
+      "banana_leaf": 6
+    },
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "palmyra_palm": {
+    "triangles": 1581,
+    "surfaces": 2,
+    "godot_size": [
+      6.776102066040039,
+      19.332743340171874,
+      7.140510320663452
+    ],
+    "godot_min": [
+      -3.081291675567627,
+      -0.007134133018553257,
+      -3.2330222129821777
+    ],
+    "godot_max": [
+      3.694810390472412,
+      19.32560920715332,
+      3.9074881076812744
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "neem_tree": {
+    "triangles": 6052,
+    "surfaces": 2,
+    "godot_size": [
+      10.423330307006836,
+      9.325974626466632,
+      10.111523628234863
+    ],
+    "godot_min": [
+      -5.0270609855651855,
+      -0.015979928895831108,
+      -4.978045463562012
+    ],
+    "godot_max": [
+      5.39626932144165,
+      9.3099946975708,
+      5.133478164672852
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "thorn_scrub": {
+    "triangles": 2604,
+    "surfaces": 2,
+    "godot_size": [
+      5.497483015060425,
+      4.173343732953072,
+      6.034603834152222
+    ],
+    "godot_min": [
+      -2.8009517192840576,
+      -0.03446777164936066,
+      -2.705719470977783
+    ],
+    "godot_max": [
+      2.696531295776367,
+      4.138875961303711,
+      3.3288843631744385
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "teak_tree": {
+    "triangles": 2472,
+    "surfaces": 2,
+    "godot_size": [
+      6.603419303894043,
+      14.579178100451827,
+      6.888228416442871
+    ],
+    "godot_min": [
+      -3.2228899002075195,
+      -0.008810287341475487,
+      -3.058367967605591
+    ],
+    "godot_max": [
+      3.3805294036865234,
+      14.570367813110352,
+      3.8298604488372803
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  },
+  "bamboo_clump": {
+    "triangles": 8736,
+    "surfaces": 2,
+    "godot_size": [
+      14.28243112564087,
+      13.185134294442832,
+      12.414559364318848
+    ],
+    "godot_min": [
+      -6.816518306732178,
+      -0.0041211871430277824,
+      -7.2502593994140625
+    ],
+    "godot_max": [
+      7.465912818908691,
+      13.181013107299805,
+      5.164299964904785
+    ],
+    "materials": [
+      "bark",
+      "leaves"
+    ],
+    "surface_ids": {},
+    "source": "Original project geometry",
+    "front": "-Z",
+    "units": "metres"
+  }
+}

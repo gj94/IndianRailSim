@@ -1,0 +1,177 @@
+extends RefCounted
+## Presentation-only clock follower. Owns no world and never advances simulation.
+const Daylight := preload("res://sim/daylight.gd")
+var environment: Environment
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+var sky_material: ShaderMaterial
+var state: Dictionary={}
+var updates:=0
+var windows:=preload("res://game/night_windows.gd").new()
+var _clock:=-INF
+var _wall:=-1000000
+var _sky_clock:=-INF
+var light_updates:=0
+var weather:=preload("res://game/weather.gd").preset("clear")
+var far_lamps: Node3D
+
+func _init(env: Environment, daylight: DirectionalLight3D, parent: Node3D) -> void:
+	environment=env;sun=daylight
+	sky_material=env.sky.sky_material
+	moon=DirectionalLight3D.new();moon.name="Moonlight"
+	moon.light_color=Color(.64,.73,.91)
+	moon.shadow_enabled=false
+	moon.set_meta("no_night_shadow",true)
+	parent.add_child(moon)
+	# The lamps of trains too far away to be drawn (one batch; it binds itself
+	# to the running game).
+	far_lamps=preload("res://game/far_train_lights.gd").new()
+	parent.add_child(far_lamps)
+
+func update(clock: float,force: bool=false) -> bool:
+	if not force and clock==_clock:return false
+	_clock=clock;light_updates+=1
+	state=Daylight.sample(clock)
+	# Direct light follows every changed simulation clock. Throttling this
+	# together with the expensive sky made stationary shadows jump every 5 s.
+	sun.basis=Basis.looking_at(-state.sun,Vector3.UP)
+	# Atmospheric transmittance: a low sun is weaker and deep orange, a high
+	# sun is bright, slightly warm white. Shade stays cooler (sky ambient).
+	var elevation: float=state.elevation
+	var strength:=smoothstep(-.8,9.0,elevation)*lerpf(.45,1.0,smoothstep(2.0,35.0,elevation))
+	sun.light_energy=SUN_PEAK*strength*float(weather.sun);sun.visible=sun.light_energy>.0001
+	sun.light_color=sun_colour(elevation)
+	# The moon keeps its phase: it lags the sun by its age, so it is not always
+	# full and opposite the sun (survey, 3 December 2026). Light follows the lit
+	# fraction and fades as the moon sets.
+	moon_dir=moon_direction(clock)
+	moon_lit=moon_illumination(clock)
+	var moon_up:=smoothstep(-.02,.14,moon_dir.y)
+	moon.basis=Basis.looking_at(-moon_dir,Vector3.UP)
+	moon.light_energy=MOON_PEAK*moon_lit*moon_up*state.night*float(weather.sun);moon.visible=moon.light_energy>.0001
+	# Keep sky radiance/window materials cached; moving the sun does not need
+	# to rebuild their cubemap every frame. Skips/load still apply immediately.
+	var now:=Time.get_ticks_msec()
+	if not force and absf(clock-_sky_clock)<300.0:
+		if absf(clock-_sky_clock)<5.0 or now-_wall<500:return false
+	_sky_clock=clock;_wall=now;updates+=1
+	windows.update(state.night,state.hour)
+	sky_material.set_shader_parameter("sun_direction",state.sun)
+	sky_material.set_shader_parameter("moon_direction",moon_dir)
+	sky_material.set_shader_parameter("moon_light",moon_lit)
+	sky_material.set_shader_parameter("daylight",state.daylight)
+	sky_material.set_shader_parameter("twilight",state.twilight)
+	sky_material.set_shader_parameter("night",state.night)
+	sky_material.set_shader_parameter("cloud_cover",float(weather.cover))
+	sky_material.set_shader_parameter("overcast",float(weather.overcast))
+	var dark: float=float(weather.get("dark",0.0))
+	sky_material.set_shader_parameter("darkness",dark)
+	var tint:=sun_colour(state.elevation)
+	sky_material.set_shader_parameter("sun_tint",Vector3(tint.r,tint.g,tint.b))
+	RenderingServer.global_shader_parameter_set("train_night_glow",1.8*state.night)
+	preload("res://game/train_night_lights.gd").set_night(state.night)
+	_ambient_energy=lerpf(NIGHT_AMBIENT,DAY_AMBIENT,state.daylight)*lerpf(1.0,float(weather.ambient),state.daylight)
+	# Tropical midday is crisp: firmer contrast and fuller colour by clear day,
+	# gentler at night so dark ground is not crushed to black.
+	var clear: float=state.daylight*(1.0-float(weather.overcast))
+	# Warm bounce from sunlit ground and laterite into shade: sky-only ambient
+	# left canopy and shed shade cold blue-grey (survey KTYM/TVC at 11:00).
+	_ambient_colour=GROUND_BOUNCE*clampf(strength,0.0,1.0)
+	_ambient_sky=1.0-BOUNCE_SHARE*clear*smoothstep(0.0,1.0,strength)
+	_apply_ambient()
+	environment.adjustment_contrast=lerpf(1.0,DAY_CONTRAST,clear)
+	environment.adjustment_saturation=lerpf(1.0,DAY_SATURATION,clear)
+	# Night distance haze is near-black blue: a lighter one left a pale patch
+	# wherever the view opened down the line to the horizon (R63 playtest).
+	# By day a clear blue-grey that only builds with distance, not a milky veil.
+	var haze:=Color(.016,.022,.036).lerp(Color(.62,.72,.84),state.daylight)
+	haze=haze.lerp(Color(.86,.55,.34),state.twilight*.45*state.daylight*(1.0-float(weather.overcast)))
+	# Under a rain deck the distance fades into the deck's own grey at the horizon (the sky
+	# shader's deck: darker with the cloud, paler where rain hangs low).
+	haze=haze.lerp(Color(.62,.65,.68)*maxf(state.daylight,.03)*(1.0-.42*dark),float(weather.overcast)*.8)
+	environment.fog_light_color=haze
+	# The scatter glow belongs to the sun; the moon must not light a halo in the
+	# distance fog, and the night sky is too dark to tint it much.
+	environment.fog_sun_scatter=.25*state.daylight
+	environment.fog_aerial_perspective=lerpf(.2,.4,state.daylight)
+	# Thicker humid air at night and at dawn makes beams and lamp halos read.
+	# By clear day it stays thin: .0016 put a 23% white veil over everything
+	# beyond the 160 m volume and made noon read as overcast.
+	environment.volumetric_fog_density=(lerpf(.0045,.0007,state.daylight)+.002*state.twilight)*float(weather.haze)
+	environment.volumetric_fog_ambient_inject=lerpf(0.0,.15,state.daylight)
+	# Global illumination lights the haze by day (sunlit air). At night its
+	# coarse probe grid put pale blobs in the mist over open track and a milky
+	# veil around the headlight's pool (R63 playtest), so it fades out.
+	environment.volumetric_fog_gi_inject=.6*state.daylight
+	return true
+
+## A lightning flash (game/weather_lightning.gd), 0..1, on top of the ambient light: the
+## cloud lit from inside lights everything from everywhere for a few frames, cab interiors
+## through their glass too. The flash's own directional light does the rest.
+var flash:=0.0
+var _ambient_energy:=0.42
+var _ambient_colour:=Color.BLACK
+var _ambient_sky:=1.0
+const FLASH_COLOUR:=Color(.70,.77,.95)
+
+func set_flash(amount: float) -> void:
+	if amount==flash:return
+	flash=amount
+	_apply_ambient()
+
+func _apply_ambient() -> void:
+	if flash<=0.0:
+		environment.ambient_light_energy=_ambient_energy
+		environment.ambient_light_color=_ambient_colour
+		environment.ambient_light_sky_contribution=_ambient_sky
+		return
+	var f:=clampf(flash,0.0,1.0)
+	environment.ambient_light_energy=_ambient_energy
+	environment.ambient_light_sky_contribution=_ambient_sky*(1.0-.75*f)
+	environment.ambient_light_color=_ambient_colour+FLASH_COLOUR*(f*.55/maxf(_ambient_energy,.05))
+
+const SUN_PEAK:=2.4
+## Full-moon light. Was .22 at every night, which read every field and the
+## ballast clearly at 22:00 without the headlight.
+const MOON_PEAK:=.11
+const DAY_AMBIENT:=.8
+const NIGHT_AMBIENT:=.55
+const DAY_CONTRAST:=1.1
+const GROUND_BOUNCE:=Color(.47,.37,.25)
+const BOUNCE_SHARE:=.35
+const DAY_SATURATION:=1.08
+## Moon age in days (0 new, 14.77 full) at clock 0 of the first day: a waxing
+## gibbous evening moon that sets around 01:40, so the small hours are dark.
+## It ages one day per day of clock, so later days show other phases.
+const MOON_AGE:=9.0
+const SYNODIC_MONTH:=29.53
+var moon_dir:=Vector3.DOWN
+var moon_lit:=0.0
+
+static func moon_age(clock: float) -> float:
+	return fposmod(MOON_AGE+clock/Daylight.DAY,SYNODIC_MONTH)
+
+## Lit fraction of the disc, 0 at new moon, 1 at full.
+static func moon_illumination(clock: float) -> float:
+	return (1.0-cos(TAU*moon_age(clock)/SYNODIC_MONTH))*.5
+
+## The moon follows the sun's path a phase-dependent time behind it (rises
+## later each day); full moon stands opposite the sun.
+static func moon_direction(clock: float) -> Vector3:
+	var lag:=moon_age(clock)/SYNODIC_MONTH*Daylight.DAY
+	return Daylight.sample(clock-lag).sun
+
+## Sunlight colour after the atmosphere, by solar elevation in degrees.
+static func sun_colour(elevation: float) -> Color:
+	var stops:=[[-1.0,Color(1.0,.36,.12)],[2.0,Color(1.0,.47,.20)],[6.0,Color(1.0,.62,.36)],[12.0,Color(1.0,.75,.53)],
+		[22.0,Color(1.0,.85,.69)],[40.0,Color(1.0,.93,.83)],[70.0,Color(1.0,.97,.92)]]
+	if elevation<=stops[0][0]:return stops[0][1]
+	for i in range(1,stops.size()):
+		if elevation<=stops[i][0]:
+			var t: float=(elevation-stops[i-1][0])/(stops[i][0]-stops[i-1][0])
+			return (stops[i-1][1] as Color).lerp(stops[i][1],smoothstep(0.0,1.0,t))
+	return stops[-1][1]
+
+func bind_scenery(library,extras: Array=[]) -> void:
+	windows.bind(library,extras)
+	windows.update(state.get("night",0.0),state.get("hour",12.0))

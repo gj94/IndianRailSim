@@ -1,0 +1,338 @@
+{
+  "ERS": {
+    "board_name": "Ernakulam Junction",
+    "board_local_name": "എറണാകുളം ജംഗ്ഷൻ",
+    "board_hindi": "एरणाकुलम जंक्शन",
+    "display_code": "ERS"
+  },
+  "TNU": {
+    "board_name": "Tirunettur",
+    "board_local_name": "തിരുനെട്ടൂർ",
+    "board_hindi": "तिरुनेट्टूर",
+    "display_code": "TNU"
+  },
+  "KUMM": {
+    "board_name": "Kumbalam",
+    "board_local_name": "കുമ്പളം",
+    "board_hindi": "कुम्बलम",
+    "display_code": "KUMM"
+  },
+  "AROR": {
+    "board_name": "Aroor",
+    "board_local_name": "അരൂർ",
+    "board_hindi": "अरूर हॉल्ट",
+    "display_code": "AROR"
+  },
+  "EZP": {
+    "board_name": "Ezhupunna",
+    "board_local_name": "എഴുപുന്ന",
+    "board_hindi": "एषुपुऩ्ना",
+    "display_code": "EZP"
+  },
+  "TUVR": {
+    "board_name": "Turavur",
+    "board_local_name": "തുറവൂർ",
+    "board_hindi": "तुरवूर",
+    "display_code": "TUVR"
+  },
+  "VAY": {
+    "board_name": "Vayalar",
+    "board_local_name": "വയലാർ",
+    "board_hindi": "वयलार",
+    "display_code": "VAY"
+  },
+  "SRTL": {
+    "board_name": "Cherthala",
+    "board_local_name": "ചേർത്തല",
+    "board_hindi": "चेरत्तला",
+    "display_code": "SRTL"
+  },
+  "TRVZ": {
+    "board_name": "Tiruvizha",
+    "board_local_name": "തിരുവിഴ",
+    "board_hindi": "तिरुविष़ा",
+    "display_code": "TRVZ"
+  },
+  "MAKM": {
+    "board_name": "Mararikulam",
+    "board_local_name": "മാരാരിക്കുളം",
+    "board_hindi": "मारारिक्कुलम",
+    "display_code": "MAKM"
+  },
+  "KAVR": {
+    "board_name": "Kalavur",
+    "board_local_name": "കലവൂർ",
+    "board_hindi": "कलवुर हॉल्ट",
+    "display_code": "KAVR"
+  },
+  "TMPY": {
+    "board_name": "Tumboli",
+    "board_local_name": "തുമ്പോളി",
+    "board_hindi": "तुंबोलि",
+    "display_code": "TMPY"
+  },
+  "ALLP": {
+    "board_name": "Alappuzha",
+    "board_local_name": "ആലപ്പുഴ",
+    "board_hindi": "आलप्पुऴा",
+    "display_code": "ALLP"
+  },
+  "PUPR": {
+    "board_name": "Punnapra",
+    "board_local_name": "പുന്നപ്ര",
+    "board_hindi": "पुन्नप्रा",
+    "display_code": "PNPR"
+  },
+  "AMPA": {
+    "board_name": "Ambalappuzha",
+    "board_local_name": "അമ്പലപ്പുഴ",
+    "board_hindi": "अम्बलप्पुष़ा",
+    "display_code": "AMPA"
+  },
+  "TZH": {
+    "board_name": "Takazhi",
+    "board_local_name": "തകഴി",
+    "board_hindi": "तकषि",
+    "display_code": "TZH"
+  },
+  "KVTA": {
+    "board_name": "Karuvatta",
+    "board_local_name": "കരുവാറ്റ",
+    "board_hindi": "करुवत्ता हॉल्ट",
+    "display_code": "KVTA"
+  },
+  "HAD": {
+    "board_name": "Haripad",
+    "board_local_name": "ഹരിപ്പാട്",
+    "board_hindi": "हरिप्पाड",
+    "display_code": "HAD"
+  },
+  "CHPD": {
+    "board_name": "Cheppad",
+    "board_local_name": "ചേപ്പാട്",
+    "board_hindi": "चेप्पाड़",
+    "display_code": "CHPD"
+  },
+  "KYJ": {
+    "board_name": "Kayamkulam Junction",
+    "board_local_name": "കായംകുളം ജംഗ്ഷൻ",
+    "board_hindi": "कायमकुलम जंक्शन",
+    "display_code": "KYJ"
+  },
+  "OCR": {
+    "board_name": "Ochira",
+    "board_local_name": "ഓച്ചിറ",
+    "board_hindi": "ओचिरा",
+    "display_code": "OCR"
+  },
+  "KPY": {
+    "board_name": "Karunagapalli",
+    "board_local_name": "കരുനാഗപ്പള്ളി",
+    "board_hindi": "करुनागप्पल्ली",
+    "display_code": "KPY"
+  },
+  "STKT": {
+    "board_name": "Sasthankotta",
+    "board_local_name": "ശാസ്താംകോട്ട",
+    "board_hindi": "शास्तानकोट्टा",
+    "display_code": "STKT"
+  },
+  "MQO": {
+    "board_name": "Munroturuttu",
+    "board_local_name": "മൺറോതുരുത്ത്",
+    "board_hindi": "मनरोतुरुत्तु",
+    "display_code": "MQO"
+  },
+  "PRND": {
+    "board_name": "Perinad",
+    "board_local_name": "പെരിനാട്",
+    "board_hindi": "पेरिनाड़",
+    "display_code": "PRND"
+  },
+  "QLN": {
+    "board_name": "Kollam Junction",
+    "board_local_name": "കൊല്ലം ജംഗ്ഷൻ",
+    "board_hindi": "कोल्लम जंक्शन",
+    "display_code": "QLN"
+  },
+  "IRP": {
+    "board_name": "Iravipuram",
+    "board_local_name": "ഇരവിപുരം",
+    "board_hindi": "इरविपुरम",
+    "display_code": "IRP"
+  },
+  "MYY": {
+    "board_name": "Mayyanad",
+    "board_local_name": "മയ്യനാട്",
+    "board_hindi": "मय्यनाड",
+    "display_code": "MYY"
+  },
+  "PVU": {
+    "board_name": "Paravur",
+    "board_local_name": "പരവൂർ",
+    "board_hindi": "परवूर",
+    "display_code": "PVU"
+  },
+  "KFI": {
+    "board_name": "Kappil",
+    "board_local_name": "കാപ്പിൽ",
+    "board_hindi": "काप्पिल",
+    "display_code": "KFI"
+  },
+  "EVA": {
+    "board_name": "Edavai",
+    "board_local_name": "ഇടവാ",
+    "board_hindi": "इडवा",
+    "display_code": "EVA"
+  },
+  "VAK": {
+    "board_name": "Varkala Sivagiri",
+    "board_local_name": "വർക്കല ശിവഗിരി",
+    "board_hindi": "वर्कला शिवगिरी",
+    "display_code": "VAK"
+  },
+  "AMY": {
+    "board_name": "Akathumuri",
+    "board_local_name": "അകത്തുമുറി",
+    "board_hindi": "अकत्तुमुरि",
+    "display_code": "AMY"
+  },
+  "KVU": {
+    "board_name": "Kadakavur",
+    "board_local_name": "കടയ്ക്കാവൂർ",
+    "board_hindi": "कडक्कावूर",
+    "display_code": "KVU"
+  },
+  "CRY": {
+    "board_name": "Chirayinkeezh",
+    "board_local_name": "ചിറയിൻകീഴ്",
+    "board_hindi": "चिरयिनकीष़",
+    "display_code": "CRY"
+  },
+  "PGZ": {
+    "board_name": "Perunguzhi",
+    "board_local_name": "പെരുങ്ങുഴി",
+    "board_hindi": "पेरूंगुषि",
+    "display_code": "PGZ"
+  },
+  "MQU": {
+    "board_name": "Murukkampuzha",
+    "board_local_name": "മുരുക്കുംപുഴ",
+    "board_hindi": "मरूक्कुंपुष़ा",
+    "display_code": "MQU"
+  },
+  "KXP": {
+    "board_name": "Kaniyapuram",
+    "board_local_name": "കണിയാപുരം",
+    "board_hindi": "कणियापुरम",
+    "display_code": "KXP"
+  },
+  "KZK": {
+    "board_name": "Kazhakuttam",
+    "board_local_name": "കഴക്കൂട്ടം",
+    "board_hindi": "कष़क्कूट्टम",
+    "display_code": "KZK"
+  },
+  "VELI": {
+    "board_name": "Veli",
+    "board_local_name": "വേളി",
+    "board_hindi": "वेली",
+    "display_code": "VELI"
+  },
+  "TVCN": {
+    "board_name": "Thiruvananthapuram North",
+    "board_local_name": "തിരുവനന്തപുരം നോർത്ത്",
+    "board_hindi": "तिरुवनंतपुरम उत्तर",
+    "display_code": "TVCN"
+  },
+  "TVP": {
+    "board_name": "Thiruvananthapuram Pettah",
+    "board_local_name": "തിരുവനന്തപുരം പേട്ട",
+    "board_hindi": "तिरुवनंतपुरम पेट्टा",
+    "display_code": "TVP"
+  },
+  "TVC": {
+    "board_name": "Thiruvananthapuram Central",
+    "board_local_name": "തിരുവനന്തപുരം സെൻട്രൽ",
+    "board_hindi": "तिरुवनंतपुरम सेंट्रल",
+    "display_code": "TVC"
+  },
+  "NEM": {
+    "board_name": "Thiruvananthapuram South",
+    "board_local_name": "തിരുവനന്തപുരം തെക്ക്",
+    "board_hindi": "तिरुवनंतपुरम दक्षिण",
+    "display_code": "TVCS"
+  },
+  "BRAM": {
+    "board_name": "Balaramapuram",
+    "board_local_name": "ബാലരാമപുരം",
+    "board_hindi": "बालरामपुरम",
+    "display_code": "BRAM"
+  },
+  "NYY": {
+    "board_name": "Neyyattinkara",
+    "board_local_name": "നെയ്യാറ്റിൻകര",
+    "board_hindi": "नेय्याट्टिनकरा",
+    "display_code": "NYY"
+  },
+  "AMVA": {
+    "board_name": "Amaravila",
+    "board_local_name": "അമരവിള",
+    "board_hindi": "अमरविला",
+    "display_code": "AMVA"
+  },
+  "DAVM": {
+    "board_name": "Dhanuvachapuram",
+    "board_local_name": "ധനുവച്ചപുരം",
+    "board_hindi": "धनुवच्चपुरम",
+    "display_code": "DAVM"
+  },
+  "PASA": {
+    "board_name": "Parassala",
+    "board_local_name": "പാറശ്ശാല",
+    "board_hindi": "पारश्शाला",
+    "display_code": "PASA"
+  },
+  "KZTW": {
+    "board_name": "Kulitturai West",
+    "board_local_name": "குழித்துறை மேற்கு",
+    "board_hindi": "कुलित्तुरै वेस्ट",
+    "display_code": "KZTW"
+  },
+  "KZT": {
+    "board_name": "Kulitturai",
+    "board_local_name": "குழித்துறை",
+    "board_hindi": "कुलित्तुरै",
+    "display_code": "KZT"
+  },
+  "PYD": {
+    "board_name": "Palliyadi",
+    "board_local_name": "பள்ளியாடி",
+    "board_hindi": "पल्लियाडि",
+    "display_code": "PYD"
+  },
+  "ERL": {
+    "board_name": "Eraniel",
+    "board_local_name": "இரணியல்",
+    "board_hindi": "इरणियल",
+    "display_code": "ERL"
+  },
+  "VRLR": {
+    "board_name": "Viranialur",
+    "board_local_name": "விரானி ஆளூர்",
+    "board_hindi": "वीराणि आलूर",
+    "display_code": "VRLR"
+  },
+  "NJT": {
+    "board_name": "Nagercoil Town",
+    "board_local_name": "நாகர்கோவில் டவுன்",
+    "board_hindi": "नागरकोविल टाउन",
+    "display_code": "NJT"
+  },
+  "NCJ": {
+    "board_name": "Nagercoil Junction",
+    "board_local_name": "நாகர்கோவில் சந்திப்பு",
+    "board_hindi": "नागरकोविल जंक्शन",
+    "display_code": "NCJ"
+  }
+}

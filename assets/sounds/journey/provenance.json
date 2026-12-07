@@ -1,0 +1,27 @@
+{
+  "source": "railway-clang-simulator/src/journey-sounds.mjs",
+  "source_sha256": "b2713a2c498f831686b6e63c7165fcbc4f258579b715ab1ce791376a89659761",
+  "hashes": {
+    "fan-wap.wav": "a1cce9842878118a4899213df8fe3e545bf8f0a71500c657ea8299c96bd4673f",
+    "fan-vb.wav": "057cbab766121d957237583903af4da58d5f789de4f72347f9c88691e73b1c93",
+    "vent.wav": "0a36bb4a5d87cd4761a0bbc2f6b04f870b340938b8298c196daa23ae32309c4c",
+    "compressor.wav": "85776d3dbacda00ac979e4d0662d7b097f77869585c6c43fa9f53274edb73849",
+    "rush.wav": "9e55e7bbedbabd42f18389af42317e9814173801ad4529f3df78a1fb82a84f09",
+    "wake.wav": "eb402716f235bbd6f9478d21b8aca88d5c3d04259cf8812ff86084e413decc78",
+    "step-floor.wav": "a44bc5648e3a73199343e841586ab9dfd262e6b929fd010b9f0febdcaf8791d7",
+    "step-platform.wav": "051046fe203cd57f796f25ece41664132f7992b13604a1eee2f80881cd55aee5",
+    "door.wav": "f97817f9b197aac295c41ad24069d2af69deab37f9683cdd3346c4b801c70a1b",
+    "brake-air.wav": "8c16cfe141777ceb24d3c71291a83a2111f39cb5b866b2f97ea56188a04c1e70",
+    "clearance.wav": "26d13f721415dd0261da490fd191fd939e268b0d4e5a8e1f587720c8b9adf2ef"
+  },
+  "method": "Seeded 48 kHz mono PCM16 synthesis; fan, air, wake and interaction approximations, not field recordings. Approved rolling, joint and squeal PCM is unchanged.",
+  "pass_by": {
+    "source": "tools/audio-source/pass_by_sounds.py",
+    "hashes": {
+      "pass-pulse.wav": "364de700f46d336f1cf279a8ad81fe6460fc9d7cb48ec8bae22b3279a883509b",
+      "pass-suck.wav": "64eab2ee6b928b5870a105b39ef70c28aea4e06ae04fe91883fd365e257cebc0",
+      "rail-hiss.wav": "4a080a43ea7b5f365ff14a651d3f9de3285002a3955a67851f74d4a858e272ee"
+    },
+    "method": "Seeded 48 kHz mono PCM16 synthesis in this project: bow pressure pulse, tail suction and rail hiss approximations for passing trains; not recordings."
+  }
+}

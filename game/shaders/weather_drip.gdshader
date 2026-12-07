@@ -1,0 +1,138 @@
+shader_type spatial;
+// Water running off roofs (docs/wet-weather.md): drips and broken streams falling from an
+// eave, a sheet edge, a gutter spout or a coach's cantrail, with a splash where each lands.
+// One MultiMesh instance per edge segment (game/weather_drips.gd); everything moves here.
+// Instance transform: origin = the segment's start, basis x = the segment (start to end),
+// basis y.y = the fall to the ground below, basis z = outward (horizontal, unit).
+// INSTANCE_CUSTOM: x drips a second per lane, y flow 0 (drips) .. 1 (a pouring stream),
+// z seed, w lanes along the segment (0..LANES).
+// The mesh (weather_drips.gd mesh()): LANES lanes x DROPS drop quads + one splash quad,
+// UV = (lane, drop index; DROPS = the splash), UV2 = the quad corner (-1..1, 0..1).
+// Drops answer the scene's lights in every direction (a water drop throws a lamp back at
+// you from wherever it is): bright in lamplight at night, faint grey streaks by day.
+// Drawn as the rain is (game/weather_rain_taa.gd): subtractive blending of negated light,
+// which adds the light as blend_add would but lowers the colour buffer's alpha, so the
+// rain's compositor pass lets TAA take this frame's colour there. Under TAA a drop that is
+// somewhere else every frame otherwise fades to almost nothing.
+render_mode blend_sub, depth_draw_never, cull_disabled, world_vertex_coords, shadows_disabled, specular_disabled, fog_disabled, ambient_light_disabled;
+const float GRAVITY = 9.81;
+const float DROPS = 4.0;
+uniform vec2 wind = vec2(0.0);       // world x, z drift, metres a second
+uniform float brightness = 1.0;      // 0 hides everything (dry), 1 full
+uniform vec3 sky_glint = vec3(.05);  // the sky's light on a drop (set by weather_drips.gd: faint by day, none at night)
+varying float glow;
+varying vec2 corner;
+varying float splash;
+varying float stream;     // 1 on a lane's continuous stream (its last drop quad), 0 elsewhere
+varying float stream_m;   // that stream's length, metres
+
+float drip_hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
+
+void vertex() {
+	vec3 start = MODEL_MATRIX[3].xyz;
+	vec3 along = MODEL_MATRIX[0].xyz;
+	float fall = max(MODEL_MATRIX[1].y, .2);
+	vec3 out_dir = MODEL_MATRIX[2].xyz;
+	float lane = UV.x;
+	float which = UV.y;
+	corner = UV2;
+	float lanes = INSTANCE_CUSTOM.w;
+	float seed = INSTANCE_CUSTOM.z;
+	float flow = INSTANCE_CUSTOM.y;
+	float rate = max(INSTANCE_CUSTOM.x, .02);
+	glow = 0.0; splash = 0.0; stream = 0.0; stream_m = 0.0;
+	vec3 at = vec3(0.0);
+	float r1 = drip_hash(lane*1.37+seed*91.7);
+	float r2 = drip_hash(lane*7.11+seed*13.3+3.1);
+	// Lanes past this segment's count, and the drops a thin flow does not have, fold away.
+	float active = step(lane+.5, lanes);
+	// Up to three drops in flight a lane: a fourth added fill in a storm and nothing to see.
+	float drops_used = 1.0+floor(flow*(DROPS-2.0)+.5);
+	float landing = sqrt(2.0*fall/GRAVITY);
+	// Drips: one drop per lane every 1/rate s; a stream: DROPS in flight one after another.
+	float period = mix(1.0/rate, landing/drops_used, flow);
+	period = max(period, landing/drops_used);
+	float lane_x = (lane+.2+.6*r1)/max(lanes, 1.0);
+	vec3 top = start+along*lane_x+out_dir*.03;
+	vec3 to_eye = CAMERA_POSITION_WORLD-top; to_eye.y = 0.0;
+	vec3 side = normalize(cross(vec3(0,1,0), normalize(to_eye+vec3(1e-4,0,0))));
+	if (which > DROPS-1.5 && which < DROPS-.5) {
+		// In a downpour each lane pours: a thin unbroken stream off the edge for the first half
+		// of the fall, beading as it goes (the fragment), drops below it.
+		// Only where the water gathers (a third of the lanes: the sheet's valleys, a tile's
+		// channel); clear water, so faint but for its glints: a wall of white streams is wrong.
+		float pour = smoothstep(.5, .95, flow)*step(r1, .33);
+		stream_m = fall*.55;
+		float pixel = length(CAMERA_POSITION_WORLD-top)*2.0/(abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y);
+		float width_m = mix(.008, .014, flow);
+		float drawn = max(width_m, pixel*1.2);
+		vec3 centre = top-vec3(0.0, stream_m*.5, 0.0)+out_dir*.05*flow;
+		at = centre+side*corner.x*drawn+vec3(0.0, (corner.y-.5)*stream_m, 0.0);
+		glow = pour*active*.2*sqrt(width_m/drawn);
+		stream = 1.0;
+	} else if (which < DROPS-.5) {
+		float k = which;
+		active *= step(k+.5, drops_used);
+		float t = fract(TIME/period+r2+k/drops_used)*period;
+		// Each drop lives for its fall; in drips the lane then waits for the next one.
+		float alive = step(t, landing);
+		float speed = GRAVITY*t;
+		float drop = .5*GRAVITY*t*t;
+		vec3 centre = top-vec3(0.0, drop, 0.0)+vec3(wind.x, 0.0, wind.y)*t*.35+out_dir*t*.25*flow;
+		// The streak a fast drop leaves on the eye; a stream's drops are long and thin.
+		// The streak a falling drop leaves on the eye (and on a camera at 1/30 s): never a dot,
+		// which read as snow in lamplight; a stream's drops long and thin.
+		float length_m = clamp(.10+speed*mix(.045, .065, flow), .10, mix(.5, .7, flow));
+		float width_m = mix(.010, .016, flow);
+		// Never thinner than about a pixel and a third: a far drop is a glint, not a flicker.
+		// The light it throws is shared out over the wider streak (a little brighter than
+		// strictly even, as glare makes a lit drop look).
+		float pixel = length(CAMERA_POSITION_WORLD-centre)*2.0/(abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y); // abs: negative on Direct3D 12
+		float drawn = max(width_m, pixel*1.3);
+		at = centre+side*corner.x*drawn+vec3(0.0, (corner.y-.5)*length_m, 0.0);
+		// A drop swells and lets go: it fades in over its first tenth of a second, so the eave
+		// is not lined with a fringe of stubs.
+		glow = alive*active*mix(.55, 1.0, flow)*sqrt(width_m/drawn)*smoothstep(0.0, .10, t);
+	} else {
+		// The splash: a short flat burst on the ground just after each drop lands.
+		float t = fract(TIME/period+r2)*period-landing;
+		float age = clamp(t/.16, 0.0, 1.0);
+		float showing = step(0.0, t)*step(t, .16);
+		vec3 ground = top-vec3(0.0, fall, 0.0)+vec3(wind.x, 0.0, wind.y)*landing*.35+out_dir*landing*.25*flow;
+		float size = mix(.04, .16+.10*flow, age);
+		at = ground+side*corner.x*size+vec3(0.0, corner.y*size*.55+.01, 0.0);
+		glow = showing*active*(1.0-age)*.7;
+		splash = 1.0;
+	}
+	// A drop not in flight (a quiet lane, a drop a drip has not got, the pause between drips,
+	// a splash not showing) folds to a point: nothing is rasterised for it.
+	if (glow <= 0.0) at = top;
+	VERTEX = at;
+	NORMAL = normalize(CAMERA_POSITION_WORLD-at+vec3(0.0, 1e-3, 0.0));
+}
+
+void fragment() {
+	// A bright core across the streak, soft ends; the splash a ring-ish blob.
+	float across = 1.0-abs(corner.x);
+	// (1 - smoothstep(a, b)), never smoothstep with its edges reversed: on Direct3D 12 that
+	// returned garbage, negative values among it (the rain agent, 8 Dec 2026).
+	float shape = splash > .5 ? smoothstep(0.0, .6, across)*(1.0-smoothstep(.3, 1.0, corner.y)) : across*across*smoothstep(0.0, .25, corner.y)*(1.0-smoothstep(.55, 1.0, corner.y));
+	if (stream > .5) {
+		// Unbroken at the edge, beading further down as it speeds up and breaks.
+		float down = (1.0-corner.y)*stream_m;
+		float beads = smoothstep(.25, .75, fract(sqrt(down)*7.0-TIME*6.0));
+		shape = across*across*mix(1.0, beads, smoothstep(.05, .6, down/max(stream_m, .01)))*(1.0-smoothstep(.75, 1.0, 1.0-corner.y));
+	}
+	ALBEDO = vec3(.85, .9, 1.0);
+	ALPHA = clamp(shape*glow*brightness, 0.0, 1.0);
+	if (ALPHA < .003) discard;
+	// The sky's light: faint grey streaks against dark ground and foliage by day. Negated
+	// (subtractive blending adds it).
+	EMISSION = -sky_glint;
+	ROUGHNESS = 1.0;
+}
+
+void light() {
+	// No N.L: a drop scatters a lamp's light toward the eye from any side.
+	DIFFUSE_LIGHT -= ATTENUATION*LIGHT_COLOR*1.1;
+}

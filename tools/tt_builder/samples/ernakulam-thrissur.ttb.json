@@ -1,0 +1,625 @@
+{
+	"format": "ttb/1",
+	"name": "Ernakulam - Thrissur sample",
+	"notes": "Sample for the timetable builder: eight services between Ernakulam Junction and Thrissur, both ways, with MEMUs, expresses and a Vande Bharat.",
+	"services": [
+		{
+			"id": "S101",
+			"name": "Ernakulam Junction - Thrissur MEMU",
+			"stock": "memu3",
+			"calls": [
+				{
+					"station": "ERS",
+					"platform": "ERS_P5",
+					"arr": -1,
+					"dep": 21600,
+					"pass": false
+				},
+				{
+					"station": "ERN",
+					"platform": "",
+					"arr": 21900,
+					"dep": 21960,
+					"pass": false
+				},
+				{
+					"station": "IPL",
+					"platform": "",
+					"arr": 22260,
+					"dep": 22320,
+					"pass": false
+				},
+				{
+					"station": "KLMR",
+					"platform": "",
+					"arr": 22620,
+					"dep": 22680,
+					"pass": false
+				},
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": 23100,
+					"dep": 23160,
+					"pass": false
+				},
+				{
+					"station": "CWR",
+					"platform": "",
+					"arr": 23400,
+					"dep": 23460,
+					"pass": false
+				},
+				{
+					"station": "AFK",
+					"platform": "",
+					"arr": 23760,
+					"dep": 23820,
+					"pass": false
+				},
+				{
+					"station": "KUC",
+					"platform": "",
+					"arr": 24060,
+					"dep": 24120,
+					"pass": false
+				},
+				{
+					"station": "KRAN",
+					"platform": "",
+					"arr": 24420,
+					"dep": 24480,
+					"pass": false
+				},
+				{
+					"station": "DINR",
+					"platform": "",
+					"arr": 24720,
+					"dep": 24780,
+					"pass": false
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": 24960,
+					"dep": 25020,
+					"pass": false
+				},
+				{
+					"station": "IJK",
+					"platform": "",
+					"arr": 25380,
+					"dep": 25440,
+					"pass": false
+				},
+				{
+					"station": "NYI",
+					"platform": "",
+					"arr": 25800,
+					"dep": 25860,
+					"pass": false
+				},
+				{
+					"station": "PUK",
+					"platform": "",
+					"arr": 26160,
+					"dep": 26220,
+					"pass": false
+				},
+				{
+					"station": "OLR",
+					"platform": "",
+					"arr": 26640,
+					"dep": 26700,
+					"pass": false
+				},
+				{
+					"station": "TCR",
+					"platform": "",
+					"arr": 27120,
+					"dep": -1,
+					"pass": false
+				}
+			]
+		},
+		{
+			"id": "S102",
+			"name": "Thrissur - Ernakulam Junction MEMU",
+			"stock": "memu3",
+			"calls": [
+				{
+					"station": "TCR",
+					"platform": "TCR_P3",
+					"arr": -1,
+					"dep": 22200,
+					"pass": false
+				},
+				{
+					"station": "OLR",
+					"platform": "",
+					"arr": 22680,
+					"dep": 22740,
+					"pass": false
+				},
+				{
+					"station": "PUK",
+					"platform": "",
+					"arr": 23160,
+					"dep": 23220,
+					"pass": false
+				},
+				{
+					"station": "NYI",
+					"platform": "",
+					"arr": 23520,
+					"dep": 23580,
+					"pass": false
+				},
+				{
+					"station": "IJK",
+					"platform": "",
+					"arr": 23940,
+					"dep": 24000,
+					"pass": false
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": 24360,
+					"dep": 24420,
+					"pass": false
+				},
+				{
+					"station": "DINR",
+					"platform": "",
+					"arr": 24600,
+					"dep": 24660,
+					"pass": false
+				},
+				{
+					"station": "KRAN",
+					"platform": "",
+					"arr": 24900,
+					"dep": 24960,
+					"pass": false
+				},
+				{
+					"station": "KUC",
+					"platform": "",
+					"arr": 25260,
+					"dep": 25320,
+					"pass": false
+				},
+				{
+					"station": "AFK",
+					"platform": "",
+					"arr": 25560,
+					"dep": 25620,
+					"pass": false
+				},
+				{
+					"station": "CWR",
+					"platform": "",
+					"arr": 25920,
+					"dep": 25980,
+					"pass": false
+				},
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": 26220,
+					"dep": 26280,
+					"pass": false
+				},
+				{
+					"station": "KLMR",
+					"platform": "",
+					"arr": 26700,
+					"dep": 26760,
+					"pass": false
+				},
+				{
+					"station": "IPL",
+					"platform": "",
+					"arr": 27060,
+					"dep": 27120,
+					"pass": false
+				},
+				{
+					"station": "ERN",
+					"platform": "",
+					"arr": 27420,
+					"dep": 27480,
+					"pass": false
+				},
+				{
+					"station": "ERS",
+					"platform": "",
+					"arr": 27780,
+					"dep": -1,
+					"pass": false
+				}
+			]
+		},
+		{
+			"id": "S201",
+			"name": "Ernakulam Junction - Thrissur Express",
+			"stock": "icf",
+			"calls": [
+				{
+					"station": "ERS",
+					"platform": "ERS_P1",
+					"arr": -1,
+					"dep": 25500,
+					"pass": false
+				},
+				{
+					"station": "ERN",
+					"platform": "",
+					"arr": 25800,
+					"dep": 25860,
+					"pass": false
+				},
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": 26700,
+					"dep": 26760,
+					"pass": false
+				},
+				{
+					"station": "AFK",
+					"platform": "",
+					"arr": 27240,
+					"dep": 27300,
+					"pass": false
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": 28020,
+					"dep": 28080,
+					"pass": false
+				},
+				{
+					"station": "IJK",
+					"platform": "",
+					"arr": 28500,
+					"dep": 28560,
+					"pass": false
+				},
+				{
+					"station": "TCR",
+					"platform": "TCR_P3",
+					"arr": 29760,
+					"dep": -1,
+					"pass": false
+				}
+			],
+			"class": "mail"
+		},
+		{
+			"id": "S202",
+			"name": "Thrissur - Ernakulam Junction Express",
+			"stock": "lhb",
+			"calls": [
+				{
+					"station": "TCR",
+					"platform": "TCR_P2",
+					"arr": -1,
+					"dep": 26400,
+					"pass": false
+				},
+				{
+					"station": "IJK",
+					"platform": "",
+					"arr": 27600,
+					"dep": 27660,
+					"pass": false
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": 28080,
+					"dep": 28140,
+					"pass": false
+				},
+				{
+					"station": "AFK",
+					"platform": "",
+					"arr": 28860,
+					"dep": 28920,
+					"pass": false
+				},
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": 29460,
+					"dep": 29520,
+					"pass": false
+				},
+				{
+					"station": "ERN",
+					"platform": "",
+					"arr": 30420,
+					"dep": 30480,
+					"pass": false
+				},
+				{
+					"station": "ERS",
+					"platform": "",
+					"arr": 30780,
+					"dep": -1,
+					"pass": false
+				}
+			],
+			"class": "mail"
+		},
+		{
+			"id": "S103",
+			"name": "Aluva - Thrissur DEMU",
+			"stock": "demu",
+			"calls": [
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": -1,
+					"dep": 27600,
+					"pass": false
+				},
+				{
+					"station": "CWR",
+					"platform": "",
+					"arr": 27840,
+					"dep": 27900,
+					"pass": false
+				},
+				{
+					"station": "AFK",
+					"platform": "",
+					"arr": 28200,
+					"dep": 28260,
+					"pass": false
+				},
+				{
+					"station": "KUC",
+					"platform": "",
+					"arr": 28560,
+					"dep": 28620,
+					"pass": false
+				},
+				{
+					"station": "KRAN",
+					"platform": "",
+					"arr": 28920,
+					"dep": 28980,
+					"pass": false
+				},
+				{
+					"station": "DINR",
+					"platform": "",
+					"arr": 29220,
+					"dep": 29280,
+					"pass": false
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": 29460,
+					"dep": 29520,
+					"pass": false
+				},
+				{
+					"station": "IJK",
+					"platform": "",
+					"arr": 29880,
+					"dep": 29940,
+					"pass": false
+				},
+				{
+					"station": "NYI",
+					"platform": "",
+					"arr": 30300,
+					"dep": 30360,
+					"pass": false
+				},
+				{
+					"station": "PUK",
+					"platform": "",
+					"arr": 30660,
+					"dep": 30720,
+					"pass": false
+				},
+				{
+					"station": "OLR",
+					"platform": "",
+					"arr": 31140,
+					"dep": 31200,
+					"pass": false
+				},
+				{
+					"station": "TCR",
+					"platform": "",
+					"arr": 31620,
+					"dep": -1,
+					"pass": false
+				}
+			]
+		},
+		{
+			"id": "S301",
+			"name": "Ernakulam Junction - Thrissur Vande Bharat",
+			"stock": "vb8",
+			"calls": [
+				{
+					"station": "ERS",
+					"platform": "ERS_P2",
+					"arr": -1,
+					"dep": 29700,
+					"pass": false
+				},
+				{
+					"station": "ERN",
+					"platform": "",
+					"arr": -1,
+					"dep": 29940,
+					"pass": true
+				},
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": -1,
+					"dep": 30600,
+					"pass": true
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": -1,
+					"dep": 31500,
+					"pass": true
+				},
+				{
+					"station": "TCR",
+					"platform": "",
+					"arr": 32880,
+					"dep": -1,
+					"pass": false
+				}
+			]
+		},
+		{
+			"id": "S104",
+			"name": "Thrissur - Aluva DEMU",
+			"stock": "demu",
+			"calls": [
+				{
+					"station": "TCR",
+					"platform": "",
+					"arr": -1,
+					"dep": 30600,
+					"pass": false
+				},
+				{
+					"station": "OLR",
+					"platform": "",
+					"arr": 31080,
+					"dep": 31140,
+					"pass": false
+				},
+				{
+					"station": "PUK",
+					"platform": "",
+					"arr": 31560,
+					"dep": 31620,
+					"pass": false
+				},
+				{
+					"station": "NYI",
+					"platform": "",
+					"arr": 31920,
+					"dep": 31980,
+					"pass": false
+				},
+				{
+					"station": "IJK",
+					"platform": "",
+					"arr": 32340,
+					"dep": 32400,
+					"pass": false
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": 32760,
+					"dep": 32820,
+					"pass": false
+				},
+				{
+					"station": "DINR",
+					"platform": "",
+					"arr": 33000,
+					"dep": 33060,
+					"pass": false
+				},
+				{
+					"station": "KRAN",
+					"platform": "",
+					"arr": 33300,
+					"dep": 33360,
+					"pass": false
+				},
+				{
+					"station": "KUC",
+					"platform": "",
+					"arr": 33660,
+					"dep": 33720,
+					"pass": false
+				},
+				{
+					"station": "AFK",
+					"platform": "",
+					"arr": 34020,
+					"dep": 34080,
+					"pass": false
+				},
+				{
+					"station": "CWR",
+					"platform": "",
+					"arr": 34380,
+					"dep": 34440,
+					"pass": false
+				},
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": 34740,
+					"dep": -1,
+					"pass": false
+				}
+			]
+		},
+		{
+			"id": "S302",
+			"name": "Thrissur - Ernakulam Junction Vande Bharat",
+			"stock": "vb8",
+			"calls": [
+				{
+					"station": "TCR",
+					"platform": "",
+					"arr": -1,
+					"dep": 32400,
+					"pass": false
+				},
+				{
+					"station": "CKI",
+					"platform": "",
+					"arr": -1,
+					"dep": 33720,
+					"pass": true
+				},
+				{
+					"station": "AWY",
+					"platform": "",
+					"arr": -1,
+					"dep": 34620,
+					"pass": true
+				},
+				{
+					"station": "ERN",
+					"platform": "",
+					"arr": -1,
+					"dep": 35340,
+					"pass": true
+				},
+				{
+					"station": "ERS",
+					"platform": "",
+					"arr": 35580,
+					"dep": -1,
+					"pass": false
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,1236 @@
+{
+  "format": "train-game-authored-departure-overrides",
+  "version": 1,
+  "changes": [
+    {
+      "service": "L002",
+      "from": "05:15",
+      "to": "03:50",
+      "reason": "Network candidate fifteen: Keep the local behind the earlier M064 and aim to clear ALLP before the observed S008/M017/M019 receiving wave and L015 origin supply. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "L003",
+      "from": "16:10",
+      "to": "20:00",
+      "reason": "Network candidate thirty-two, V2-only scope: Move the three ERS locals together behind the revised mail group to reduce the actual31 L003/L011 opposing approach at MAKM while M066 and S036 seek northbound clearance; later mails and overtakes remain constraints Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L004",
+      "from": "15:35",
+      "to": "14:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L005",
+      "from": "04:55",
+      "to": "05:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L006",
+      "from": "05:35",
+      "to": "04:05",
+      "reason": "Network candidate eighteen: Advance this QLN northbound local before the observed M100 origin hold and M063/L013/S029/M009 ALLP-MAKM crossing queue, aiming to clear receiving and onward roads before they fill; earlier conflicts remain unproven. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "L007",
+      "from": "07:10",
+      "to": "06:40",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L008",
+      "from": "08:10",
+      "to": "09:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L009",
+      "from": "14:20",
+      "to": "22:00",
+      "reason": "Network candidate thirty-five, V2-only: Delay the following northern southbound replenishment after retained L011/M033 to seek a KUMM P3 receiving opportunity for L004 and onward full-tail clearance for M070/S022/M032. Later retained S037/M043/M003/M041/S039 traffic and origin queues remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "L010",
+      "from": "15:20",
+      "to": "15:40",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L011",
+      "from": "18:10",
+      "to": "20:20",
+      "reason": "Network candidate thirty-two, V2-only scope: Move the three ERS locals together behind the revised mail group to reduce the actual31 L003/L011 opposing approach at MAKM while M066 and S036 seek northbound clearance; later mails and overtakes remain constraints Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L012",
+      "from": "19:10",
+      "to": "20:20",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L013",
+      "from": "05:15",
+      "to": "06:20",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L014",
+      "from": "05:05",
+      "to": "04:40",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L015",
+      "from": "07:40",
+      "to": "10:05",
+      "reason": "Network candidate fourteen: Move ALLP origin supply outside the observed L007/M013/V001 and opposing S030/M008/S006 receiving congestion. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "L017",
+      "from": "15:10",
+      "to": "16:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L018",
+      "from": "16:20",
+      "to": "15:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L019",
+      "from": "18:35",
+      "to": "17:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L020",
+      "from": "19:30",
+      "to": "21:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L021",
+      "from": "04:40",
+      "to": "04:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L022",
+      "from": "05:45",
+      "to": "05:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L023",
+      "from": "06:50",
+      "to": "05:47",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L024",
+      "from": "07:30",
+      "to": "09:20",
+      "reason": "Network candidate fourteen: Move the northern departure after the observed concentrated southbound KZT/PASA wave. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "L025",
+      "from": "09:20",
+      "to": "09:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L026",
+      "from": "10:10",
+      "to": "12:30",
+      "reason": "Network candidate twenty-three, V2-only scope: Move the six-service southern northbound wave 45 minutes later: M068/M096/S050/M086 at11:35/11:45/11:55/12:05, then locals L036/L026 at12:20/12:30. Both actual22 runs fail L025 atNYY after repeated opposing traffic and constrained PASA receiving roads; baseline K1 also occupies a PASA road. Actual22 M068 NYY envelope11:43:44-11:52:10 and later S050/M096/M086 refill it. Aim to allow L025 and K1 southbound full-rake clearance after L024/M048 and before this wave. Baseline and delayed K1 reach different queues; no guaranteed receiving interval or clearance claim. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L027",
+      "from": "13:15",
+      "to": "15:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L028",
+      "from": "14:45",
+      "to": "20:50",
+      "reason": "Network candidate thirty-one, V2-only scope: Move the following northern local group together after the later northbound mails to reduce renewed overtaking pressure on finite receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L029",
+      "from": "16:40",
+      "to": "17:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L030",
+      "from": "17:55",
+      "to": "21:10",
+      "reason": "Network candidate thirty-one, V2-only scope: Move the following northern local group together after the later northbound mails to reduce renewed overtaking pressure on finite receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L031",
+      "from": "20:10",
+      "to": "18:55",
+      "reason": "Network candidate forty-six, V2-only: Advance this southbound local by40minutes to test an earlier passage before the late L038/S040/L032 northbound group. Actual45 normal L031 failed bookedPASA with1590seconds opposing traffic (L038546,S040406,L032638),1088seconds receiving/approach constraints and24conflicts. Delayed L031 reachedNCJ only after midnight and was not yet stabled at failure. Retain every call, dwell, stock and priority. Earlier origin is only a hypothesis: upstream overtakes and full-tail receiving constraints may change; no guaranteed40minute saving or escape."
+    },
+    {
+      "service": "L032",
+      "from": "21:20",
+      "to": "21:50",
+      "reason": "Network candidate thirty-one, V2-only scope: Move the following northern local group together after the later northbound mails to reduce renewed overtaking pressure on finite receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L033",
+      "from": "05:40",
+      "to": "06:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L034",
+      "from": "06:10",
+      "to": "04:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L035",
+      "from": "08:50",
+      "to": "06:45",
+      "reason": "Network candidate twelve: observed v11 queue repair, departure only. Separate the southbound local from M047/M061 around the observed L024 KZT receiving-space conflict. This is an unaccepted hypothesis pending complete baseline and disturbance replays."
+    },
+    {
+      "service": "L036",
+      "from": "09:05",
+      "to": "12:20",
+      "reason": "Network candidate twenty-three, V2-only scope: Move the six-service southern northbound wave 45 minutes later: M068/M096/S050/M086 at11:35/11:45/11:55/12:05, then locals L036/L026 at12:20/12:30. Both actual22 runs fail L025 atNYY after repeated opposing traffic and constrained PASA receiving roads; baseline K1 also occupies a PASA road. Actual22 M068 NYY envelope11:43:44-11:52:10 and later S050/M096/M086 refill it. Aim to allow L025 and K1 southbound full-rake clearance after L024/M048 and before this wave. Baseline and delayed K1 reach different queues; no guaranteed receiving interval or clearance claim. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L037",
+      "from": "17:10",
+      "to": "23:15",
+      "reason": "Network candidate thirty-one, V2-only scope: Place the TVC southbound local after the extended mail group and retained S05522:05/S04123:00 fast departures; later opposing traffic and overtakes remain unproven Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L038",
+      "from": "18:20",
+      "to": "21:30",
+      "reason": "Network candidate thirty-one, V2-only scope: Move the following northern local group together after the later northbound mails to reduce renewed overtaking pressure on finite receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "L039",
+      "from": "22:10",
+      "to": "22:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "L040",
+      "from": "22:40",
+      "to": "00:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M001",
+      "from": "00:15",
+      "to": "00:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M002",
+      "from": "00:40",
+      "to": "01:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M003",
+      "from": "01:25",
+      "to": "20:40",
+      "reason": "Network candidate forty-six, V2-only: Advance this north-origin southbound mail by105minutes to test separating it from the late L009/M027/S037/S039/M041 group. Actual45 normal M003 occupiedMAKM_P3 protectingM072 escape and contributed1054seconds to L009 planned-overtake wait. Delayed M003 occupiedALLP until00:07:03.25 after1824extra seconds and contributed586seconds of opposing traffic to M104 AMPA failure plus combined receiving buckets. 20:40 sits20minutes after the20:20 L011 origin and45minutes before M03321:25 at the northern end; origin gaps do not prove capacity or compatible receiving. No attribution of joint buckets or guaranteed savings; earlier opposing traffic may produce new conflicts."
+    },
+    {
+      "service": "M004",
+      "from": "01:50",
+      "to": "00:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M005",
+      "from": "02:35",
+      "to": "23:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M006",
+      "from": "03:00",
+      "to": "05:20",
+      "reason": "Network candidate twelve: observed v11 queue repair, departure only. Increase the mail lead ahead of S030 and move its AMPA approach before the observed K1/opposing queue. This is an unaccepted hypothesis pending complete baseline and disturbance replays."
+    },
+    {
+      "service": "M007",
+      "from": "03:45",
+      "to": "00:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M008",
+      "from": "04:10",
+      "to": "05:55",
+      "reason": "Network candidate fifteen: Increase lead over S030/S006 and approach AMPA before the observed opposing V001/M013/S009 wave. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "M009",
+      "from": "04:45",
+      "to": "05:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M010",
+      "from": "05:20",
+      "to": "01:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M011",
+      "from": "05:50",
+      "to": "10:10",
+      "reason": "Network candidate twenty, V2-only scope: Separate the later northern southbound flow into batches, aiming to leave a first full-rake clearing opportunity for M008/S006 after V001/S009/M013, and a later opportunity for L002/S008 before the following batch. Actual v19 queues and sampled full-rake envelopes motivate the grouping; receiving-road availability and actual safe gaps remain unproven. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M012",
+      "from": "06:35",
+      "to": "03:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M013",
+      "from": "07:05",
+      "to": "08:50",
+      "reason": "Network candidate nineteen, V2-only scope: Coordinate the northern KUMM-TUVR-SRTL-MAKM-ALLP group: separate the later southbound batch from K1/L007 and the V002/M044/M064/M006/M008 northbound group, with V001 then S009 then M013 and spaced following mails. Avoid simultaneous M013/V001 opposing approaches at SRTL; actual reruns must establish receiving and full-tail clearance. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M014",
+      "from": "07:50",
+      "to": "09:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M015",
+      "from": "08:20",
+      "to": "16:55",
+      "reason": "Network candidate twenty-nine, V2-only scope: Retain M05315:40 then move V003/S033 to16:35/16:45 ahead of M01516:55,M02117:10,M02517:25,S01717:40. Both actual28 runs fail M068TUVR-N1 after opposing M015/V003/S033 (1986s baseline,1850s delayed) plus compatible KUMM receiving (632s/750s). Actual28 M053 KUMM full-rake envelope ends16:06:24 baseline/16:05:16 delayed; M024 follows through16:18:20/16:22:50, then M015/V003 and S033 replenish. M068 enters TUVR envelope16:03:16/16:05:30 and S01416:22:12/16:22:28. The55-minute origin gap after M053 aims to leave a northbound opportunity; faster V003/S033 lead the later mails. KUMM roads actually hold M021/S017/M025 and TUVR M068/S014/S033 at failure. Move following northern fast/mail/local groups together through21:30 to avoid compressing them behind this group, retain 3-13 starts/hour. All southern and earlier northern departures remain unchanged. Later M020/S018 and evening opposing services, local overtakes and origin queues remain constraints. Observed full-rake geometric intervals are not assigned-road ownership, guaranteed crossing order, future gaps, clearance, escape or whole-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M016",
+      "from": "09:05",
+      "to": "11:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M017",
+      "from": "09:35",
+      "to": "10:00",
+      "reason": "Network candidate twenty, V2-only scope: Separate the later northern southbound flow into batches, aiming to leave a first full-rake clearing opportunity for M008/S006 after V001/S009/M013, and a later opportunity for L002/S008 before the following batch. Actual v19 queues and sampled full-rake envelopes motivate the grouping; receiving-road availability and actual safe gaps remain unproven. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M018",
+      "from": "10:20",
+      "to": "10:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M019",
+      "from": "10:50",
+      "to": "11:40",
+      "reason": "Network candidate twenty-four, V2-only scope: Put S013 first in the ERS entry group, then M051/M023/M019 at15-minute origin intervals. Actual23 delayed M019 waited1014s for S013 atALLP after overtaking its earlier origin order; S013 MAKM envelope12:50:06-12:59:10 followed M01912:26:20-12:35:12. Aim to avoid this reversal and reduce ALLP receiving congestion from this four-service group. Different actual crossing orders in baseline and delayed remain possible. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M020",
+      "from": "11:35",
+      "to": "14:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M021",
+      "from": "12:10",
+      "to": "17:10",
+      "reason": "Network candidate twenty-nine, V2-only scope: Retain M05315:40 then move V003/S033 to16:35/16:45 ahead of M01516:55,M02117:10,M02517:25,S01717:40. Both actual28 runs fail M068TUVR-N1 after opposing M015/V003/S033 (1986s baseline,1850s delayed) plus compatible KUMM receiving (632s/750s). Actual28 M053 KUMM full-rake envelope ends16:06:24 baseline/16:05:16 delayed; M024 follows through16:18:20/16:22:50, then M015/V003 and S033 replenish. M068 enters TUVR envelope16:03:16/16:05:30 and S01416:22:12/16:22:28. The55-minute origin gap after M053 aims to leave a northbound opportunity; faster V003/S033 lead the later mails. KUMM roads actually hold M021/S017/M025 and TUVR M068/S014/S033 at failure. Move following northern fast/mail/local groups together through21:30 to avoid compressing them behind this group, retain 3-13 starts/hour. All southern and earlier northern departures remain unchanged. Later M020/S018 and evening opposing services, local overtakes and origin queues remain constraints. Observed full-rake geometric intervals are not assigned-road ownership, guaranteed crossing order, future gaps, clearance, escape or whole-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M022",
+      "from": "12:50",
+      "to": "12:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M023",
+      "from": "13:25",
+      "to": "11:25",
+      "reason": "Network candidate twenty-four, V2-only scope: Put S013 first in the ERS entry group, then M051/M023/M019 at15-minute origin intervals. Actual23 delayed M019 waited1014s for S013 atALLP after overtaking its earlier origin order; S013 MAKM envelope12:50:06-12:59:10 followed M01912:26:20-12:35:12. Aim to avoid this reversal and reduce ALLP receiving congestion from this four-service group. Different actual crossing orders in baseline and delayed remain possible. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M024",
+      "from": "14:05",
+      "to": "12:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M025",
+      "from": "14:40",
+      "to": "18:15",
+      "reason": "Network candidate thirty-two, V2-only scope: Start after the S017/S019/S035 fast group to reduce the two actual31 ALLP overtakes; northbound M052 receiving and full-tail clearance still constrain crossing order Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M026",
+      "from": "15:20",
+      "to": "12:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M027",
+      "from": "15:55",
+      "to": "22:15",
+      "reason": "Network candidate thirty-five, V2-only: Delay the following northern southbound replenishment after retained L011/M033 to seek a KUMM P3 receiving opportunity for L004 and onward full-tail clearance for M070/S022/M032. Later retained S037/M043/M003/M041/S039 traffic and origin queues remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M028",
+      "from": "16:35",
+      "to": "11:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M029",
+      "from": "17:15",
+      "to": "22:45",
+      "reason": "Network candidate thirty-five, V2-only: Delay the following northern southbound replenishment after retained L011/M033 to seek a KUMM P3 receiving opportunity for L004 and onward full-tail clearance for M070/S022/M032. Later retained S037/M043/M003/M041/S039 traffic and origin queues remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M030",
+      "from": "17:50",
+      "to": "23:20",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M031",
+      "from": "18:30",
+      "to": "22:30",
+      "reason": "Network candidate thirty-five, V2-only: Delay the following northern southbound replenishment after retained L011/M033 to seek a KUMM P3 receiving opportunity for L004 and onward full-tail clearance for M070/S022/M032. Later retained S037/M043/M003/M041/S039 traffic and origin queues remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M032",
+      "from": "19:05",
+      "to": "18:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M033",
+      "from": "19:45",
+      "to": "21:25",
+      "reason": "Network candidate thirty-six, V2-only: Move the failed M033 from the earlier L011-following slot to a later northern departure coordinated with retained northbound M070/S022/M032 and the later S021 group. Seek a later MAKM/ALLP approach after the observed opposing wave and L011 receiving occupation, without delaying opposing departures or changing any non-departure field. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M034",
+      "from": "20:20",
+      "to": "19:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M035",
+      "from": "21:00",
+      "to": "23:15",
+      "reason": "Network candidate thirty-five, V2-only: Delay the following northern southbound replenishment after retained L011/M033 to seek a KUMM P3 receiving opportunity for L004 and onward full-tail clearance for M070/S022/M032. Later retained S037/M043/M003/M041/S039 traffic and origin queues remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M036",
+      "from": "21:35",
+      "to": "23:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M037",
+      "from": "22:10",
+      "to": "23:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M038",
+      "from": "22:45",
+      "to": "00:25",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M039",
+      "from": "23:20",
+      "to": "00:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M040",
+      "from": "23:50",
+      "to": "01:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M041",
+      "from": "00:55",
+      "to": "22:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M042",
+      "from": "00:20",
+      "to": "22:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M043",
+      "from": "03:15",
+      "to": "22:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M044",
+      "from": "02:40",
+      "to": "03:40",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M045",
+      "from": "05:15",
+      "to": "00:00",
+      "reason": "Network candidate sixteen: Aim to clear NEM/NYY before the observed northbound M100/M078/M044/M064 cluster fills compatible receiving roads. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "M046",
+      "from": "05:00",
+      "to": "00:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M047",
+      "from": "07:45",
+      "to": "04:25",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M048",
+      "from": "07:20",
+      "to": "09:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M049",
+      "from": "10:05",
+      "to": "14:15",
+      "reason": "Network candidate twenty-five, V2-only scope: Move the five southbound mail services behind the actual24 northbound S032/M018/M050/S016 group: M04914:15,M06514:30, then M05315:00,M01515:15,M02115:30, with30 origin minutes between the second and third mail. Baseline S032 waited2686s for opposing traffic atTUVR-N2; delayed M050 waited2100s opposingM049/M065/M053 plus546s for KUMM receiving occupied byM015/M021. Actual24 KUMM S015 envelope ends13:42:38 baseline and S00713:36:46 delayed, but M049 refills13:40:50/14:04:50. Delaying all five also removes downstream receiving claims from the proposed northbound window. These origin gaps are hypotheses, not guaranteed full-rake clearance or legal compatible-road availability; later opposing traffic may worsen. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M050",
+      "from": "09:50",
+      "to": "09:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M051",
+      "from": "12:45",
+      "to": "11:10",
+      "reason": "Network candidate twenty-four, V2-only scope: Put S013 first in the ERS entry group, then M051/M023/M019 at15-minute origin intervals. Actual23 delayed M019 waited1014s for S013 atALLP after overtaking its earlier origin order; S013 MAKM envelope12:50:06-12:59:10 followed M01912:26:20-12:35:12. Aim to avoid this reversal and reduce ALLP receiving congestion from this four-service group. Different actual crossing orders in baseline and delayed remain possible. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M052",
+      "from": "12:20",
+      "to": "15:35",
+      "reason": "Network candidate twenty-seven, V2-only scope: Delay S05415:20,M05215:35,M06615:45,M10216:00,M05417:00 and L02817:20 to interrupt repeated northbound KZT/PASA receiving pressure around M051. Actual26 baseline L028/M052 occupy both KZT roads and protect M051 NYY crossing; delayed M051 waits1354s opposing L028/M052/M066 and1312s receiving, eventually against L004/approachingM102. Retain S05214:30 and L00414:55; the later M102 aims to reduce its close-following overtake hold. Retained L004 and later S03616:10,M07016:30,M07216:55,S03817:10,L03017:25,L03817:35 can still constrain receiving, opposing traffic and overtakes. No guaranteed gap, legal berth or full-tail escape follows from these departure times. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M053",
+      "from": "15:15",
+      "to": "15:40",
+      "reason": "Network candidate twenty-eight, V2-only scope: Move M053/M015/M021 to15:40/15:50/16:00 and M025/L003/L011/L009 to16:25/16:50/16:55/17:15. Retain M04914:15,M06514:30,V00315:50,S03316:00,S01716:35. Actual27 baseline M026 waits1228s opposingM065/M053/M021 and1128s compatibleKUMM receiving; M015 occupiesKUMMP3 whileM024/M026 occupyTUVRP2/P3 andM021 approachesP1. M048 KUMM envelope15:24:54-15:35:28 is followed byM05315:36:42-15:47:16, thenM02215:48:30-15:59:02 andM02116:00:18-failure. Delay the replenishing southern-direction mail group to create an opportunity for M026 and following northbound trains; move following mails/locals together. These observed envelopes are not future crossing or clearance predictions. Fast departures retained nearby may change overtakes and receiving order. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M054",
+      "from": "14:50",
+      "to": "19:05",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M055",
+      "from": "17:55",
+      "to": "19:45",
+      "reason": "Network candidate thirty-two, V2-only scope: Move the following ERS mail group after the earlier fast group and M025, with a40-minute origin gap after M025, to reduce repeated ALLP-AMPA opposing occupancy while M052/M066/S036/M102 seek compatible northbound receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M056",
+      "from": "17:20",
+      "to": "20:35",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M057",
+      "from": "20:25",
+      "to": "19:10",
+      "reason": "Network candidate thirty-two, V2-only scope: Move the following ERS mail group after the earlier fast group and M025, with a40-minute origin gap after M025, to reduce repeated ALLP-AMPA opposing occupancy while M052/M066/S036/M102 seek compatible northbound receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M058",
+      "from": "19:50",
+      "to": "20:20",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M059",
+      "from": "22:50",
+      "to": "19:55",
+      "reason": "Network candidate thirty-two, V2-only scope: Move the following ERS mail group after the earlier fast group and M025, with a40-minute origin gap after M025, to reduce repeated ALLP-AMPA opposing occupancy while M052/M066/S036/M102 seek compatible northbound receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M060",
+      "from": "22:20",
+      "to": "23:40",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M061",
+      "from": "02:05",
+      "to": "04:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M062",
+      "from": "01:05",
+      "to": "22:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M063",
+      "from": "06:25",
+      "to": "04:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M064",
+      "from": "04:35",
+      "to": "03:40",
+      "reason": "Network candidate fifteen: Give the northbound mail more lead to clear the observed MAKM/SRTL opposing S009/M017 wave. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "M065",
+      "from": "10:35",
+      "to": "14:30",
+      "reason": "Network candidate twenty-five, V2-only scope: Move the five southbound mail services behind the actual24 northbound S032/M018/M050/S016 group: M04914:15,M06514:30, then M05315:00,M01515:15,M02115:30, with30 origin minutes between the second and third mail. Baseline S032 waited2686s for opposing traffic atTUVR-N2; delayed M050 waited2100s opposingM049/M065/M053 plus546s for KUMM receiving occupied byM015/M021. Actual24 KUMM S015 envelope ends13:42:38 baseline and S00713:36:46 delayed, but M049 refills13:40:50/14:04:50. Delaying all five also removes downstream receiving claims from the proposed northbound window. These origin gaps are hypotheses, not guaranteed full-rake clearance or legal compatible-road availability; later opposing traffic may worsen. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M066",
+      "from": "08:35",
+      "to": "15:45",
+      "reason": "Network candidate twenty-seven, V2-only scope: Delay S05415:20,M05215:35,M06615:45,M10216:00,M05417:00 and L02817:20 to interrupt repeated northbound KZT/PASA receiving pressure around M051. Actual26 baseline L028/M052 occupy both KZT roads and protect M051 NYY crossing; delayed M051 waits1354s opposing L028/M052/M066 and1312s receiving, eventually against L004/approachingM102. Retain S05214:30 and L00414:55; the later M102 aims to reduce its close-following overtake hold. Retained L004 and later S03616:10,M07016:30,M07216:55,S03817:10,L03017:25,L03817:35 can still constrain receiving, opposing traffic and overtakes. No guaranteed gap, legal berth or full-tail escape follows from these departure times. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M067",
+      "from": "14:05",
+      "to": "18:55",
+      "reason": "Network candidate thirty-two, V2-only scope: Move the following ERS mail group after the earlier fast group and M025, with a40-minute origin gap after M025, to reduce repeated ALLP-AMPA opposing occupancy while M052/M066/S036/M102 seek compatible northbound receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M068",
+      "from": "12:35",
+      "to": "11:35",
+      "reason": "Network candidate twenty-three, V2-only scope: Move the six-service southern northbound wave 45 minutes later: M068/M096/S050/M086 at11:35/11:45/11:55/12:05, then locals L036/L026 at12:20/12:30. Both actual22 runs fail L025 atNYY after repeated opposing traffic and constrained PASA receiving roads; baseline K1 also occupies a PASA road. Actual22 M068 NYY envelope11:43:44-11:52:10 and later S050/M096/M086 refill it. Aim to allow L025 and K1 southbound full-rake clearance after L024/M048 and before this wave. Baseline and delayed K1 reach different queues; no guaranteed receiving interval or clearance claim. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M069",
+      "from": "18:05",
+      "to": "19:25",
+      "reason": "Network candidate thirty-two, V2-only scope: Move the following ERS mail group after the earlier fast group and M025, with a40-minute origin gap after M025, to reduce repeated ALLP-AMPA opposing occupancy while M052/M066/S036/M102 seek compatible northbound receiving roads Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M070",
+      "from": "16:35",
+      "to": "16:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M071",
+      "from": "22:35",
+      "to": "01:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M072",
+      "from": "20:35",
+      "to": "18:50",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M073",
+      "from": "00:05",
+      "to": "16:25",
+      "reason": "Network candidate thirty-seven, V2-only: Redistribute this TVC southbound mail from the concentrated late-evening origin group into a daytime slot considered against both actual36 southern flows. Remove two NEM claimants and the following mail replacements while retaining the evening superfast/local services and every opponent; no non-departure change. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M074",
+      "from": "00:25",
+      "to": "23:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M075",
+      "from": "02:25",
+      "to": "07:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M076",
+      "from": "02:55",
+      "to": "02:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M077",
+      "from": "04:55",
+      "to": "05:25",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M078",
+      "from": "05:25",
+      "to": "02:10",
+      "reason": "Network candidate seventeen: Follow the earlier M100 before S026/M092/M076, removing the observed 04:23-04:35 opposing occupation from M045s crossing window; actual clearance remains unproven. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "M079",
+      "from": "07:15",
+      "to": "06:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M080",
+      "from": "07:55",
+      "to": "08:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M081",
+      "from": "09:45",
+      "to": "12:05",
+      "reason": "Network candidate thirty-seven, V2-only: Redistribute this TVC southbound mail from the concentrated late-evening origin group into a daytime slot considered against both actual36 southern flows. Remove two NEM claimants and the following mail replacements while retaining the evening superfast/local services and every opponent; no non-departure change. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M082",
+      "from": "10:25",
+      "to": "13:50",
+      "reason": "Network candidate twenty-six, V2-only scope: Place northbound S034 at13:35 ahead of M08213:50 to reduce the KZT overtake reversal. Actual25 baseline M082 occupies PASA while protecting S034 at NYY; S034 cannot receive at NEM because M081/S051 hold both roads. Actual PASA full-rake envelopes are S03414:24:32-14:30:08 and M08214:32:32-14:38:08 baseline, later in delayed. Origin order alone does not guarantee the actual crossing or overtake order. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M083",
+      "from": "12:15",
+      "to": "17:10",
+      "reason": "Network candidate thirty-seven, V2-only: Redistribute this TVC southbound mail from the concentrated late-evening origin group into a daytime slot considered against both actual36 southern flows. Remove two NEM claimants and the following mail replacements while retaining the evening superfast/local services and every opponent; no non-departure change. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M084",
+      "from": "12:55",
+      "to": "09:20",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M085",
+      "from": "14:35",
+      "to": "12:20",
+      "reason": "Network candidate thirty-seven, V2-only: Redistribute this TVC southbound mail from the concentrated late-evening origin group into a daytime slot considered against both actual36 southern flows. Remove two NEM claimants and the following mail replacements while retaining the evening superfast/local services and every opponent; no non-departure change. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M086",
+      "from": "15:25",
+      "to": "12:05",
+      "reason": "Network candidate twenty-three, V2-only scope: Move the six-service southern northbound wave 45 minutes later: M068/M096/S050/M086 at11:35/11:45/11:55/12:05, then locals L036/L026 at12:20/12:30. Both actual22 runs fail L025 atNYY after repeated opposing traffic and constrained PASA receiving roads; baseline K1 also occupies a PASA road. Actual22 M068 NYY envelope11:43:44-11:52:10 and later S050/M096/M086 refill it. Aim to allow L025 and K1 southbound full-rake clearance after L024/M048 and before this wave. Baseline and delayed K1 reach different queues; no guaranteed receiving interval or clearance claim. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M087",
+      "from": "17:05",
+      "to": "22:40",
+      "reason": "Network candidate forty, V2-only: Move the other relocated mail out of the same NEM occupancy so it does not replace M089 during M054 onward receiving demand. Separate it55minutes after M089, after S05522:05 and before L03922:50, keeping all other local/mail/superfast/VB departures unchanged. Later full-day tail clearance is unproven. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M088",
+      "from": "17:45",
+      "to": "20:05",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M089",
+      "from": "19:35",
+      "to": "21:45",
+      "reason": "Network candidate forty, V2-only: Remove this TVC-origin mail from the actual39 NEM two-road queue that blocked northbound M054 at NYY while S033 awaited PASA L029/M104. Place after S04920:50/S05321:10 and before S05522:05; those waves remain constraints, and later21:45 operation is beyond the failed prefix. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M090",
+      "from": "20:15",
+      "to": "19:35",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M091",
+      "from": "22:05",
+      "to": "15:55",
+      "reason": "Network candidate thirty-eight, V2-only: Move this southbound TVC mail beyond its observed baseline Parassala queue, which accumulates L036/M086/S048 opposing movement and L026 Kulitturai receiving occupation. Retain every opponent, M081/M085 and through services. The later departure seeks a changed approach after the early-afternoon northern group, not a guaranteed passage. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M092",
+      "from": "22:45",
+      "to": "02:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M093",
+      "from": "01:20",
+      "to": "23:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M094",
+      "from": "01:45",
+      "to": "01:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M095",
+      "from": "08:05",
+      "to": "05:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M096",
+      "from": "08:55",
+      "to": "11:45",
+      "reason": "Network candidate twenty-three, V2-only scope: Move the six-service southern northbound wave 45 minutes later: M068/M096/S050/M086 at11:35/11:45/11:55/12:05, then locals L036/L026 at12:20/12:30. Both actual22 runs fail L025 atNYY after repeated opposing traffic and constrained PASA receiving roads; baseline K1 also occupies a PASA road. Actual22 M068 NYY envelope11:43:44-11:52:10 and later S050/M096/M086 refill it. Aim to allow L025 and K1 southbound full-rake clearance after L024/M048 and before this wave. Baseline and delayed K1 reach different queues; no guaranteed receiving interval or clearance claim. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M097",
+      "from": "15:05",
+      "to": "15:30",
+      "reason": "Network candidate twenty-eight, V2-only scope: Move M097 from14:45 to15:30, followed by later TVC southbound group S05117:20,S04917:40,S05318:00,M08119:00,M08519:20,M08719:40,M08320:00,L03720:20. Retain M10112:45,V00715:30,L00414:55 and the candidate27 northbound group. Actual27 delayed M097 TVCdeparture15:55:19.25 precedes2702s NEM-S1 wait:1486s opposingL004/S054/M052,998s NYYreceiving,182s crossing and36s conflicts. Actual L004/S054/M052 NEM envelopes end16:23:42/16:34:34/16:47:26. Later M097 and a gap before following TVC departures aim to avoid that observed queue without filling both NEM receiving roads; M066/M102/S036 and later groups remain constraints. These observations are not candidate28 predictions; later source times do not guarantee compatible roads, crossing order, full-tail clearance or escape. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M098",
+      "from": "15:55",
+      "to": "19:20",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M099",
+      "from": "21:20",
+      "to": "20:35",
+      "reason": "Network candidate thirty-four, V2-only: Move the QLN mail origin60 minutes later to avoid its actual33 NEM_P2 receiving-road claim paired with L031; later through traffic and receiving-road availability remain unproven. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "M100",
+      "from": "23:15",
+      "to": "02:00",
+      "reason": "Network candidate seventeen: Move this northbound mail ahead of the observed S042/M078/M044 wave; aim to free NYY/PASA section and receiving capacity when M045 reaches NYY at 03:57. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "M101",
+      "from": "06:10",
+      "to": "12:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M102",
+      "from": "06:45",
+      "to": "16:00",
+      "reason": "Network candidate twenty-seven, V2-only scope: Delay S05415:20,M05215:35,M06615:45,M10216:00,M05417:00 and L02817:20 to interrupt repeated northbound KZT/PASA receiving pressure around M051. Actual26 baseline L028/M052 occupy both KZT roads and protect M051 NYY crossing; delayed M051 waits1354s opposing L028/M052/M066 and1312s receiving, eventually against L004/approachingM102. Retain S05214:30 and L00414:55; the later M102 aims to reduce its close-following overtake hold. Retained L004 and later S03616:10,M07016:30,M07216:55,S03817:10,L03017:25,L03817:35 can still constrain receiving, opposing traffic and overtakes. No guaranteed gap, legal berth or full-tail escape follows from these departure times. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "M103",
+      "from": "18:45",
+      "to": "15:20",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "M104",
+      "from": "18:55",
+      "to": "19:50",
+      "reason": "Network candidate thirty-one, V2-only scope: Retain faster V00818:35 ahead of the later northbound mail group after actual30 L027/M103/M049 southern occupancy; preserve a possible M065 clearance interval without the earlier S051 overtake Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S001",
+      "from": "00:35",
+      "to": "04:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S002",
+      "from": "00:10",
+      "to": "23:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S003",
+      "from": "02:45",
+      "to": "23:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S004",
+      "from": "02:10",
+      "to": "01:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S005",
+      "from": "04:25",
+      "to": "03:25",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S006",
+      "from": "04:30",
+      "to": "07:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S007",
+      "from": "06:45",
+      "to": "12:55",
+      "reason": "Network candidate twenty-four, V2-only scope: Keep S01112:45, bring S007/S015 to12:55/13:05 ahead of the mail group, then M049/M065/M053/M015/M021 at13:25/13:35/13:45/13:55/14:05. Aim to reduce following overtakes and repeated receiving-road pressure while northbound S016/M028 approach ALLP. Actual23 baseline S011 MAKM envelope13:41:42-13:51:08, M04913:59:54-14:09:20, M06514:26:26-failure; M028 waited1512s opposing and1014s receiving/onward protection. Origin intervals are not guaranteed physical clearance gaps; advancing fast trains can worsen opposing waits. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S008",
+      "from": "06:10",
+      "to": "08:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S009",
+      "from": "08:55",
+      "to": "08:40",
+      "reason": "Network candidate nineteen, V2-only scope: Coordinate the northern KUMM-TUVR-SRTL-MAKM-ALLP group: separate the later southbound batch from K1/L007 and the V002/M044/M064/M006/M008 northbound group, with V001 then S009 then M013 and spaced following mails. Avoid simultaneous M013/V001 opposing approaches at SRTL; actual reruns must establish receiving and full-tail clearance. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S010",
+      "from": "08:30",
+      "to": "10:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S011",
+      "from": "11:15",
+      "to": "12:45",
+      "reason": "Network candidate twenty-one, V2-only scope: Split the northern southbound batch after M019 to leave an intended full-rake crossing interval for L008 and other northbound traffic. Actual v20 delayed KUMM envelopes show M019 clearing near 11:59 then S011/M049/M065/M053/S007 occupying through failure. Include M015/S015/M021 in the moved batch to avoid refilling the intended interval. Receiving-road availability, effects on following queues and safe clearance remain unproven. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S012",
+      "from": "10:40",
+      "to": "12:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S013",
+      "from": "13:05",
+      "to": "10:55",
+      "reason": "Network candidate twenty-four, V2-only scope: Put S013 first in the ERS entry group, then M051/M023/M019 at15-minute origin intervals. Actual23 delayed M019 waited1014s for S013 atALLP after overtaking its earlier origin order; S013 MAKM envelope12:50:06-12:59:10 followed M01912:26:20-12:35:12. Aim to avoid this reversal and reduce ALLP receiving congestion from this four-service group. Different actual crossing orders in baseline and delayed remain possible. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S014",
+      "from": "13:10",
+      "to": "13:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S015",
+      "from": "15:35",
+      "to": "13:45",
+      "reason": "Network candidate forty, V2-only: Separate the second southbound MAKM approach from S007 after original39 baseline M050 MAKM-N2 encountered S007/S015 plus incoming S016. Keep S00712:55, M05009:15, S01611:20 and M04914:15 unchanged; fewer simultaneous approaches is a hypothesis, not guaranteed receiving or clearance. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "S016",
+      "from": "15:00",
+      "to": "11:20",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S017",
+      "from": "17:35",
+      "to": "17:40",
+      "reason": "Network candidate twenty-nine, V2-only scope: Retain M05315:40 then move V003/S033 to16:35/16:45 ahead of M01516:55,M02117:10,M02517:25,S01717:40. Both actual28 runs fail M068TUVR-N1 after opposing M015/V003/S033 (1986s baseline,1850s delayed) plus compatible KUMM receiving (632s/750s). Actual28 M053 KUMM full-rake envelope ends16:06:24 baseline/16:05:16 delayed; M024 follows through16:18:20/16:22:50, then M015/V003 and S033 replenish. M068 enters TUVR envelope16:03:16/16:05:30 and S01416:22:12/16:22:28. The55-minute origin gap after M053 aims to leave a northbound opportunity; faster V003/S033 lead the later mails. KUMM roads actually hold M021/S017/M025 and TUVR M068/S014/S033 at failure. Move following northern fast/mail/local groups together through21:30 to avoid compressing them behind this group, retain 3-13 starts/hour. All southern and earlier northern departures remain unchanged. Later M020/S018 and evening opposing services, local overtakes and origin queues remain constraints. Observed full-rake geometric intervals are not assigned-road ownership, guaranteed crossing order, future gaps, clearance, escape or whole-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S018",
+      "from": "17:10",
+      "to": "14:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S019",
+      "from": "19:15",
+      "to": "17:50",
+      "reason": "Network candidate thirty-two, V2-only scope: Lead M025 with S01717:40/S01917:50/S03518:00 to remove the later actual31 S019 opposing refill of ALLP-AMPA and reduce a repeated fast-over-slower sequence Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S020",
+      "from": "19:30",
+      "to": "21:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S021",
+      "from": "21:15",
+      "to": "21:45",
+      "reason": "Network candidate thirty-five, V2-only: Delay the following northern southbound replenishment after retained L011/M033 to seek a KUMM P3 receiving opportunity for L004 and onward full-tail clearance for M070/S022/M032. Later retained S037/M043/M003/M041/S039 traffic and origin queues remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "S022",
+      "from": "21:10",
+      "to": "19:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S023",
+      "from": "23:40",
+      "to": "23:00",
+      "reason": "Network candidate thirty-five, V2-only: Delay the following northern southbound replenishment after retained L011/M033 to seek a KUMM P3 receiving opportunity for L004 and onward full-tail clearance for M070/S022/M032. Later retained S037/M043/M003/M041/S039 traffic and origin queues remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "S024",
+      "from": "23:10",
+      "to": "00:35",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S026",
+      "from": "00:45",
+      "to": "02:25",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S027",
+      "from": "04:05",
+      "to": "02:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S028",
+      "from": "03:35",
+      "to": "01:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S029",
+      "from": "07:25",
+      "to": "05:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S030",
+      "from": "06:55",
+      "to": "04:50",
+      "reason": "Network candidate eighteen: Defer this northbound superfast beyond L034, aiming to open KZT receiving space after L002 clears for the observed M045 southbound PASA wait; full-tail clearance and later NYY queues require actual replay. Departure-only hypothesis; actual baseline and disturbance acceptance remains required."
+    },
+    {
+      "service": "S031",
+      "from": "10:15",
+      "to": "11:00",
+      "reason": "Network candidate thirty-nine, V2-only: Move this southbound northern-origin superfast behind its observed baseline NYY opposing group L036/M086/S048/S034 and L026/M082 Parassala receiving occupation. Retain every opponent. It now follows S01310:55 and precedes M05111:10 at the northern origin, but altered actual order and onward receiving roads remain unproven. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "S032",
+      "from": "10:05",
+      "to": "09:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S033",
+      "from": "13:45",
+      "to": "16:45",
+      "reason": "Network candidate twenty-nine, V2-only scope: Retain M05315:40 then move V003/S033 to16:35/16:45 ahead of M01516:55,M02117:10,M02517:25,S01717:40. Both actual28 runs fail M068TUVR-N1 after opposing M015/V003/S033 (1986s baseline,1850s delayed) plus compatible KUMM receiving (632s/750s). Actual28 M053 KUMM full-rake envelope ends16:06:24 baseline/16:05:16 delayed; M024 follows through16:18:20/16:22:50, then M015/V003 and S033 replenish. M068 enters TUVR envelope16:03:16/16:05:30 and S01416:22:12/16:22:28. The55-minute origin gap after M053 aims to leave a northbound opportunity; faster V003/S033 lead the later mails. KUMM roads actually hold M021/S017/M025 and TUVR M068/S014/S033 at failure. Move following northern fast/mail/local groups together through21:30 to avoid compressing them behind this group, retain 3-13 starts/hour. All southern and earlier northern departures remain unchanged. Later M020/S018 and evening opposing services, local overtakes and origin queues remain constraints. Observed full-rake geometric intervals are not assigned-road ownership, guaranteed crossing order, future gaps, clearance, escape or whole-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S034",
+      "from": "13:35",
+      "to": "13:35",
+      "reason": "Network candidate twenty-six, V2-only scope: Place northbound S034 at13:35 ahead of M08213:50 to reduce the KZT overtake reversal. Actual25 baseline M082 occupies PASA while protecting S034 at NYY; S034 cannot receive at NEM because M081/S051 hold both roads. Actual PASA full-rake envelopes are S03414:24:32-14:30:08 and M08214:32:32-14:38:08 baseline, later in delayed. Origin order alone does not guarantee the actual crossing or overtake order. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S035",
+      "from": "16:55",
+      "to": "18:00",
+      "reason": "Network candidate twenty-nine, V2-only scope: Retain M05315:40 then move V003/S033 to16:35/16:45 ahead of M01516:55,M02117:10,M02517:25,S01717:40. Both actual28 runs fail M068TUVR-N1 after opposing M015/V003/S033 (1986s baseline,1850s delayed) plus compatible KUMM receiving (632s/750s). Actual28 M053 KUMM full-rake envelope ends16:06:24 baseline/16:05:16 delayed; M024 follows through16:18:20/16:22:50, then M015/V003 and S033 replenish. M068 enters TUVR envelope16:03:16/16:05:30 and S01416:22:12/16:22:28. The55-minute origin gap after M053 aims to leave a northbound opportunity; faster V003/S033 lead the later mails. KUMM roads actually hold M021/S017/M025 and TUVR M068/S014/S033 at failure. Move following northern fast/mail/local groups together through21:30 to avoid compressing them behind this group, retain 3-13 starts/hour. All southern and earlier northern departures remain unchanged. Later M020/S018 and evening opposing services, local overtakes and origin queues remain constraints. Observed full-rake geometric intervals are not assigned-road ownership, guaranteed crossing order, future gaps, clearance, escape or whole-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S036",
+      "from": "16:55",
+      "to": "16:10",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S037",
+      "from": "20:05",
+      "to": "22:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S038",
+      "from": "20:05",
+      "to": "17:50",
+      "reason": "Network candidate thirty, V2-only scope: Retain M07016:30 then leave80 origin minutes before S03817:50, followed by M07218:05/M05418:20/V00818:35 and mails through20:05; move the following locals together to20:20-21:20. Both actual29 runs fail M097 at booked PASA: baseline1698s opposing M070/M072/M054/S038 plus968s compatible KZT receiving; delayed396s opposing M072 plus2294s receiving, ultimately held by M054/S038 while M097/L027 occupy both PASA roads. Actual29 M070 PASA full-rake geometric envelopes end17:28:52 baseline/17:22:26 delayed; M097 arrivesPASA17:21:46.75/17:37:34.25. The origin gap aims to stop repeated northbound replenishment while M097 and following L027 cross south. Faster services precede the shifted local group to reduce new overtaking holds. Delay TVC southbound group S05118:30/S04918:50/S05319:10 and following M08119:40/M08520:00/M08720:20/M08320:40/L03721:00 to reduce NEM receiving pressure; actual29 delayed M049/M103 fill both NEM roads opposite M072/S051 at NYY. Retain M09715:30,L02715:00,M10315:20 and all northern origins including M04914:15,M06514:30,M05315:40. These through services and later M099/M091/M073/M089/S040 remain constraints. Origin gaps do not guarantee crossing order, compatible receiving roads, full-tail clearance or escape. Sampled full-rake intervals are observations, not interlocking ownership, assigned roads, predictions or full-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S039",
+      "from": "23:00",
+      "to": "22:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S040",
+      "from": "23:35",
+      "to": "21:40",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S041",
+      "from": "01:05",
+      "to": "23:00",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S042",
+      "from": "01:25",
+      "to": "03:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S043",
+      "from": "03:35",
+      "to": "23:55",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S044",
+      "from": "04:05",
+      "to": "23:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S045",
+      "from": "06:05",
+      "to": "08:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S046",
+      "from": "06:15",
+      "to": "03:50",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S047",
+      "from": "08:45",
+      "to": "08:50",
+      "reason": "Network candidate twenty, V2-only scope: Phase S047 with the existing M061/M063/S029 southbound group before the observed V006/M080/M050/S032/M084 northbound sequence. Actual v19 sampled southern section envelopes motivate an earlier departure, not an assigned road or guaranteed clearance; existing opposing waits may increase. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S048",
+      "from": "09:35",
+      "to": "13:25",
+      "reason": "Network candidate twenty-three, V2-only scope: Keep the following southern northbound fast wave out of the intended interval after the shifted locals: S048/M082/S034/M066/M102/M054/S052 at13:25/13:35/13:45/13:55/14:05/14:20/14:30; M05214:40 and S05415:00 remain. This leaves55 minutes between L026 origin departure and the next fast departure, and avoids a14-start hour in the rejected unlaunched draft. It is a departure-group hypothesis, not a live section or berth reservation. Unchanged later locals and opposing services may worsen; full-day V2 gates remain required. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S049",
+      "from": "11:45",
+      "to": "20:50",
+      "reason": "Network candidate thirty-four, V2-only: Move the following TVC southbound group after the actual33 M054/M104/M088 northbound queue; retain S051 and through S033, whose crossing still constrains the opening. Later S055/M091/M073/M089 and through services remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "S050",
+      "from": "11:55",
+      "to": "11:55",
+      "reason": "Network candidate twenty-three, V2-only scope: Move the six-service southern northbound wave 45 minutes later: M068/M096/S050/M086 at11:35/11:45/11:55/12:05, then locals L036/L026 at12:20/12:30. Both actual22 runs fail L025 atNYY after repeated opposing traffic and constrained PASA receiving roads; baseline K1 also occupies a PASA road. Actual22 M068 NYY envelope11:43:44-11:52:10 and later S050/M096/M086 refill it. Aim to allow L025 and K1 southbound full-rake clearance after L024/M048 and before this wave. Baseline and delayed K1 reach different queues; no guaranteed receiving interval or clearance claim. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S051",
+      "from": "15:05",
+      "to": "19:30",
+      "reason": "Network candidate thirty-one, V2-only scope: Delay the TVC southbound fast group so M065 can seek KZT clearance without the actual30 S051 planned overtake while V008 and following northbound mails approach Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S052",
+      "from": "14:55",
+      "to": "14:30",
+      "reason": "Network candidate twenty-three, V2-only scope: Keep the following southern northbound fast wave out of the intended interval after the shifted locals: S048/M082/S034/M066/M102/M054/S052 at13:25/13:35/13:45/13:55/14:05/14:20/14:30; M05214:40 and S05415:00 remain. This leaves55 minutes between L026 origin departure and the next fast departure, and avoids a14-start hour in the rejected unlaunched draft. It is a departure-group hypothesis, not a live section or berth reservation. Unchanged later locals and opposing services may worsen; full-day V2 gates remain required. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S053",
+      "from": "18:05",
+      "to": "21:10",
+      "reason": "Network candidate thirty-four, V2-only: Move the following TVC southbound group after the actual33 M054/M104/M088 northbound queue; retain S051 and through S033, whose crossing still constrains the opening. Later S055/M091/M073/M089 and through services remain constraints. Departure-only hypothesis; both complete V2 tests remain required."
+    },
+    {
+      "service": "S054",
+      "from": "18:25",
+      "to": "15:20",
+      "reason": "Network candidate twenty-seven, V2-only scope: Delay S05415:20,M05215:35,M06615:45,M10216:00,M05417:00 and L02817:20 to interrupt repeated northbound KZT/PASA receiving pressure around M051. Actual26 baseline L028/M052 occupy both KZT roads and protect M051 NYY crossing; delayed M051 waits1354s opposing L028/M052/M066 and1312s receiving, eventually against L004/approachingM102. Retain S05214:30 and L00414:55; the later M102 aims to reduce its close-following overtake hold. Retained L004 and later S03616:10,M07016:30,M07216:55,S03817:10,L03017:25,L03817:35 can still constrain receiving, opposing traffic and overtakes. No guaranteed gap, legal berth or full-tail escape follows from these departure times. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "S055",
+      "from": "21:05",
+      "to": "22:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "S056",
+      "from": "21:55",
+      "to": "00:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "V001",
+      "from": "07:35",
+      "to": "08:30",
+      "reason": "Network candidate nineteen, V2-only scope: Coordinate the northern KUMM-TUVR-SRTL-MAKM-ALLP group: separate the later southbound batch from K1/L007 and the V002/M044/M064/M006/M008 northbound group, with V001 then S009 then M013 and spaced following mails. Avoid simultaneous M013/V001 opposing approaches at SRTL; actual reruns must establish receiving and full-tail clearance. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "V002",
+      "from": "05:55",
+      "to": "05:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "V003",
+      "from": "16:25",
+      "to": "16:35",
+      "reason": "Network candidate twenty-nine, V2-only scope: Retain M05315:40 then move V003/S033 to16:35/16:45 ahead of M01516:55,M02117:10,M02517:25,S01717:40. Both actual28 runs fail M068TUVR-N1 after opposing M015/V003/S033 (1986s baseline,1850s delayed) plus compatible KUMM receiving (632s/750s). Actual28 M053 KUMM full-rake envelope ends16:06:24 baseline/16:05:16 delayed; M024 follows through16:18:20/16:22:50, then M015/V003 and S033 replenish. M068 enters TUVR envelope16:03:16/16:05:30 and S01416:22:12/16:22:28. The55-minute origin gap after M053 aims to leave a northbound opportunity; faster V003/S033 lead the later mails. KUMM roads actually hold M021/S017/M025 and TUVR M068/S014/S033 at failure. Move following northern fast/mail/local groups together through21:30 to avoid compressing them behind this group, retain 3-13 starts/hour. All southern and earlier northern departures remain unchanged. Later M020/S018 and evening opposing services, local overtakes and origin queues remain constraints. Observed full-rake geometric intervals are not assigned-road ownership, guaranteed crossing order, future gaps, clearance, escape or whole-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    },
+    {
+      "service": "V004",
+      "from": "16:55",
+      "to": "16:15",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "V005",
+      "from": "06:25",
+      "to": "07:05",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "V006",
+      "from": "07:05",
+      "to": "08:45",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "V007",
+      "from": "15:45",
+      "to": "15:30",
+      "reason": "Network candidate ten: departure-only plan using isolated physical section profiles, static compatible receiving roads, following separation and express approach spacing. One nominal berth-minute and increased opposing overlaps remain explicit model limits; genuine baseline and disturbance acceptance required. Calls, dwell, stock, priorities and speeds unchanged."
+    },
+    {
+      "service": "V008",
+      "from": "16:15",
+      "to": "18:35",
+      "reason": "Network candidate thirty, V2-only scope: Retain M07016:30 then leave80 origin minutes before S03817:50, followed by M07218:05/M05418:20/V00818:35 and mails through20:05; move the following locals together to20:20-21:20. Both actual29 runs fail M097 at booked PASA: baseline1698s opposing M070/M072/M054/S038 plus968s compatible KZT receiving; delayed396s opposing M072 plus2294s receiving, ultimately held by M054/S038 while M097/L027 occupy both PASA roads. Actual29 M070 PASA full-rake geometric envelopes end17:28:52 baseline/17:22:26 delayed; M097 arrivesPASA17:21:46.75/17:37:34.25. The origin gap aims to stop repeated northbound replenishment while M097 and following L027 cross south. Faster services precede the shifted local group to reduce new overtaking holds. Delay TVC southbound group S05118:30/S04918:50/S05319:10 and following M08119:40/M08520:00/M08720:20/M08320:40/L03721:00 to reduce NEM receiving pressure; actual29 delayed M049/M103 fill both NEM roads opposite M072/S051 at NYY. Retain M09715:30,L02715:00,M10315:20 and all northern origins including M04914:15,M06514:30,M05315:40. These through services and later M099/M091/M073/M089/S040 remain constraints. Origin gaps do not guarantee crossing order, compatible receiving roads, full-tail clearance or escape. Sampled full-rake intervals are observations, not interlocking ownership, assigned roads, predictions or full-day capacity proof. Departure-only hypothesis; actual V2 baseline and disturbance acceptance remain required."
+    }
+  ]
+}

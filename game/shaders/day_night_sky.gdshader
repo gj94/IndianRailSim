@@ -1,0 +1,151 @@
+shader_type sky;
+// Art-directed tropical sky driven by solar elevation: humid pale horizon,
+// blue zenith, golden glow toward a low sun, sunset reds, blue hour, night.
+// Procedural cumulus on a fixed dome, moon and stars. No TIME, POSITION or
+// LIGHT uniforms: paused skies stay cached. Parameters update at a bounded
+// rate from the simulation clock.
+uniform sampler2D daylight_panorama : filter_linear_mipmap, repeat_enable; // unused, kept for compatibility
+uniform vec3 sun_direction = vec3(0.7,0.7,0.1);
+uniform vec3 sun_tint = vec3(1.0,0.95,0.88);
+uniform float daylight = 1.0;
+uniform float twilight = 0.0;
+uniform float night = 0.0;
+uniform float brightness = 1.0;
+uniform float cloud_cover = 0.45;
+uniform float overcast = 0.0; // weather: grey cloud deck, sun hidden
+uniform float darkness = 0.0; // weather: the deck's darkening in heavy rain and storms (game/weather.gd dark)
+uniform vec3 ground_colour = vec3(.075,.068,.052);
+uniform vec3 moon_direction = vec3(0.0,-1.0,0.0); // toward the moon (day_night.gd)
+uniform float moon_light = 1.0; // lit fraction of the disc, 0 new .. 1 full
+
+float hash31(vec3 p) {
+	p=fract(p*vec3(.1031,.11369,.13787));
+	p+=dot(p,p.yzx+19.19);
+	return fract((p.x+p.y)*p.z);
+}
+// Integer hash: a float hash of lattice corners is not bit-identical between
+// neighbouring cells on the GPU (fused multiply-adds round differently), which
+// tore the cloud noise into hard-edged shards along cell borders.
+float hash21(vec2 p) {
+	uvec2 q = uvec2(ivec2(floor(p + .5)) + ivec2(1 << 20));
+	uint h = (q.x * 1597334677u) ^ (q.y * 3812015801u);
+	h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu; h ^= h >> 16u;
+	return float(h) * (1.0 / 4294967295.0);
+}
+float noise(vec2 p) {
+	vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+	return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);
+}
+float fbm(vec2 p) {
+	float v=0.0, a=.5;
+	for (int i=0;i<5;i++) { v+=a*noise(p); p=p*2.03+vec2(17.1,9.2); a*=.5; }
+	return v;
+}
+
+// Piecewise palette by solar elevation (degrees).
+void palette(float e, out vec3 zenith, out vec3 horizon, out vec3 toward) {
+	// Deep tropical blue overhead; a humid but not white horizon.
+	vec3 z_day=vec3(.13,.31,.80), h_day=vec3(.64,.77,.92), t_day=vec3(.92,.95,.98);
+	vec3 z_gold=vec3(.17,.30,.60), h_gold=vec3(.62,.66,.74), t_gold=vec3(1.45,.95,.55);
+	vec3 z_set=vec3(.07,.11,.27), h_set=vec3(.30,.25,.33), t_set=vec3(1.35,.48,.17);
+	vec3 z_civ=vec3(.018,.032,.085), h_civ=vec3(.06,.055,.10), t_civ=vec3(.36,.13,.07);
+	vec3 z_night=vec3(.0025,.0045,.012), h_night=vec3(.010,.016,.030), t_night=h_night;
+	float a=smoothstep(14.0,32.0,e), b=smoothstep(1.5,12.0,e), c=smoothstep(-4.0,1.5,e), d=smoothstep(-12.0,-4.0,e);
+	zenith=mix(z_night,z_civ,d); zenith=mix(zenith,z_set,c); zenith=mix(zenith,z_gold,b); zenith=mix(zenith,z_day,a);
+	horizon=mix(h_night,h_civ,d); horizon=mix(horizon,h_set,c); horizon=mix(horizon,h_gold,b); horizon=mix(horizon,h_day,a);
+	toward=mix(t_night,t_civ,d); toward=mix(toward,t_set,c); toward=mix(toward,t_gold,b); toward=mix(toward,t_day,a);
+}
+
+vec3 clear_sky(vec3 dir, vec3 sun, float e) {
+	vec3 zenith, horizon, toward;
+	palette(e, zenith, horizon, toward);
+	float up = max(dir.y, 0.0);
+	float grad = pow(1.0 - up, 3.2);
+	vec3 base = mix(zenith, horizon, grad);
+	// Warm band along the horizon on the sun's side.
+	vec2 flat_dir = normalize(dir.xz + vec2(1e-5));
+	vec2 flat_sun = normalize(sun.xz + vec2(1e-5));
+	float side = pow(max(dot(flat_dir, flat_sun) * .5 + .5, 0.0), 3.0);
+	base = mix(base, toward, side * pow(1.0 - up, 6.0) * (1.0 - smoothstep(20.0, 45.0, e) * .85));
+	// Haze glow around the sun disc (forward scattering).
+	float mu = max(dot(dir, sun), 0.0);
+	base += toward * (pow(mu, 12.0) * .35 + pow(mu, 180.0) * 1.6) * smoothstep(-6.0, 0.0, e);
+	return base * brightness;
+}
+
+void sky() {
+	vec3 dir = normalize(EYEDIR);
+	vec3 sun = normalize(sun_direction);
+	float e = degrees(asin(clamp(sun.y, -1.0, 1.0)));
+	vec3 colour = clear_sky(dir, sun, e);
+
+	// Cumulus: a fixed cloud dome (no TIME, so cached), lit by the sun.
+	if (dir.y > 0.0) {
+		vec2 uv = dir.xz / (dir.y + 0.12) * 1.5;
+		float base = fbm(uv * 1.2 + vec2(3.1, 7.7));
+		float detail = fbm(uv * 4.3 + vec2(base * 2.0));
+		float cover = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + .25, base * .78 + detail * .32);
+		cover *= smoothstep(0.0, 0.10, dir.y);
+		float lit = (.62 + .38 * smoothstep(-.3, .7, dot(dir, sun))) * (.62 + .38 * detail);
+		vec3 sky_fill = clear_sky(vec3(0.0, 1.0, 0.0), sun, e);
+		vec3 day_cloud = sun_tint * lit * 1.15 * daylight + sky_fill * .45;
+		vec3 night_cloud = colour * .45 + vec3(.004,.006,.010);
+		vec3 cloud = mix(day_cloud * brightness, night_cloud, night);
+		colour = mix(colour, cloud, cover * (.9 - .5 * night));
+	}
+
+	// Overcast deck: flat grey, brighter towards the zenith; no blue, no sun.
+	if (overcast > 0.0) {
+		float lum = dot(clear_sky(vec3(0.0,1.0,0.0), sun, e), vec3(.33));
+		vec3 deck = vec3(.58,.61,.64) * clamp(lum * 1.35, .0, 1.2) * mix(.78, 1.0, smoothstep(-.05, .6, dir.y));
+		if (darkness > 0.0) {
+			// Heavy rain and storms: a dark nimbostratus with low ragged scud under it, darkest
+			// overhead and in the scud; towards the horizon the rain itself hangs in paler,
+			// uneven shafts. Static, like the cumulus (the sky stays cached).
+			vec2 uv = dir.xz / (max(dir.y, 0.0) + .06);
+			float scud = fbm(uv * .55 + vec2(41.0, 7.0));
+			float rag = smoothstep(.40, .78, scud) * smoothstep(.02, .30, dir.y);
+			float az = atan(dir.x, dir.z);
+			float shafts = fbm(vec2(az * 7.0, dir.y * 3.0) + vec2(3.0, 11.0));
+			float low = 1.0 - smoothstep(.0, .25, dir.y);
+			deck *= 1.0 - darkness * (.66 + .26 * rag);
+			deck *= 1.0 + darkness * low * (.45 + .6 * shafts);
+			deck *= vec3(.97, .99, 1.02);
+		}
+		deck = mix(deck, colour * (1.0 - .6 * darkness), night * .7);
+		colour = mix(colour, deck, overcast * smoothstep(-.12, .05, dir.y));
+	}
+	if (AT_CUBEMAP_PASS) {
+		vec3 ground = mix(vec3(.0015,.002,.003), ground_colour, daylight);
+		colour = mix(colour, ground, 1.0 - smoothstep(-.15, .035, dir.y));
+	}
+	float sun_dot = dot(dir, sun);
+	float disc = smoothstep(cos(.0050), cos(.0041), sun_dot);
+	colour += sun_tint * 24.0 * disc * smoothstep(-.018, .015, sun.y) * (1.0 - overcast);
+	if (!AT_CUBEMAP_PASS && night > .001 && dir.y > 0.0) {
+		vec3 cell = floor(dir * 650.0);
+		float stars = step(.9988, hash31(cell)) * pow(max(0.0, 1.0 - length(fract(dir * 650.0) - .5) * 2.0), 3.0);
+		// Cloud hides the stars, and in rain the moon too.
+		float veil = 1.0 - overcast;
+		colour += vec3(.40,.46,.60) * stars * night * smoothstep(.04, .3, dir.y) * veil * veil;
+		// Moon with its phase: a sphere lit from the sun's direction, so the
+		// terminator falls where it should for any elongation.
+		vec3 m = normalize(moon_direction);
+		float moon_dot = dot(dir, m);
+		float radius = .0058;
+		vec3 off = dir - m * moon_dot;
+		vec3 tx = normalize(cross(m, abs(m.y) < .99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+		vec3 ty = cross(tx, m);
+		vec2 uv = vec2(dot(off, tx), dot(off, ty)) / radius;
+		float rr = dot(uv, uv);
+		float disc_m = (1.0 - smoothstep(.82, 1.0, sqrt(rr))) * step(0.0, moon_dot);
+		vec3 normal = tx * uv.x + ty * uv.y - m * sqrt(max(1.0 - rr, 0.0));
+		float lit = smoothstep(-.06, .10, dot(normal, sun));
+		float earthshine = .025;
+		float above = smoothstep(-.01, .02, m.y);
+		float through = veil * sqrt(veil);
+		colour += vec3(.9,.95,1.05) * disc_m * (lit + earthshine) * night * above * (.65 + .35 * hash31(floor(dir * 3000.0))) * through;
+		colour += vec3(.02,.03,.05) * pow(max(moon_dot, 0.0), 60.0) * night * moon_light * above * mix(1.0, 2.5, overcast) * sqrt(veil);
+	}
+	COLOR = max(colour, vec3(0.0));
+}

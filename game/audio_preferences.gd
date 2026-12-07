@@ -1,0 +1,86 @@
+extends RefCounted
+const FILE := "user://audio.cfg"
+## The mix (the user, 2 December 2026): traction (motors and cooling fans), rolling roar,
+## rail-joint clacks, curve screech, wind, brake-release hiss and horn. Every other
+## sound layer was removed; old saved levels for them are simply ignored.
+const LAYERS := {"master":"Master","traction":"Traction","rolling":"RailRolling","impacts":"RailImpacts",
+	"squeal":"RailSqueal","wind":"TrainWind","brake_air":"TrainBrakeAir","horn":"TrainHorn"}
+# New channels inherit their former shared setting once, preserving existing mixes.
+const LEGACY := {"horn":"traction","brake_air":"ambience"}
+## Detail sounds (7 December 2026, the user: "train sway physics, screech etc."): each its
+## own level and mute in the mixer, below the seven. No bus of their own: the train's sound
+## nodes read gain() as they play (they share the clack, squeal and stopping buses).
+const DETAILS := ["brake_squeal","flange","points","flats","buffers"]
+## Weather sounds (night of 7-8 December 2026, docs/weather-sounds.md): each its own bus,
+## level and mute, listed after the details; game/weather_audio.gd plays them.
+const WEATHER := {"rain":"WeatherRain","rain_roof":"WeatherRoof","thunder":"WeatherThunder",
+	"gusts":"WeatherGusts","wipers":"WeatherWipers","spray":"WeatherSpray","night":"WeatherNight"}
+var levels: Dictionary = {}
+var muted: Dictionary = {}
+var headphones := false
+var quiet := false
+var reference := false
+var settings_path:=FILE
+
+func _init(path: String=FILE) -> void:
+	settings_path=path
+	var config:=ConfigFile.new();config.load(path)
+	for key in LAYERS:
+		var value=config.get_value("levels",key,config.get_value("levels",LEGACY.get(key,key),0.0))
+		levels[key]=clampf(float(value),-60,6) if (value is float or value is int) and is_finite(float(value)) else 0.0
+		muted[key]=config.get_value("muted",key,false)==true
+	for key in DETAILS+WEATHER.keys():
+		var value=config.get_value("levels",key,0.0)
+		levels[key]=clampf(float(value),-60,6) if (value is float or value is int) and is_finite(float(value)) else 0.0
+		muted[key]=config.get_value("muted",key,false)==true
+	headphones=config.get_value("mix","headphones",false)==true
+	quiet=config.get_value("mix","quiet",false)==true
+	reference=config.get_value("mix","reference",false)==true
+	apply()
+
+static func bus(name: String, send: String="Master") -> int:
+	var index:=AudioServer.get_bus_index(name)
+	if index<0:
+		AudioServer.add_bus();index=AudioServer.bus_count-1
+		AudioServer.set_bus_name(index,name);AudioServer.set_bus_send(index,send)
+	return index
+
+func apply() -> void:
+	# Godot mixes right to left: the shared output must precede its child buses.
+	var output:=bus("TrainOutput")
+	if output!=1:AudioServer.move_bus(output,1)
+	output=AudioServer.get_bus_index("TrainOutput")
+	for key in LAYERS:
+		var name: String=LAYERS[key]
+		var index:=bus(name)
+		AudioServer.set_bus_volume_db(index,levels[key])
+		AudioServer.set_bus_mute(index,muted.get(key,false))
+	if AudioServer.get_bus_effect_count(output)==0:
+		var limiter:=AudioEffectLimiter.new();limiter.ceiling_db=-.8;limiter.threshold_db=-.8
+		AudioServer.add_bus_effect(output,limiter)
+		var compressor:=AudioEffectCompressor.new();compressor.threshold=-18;compressor.ratio=3;compressor.attack_us=10000;compressor.release_ms=220;compressor.gain=3
+		AudioServer.add_bus_effect(output,compressor,0)
+	AudioServer.set_bus_effect_enabled(output,0,quiet)
+	for key in LAYERS:
+		if key!="master":AudioServer.set_bus_send(bus(LAYERS[key]),"TrainOutput")
+	for key in WEATHER:
+		var index:=bus(WEATHER[key],"TrainOutput")
+		AudioServer.set_bus_volume_db(index,levels[key]);AudioServer.set_bus_mute(index,muted.get(key,false))
+
+func save(path: String="") -> Error:
+	var config:=ConfigFile.new()
+	for key in levels:config.set_value("levels",key,levels[key])
+	for key in muted:config.set_value("muted",key,muted[key])
+	for key in ["headphones","quiet","reference"]:config.set_value("mix",key,get(key))
+	return config.save(settings_path if path.is_empty() else path)
+
+## A detail sound's level as a linear gain (0 when muted); 1 for anything else.
+func gain(key: String) -> float:
+	if muted.get(key,false):return 0.0
+	return db_to_linear(float(levels.get(key,0.0)))
+
+func preset(name: String) -> Error:
+	for key in levels:levels[key]=0.0;muted[key]=false
+	quiet=name=="quiet";headphones=name=="headphones";reference=name=="reference"
+	if quiet:levels.impacts=-3.0;levels.wind=-4.0;levels.brake_squeal=-4.0;levels.buffers=-3.0;levels.thunder=-4.0;levels.rain_roof=-2.0
+	apply();return save()

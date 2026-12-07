@@ -1,0 +1,183 @@
+{
+ "source": "tools/audio-source/brake_squeal_bank.mjs",
+ "source_sha256": "d9cabe3094b81be397855febe9b3cc6f19b10aaba9f0afda221b3780bfa0f791",
+ "frames": 262144,
+ "rate": 48000,
+ "hashes": {
+  "tread-0.wav": "e4a4c35099fa6b51492f4545738700eaefa5244adbd9889ea70f6cd9e8bf7206",
+  "tread-1.wav": "1317bfe8bb83aeb3c440c0ec062cf108f9a7ec056cf419f9d1c0462ee87d8c04",
+  "tread-2.wav": "645716dc5cc09afb2e58700b71e1b8c472dbc69a10fa5eb951efffcb71471e02",
+  "tread-3.wav": "4a1e0423a7927651d5586920a4457c345f7bcaf92a4a96493843c55f8b4a9814",
+  "disc-0.wav": "e482cef4e5c81ded6d30d70312828d10b1ea58137735ae8a66476cf2f096ab9e",
+  "disc-1.wav": "3420313607b8327f7b4f2df6b898344a53630310243d4381ac82b07a48e738ad"
+ },
+ "bank": {
+  "tread-0": {
+   "seed": 2470,
+   "modes": [
+    [
+     2470,
+     0,
+     0.011,
+     0.002
+    ],
+    [
+     1565,
+     -9,
+     0.009,
+     0.0025
+    ],
+    [
+     931,
+     -15,
+     0.008,
+     0.0025
+    ]
+   ],
+   "drive": 1.15,
+   "skirtDb": -11,
+   "grit": [
+    500,
+    5000
+   ],
+   "gritDb": -20,
+   "chatter": 19
+  },
+  "tread-1": {
+   "seed": 1620,
+   "modes": [
+    [
+     1620,
+     0,
+     0.012,
+     0.0025
+    ],
+    [
+     2380,
+     -13,
+     0.01,
+     0.0025
+    ],
+    [
+     990,
+     -17,
+     0.009,
+     0.0025
+    ]
+   ],
+   "drive": 1.05,
+   "skirtDb": -11,
+   "grit": [
+    600,
+    6000
+   ],
+   "gritDb": -21,
+   "chatter": 23
+  },
+  "tread-2": {
+   "seed": 4120,
+   "modes": [
+    [
+     4120,
+     0,
+     0.01,
+     0.002
+    ],
+    [
+     2590,
+     -12,
+     0.009,
+     0.0025
+    ],
+    [
+     1380,
+     -18,
+     0.008,
+     0.0025
+    ]
+   ],
+   "drive": 1.2,
+   "skirtDb": -11,
+   "grit": [
+    500,
+    5500
+   ],
+   "gritDb": -21,
+   "chatter": 17
+  },
+  "tread-3": {
+   "seed": 5900,
+   "modes": [
+    [
+     5900,
+     0,
+     0.013,
+     0.0025
+    ],
+    [
+     3720,
+     -14,
+     0.01,
+     0.0025
+    ]
+   ],
+   "drive": 1,
+   "skirtDb": -11,
+   "grit": [
+    700,
+    7000
+   ],
+   "gritDb": -20,
+   "chatter": 26
+  },
+  "disc-0": {
+   "seed": 7350,
+   "modes": [
+    [
+     7350,
+     -6,
+     0.004,
+     0.002
+    ]
+   ],
+   "skirtDb": -10,
+   "drive": 0,
+   "grit": [
+    2200,
+    10000
+   ],
+   "gritTilt": -2,
+   "gritDb": 0,
+   "chatter": 31,
+   "flutter": 0.3
+  },
+  "disc-1": {
+   "seed": 6250,
+   "modes": [
+    [
+     6250,
+     -8,
+     0.004,
+     0.002
+    ],
+    [
+     1180,
+     -14,
+     0.006,
+     0.003
+    ]
+   ],
+   "skirtDb": -10,
+   "drive": 0,
+   "grit": [
+    1800,
+    9000
+   ],
+   "gritTilt": -2,
+   "gritDb": 0,
+   "chatter": 27,
+   "flutter": 0.3
+  }
+ },
+ "method": "Seeded 48 kHz mono PCM16 synthesis in this project (Node, no dependencies): wandering wheel/disc modes, soft-clipped, over chattering block or pad grit; periodic loops. Not recordings. Mode frequencies and prominence follow a recorded stop analysed locally (BBC 07070203, not shipped)."
+}

@@ -1,0 +1,421 @@
+extends Node3D
+## Water on one cab's windscreen, and its wipers (presentation only; docs/windshield-rain.md).
+##
+## Lives under the cab's model. Three layers, drawn over the glass from inside:
+##  - the drops: game/glass_drops.gd simulates them 30 times a second on a worker thread; a
+##    MultiMesh of small quads lying on the glass draws each one as a lens
+##    (game/shaders/glass_drop.gdshader), moved on between steps by its velocity;
+##  - the film: a pair of float viewports (game/shaders/windshield_state.gdshader) keeps the mist
+##    of micro-droplets, the wiper smear and the running sheet over the glass, at a few mm a texel;
+##  - the overlay: the windscreen's own triangles drawn again with
+##    game/shaders/windshield_film.gdshader, which refracts and blurs the view through that film
+##    and blooms and streaks the lights behind it.
+## The wipers (game/cab_wipers.gd) turn whenever this exists; the water is worked out only while
+## you sit in this cab (`cab_visible`).
+const CabGlass := preload("res://game/cab_glass.gd")
+const CabWipers := preload("res://game/cab_wipers.gd")
+const Drops := preload("res://game/glass_drops.gd")
+const Wipers := preload("res://game/wipers.gd")
+const DROP_SHADER := preload("res://game/shaders/glass_drop.gdshader")
+const FILM_SHADER := preload("res://game/shaders/windshield_film.gdshader")
+const STATE_SHADER := preload("res://game/shaders/windshield_state.gdshader")
+const TRAIL_SHADER := preload("res://game/shaders/windshield_trail.gdshader")
+const FILM_MARK := preload("res://game/shaders/windshield_film_mark.gdshader")
+const DROP_MARK := preload("res://game/shaders/glass_drop_mark.gdshader")
+## Marks the water for temporal anti-aliasing (game/weather_rain_taa.gd), so TAA does not
+## smear it with the scene moving behind; --glass-taa=off turns that off for comparisons.
+static var taa_marks := not OS.get_cmdline_user_args().has("--glass-taa=off")
+const SIM_DT := 1.0 / 30.0
+## Drops, film texels per metre and streak taps by quality ("low", "high", "epic").
+const QUALITY := {
+	"low": {drops = 700, texels = 160.0, taps = 4},
+	"high": {drops = 1800, texels = 220.0, taps = 7},
+	"epic": {drops = 2600, texels = 280.0, taps = 10}}
+
+var model: Node3D
+var glass: Dictionary
+var wipers: Array = []
+var quality := "high"
+## True while the player sits in this cab: the water is simulated and drawn.
+var cab_visible := false
+
+## Inputs, set each frame by the owner.
+var rain := 0.0
+var speed := 0.0
+var headwind := 0.0
+var crosswind := 0.0
+var wiper_sweep := 0.0
+var night := 0.0
+## Light from outside and the cab scattered in the drops (the train's headlight at night), 0..1.
+var spill := 0.0
+
+var drops: Drops
+var _arms: Array = []
+var _wiper_root: Node3D
+var _overlay: MeshInstance3D
+var _film: ShaderMaterial
+var _drop_mi: MultiMeshInstance3D
+var _drop_mm: MultiMesh
+var _drop_mat: ShaderMaterial
+var _drop_mark: ShaderMaterial
+var _film_mark: ShaderMaterial
+var _states: Array[SubViewport] = []
+var _state_mats: Array[ShaderMaterial] = []
+var _trail_mm: MultiMesh
+var _parity := 0
+var _task := -1
+var _clock := 0.0
+var _since_step := 0.0
+var _time := 0.0
+var _mist_shift := 0.0
+## Work for the next step, filled on the main thread (inputs) and by the worker (outputs).
+var _buffer := PackedFloat32Array()
+var _buffer_count := 0
+var _trail_buffer := PackedFloat32Array()
+var _trail_count := 0
+var _warm := 0.0
+var _reset_film := true
+var _angles := PackedFloat32Array()
+var _frame_angles := PackedFloat32Array()
+var _step_angles := PackedFloat32Array()
+var _shown_step_angles := PackedFloat32Array()
+var _state_size := Vector2i(512, 192)
+
+## Builds the windscreen of the cab whose driver sits at `eye` (model space) looking along
+## z * forward_sign. False when the cab has no windscreen to wet.
+func setup(cab_model: Node3D, key: String, eye: Vector3, forward_sign: float, level: String = "high") -> bool:
+	model = cab_model
+	quality = level if QUALITY.has(level) else "high"
+	glass = CabGlass.analyse(model, key, eye, forward_sign, true)
+	if glass.is_empty(): return false
+	name = "Windshield"
+	wipers = CabWipers.find(glass)
+	_wiper_root = Node3D.new()
+	_wiper_root.name = "Wipers"
+	add_child(_wiper_root)
+	_arms = CabWipers.attach(model, glass, wipers, _wiper_root)
+	_angles.resize(wipers.size()); _frame_angles.resize(wipers.size())
+	_step_angles.resize(wipers.size()); _shown_step_angles.resize(wipers.size())
+	for i in wipers.size():
+		_angles[i] = float(wipers[i].park)
+	_frame_angles = _angles.duplicate(); _step_angles = _angles.duplicate(); _shown_step_angles = _angles.duplicate()
+	_turn_arms()
+	return true
+
+## Takes the wipers off and gives the body back its own (call before freeing).
+func release() -> void:
+	_finish_task()
+	if _wiper_root != null: CabWipers.release(_wiper_root)
+
+func _exit_tree() -> void:
+	_finish_task()
+
+func _finish_task() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+func _build_water() -> void:
+	var cfg: Dictionary = QUALITY[quality]
+	var size: Vector2 = glass.size
+	drops = Drops.new(size.x, size.y, int(cfg.drops), 11)
+	drops.mask = glass.mask
+	drops.mask_size = glass.grid
+	drops.mask_cell = CabGlass.CELL
+	drops.rake = deg_to_rad(float(glass.rake_deg))
+	drops.set_wipers(wipers.map(func(w): return {pivot = w.pivot, r0 = w.r0, r1 = w.r1, phi = w.get("phi", 0.0)}))
+	_buffer.resize(int(cfg.drops) * 20)
+	# Overlay: the windscreen triangles again, in the glass frame, a hair inside the glass.
+	var local: PackedVector3Array = glass.local_triangles
+	var verts := PackedVector3Array(); verts.resize(local.size())
+	var uvs := PackedVector2Array(); uvs.resize(local.size())
+	for i in local.size():
+		verts[i] = Vector3(local[i].x, local[i].y, local[i].z - 0.003)
+		uvs[i] = Vector2(local[i].x / size.x, local[i].y / size.y)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_film = ShaderMaterial.new()
+	_film.shader = FILM_SHADER
+	_film.render_priority = 20
+	_film.set_shader_parameter("glass_size", size)
+	_film.set_shader_parameter("streak_taps", int(cfg.taps))
+	if taa_marks:
+		_film_mark = ShaderMaterial.new()
+		_film_mark.shader = FILM_MARK
+		_film_mark.render_priority = 22
+		_film_mark.set_shader_parameter("glass_size", size)
+		_film.next_pass = _film_mark
+	_overlay = MeshInstance3D.new()
+	_overlay.name = "WaterFilm"
+	_overlay.mesh = mesh
+	_overlay.material_override = _film
+	_overlay.transform = glass.frame
+	_overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_overlay)
+	# Drops.
+	_drop_mm = MultiMesh.new()
+	_drop_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_drop_mm.use_colors = true
+	_drop_mm.use_custom_data = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	_drop_mm.mesh = quad
+	_drop_mm.instance_count = int(cfg.drops)
+	_drop_mm.visible_instance_count = 0
+	_drop_mat = ShaderMaterial.new()
+	_drop_mat.shader = DROP_SHADER
+	_drop_mat.render_priority = 21
+	if taa_marks:
+		_drop_mark = ShaderMaterial.new()
+		_drop_mark.shader = DROP_MARK
+		_drop_mark.render_priority = 23
+		_drop_mat.next_pass = _drop_mark
+	_drop_mi = MultiMeshInstance3D.new()
+	_drop_mi.name = "Drops"
+	_drop_mi.multimesh = _drop_mm
+	_drop_mi.material_override = _drop_mat
+	_drop_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var box := AABB(Vector3.ZERO, Vector3(size.x, size.y, 0.0)).grow(0.1)
+	_drop_mi.custom_aabb = glass.frame * box
+	add_child(_drop_mi)
+	# Film state: two float viewports taking turns.
+	_state_size = Vector2i(clampi(int(size.x * cfg.texels), 64, 1024), clampi(int(size.y * cfg.texels), 32, 512))
+	_trail_mm = MultiMesh.new()
+	_trail_mm.transform_format = MultiMesh.TRANSFORM_2D
+	_trail_mm.use_colors = true
+	var dot := QuadMesh.new()
+	dot.size = Vector2(1, 1)
+	_trail_mm.mesh = dot
+	_trail_mm.instance_count = 512
+	_trail_mm.visible_instance_count = 0
+	_trail_buffer.resize(512 * 12)
+	var trail_mat := ShaderMaterial.new()
+	trail_mat.shader = TRAIL_SHADER
+	for k in 2:
+		var vp := SubViewport.new()
+		vp.name = "FilmState%d" % k
+		vp.size = _state_size
+		vp.disable_3d = true
+		vp.transparent_bg = true
+		vp.use_hdr_2d = true
+		vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var rect := ColorRect.new()
+		rect.size = Vector2(_state_size)
+		var mat := ShaderMaterial.new()
+		mat.shader = STATE_SHADER
+		mat.set_shader_parameter("glass_size", size)
+		rect.material = mat
+		vp.add_child(rect)
+		var trails := MultiMeshInstance2D.new()
+		trails.multimesh = _trail_mm
+		trails.material = trail_mat
+		vp.add_child(trails)
+		add_child(vp)
+		_states.append(vp)
+		_state_mats.append(mat)
+	_state_mats[0].set_shader_parameter("prev", _states[1].get_texture())
+	_state_mats[1].set_shader_parameter("prev", _states[0].get_texture())
+	var wiper_pivots := PackedVector2Array()
+	var reach := PackedVector2Array()
+	var phi := PackedFloat32Array()
+	for w in wipers:
+		wiper_pivots.append(w.pivot); reach.append(Vector2(w.r0, w.r1)); phi.append(w.get("phi", 0.0))
+	while wiper_pivots.size() < 2:
+		wiper_pivots.append(Vector2(-10, -10)); reach.append(Vector2.ZERO); phi.append(0.0)
+	for m in [_film, _drop_mat, _state_mats[0], _state_mats[1]]:
+		m.set_shader_parameter("wiper_count", mini(wipers.size(), 2))
+		m.set_shader_parameter("wiper_pivot", wiper_pivots)
+	for m in [_drop_mat, _state_mats[0], _state_mats[1]]:
+		m.set_shader_parameter("wiper_reach", reach)
+		m.set_shader_parameter("wiper_phi", phi)
+
+## Shows or hides the water; on showing, the glass starts as it would be after a while in
+## this weather (the drops are run on for a few seconds on the worker first).
+func set_cab_visible(on: bool) -> void:
+	if on == cab_visible: return
+	cab_visible = on
+	if on and drops == null: _build_water()
+	if on:
+		_warm = 6.0
+		_reset_film = true
+	if _overlay != null:
+		_overlay.visible = on
+		_drop_mi.visible = on
+		for vp in _states: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _turn_arms() -> void:
+	for i in _arms.size():
+		var w: Dictionary = wipers[i]
+		(_arms[i] as Node3D).rotation.z = _angles[i] - (0.0 if w.plain else float(w.model_angle))
+
+func update(delta: float) -> void:
+	_time += delta
+	_frame_angles = _angles.duplicate()
+	for i in wipers.size():
+		_angles[i] = CabWipers.angle(wipers[i], wiper_sweep)
+	_turn_arms()
+	if not cab_visible or drops == null: return
+	var wet: bool = rain > 0.0 or drops.n > 0 or _warm > 0.0
+	_overlay.visible = true
+	_drop_mi.visible = drops.n > 0
+	_clock += delta
+	_since_step += delta
+	_collect()
+	if _task < 0 and _clock >= SIM_DT and wet:
+		_clock = minf(_clock - SIM_DT, SIM_DT * 2.0)
+		drops.rain = rain
+		drops.speed = speed
+		drops.headwind = headwind
+		drops.crosswind = crosswind
+		for i in wipers.size():
+			drops.wiper_from[i] = _step_angles[i]
+			drops.wiper_to[i] = _angles[i]
+		_step_angles = _angles.duplicate()
+		_task = WorkerThreadPool.add_task(_work, false, "windshield drops")
+	_film_step(delta)
+	_shade()
+
+## On the worker: run the drops on, then lay out what the MultiMesh draws.
+func _work() -> void:
+	if _warm > 0.0:
+		var keep_from: PackedFloat32Array = drops.wiper_from.duplicate()
+		var keep_to: PackedFloat32Array = drops.wiper_to.duplicate()
+		# Warm up with the wipers parked: a glass as it is between wipes.
+		for i in drops.wiper_from.size(): drops.wiper_from[i] = drops.wiper_to[i]
+		var steps := int(_warm / SIM_DT)
+		for k in steps: drops.step(SIM_DT)
+		drops.wiper_from = keep_from; drops.wiper_to = keep_to
+		_warm = 0.0
+	drops.step(SIM_DT)
+	if rain <= 0.02: drops.dry(SIM_DT)
+	_trail_count = fill_trails(drops.trails_out, glass.size, _state_size, _trail_buffer)
+	_buffer_count = fill_buffer(drops, glass, _buffer)
+
+## The step done on the worker, if it is: hand its drops to the GPU.
+func _collect() -> void:
+	if _task < 0 or not WorkerThreadPool.is_task_completed(_task): return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_drop_mm.buffer = _buffer
+	_drop_mm.visible_instance_count = _buffer_count
+	_since_step = 0.0
+	_shown_step_angles = drops.wiper_to.duplicate()
+	# Trails into the film, as dots in its texture.
+	_trail_mm.buffer = _trail_buffer
+	_trail_mm.visible_instance_count = _trail_count
+
+## Trail dots for the film's 2D MultiMesh: transform (8: x.x, y.x, 0, o.x, x.y, y.y, 0, o.y)
+## and colour (4), in texels of the film texture.
+static func fill_trails(trails: PackedFloat32Array, size: Vector2, texels: Vector2i, out: PackedFloat32Array) -> int:
+	var count := mini(trails.size() / 4, out.size() / 12)
+	for k in count:
+		var x := trails[k * 4] / size.x * texels.x
+		var y := (1.0 - trails[k * 4 + 1] / size.y) * texels.y
+		var r := maxf(trails[k * 4 + 2] / size.x * texels.x * 2.0, 1.2)
+		var b := k * 12
+		out[b] = r; out[b + 1] = 0.0; out[b + 2] = 0.0; out[b + 3] = x
+		out[b + 4] = 0.0; out[b + 5] = r; out[b + 6] = 0.0; out[b + 7] = y
+		out[b + 8] = 1.0; out[b + 9] = 1.0; out[b + 10] = 1.0; out[b + 11] = trails[k * 4 + 3]
+	return count
+
+## MultiMesh layout for the drops: transform (12), colour = glass x, y, vx, vy (4), custom =
+## radius (mm), stretch, seed, alpha (4). Returns how many were laid out.
+static func fill_buffer(d, g: Dictionary, out: PackedFloat32Array) -> int:
+	var frame: Transform3D = g.frame
+	var right := frame.basis.x
+	var up := frame.basis.y
+	var normal := frame.basis.z
+	var count := mini(d.n, out.size() / 20)
+	for i in count:
+		var x: float = d.px[i]
+		var y: float = d.py[i]
+		var r: float = d.pr[i]
+		var vx: float = d.vx[i]
+		var vy: float = d.vy[i]
+		var sp := sqrt(vx * vx + vy * vy)
+		var dir := Vector2(1, 0)
+		var stretch := 1.0
+		if sp > 0.01:
+			dir = Vector2(vx, vy) / sp
+			stretch = 1.0 + minf(sp * 2.5, 1.6)
+		var s: float = d.seed[i]
+		var squash := 0.86 + 0.14 * s
+		var shown := r * Drops.VISUAL
+		var ax := (right * dir.x + up * dir.y) * (shown * stretch)
+		var ay := (right * -dir.y + up * dir.x) * (shown * squash)
+		var az := normal * shown
+		var depth := CabGlass.glass_at(g, x, y).x
+		var o := frame * Vector3(x, y, depth + 0.002)
+		var b := i * 20
+		out[b] = ax.x; out[b + 1] = ay.x; out[b + 2] = az.x; out[b + 3] = o.x
+		out[b + 4] = ax.y; out[b + 5] = ay.y; out[b + 6] = az.y; out[b + 7] = o.y
+		out[b + 8] = ax.z; out[b + 9] = ay.z; out[b + 10] = az.z; out[b + 11] = o.z
+		out[b + 12] = x; out[b + 13] = y; out[b + 14] = vx; out[b + 15] = vy
+		out[b + 16] = r * 1000.0; out[b + 17] = stretch; out[b + 18] = s; out[b + 19] = 1.0
+	return count
+
+## The film's step this frame, in whichever viewport's turn it is.
+func _film_step(delta: float) -> void:
+	_parity = 1 - _parity
+	var vp := _states[_parity]
+	var m := _state_mats[_parity]
+	var rate: float = drops.impact_rate()
+	var travel := maxf(0.0, speed + headwind)
+	var air: Vector3 = drops.air_at(glass.size.x * 0.5, glass.size.y * 0.6)
+	var flow := Vector2(0, -0.12 * cos(drops.rake))
+	if air.z > 6.0: flow = Vector2(air.x, air.y) / air.z * clampf((air.z - 6.0) * 0.05, 0.0, 1.2) + flow * 0.3
+	# The micro-droplets streak and run with the air on the move.
+	var airy := clampf((air.z - 8.0) / 22.0, 0.0, 1.0)
+	var along := Vector2(air.x, air.y) / air.z if air.z > 0.5 else Vector2(0, 1)
+	_mist_shift += delta * 0.35 * airy
+	for mat in [_film, _film_mark]:
+		if mat == null: continue
+		mat.set_shader_parameter("mist_flow", along)
+		mat.set_shader_parameter("mist_stretch", 1.0 + 3.0 * airy)
+		mat.set_shader_parameter("mist_shift", _mist_shift)
+	var mist_rate := rate / 160.0
+	var sheet_rate := pow(maxf(rain - 0.4, 0.0), 1.5) * (0.6 + travel / 18.0)
+	var dry := 0.012 if rain < 0.02 else 0.0
+	m.set_shader_parameter("dt", minf(delta, 0.1))
+	m.set_shader_parameter("time", _time)
+	m.set_shader_parameter("mist_rate", mist_rate)
+	m.set_shader_parameter("sheet_rate", sheet_rate)
+	m.set_shader_parameter("dry_rate", dry)
+	m.set_shader_parameter("smear_decay", 0.035 + rain * 0.04)
+	m.set_shader_parameter("sheet_flow", flow)
+	m.set_shader_parameter("wiper_from", _frame_angles)
+	m.set_shader_parameter("wiper_to", _angles)
+	if _reset_film:
+		# Steady state for this weather: mist where the wipers have not been lately.
+		var steady := clampf(mist_rate * 6.0, 0.0, 0.85)
+		m.set_shader_parameter("reset", Vector4(steady, 0.0, clampf(sheet_rate * 1.5, 0.0, 0.7), 0.0))
+		_reset_film = false
+	else:
+		m.set_shader_parameter("reset", Vector4(-1, -1, -1, -1))
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_film.set_shader_parameter("state_tex", vp.get_texture())
+	if _film_mark != null: _film_mark.set_shader_parameter("state_tex", vp.get_texture())
+	_film.set_shader_parameter("sheet_flow", flow)
+
+func _shade() -> void:
+	var basis := model.global_basis
+	_drop_mat.set_shader_parameter("glass_right_w", basis * (glass.frame as Transform3D).basis.x)
+	_drop_mat.set_shader_parameter("glass_up_w", basis * (glass.frame as Transform3D).basis.y)
+	_drop_mat.set_shader_parameter("since_step", minf(_since_step, 0.1))
+	if _drop_mark != null:
+		_drop_mark.set_shader_parameter("glass_right_w", basis * (glass.frame as Transform3D).basis.x)
+		_drop_mark.set_shader_parameter("glass_up_w", basis * (glass.frame as Transform3D).basis.y)
+		_drop_mark.set_shader_parameter("since_step", minf(_since_step, 0.1))
+	_drop_mat.set_shader_parameter("wiper_from", _shown_step_angles)
+	_drop_mat.set_shader_parameter("wiper_now", _angles)
+	_drop_mat.set_shader_parameter("night", night)
+	_drop_mat.set_shader_parameter("spill", spill)
+	_film.set_shader_parameter("time", _time)
+	_film.set_shader_parameter("night", night)
+	_film.set_shader_parameter("rain", rain)
+	_film.set_shader_parameter("spill", spill)

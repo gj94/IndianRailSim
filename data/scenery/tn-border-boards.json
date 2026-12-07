@@ -1,0 +1,29 @@
+{
+ "about": "State border boards beside the Palakkad line (from ghat.json border_boards on lines/palakkad.json alignment; tools: see docs/tamil-nadu-look.md). forward = increasing chainage, eastbound.",
+ "boards": [
+  {
+   "text": "WELCOME TO TAMIL NADU",
+   "facing": "eastbound",
+   "s": 69351.0,
+   "x": 59234.52,
+   "y": 211.88,
+   "z": -98331.92,
+   "forward": [
+    0.7593,
+    -0.6507
+   ]
+  },
+  {
+   "text": "WELCOME TO KERALA",
+   "facing": "westbound",
+   "s": 69411.0,
+   "x": 59280.07,
+   "y": 211.64,
+   "z": -98370.97,
+   "forward": [
+    0.759,
+    -0.651
+   ]
+  }
+ ]
+}

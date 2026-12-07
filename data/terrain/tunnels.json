@@ -1,0 +1,96 @@
+{
+ "version": 2,
+ "note": "Render-only railway tunnels by route chainage (m), from OSM via tools/maps/extract_tunnels.py. Simulation and prepared timetables never read this file.",
+ "tunnels": [
+  {
+   "id": "thannivila",
+   "name": "Thannivila Tunnel",
+   "start": 217965.8,
+   "end": 218175.5,
+   "bores": 1,
+   "between": [
+    "NEM",
+    "BRAM"
+   ],
+   "osm_ways": [
+    397808847
+   ],
+   "source": "OSM railway tunnel=yes (ODbL), [397808847]. Listed: 200 m, Nemom-Balaramapuram, opened 1979 (Wikipedia: List of rail tunnels in Kerala)."
+  },
+  {
+   "id": "pasa_kztw",
+   "name": "PASA-KZTW tunnel",
+   "start": 236781.5,
+   "end": 236982.9,
+   "bores": 1,
+   "between": [
+    "PASA",
+    "KZTW"
+   ],
+   "osm_ways": [
+    547346149
+   ],
+   "source": "OSM railway tunnel=yes (ODbL), [547346149]."
+  },
+  {
+   "id": "kztw_kzt",
+   "name": "KZTW-KZT tunnel",
+   "start": 243272.8,
+   "end": 243410.1,
+   "bores": 1,
+   "between": [
+    "KZTW",
+    "KZT"
+   ],
+   "osm_ways": [
+    547434724
+   ],
+   "source": "OSM railway tunnel=yes (ODbL), [547434724]."
+  },
+  {
+   "id": "kzt_pyd",
+   "name": "KZT-PYD tunnel",
+   "start": 248216.7,
+   "end": 248301.7,
+   "bores": 1,
+   "between": [
+    "KZT",
+    "PYD"
+   ],
+   "osm_ways": [
+    84168574
+   ],
+   "source": "OSM railway tunnel=yes (ODbL), [84168574]."
+  },
+  {
+   "id": "pyd_erl",
+   "name": "PYD-ERL tunnel",
+   "start": 254577.3,
+   "end": 254626.2,
+   "bores": 1,
+   "between": [
+    "PYD",
+    "ERL"
+   ],
+   "osm_ways": [
+    256075025
+   ],
+   "source": "OSM railway tunnel=yes (ODbL), [256075025]."
+  },
+  {
+   "id": "erl_vrlr",
+   "name": "ERL-VRLR tunnel",
+   "start": 263790.5,
+   "end": 263818.6,
+   "bores": 1,
+   "between": [
+    "ERL",
+    "VRLR"
+   ],
+   "osm_ways": [
+    547419604
+   ],
+   "source": "OSM railway tunnel=yes (ODbL), [547419604]."
+  }
+ ]
+}

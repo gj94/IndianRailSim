@@ -1,0 +1,40 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, alpha_to_coverage, shadows_disabled;
+// No sun shadows on the leaves (the trees still cast them on the ground): the crown's
+// level, layered leaf cards shadowed each other through a shadow map far coarser than
+// a leaf, which drew dark horizontal streaks across the crowns from about 40 m out.
+// Their billboards (scenery_impostor.gdshader) take no shadows either, so the two match.
+uniform sampler2D leaf_albedo : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D leaf_normal : hint_normal, filter_linear_mipmap_anisotropic;
+uniform bool use_vertex_tint = false;
+// Leaves are lit partly as the crown they make up: each normal leans towards the
+// direction out of the crown's middle (a sphere about crown_height). Lit by their
+// own normals alone, the many level leaf cards turned the crown into bright tops
+// and black undersides, layer over layer: horizontal streaks seen from the cab.
+uniform float crown_height = 4.5;
+uniform float crown_share = .6;
+varying float canopy_shade;
+varying vec3 crown_normal;
+void vertex() {
+ crown_normal=(MODELVIEW_MATRIX*vec4(normalize(VERTEX-vec3(0.0,crown_height,0.0)+vec3(0.0,.001,0.0)),0.0)).xyz;
+ canopy_shade=mix(.70,1.0,smoothstep(2.0,8.0,VERTEX.y));
+ vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+ float height=clamp((VERTEX.y-1.4)*.4,0.0,1.0);
+ VERTEX.x+=sin(p.x*.85+p.z*.6+TIME*1.1)*height*.025;
+ VERTEX.z+=cos(p.x*.65+p.z*.8+TIME*.8)*height*.018;
+}
+void fragment() {
+ vec4 leaf=texture(leaf_albedo,UV);
+ // The scanned leaves read blue-grey beside the Kerala species: warmer, deeper green.
+ ALBEDO=leaf.rgb*(use_vertex_tint ? COLOR.rgb*canopy_shade : vec3(1))*vec3(.86,.96,.66);
+ ALPHA=leaf.a;
+ ALPHA_SCISSOR_THRESHOLD=.12;
+ ALPHA_ANTIALIASING_EDGE=.08;
+ ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(leaf_albedo,0));
+ NORMAL=normalize(mix(NORMAL,normalize(crown_normal),crown_share));
+ NORMAL_MAP=texture(leaf_normal,UV).rgb;
+ NORMAL_MAP_DEPTH=.35;
+ ROUGHNESS=.88;
+ SPECULAR=.18;
+ BACKLIGHT=ALBEDO*.26;
+}

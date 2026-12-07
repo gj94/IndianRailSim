@@ -1,0 +1,135 @@
+
+====================================================================================================
+BRAKE SQUEAL: game bank vs train stops (tonal peaks standing >=18 dB over their neighbourhood)
+====================================================================================================
+game:
+  disc-0.wav                                     tonal frames  248 (5.3 s)  prominence median 21.8 dB  main tones: 7.35 kHz (248)
+  disc-1.wav                                     tonal frames  253 (5.4 s)  prominence median 23.5 dB  main tones: 1.15 kHz (241), 6.25 kHz (12)
+  tread-0.wav                                    tonal frames  253 (5.4 s)  prominence median 27.1 dB  main tones: 2.45 kHz (246), 1.55 kHz (7)
+  tread-1.wav                                    tonal frames  253 (5.4 s)  prominence median 27.8 dB  main tones: 3.15 kHz (200), 3.25 kHz (24), 4.45 kHz (23), 4.35 kHz (6)
+  tread-2.wav                                    tonal frames  253 (5.4 s)  prominence median 28.8 dB  main tones: 4.15 kHz (208), 4.05 kHz (40), 2.55 kHz (3), 2.65 kHz (2)
+  tread-3.wav                                    tonal frames  253 (5.4 s)  prominence median 29.1 dB  main tones: 5.95 kHz (144), 5.85 kHz (99), 3.75 kHz (10)
+recordings:
+  51229_52655-hq                                 tonal frames  500 (10.7 s)  prominence median 21.0 dB  main tones: 1.85 kHz (72), 3.25 kHz (55), 3.45 kHz (45), 5.15 kHz (34)
+  181868_57789-hq                                tonal frames  122 (2.6 s)  prominence median 19.6 dB  main tones: 1.05 kHz (75), 0.95 kHz (18), 1.15 kHz (13), 1.95 kHz (9)
+  23641_58-hq                                    tonal frames   33 (0.7 s)  prominence median 26.3 dB  main tones: 7.75 kHz (31), 7.85 kHz (1), 6.95 kHz (1)
+  61009_15220-hq                                 tonal frames  337 (7.2 s)  prominence median 21.4 dB  main tones: 6.25 kHz (55), 1.05 kHz (35), 3.55 kHz (34), 6.95 kHz (27)
+  596501_13205924-hq                             tonal frames  225 (4.8 s)  prominence median 24.9 dB  main tones: 4.55 kHz (55), 4.65 kHz (33), 4.85 kHz (28), 4.75 kHz (28)
+  94012_43-hq                                    tonal frames  632 (13.5 s)  prominence median 21.2 dB  main tones: 1.65 kHz (80), 2.45 kHz (39), 1.95 kHz (39), 2.55 kHz (37)
+  31950_205108-hq                                tonal frames  250 (5.3 s)  prominence median 27.4 dB  main tones: 1.55 kHz (111), 1.25 kHz (44), 0.95 kHz (21), 2.55 kHz (19)
+  GO_Train_arrives_at_Guildwood_GO_Station_(Free tonal frames  888 (18.9 s)  prominence median 23.0 dB  main tones: 1.45 kHz (149), 1.75 kHz (146), 1.65 kHz (71), 3.75 kHz (55)
+
+====================================================================================================
+BUFFER KNOCKS: game knocks vs coupling and slack recordings
+====================================================================================================
+game:
+  clank-buffer-0.wav                             hits 1  over floor 56.9 dB  -20 dB decay    33 ms  centroid(first 50 ms)  1318 Hz  ring peak 30.4 dB
+  clank-buffer-1.wav                             hits 1  over floor 64.6 dB  -20 dB decay    50 ms  centroid(first 50 ms)  2535 Hz  ring peak 19.3 dB
+  clank-buffer-2.wav                             hits 1  over floor 55.2 dB  -20 dB decay    33 ms  centroid(first 50 ms)  2170 Hz  ring peak 25.7 dB
+  clank-buffer-3.wav                             hits 1  over floor 60.2 dB  -20 dB decay    21 ms  centroid(first 50 ms)  1675 Hz  ring peak 16.6 dB
+  clank-buffer-4.wav                             hits 1  over floor 67.4 dB  -20 dB decay    14 ms  centroid(first 50 ms)  2100 Hz  ring peak 11.8 dB
+  clank-buffer-5.wav                             hits 1  over floor 53.0 dB  -20 dB decay    68 ms  centroid(first 50 ms)  3791 Hz  ring peak 30.8 dB
+  clank-buffer-dull-0.wav                        hits 1  over floor 56.6 dB  -20 dB decay    17 ms  centroid(first 50 ms)   748 Hz  ring peak  8.6 dB
+  clank-buffer-dull-1.wav                        hits 1  over floor 45.8 dB  -20 dB decay    20 ms  centroid(first 50 ms)  1064 Hz  ring peak  6.8 dB
+  clank-buffer-dull-2.wav                        hits 1  over floor 42.0 dB  -20 dB decay    34 ms  centroid(first 50 ms)  1281 Hz  ring peak 31.6 dB
+  clank-0.wav (old BBC clank, removed)           hits 3  over floor 21.5 dB  -20 dB decay    90 ms  centroid(first 50 ms)  1281 Hz  ring peak 32.8 dB
+  clank-1.wav (old BBC clank, removed)           hits 2  over floor 19.2 dB  -20 dB decay   184 ms  centroid(first 50 ms)  2175 Hz  ring peak 23.5 dB
+recordings:
+  198605_2214556-hq                              hits 6  over floor 36.8 dB  -20 dB decay    84 ms  centroid(first 50 ms)  1892 Hz  ring peak 10.1 dB
+  198605_2214556-hq                              centroid   3902 Hz  85%-rolloff   9445 Hz  flatness 0.58  energy low/mid/high  -7.7  -4.3  -3.4 dB
+  750751_15119557-hq                             hits 6  over floor 41.9 dB  -20 dB decay   136 ms  centroid(first 50 ms)   328 Hz  ring peak  7.4 dB
+  750751_15119557-hq                             centroid    690 Hz  85%-rolloff   1219 Hz  flatness 0.09  energy low/mid/high  -2.3  -4.8 -10.7 dB
+  403888_7778467-hq                              no transients
+  403888_7778467-hq                              centroid    496 Hz  85%-rolloff    844 Hz  flatness 0.01  energy low/mid/high  -2.5  -4.0 -13.5 dB
+  clank-buffer-0.wav                             centroid    823 Hz  85%-rolloff   1760 Hz  flatness 0.00  energy low/mid/high  -5.1  -2.4  -9.5 dB
+  clank-buffer-dull-0.wav                        centroid    278 Hz  85%-rolloff    533 Hz  flatness 0.00  energy low/mid/high  -1.3  -6.0 -24.8 dB
+
+====================================================================================================
+RAIN (outdoors): spectral balance
+====================================================================================================
+game:
+  rain-hiss                                      centroid   3752 Hz  85%-rolloff   6727 Hz  flatness 0.60  energy low/mid/high -21.2  -5.2  -1.6 dB
+  rain-drops                                     centroid   1737 Hz  85%-rolloff   3064 Hz  flatness 0.14  energy low/mid/high -11.7  -2.1  -5.0 dB
+  rain-drips                                     centroid   1624 Hz  85%-rolloff   1734 Hz  flatness 0.19  energy low/mid/high  -6.2  -2.1  -8.6 dB
+  rain-puddles                                   centroid   4678 Hz  85%-rolloff   8965 Hz  flatness 0.65  energy low/mid/high -23.3  -5.0  -1.7 dB
+  canopy-drum                                    centroid   1207 Hz  85%-rolloff   2455 Hz  flatness 0.08  energy low/mid/high -13.9  -1.0  -7.7 dB
+  canopy-drops                                   centroid    594 Hz  85%-rolloff    867 Hz  flatness 0.01  energy low/mid/high -15.7  -0.3 -15.3 dB
+  eave-drips                                     centroid   2174 Hz  85%-rolloff   4471 Hz  flatness 0.18  energy low/mid/high  -5.2  -7.4  -2.9 dB
+recordings:
+  Heavy_rain_in_Glenshaw,_PA                     centroid   2291 Hz  85%-rolloff   3281 Hz  flatness 0.00  energy low/mid/high -23.8  -4.7  -1.8 dB
+  Heavy_Rain_in_Summer                           centroid   1099 Hz  85%-rolloff   1518 Hz  flatness 0.00  energy low/mid/high -11.3  -0.7 -11.0 dB
+  Rain_on_a_veranda_and_t                        centroid   1466 Hz  85%-rolloff   1992 Hz  flatness 0.22  energy low/mid/high  -9.9  -1.3  -8.3 dB
+
+====================================================================================================
+RAIN heard inside (windscreen, roofs)
+====================================================================================================
+game:
+  cab-glass                                      centroid   2675 Hz  85%-rolloff   4846 Hz  flatness 0.15  energy low/mid/high -25.2  -2.4  -3.8 dB
+  cab-glass-dense                                centroid   2816 Hz  85%-rolloff   4922 Hz  flatness 0.32  energy low/mid/high -26.4  -3.0  -3.0 dB
+  cab-roof                                       centroid    274 Hz  85%-rolloff    463 Hz  flatness 0.00  energy low/mid/high  -2.3  -3.8 -41.5 dB
+  coach-roof                                     centroid    281 Hz  85%-rolloff    451 Hz  flatness 0.00  energy low/mid/high  -2.0  -4.3 -39.2 dB
+recordings:
+  339489_772944-hq                               centroid    106 Hz  85%-rolloff    111 Hz  flatness 0.04  energy low/mid/high  -0.3 -13.0 -19.4 dB
+  833923_15636277-hq                             centroid     86 Hz  85%-rolloff    123 Hz  flatness 0.00  energy low/mid/high  -0.1 -14.9 -32.0 dB
+  658646_12571852-hq                             centroid    196 Hz  85%-rolloff    188 Hz  flatness 0.02  energy low/mid/high  -0.2 -14.8 -20.6 dB
+  Dion-Bouton,_regen_op_het_linnen_autodak_-_Sou centroid   1973 Hz  85%-rolloff   3803 Hz  flatness 0.34  energy low/mid/high -12.2  -1.9  -5.3 dB
+
+====================================================================================================
+WIPERS: stroke rhythm and sound
+====================================================================================================
+game:
+  wiper-swish                                    centroid   3682 Hz  85%-rolloff   6240 Hz  flatness 0.52  energy low/mid/high -49.1  -5.0  -1.7 dB
+  wiper-swish                                    no transients
+  wiper-motor                                    centroid    523 Hz  85%-rolloff    861 Hz  flatness 0.01  energy low/mid/high  -8.0  -0.8 -18.5 dB
+  wiper-motor                                    no transients
+  wiper-squeak-0                                 centroid   1706 Hz  85%-rolloff   1770 Hz  flatness 0.02  energy low/mid/high -33.5  -0.5 -10.1 dB
+  wiper-squeak-0                                 no transients
+  wiper-park-0                                   centroid    117 Hz  85%-rolloff    111 Hz  flatness 0.00  energy low/mid/high  -0.1 -15.0 -77.0 dB
+  wiper-park-0                                   hits 1  over floor 47.2 dB  -20 dB decay    12 ms  centroid(first 50 ms)   137 Hz  ring peak  6.0 dB
+  wiper-flip-0                                   centroid    429 Hz  85%-rolloff    439 Hz  flatness 0.00  energy low/mid/high -61.2  -0.0 -47.2 dB
+  wiper-flip-0                                   hits 1  over floor 44.1 dB  -20 dB decay    26 ms  centroid(first 50 ms)   444 Hz  ring peak  0.0 dB
+recordings:
+  327389_5569519-hq                              centroid    363 Hz  85%-rolloff    135 Hz  flatness 0.26  energy low/mid/high  -1.4  -8.1  -9.1 dB
+  327389_5569519-hq                              stroke period 0.40 s (autocorrelation 0.59)
+  668988_14100561-hq                             centroid    190 Hz  85%-rolloff    258 Hz  flatness 0.00  energy low/mid/high  -0.8  -8.0 -27.1 dB
+  668988_14100561-hq                             stroke period 0.85 s (autocorrelation 0.16)
+  818302_13610145-hq                             centroid     91 Hz  85%-rolloff    129 Hz  flatness 0.00  energy low/mid/high  -0.1 -19.2 -34.4 dB
+  818302_13610145-hq                             stroke period 1.55 s (autocorrelation 0.27)
+  635928_12740013-hq                             centroid    236 Hz  85%-rolloff    229 Hz  flatness 0.02  energy low/mid/high  -0.7  -8.9 -15.5 dB
+  635928_12740013-hq                             stroke period 1.30 s (autocorrelation 0.13)
+  171371_3065829-hq                              centroid    143 Hz  85%-rolloff    199 Hz  flatness 0.01  energy low/mid/high  -0.6  -9.4 -21.6 dB
+  171371_3065829-hq                              stroke period 0.97 s (autocorrelation 0.41)
+
+====================================================================================================
+THUNDER: crack, rumble, length
+====================================================================================================
+game:
+  thunder-far-0.wav                              rise 0.50 s  decay to -30 dB   3.9 s  time >10 dB over floor  12.4 s  centroid    72 Hz  share 50-100 Hz  -0.6 dB  peak/floor 174.8 dB
+  thunder-far-1.wav                              rise 1.22 s  decay to -30 dB   3.2 s  time >10 dB over floor   9.4 s  centroid    61 Hz  share 50-100 Hz  -0.5 dB  peak/floor 173.4 dB
+  thunder-far-2.wav                              rise 0.62 s  decay to -30 dB   8.2 s  time >10 dB over floor  13.0 s  centroid    66 Hz  share 50-100 Hz  -0.4 dB  peak/floor 69.8 dB
+  thunder-far-3.wav                              rise 0.48 s  decay to -30 dB   5.4 s  time >10 dB over floor  14.1 s  centroid    61 Hz  share 50-100 Hz  -0.2 dB  peak/floor 173.6 dB
+  thunder-far-4.wav                              rise 0.63 s  decay to -30 dB   9.3 s  time >10 dB over floor  12.8 s  centroid    59 Hz  share 50-100 Hz  -0.2 dB  peak/floor 43.8 dB
+  thunder-near-0.wav                             rise 0.28 s  decay to -30 dB   2.8 s  time >10 dB over floor   6.5 s  centroid   165 Hz  share 50-100 Hz  -2.1 dB  peak/floor 42.9 dB
+  thunder-near-1.wav                             rise 0.17 s  decay to -30 dB   2.4 s  time >10 dB over floor   6.5 s  centroid    99 Hz  share 50-100 Hz  -1.8 dB  peak/floor 42.6 dB
+  thunder-near-2.wav                             rise 0.06 s  decay to -30 dB   1.6 s  time >10 dB over floor   7.9 s  centroid    84 Hz  share 50-100 Hz  -0.8 dB  peak/floor 49.6 dB
+  thunder-near-3.wav                             rise 0.20 s  decay to -30 dB   3.5 s  time >10 dB over floor   7.2 s  centroid   118 Hz  share 50-100 Hz  -1.0 dB  peak/floor 43.2 dB
+  thunder-near-4.wav                             rise 0.16 s  decay to -30 dB   2.8 s  time >10 dB over floor   8.7 s  centroid   128 Hz  share 50-100 Hz  -1.6 dB  peak/floor 41.1 dB
+recordings:
+  Very_close_thunder_cracks (whole)              rise 0.25 s  decay to -30 dB   2.5 s  time >10 dB over floor  19.1 s  centroid   483 Hz  share 50-100 Hz  -8.0 dB  peak/floor 45.2 dB
+     strike at 7 s                               rise 0.59 s  decay to -30 dB   5.6 s  time >10 dB over floor   8.3 s  centroid   448 Hz  share 50-100 Hz  -7.2 dB  peak/floor 41.8 dB
+     strike at 22 s                              rise 0.25 s  decay to -30 dB   2.5 s  time >10 dB over floor   7.0 s  centroid   550 Hz  share 50-100 Hz -10.1 dB  peak/floor 36.5 dB
+  Thunder_Small_Rumble-Car-Large_Crack-Rain (who rise 0.21 s  decay to -30 dB   0.8 s  time >10 dB over floor  22.1 s  centroid   313 Hz  share 50-100 Hz  -9.9 dB  peak/floor 43.2 dB
+     strike at 19 s                              rise 0.56 s  decay to -30 dB   2.6 s  time >10 dB over floor   3.7 s  centroid   263 Hz  share 50-100 Hz  -7.6 dB  peak/floor 33.1 dB
+     strike at 43 s                              rise 0.21 s  decay to -30 dB   0.8 s  time >10 dB over floor   6.1 s  centroid   306 Hz  share 50-100 Hz -10.9 dB  peak/floor 36.6 dB
+
+====================================================================================================
+NIGHT CHORUS (frogs): carriers and call rates
+====================================================================================================
+game:
+  night-chorus                                   main carrier 2.99 kHz  pulse/call rate 1.2 Hz  other carriers (kHz): 0.39, 1.49, 1.74, 2.12, 2.37, 2.61
+  night-chorus                                   centroid   1229 Hz  85%-rolloff   2988 Hz  flatness 0.04  energy low/mid/high -10.5  -2.1  -5.4 dB
+recordings:
+  Frog_croaking_after_rain,_Kerala               main carrier 0.72 kHz  pulse/call rate 1.7 Hz  other carriers (kHz): 
+  Frog_croaking_after_rain,_Kerala               centroid    654 Hz  85%-rolloff    756 Hz  flatness 0.00  energy low/mid/high -33.6  -0.0 -27.4 dB
+  Night_Chorus_of_Frogs_and_Toads_in_Niger_Delta main carrier 1.10 kHz  pulse/call rate 2.9 Hz  other carriers (kHz): 
+  Night_Chorus_of_Frogs_and_Toads_in_Niger_Delta centroid   2064 Hz  85%-rolloff   2842 Hz  flatness 0.02  energy low/mid/high -32.3  -3.8  -2.3 dB

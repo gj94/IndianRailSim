@@ -1,0 +1,92 @@
+{
+  "coconut_palm": {
+    "width": 13.644375133514405,
+    "height": 13.644375133514405,
+    "centre_y": 6.201988697052002,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 384
+  },
+  "young_palm": {
+    "width": 12.346182481075015,
+    "height": 12.346182481075015,
+    "centre_y": 3.7969086170196533,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 384
+  },
+  "mango_tree": {
+    "width": 12.399398516413198,
+    "height": 12.399398516413198,
+    "centre_y": 3.950090169906616,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 384
+  },
+  "rain_tree": {
+    "width": 15.785942708285216,
+    "height": 15.785942708285216,
+    "centre_y": 4.540255546569824,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 384
+  },
+  "tree_small_02": {
+    "width": 6.295638859566277,
+    "height": 6.295638859566277,
+    "centre_y": 2.275827169418335,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 384
+  },
+  "palmyra_palm": {
+    "width": 21.258170127868652,
+    "height": 21.258170127868652,
+    "centre_y": 9.66280460357666,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
+  },
+  "neem_tree": {
+    "width": 11.679229529480493,
+    "height": 11.679229529480493,
+    "centre_y": 4.6549973487854,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
+  },
+  "thorn_scrub": {
+    "width": 7.213543234808184,
+    "height": 7.213543234808184,
+    "centre_y": 2.0694379806518555,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
+  },
+  "teak_tree": {
+    "width": 16.027404594421387,
+    "height": 16.027404594421387,
+    "centre_y": 7.285183906555176,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
+  },
+  "bamboo_clump": {
+    "width": 16.835464350842198,
+    "height": 16.835464350842198,
+    "centre_y": 6.590506553649902,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
+  }
+}

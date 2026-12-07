@@ -1,0 +1,18 @@
+# Godot 4
+.godot/
+/android/
+export/
+*.tmp
+
+# OS / editor
+Thumbs.db
+.DS_Store
+*.blend1
+__pycache__/
+
+# Machine-local development tools and downloads
+.local/
+.codex/config.toml
+
+# The prepared operating day (tools/prepare-day.ps1 makes it on each PC; about 5 GB)
+data/timetables/round_the_clock/

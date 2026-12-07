@@ -1,0 +1,453 @@
+{
+  "repository": "https://github.com/gj94/transport-fever-3-mods",
+  "files": [
+    {
+      "path": "vande_bharat_detail_v02/README.md",
+      "sha": "d55b49c8abbc602de1f585ad10e369c9792b9499",
+      "size": 12683
+    },
+    {
+      "path": "vande_bharat_detail_v02/REFERENCES.md",
+      "sha": "f79b4b3c72a4788b57631c5d2abd76ba9dbcead9",
+      "size": 8716
+    },
+    {
+      "path": "vande_bharat_detail_v02/assemblies/VB_16_car.blend",
+      "sha": "abeba03e8480a7aebaf817bf13961c5a94defcb3",
+      "size": 84868
+    },
+    {
+      "path": "vande_bharat_detail_v02/assemblies/VB_16_formation.json",
+      "sha": "9620466a56ce9a2008db621ae4da3f174e6cc22c",
+      "size": 8681
+    },
+    {
+      "path": "vande_bharat_detail_v02/assemblies/VB_8_car.blend",
+      "sha": "ffd0267b48503c313c5c2a11790d70aa736dd793",
+      "size": 84115
+    },
+    {
+      "path": "vande_bharat_detail_v02/assemblies/VB_8_formation.json",
+      "sha": "300d01e51700a81675d04a515220af17b36006ef",
+      "size": 4736
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_DTC.blend",
+      "sha": "7fd47a22f5d00965169aa87040d9f00a6e0da75a",
+      "size": 7126684
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_MC.blend",
+      "sha": "98265c7cc90d482334995c05d4a275800c65acde",
+      "size": 6344859
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_MC2.blend",
+      "sha": "fe65430cef0818c813daaa775ca809680eb088b9",
+      "size": 6342044
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_NDTC_EC.blend",
+      "sha": "bb73f19e4f92a3fbe5de046bdd5b6dc70ac34211",
+      "size": 6389112
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_NDTC_EC2.blend",
+      "sha": "eaaca74569965f5eb2857077f0365951500d8f4d",
+      "size": 6398321
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_TC_CC.blend",
+      "sha": "639454780935feea39a8afcda9a0600af7712e0f",
+      "size": 7362627
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_TC_EC.blend",
+      "sha": "782d1f6a52da54b2dfbfd20d1ba6b35c040ebe51",
+      "size": 7352293
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/cab.py",
+      "sha": "def70f8c1a8934051949d6a3da4bb9a38809155d",
+      "size": 41217
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/common.py",
+      "sha": "37bad4a256e5ab9d868fb990c5ea1b04543a5614",
+      "size": 7072
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/endcap_detail.py",
+      "sha": "8dd01d25d37ad1a448746812a69acf25675feb5d",
+      "size": 1597
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/environment_depot.py",
+      "sha": "139fc65a173025c3d330c1e2fea71f52852b93be",
+      "size": 6164
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/exterior.py",
+      "sha": "831d2432cbf120616ceaecfe542faed3c1656d60",
+      "size": 19884
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/interior_layout.py",
+      "sha": "d213cfeee862954e70d6ccbb5251487bd58cf055",
+      "size": 5738
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/interiors.py",
+      "sha": "0fd1783546687270a63e2921d5361e8632325e9d",
+      "size": 60431
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/materials.py",
+      "sha": "e8e5783b7b7970dcd40d04479b6133756397bd32",
+      "size": 3883
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/panto_micro.py",
+      "sha": "41205374af95f92bf4a8c0cf18012f8ec828fcfd",
+      "size": 19314
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/prototype_base.py",
+      "sha": "113f896b23080827c3f680558d854e3cb8b3a016",
+      "size": 7445
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/prototype_dimensions.py",
+      "sha": "a37f4eb54145f1bf17783567c0900a0530f3d9fe",
+      "size": 1560
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/railway_presentation.py",
+      "sha": "1f069225329d3c1cc2aa728977cb6cebb127a82d",
+      "size": 14759
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/roof_equipment.py",
+      "sha": "76d69c32fb3db7c6a0e35b6c386b0cfd78664931",
+      "size": 8261
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/running_gear.py",
+      "sha": "9973e3a5266e7024b573ec13e2b866d37fcf81fe",
+      "size": 12623
+    },
+    {
+      "path": "vande_bharat_detail_v02/components/vcb_detail.py",
+      "sha": "124eda7f3fd22b15741ead1ffa2d6c3cc31f3778",
+      "size": 8188
+    },
+    {
+      "path": "vande_bharat_detail_v02/docs/COMPONENT_API.md",
+      "sha": "bc6a42e5a22c7ef268bcbe2dde6132fc5c1f76e9",
+      "size": 2060
+    },
+    {
+      "path": "vande_bharat_detail_v02/docs/CONVERSION_HANDOFF.md",
+      "sha": "7ff9e029ef026e904c63b157ff983d4971fb3c74",
+      "size": 2692
+    },
+    {
+      "path": "vande_bharat_detail_v02/docs/VALIDATION.md",
+      "sha": "17954939c4ab0c26da42014019a35a72125b8c14",
+      "size": 3365
+    },
+    {
+      "path": "vande_bharat_detail_v02/docs/cab_reference_and_scope.md",
+      "sha": "bc2ff6bc1821e186116609eb35feb900e4b0c4d9",
+      "size": 9642
+    },
+    {
+      "path": "vande_bharat_detail_v02/docs/cab_validation.md",
+      "sha": "28d759f3303e1e6637380854160babf74e2ae441",
+      "size": 3270
+    },
+    {
+      "path": "vande_bharat_detail_v02/docs/interior_qa.md",
+      "sha": "f5038c4d4a938e285bae809ffd2a1996e310e82d",
+      "size": 4373
+    },
+    {
+      "path": "vande_bharat_detail_v02/docs/interior_reference_and_qa.md",
+      "sha": "7ad46aa87b68485e13d4d3e5c485d366d3344d51",
+      "size": 5849
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/DTC_accessibility_mesh_clearance.json",
+      "sha": "46343f704b1a4dc36ad7025996ef80fcb17c13c9",
+      "size": 3751
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/VB_DTC.json",
+      "sha": "c1825e7f7a57d02518c6b7a14b9852bd3d2944c7",
+      "size": 63026
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/VB_MC.json",
+      "sha": "bb0f7d29b855cc023385674b693f2ed4dc012e08",
+      "size": 88689
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/VB_MC2.json",
+      "sha": "2ff5d48b9448f1efbe6f7b065f3f1ebc7400d373",
+      "size": 88699
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/VB_NDTC_EC.json",
+      "sha": "e1e665ed969aa7b89790344ee72dee5019eebc11",
+      "size": 69079
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/VB_NDTC_EC2.json",
+      "sha": "31daa496905b2ea15c42bb3cf990600b78576db6",
+      "size": 71178
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/VB_TC_CC.json",
+      "sha": "1f603bb770b4f6fd55d86a7f1c66b986f3e164b7",
+      "size": 99301
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/VB_TC_EC.json",
+      "sha": "6168ee31b8cd150682ca55e635958f43bfc9cd04",
+      "size": 79640
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/frozen_source_hashes.json",
+      "sha": "cfab66a22c6cb8eb9cdea4fb942764f59de90306",
+      "size": 1189
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_component_DTC.json",
+      "sha": "c3f09f58c514ca1f065e400bbd680eadbc824ca4",
+      "size": 16054
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_component_MC.json",
+      "sha": "397978205353042ca400e9fcfb8374c7714f46e0",
+      "size": 25679
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_component_MC2.json",
+      "sha": "50654f9e522c2280200771bf368068874c9e4113",
+      "size": 25680
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_component_NDTC_EC.json",
+      "sha": "4847c75f9de0969e4a1c2c6fb012c11c6278869e",
+      "size": 18133
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_component_NDTC_EC2.json",
+      "sha": "d480a605a269957c6759f26ba5585834a6868fcb",
+      "size": 18152
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_component_TC_CC.json",
+      "sha": "b42d4ffc970be2d9d1908742256cc0fcd3332528",
+      "size": 25682
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_component_TC_EC.json",
+      "sha": "32bbfaa1e2e8ff65ed8230ea450e8f542f3b8feb",
+      "size": 18132
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/interior_fullscale_component_checks.json",
+      "sha": "5cfac8e62c715168d2f6bdb3e629c93578175c1b",
+      "size": 5284
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/panto_micro_TC_CC.json",
+      "sha": "02778af06ebc839fa3b782f7d0164a194122f155",
+      "size": 31951
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/panto_micro_TC_EC.json",
+      "sha": "6551c225b4deab03e69df4d0b705bd3e67a45272",
+      "size": 31951
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/panto_micro_extra_qa.json",
+      "sha": "61b87861eddfe9ce2fc356f735143ae409c736e6",
+      "size": 222
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/pantograph_clearance.json",
+      "sha": "88a27a572f6e887d48920695e08e0df5c5364118",
+      "size": 806
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/portability.json",
+      "sha": "cf6c9020d0806e9eaa928d37b610d893982c3f18",
+      "size": 2526
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/preview_metadata_cleanup.json",
+      "sha": "dd76224afdbad18ace265ab91e40b2dc0858a846",
+      "size": 12880
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_bogie.json",
+      "sha": "334ba7c0423d25a7adf56a0d9e7b0d7f4efe7d3d",
+      "size": 994
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_cc.json",
+      "sha": "4ef5e0f237054b472df2e69e2f64fce8f4c779ec",
+      "size": 992
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_ec_front.json",
+      "sha": "0b580785cf56479ade94798dd56697b3ad556a07",
+      "size": 1002
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_formation_length_proof.json",
+      "sha": "46c6c3a3783659e402858636391cd67590fb776f",
+      "size": 1451
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_panhead.json",
+      "sha": "283f5cd9697ae30870519a7b4b564ce91e1e3d3b",
+      "size": 1000
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_pantograph.json",
+      "sha": "b502e0e7359ed4b0dd5a896f0db7c44189444e51",
+      "size": 1006
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_rake16.json",
+      "sha": "d8abde95df3dce3c178bda805956b8c2ee12d37d",
+      "size": 1924
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_rake8.json",
+      "sha": "8ad72aaed8673eb1695d18a33f61365e26287c8f",
+      "size": 1819
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_roof.json",
+      "sha": "1b31777e98cecc51aaaec9b9cd1f1196c238e2a2",
+      "size": 989
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_side.json",
+      "sha": "a2b63a423a5c0506807a79ef4eb929c36557e1f2",
+      "size": 981
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/render_vcb.json",
+      "sha": "712a6a57fff4ba0380b0a0f8b3cff95ecd9e3ddc",
+      "size": 997
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/roof_end_closure.json",
+      "sha": "f6b44f63c09321538690fd62b13eb9f3dcb5ca51",
+      "size": 3334
+    },
+    {
+      "path": "vande_bharat_detail_v02/qa/validation_sources.json",
+      "sha": "ad6629044495cbfa08fb1712b10dcf8f4a1ff3bc",
+      "size": 40758
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/audit_portability.py",
+      "sha": "5583a27669ad978362a69a32e89168bbb8ecd957",
+      "size": 1698
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/build_assemblies.py",
+      "sha": "61e1f48fdad319f93251a0c6e954b7bc9739d5b2",
+      "size": 3497
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/build_master.py",
+      "sha": "0b391ba9214f9d005417138814e645f4be486054",
+      "size": 4057
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/render_final_gallery.sh",
+      "sha": "4b4429052fc9b43e9c121574aca1c56270384bcb",
+      "size": 1038
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/render_gallery.py",
+      "sha": "a1e10fe9c0544f1eb21e3577555115ada90a5d06",
+      "size": 6807
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/render_length_proof.py",
+      "sha": "a2d55c067ef308592ffd2190160492884da4cb9c",
+      "size": 4283
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/render_rakes.py",
+      "sha": "9639d2529a85c6f9f0d447ffbcd3e9fa2eb11841",
+      "size": 3334
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/strip_preview_metadata.py",
+      "sha": "8eb90689a534f5b6c9d0d9081fc4733b95e7ce01",
+      "size": 5587
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/validate_accessible_space.py",
+      "sha": "a3f76c7d6cde9522731109bde94bd2cc1e9d64c4",
+      "size": 4101
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/validate_pantograph_clearance.py",
+      "sha": "23d99318764ead231c6088bc03c543b5add106c3",
+      "size": 2267
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/validate_roof_ends.py",
+      "sha": "d0e399a308f3fc77b0e4e0111f1ac211921fa624",
+      "size": 1398
+    },
+    {
+      "path": "vande_bharat_detail_v02/scripts/validate_sources.py",
+      "sha": "3207ea83d92f6ff11caf946d50b3ce7bffd7f83e",
+      "size": 5080
+    }
+  ],
+  "models": [
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_DTC.blend",
+      "id": "vb_dtc"
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_MC.blend",
+      "id": "vb_mc"
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_MC2.blend",
+      "id": "vb_mc2"
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_NDTC_EC.blend",
+      "id": "vb_ndtc_ec"
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_NDTC_EC2.blend",
+      "id": "vb_ndtc_ec2"
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_TC_CC.blend",
+      "id": "vb_tc_cc"
+    },
+    {
+      "path": "vande_bharat_detail_v02/cars/VB_TC_EC.blend",
+      "id": "vb_tc_ec"
+    }
+  ],
+  "revision": "91bcc2899eeedccb7497374227d1c81562279640",
+  "branch": "backup/vande-bharat-fullsize-v02",
+  "source_branch": "main"
+}

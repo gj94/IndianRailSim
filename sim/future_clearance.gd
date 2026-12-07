@@ -1,0 +1,308 @@
+extends RefCounted
+## A bounded three-train crossing transaction. Forecasts select opportunities;
+## physical occupation and ordinary interlocking advance the transaction.
+const Planner := preload("res://sim/dispatch_planner.gd")
+const Berths := preload("res://sim/receiving_berths.gd")
+const Prediction := preload("res://sim/dispatch_prediction.gd")
+const HORIZON := 1200.0
+## The longest a planned crossing may hold its opponent for the incoming train.
+const MAX_OPPONENT_WAIT := 600.0
+var enabled := true
+var plans: Array = []
+var _next_search := 0.0
+var _planner := Planner.new()
+## Within one search nothing in the railway moves, so these pure answers are kept
+## for its length (perf): each train's approach, its committed routes, and the
+## roads that routed signals hold. Empty outside a search.
+var _searching := false
+var _approaches := {}
+var _committed := {}
+var _routed_roads := {}
+
+func update(w, engine, discover: bool) -> void:
+	for p in plans.duplicate():
+		if [p.incoming,p.opponent,p.vacater].any(func(id):return not w.trains.has(id)):
+			# Service replacement builds a new world; never transfer promises to IDs.
+			plans.erase(p)
+			continue
+		p.received = p.received or _contained(w.trains[p.incoming],p.future_road)
+		p.opponent_received = p.opponent_received or _contained(w.trains[p.opponent],p.opponent_road)
+		p.escaped = p.escaped or _contained(w.trains[p.vacater],p.escape_road)
+		# A completed/replaced working cannot fulfil an outstanding arrival.
+		# Withdraw only the planning promise; physical routes and occupation
+		# remain protected by the ordinary interlocking. Late/emergency/manual
+		# participants stay reserved while their working remains active.
+		var abandoned:=false
+		for actor in [{id=p.incoming,arrived=p.received},{id=p.opponent,arrived=p.opponent_received},{id=p.vacater,arrived=p.escaped}]:
+			var t: Train=w.trains[actor.id]
+			if not actor.arrived and (t.lifecycle!="active" or t.service_complete):abandoned=true
+		if abandoned:
+			engine._record(w,"crossing_cancelled",p.incoming,"Working ended before its planned arrival at "+p.station)
+			plans.erase(p)
+			continue
+		# The promise is fulfilled once all three full formations have arrived.
+		# Waiting for the opponent to depart can keep the vacater's now-empty
+		# escape berth reserved and trap both departures behind that stale claim.
+		# Normal occupation, tail clearance and interlocking protect every later
+		# movement; retiring this transaction grants no route or vacancy.
+		if p.received and p.opponent_received and p.escaped:
+			engine._record(w,"crossing_complete",p.incoming,"Planned platform succession completed at "+p.station)
+			plans.erase(p)
+	if not enabled or not discover or w.time < _next_search: return
+	# Not with several lines: there a train enters a single line only with a road
+	# kept for it at the far end (dispatch_planner keep_crossing_road and admission),
+	# and a planned succession let one enter behind a vacater that was itself waiting
+	# for a third train to arrive (Vaniyambalam, 20 minutes in the section).
+	# (The coast's own single lines keep them: dispatch_planner.old_coast_section.)
+	_next_search = w.time + 10.0
+	var trains: Array = w.active_trains().duplicate()
+	trains.sort_custom(func(a,b):return a.id<b.id)
+	_searching=true;_approaches.clear();_committed.clear();_routed_roads.clear()
+	for sig in w.routed_signals():
+		for e in sig.route:_routed_roads[e.edge]=true
+	for t: Train in trains:
+		if t.service_complete or t.timetable==null or (not t.automatic and engine.manual_service!=t.id):continue
+		if t.timetable.at_stop and t.timetable.release_time()>w.clock_seconds():continue
+		var proposed := propose(w,engine,t)
+		if proposed.is_empty():continue
+		plans.append(proposed)
+		engine._record(w,"crossing_plan",t.id,"Approach "+proposed.station+"; receive into "+proposed.future_road+" after "+proposed.vacater+" clears; hold "+proposed.opponent+" until arrival")
+	_searching=false;_approaches.clear();_committed.clear();_routed_roads.clear()
+
+func propose(w, engine, t: Train) -> Dictionary:
+	if not w.scenery.get("geographic",false) or _participant(t.id) or _unavailable(engine,t):return {}
+	var ns: Dictionary=w.next_signal(t)
+	if ns.is_empty() or w.is_automatic(ns.id) or engine.inhibited_signals.has(ns.id):return {}
+	var approach := _approach(w,t)
+	if approach.is_empty():return {}
+	var st: Dictionary=approach.station
+	if st.through_halt:return {}
+	if _arrival_fixed(w,t,st):return {}
+	var occ: Dictionary=w.occupancy()
+	var free: Array=st.platform_tracks.filter(func(road):return not occ.has(road) and not _reserved(w,road))
+	var own_free:=Berths.roads(w,t,st,approach.edge,t.path[0].dir,free)
+	# The stopping train may have no free passenger face yet (one-platform yard).
+	# The opponent still needs a separate usable road and a free escape berth.
+	# More complicated yards keep the ordinary conservative admission policy.
+	if own_free.size()>1:return {}
+	for road: String in st.platform_tracks:
+		if not occ.has(road) or _reserved(w,road):continue
+		var v: Train=w.trains[occ[road]]
+		if v==t or _participant(v.id) or not v.automatic or _unavailable(engine,v):continue
+		if not engine.inhibited_signals.is_empty() and engine.inhibited_signals.has(w.next_signal(v).get("id","")):continue
+		if v.path[0].dir!=t.path[0].dir or not _contained(v,road) or v.speed>.01:continue
+		if v.timetable==null or not v.timetable.at_stop or v.timetable.complete():continue
+		# An overdue AI departure can still vacate after its opposing arrival.
+		# Readiness is not a prediction that an occupied route is already clear.
+		var release: float=maxf(0,v.timetable.release_time()-w.clock_seconds())
+		if release>HORIZON:continue
+		if Berths.roads(w,t,st,approach.edge,t.path[0].dir,[road]).is_empty():continue
+		var escape:=_approach(w,v)
+		if escape.is_empty() or escape.section==approach.section or escape.station.code==st.code:continue
+		if _arrival_fixed(w,v,escape.station):continue
+		# The vacater must leave AWAY from the incoming train's single line.
+		var escape_free: Array=escape.station.platform_tracks.filter(func(r):return not occ.has(r) and not _reserved(w,r))
+		var escape_roads:=Berths.roads(w,v,escape.station,escape.edge,v.path[0].dir,escape_free)
+		if escape_roads.is_empty():continue
+		for o: Train in w.active_trains():
+			if o==t or o==v or _participant(o.id) or not o.automatic or _unavailable(engine,o):continue
+			if not engine.inhibited_signals.is_empty() and engine.inhibited_signals.has(w.next_signal(o).get("id","")):continue
+			if o.timetable==null or o.service_complete or o.path[0].dir==t.path[0].dir:continue
+			var other:=_approach(w,o)
+			if other.is_empty() or other.station.code!=st.code or other.section!=escape.section:continue
+			if _arrival_fixed(w,o,st):continue
+			var other_roads:=Berths.roads(w,o,st,other.edge,o.path[0].dir,free)
+			if other_roads.is_empty():continue
+			if Planner._can_berth([{id=t.id,roads=own_free},{id=o.id,roads=other_roads}]):continue
+			# Empty track is not necessarily unclaimed capacity: a service may
+			# already be approaching the escape station from its other end. The
+			# opponent leaves before this vacater, but every other admitted or
+			# routed arrival must still fit beside the promised escape berth.
+			var escape_claims:=_planner._station_claims(w,escape.station).filter(func(c):return c.id not in [v.id,o.id])
+			var available_escape:=escape_roads.filter(func(r):return Planner._can_berth(escape_claims+[{id=v.id,roads=[r]}]))
+			if available_escape.is_empty():continue
+			# No optimistic chain of future vacancies: the escape berth is free NOW.
+			var actors: Array=[t.id,o.id,v.id]
+			if actors.any(func(id):return engine.platform_preferences.has(id)):continue
+			# This transaction protects the whole exit section for its vacater.
+			# Do not monopolise it while another platform occupant is already
+			# due to leave that way. Ordinary admission can serve that queue.
+			if _waiting_departure(w,st,actors,v.path[0].dir):continue
+			var sections: Array=[approach.section,escape.section]
+			if Planner._network(w) and not (Planner.old_coast_section(w,approach.section) and Planner.old_coast_section(w,escape.section)):continue
+			if not _exclusive(w,sections,actors):continue
+			if plans.any(func(p):return p.station==st.code or p.escape_station==st.code or p.station==escape.station.code or p.escape_station==escape.station.code or p.approach_section in sections or p.escape_section in sections):continue
+			if _departure_committed(w,o,approach.section):continue
+			var opposing_eta:=Prediction.arrival_seconds(w,o,st.s)
+			var incoming_eta:=Prediction.arrival_seconds(w,t,st.s)
+			var exit_signal: Dictionary=w.next_signal(v)
+			if exit_signal.is_empty():continue
+			var tail_clearance:=Prediction.travel_seconds(exit_signal.distance+v.length,0,minf(v.max_speed,40.0/3.6),v.max_accel)
+			var ready:=maxf(release,opposing_eta)+tail_clearance
+			if opposing_eta>HORIZON or incoming_eta>HORIZON or incoming_eta>ready+300:continue
+			# Rule crossing_wait_cap (2 Dec 2026): the opponent is held here until the
+			# incoming train arrives. Not when that is a long wait: Cherthala, M064 held
+			# 25 min for L057, still on a 23-minute booked call at Vayalar.
+			if engine.rules.get("crossing_wait_cap",false):
+				var opponent_ready: float=opposing_eta+preload("res://sim/priority_dispatch.gd").dwell_left(w,o,st)
+				if incoming_eta+_call_being_made(w,t)>opponent_ready+MAX_OPPONENT_WAIT:continue
+			return {station=st.code,escape_station=escape.station.code,incoming=t.id,opponent=o.id,vacater=v.id,
+				future_road=road,opponent_road=other_roads[0],escape_road=available_escape[0],
+				approach_section=approach.section,escape_section=escape.section,direction=t.path[0].dir,
+				received=false,opponent_received=false,escaped=false,created=w.time}
+	return {}
+
+## The rest of the call 	 is drawing in to make, in seconds: the arrival estimate
+## leaves out a call less than 100 m ahead (L057 drawing into Vayalar for 23 minutes
+## counted as 4.6 min from Cherthala, 1 Dec 2026).
+func _call_being_made(w,t: Train) -> float:
+	var tt=t.timetable
+	if tt==null or tt.at_stop or tt.index>=tt.stops.size():return 0.0
+	var call: Dictionary=tt.stops[tt.index]
+	if t.path[0].edge!=call.block or absf(float(call.s)-t.head_s)>100.0:return 0.0
+	return maxf(float(call.dwell_minutes)*60.0,tt.planned_departure(tt.index)-w.clock_seconds())
+
+func _waiting_departure(w,st: Dictionary,actors: Array,direction: int) -> bool:
+	for other: Train in w.active_trains():
+		if other.id in actors or other.path[0].dir!=direction:continue
+		if other.timetable==null or not other.timetable.at_stop or other.timetable.release_time()>w.clock_seconds():continue
+		if other.path.any(func(seg):return seg.edge in st.platform_tracks):return true
+	return false
+
+func _arrival_fixed(w,t: Train,st: Dictionary) -> bool:
+	# A home route may still traverse a single-line depot access, but its
+	# platform is already committed. Never promise a different arrival road.
+	# Include prepared homes beyond the next automatic signal as well.
+	var committed: Array
+	if _searching:
+		if not _committed.has(t.id):_committed[t.id]=_planner._committed_routes(w,t)
+		committed=_committed[t.id]
+	else:committed=_planner._committed_routes(w,t)
+	return (t.path+committed).any(func(seg):return seg.edge in st.platform_tracks)
+
+func _approach(w,t: Train) -> Dictionary:
+	if _searching:
+		if not _approaches.has(t.id):_approaches[t.id]=_find_approach(w,t)
+		return _approaches[t.id]
+	return _find_approach(w,t)
+
+func _find_approach(w,t: Train) -> Dictionary:
+	var ns: Dictionary=w.next_signal(t)
+	if ns.is_empty():return {}
+	for option in w.route_options(ns.id):
+		for entry in option.edges:
+			var section: String=w.single_line_sections.get(entry.edge,"")
+			if section.is_empty():continue
+			var destination: Dictionary=_planner._exit_station(w,section,entry.dir)
+			if destination.is_empty():continue
+			if not _working_reaches(w,t,destination):continue
+			return {section=section,station=destination,edge=entry.edge}
+	return {}
+
+func _working_reaches(w,t: Train,destination: Dictionary) -> bool:
+	# Route options can continue beyond the final passenger stop into a depot
+	# junction. Only promise stations reached by this working before a reversal.
+	if t.timetable==null or t.service_complete:return false
+	var direction: int=t.path[0].dir
+	for i in range(t.timetable.index,t.timetable.stops.size()):
+		var stop: Dictionary=t.timetable.stops[i]
+		if int(stop.direction)!=direction:return false
+		if stop.block in destination.platform_tracks:return true
+		var edge: Dictionary=w.graph.edges[stop.block]
+		var at: float=preload("res://sim/line_frames.gd").seen(w.scenery.get("frames",[]),lerpf(edge.get("chainage_start",0),edge.get("chainage_end",0),stop.s/edge.length),float(destination.s))
+		if (at-float(destination.s))*direction>0:return true
+	return false
+
+func _unavailable(engine,t: Train) -> bool:
+	return t.service_complete or t.emergency or engine.operator_holds.has(t.id) or (t.timetable!=null and t.timetable.missed_stop)
+
+func _reserved(w,road: String) -> bool:
+	if not owner(road).is_empty():return true
+	# Only a signal with a route can hold one (Job D: not every signal on the map).
+	if _searching:return _routed_roads.has(road)
+	return w.routed_signals().any(func(sig):return sig.route.any(func(e):return e.edge==road))
+
+func _exclusive(w,sections: Array,actors: Array) -> bool:
+	for t: Train in w.active_trains():
+		if t.id not in actors and t.path.any(func(seg):return w.single_line_sections.get(seg.edge,"") in sections):return false
+	for sig in w.routed_signals():
+		if w.is_automatic(sig.id) or not sig.route.any(func(seg):return w.single_line_sections.get(seg.edge,"") in sections):continue
+		var found:=false
+		for id in actors:
+			if sig.owner==id or _planner.approach_signals(w,w.trains[id]).any(func(a):return a.id==sig.id):found=true
+		if not found:return false
+	return true
+
+func _departure_committed(w,t: Train,section: String) -> bool:
+	var ns: Dictionary=w.next_signal(t)
+	return not ns.is_empty() and w.signals[ns.id].route.any(func(seg):return w.single_line_sections.get(seg.edge,"")==section)
+
+func _participant(id: String) -> bool:
+	# Perf (exact): with no plan no train takes part; any() of an empty list is
+	# false without a call, but the test was a new lambda on every call.
+	if plans.is_empty():return false
+	return plans.any(func(p):return id in [p.incoming,p.opponent,p.vacater])
+
+func controls_order(id: String) -> bool:
+	# These three movements already have an interdependent departure order.
+	# A separate priority overtake must not hold the promised platform vacater.
+	return _participant(id)
+
+static func _contained(t: Train,road: String) -> bool:
+	return t.path.size()==1 and t.path[0].edge==road
+
+func owner(road: String) -> String:
+	for p in plans:
+		if road==p.future_road:return p.incoming
+		if road==p.opponent_road:return p.opponent
+		if road==p.escape_road:return p.vacater
+	return ""
+
+func assigned(t: Train,station_code: String) -> String:
+	for p in plans:
+		if t.id==p.incoming and station_code==p.station and not p.received:return p.future_road
+		if t.id==p.opponent and station_code==p.station and not p.opponent_received:return p.opponent_road
+		if t.id==p.vacater and station_code==p.escape_station and not p.escaped:return p.escape_road
+	return ""
+
+func admission(t: Train,section: String) -> bool:
+	for p in plans:
+		if t.id==p.incoming and section==p.approach_section and not p.received:return true
+		if t.id==p.opponent and section==p.escape_section and not p.opponent_received:return true
+		if t.id==p.vacater and section==p.escape_section and not p.escaped:return true
+	return false
+
+func route_reason(t: Train,option: Dictionary) -> String:
+	for entry in option.edges:
+		var owner_id:=owner(entry.edge)
+		if not owner_id.is_empty() and owner_id!=t.id:return "Platform "+entry.edge+" reserved for planned crossing service "+owner_id
+	return ""
+
+func advice(w,t: Train) -> String:
+	for p in plans:
+		if t.id==p.incoming and not p.received:
+			return "Planned crossing at "+p.station+": enter "+p.future_road+" after "+w.trains[p.vacater].service_name+" ("+p.vacater+") clears; "+p.opponent+" will wait for your arrival"
+	return ""
+
+func section_reason(w,t: Train,option: Dictionary) -> String:
+	# With no plan no section is reserved and no road has an owner (owner() is ""
+	# for every road), so the answer is "" without the walk (perf, exact).
+	if plans.is_empty():return ""
+	for p in plans:
+		for entry in option.edges:
+			var section: String=w.single_line_sections.get(entry.edge,"")
+			if section==p.approach_section:
+				if t.id==p.incoming or (t.id==p.opponent and p.received):continue
+				return "Approach reserved for "+p.incoming+" to enter "+p.future_road
+			if section==p.escape_section:
+				if t.id==p.opponent or t.id==p.vacater or (t.id==p.incoming and p.received):continue
+				return "Escape section protected for "+p.vacater+" at "+p.station
+	return route_reason(t,option)
+
+func hold(w,t: Train) -> String:
+	for p in plans:
+		if t.id==p.opponent and _contained(t,p.opponent_road) and not p.received:
+			return "Expect a wait at "+p.station+" until "+w.trains[p.incoming].service_name+" ("+p.incoming+") enters "+p.future_road+" after "+p.vacater+" leaves"
+		if t.id==p.vacater and _contained(t,p.future_road) and not p.opponent_received:
+			return "Expect a wait at "+p.station+" until "+w.trains[p.opponent].service_name+" ("+p.opponent+") clears the escape approach"
+	return ""

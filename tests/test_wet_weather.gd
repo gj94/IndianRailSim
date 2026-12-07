@@ -1,0 +1,153 @@
+extends RefCounted
+## Wet weather (docs/wet-weather.md): the drip edges the station builders hand over, the
+## drips' pool, the globals the wet surfaces read, and the train shaders' wet hook.
+## Presentation only: nothing here touches the railway or the timetable.
+const Edges := preload("res://game/weather_drip_edges.gd")
+const Civil := preload("res://game/station_platform_civil.gd")
+const Bands := preload("res://game/station_platform_bands.gd")
+const MeshBuilder := preload("res://game/geographic_mesh.gd")
+const Drips := preload("res://game/weather_drips.gd")
+const Wet := preload("res://game/weather_wet.gd")
+static var _world
+
+func world():
+	if _world == null: _world = preload("res://sim/layouts/kerala_coast.gd").build()
+	return _world
+
+func _station(code: String) -> Dictionary:
+	return world().stations.filter(func(s): return s.code == code)[0]
+
+func test_platform_sheds_hand_over_their_eaves_at_the_right_height():
+	Edges.clear()
+	var st := _station("SRTL")
+	var origin := Vector3(floorf(st.origin.x / 256) * 256, 0, floorf(st.origin.z / 256) * 256)
+	var g = world().graph
+	for face in Bands.faces(st):
+		Civil.shelters(MeshBuilder.new(), g, st, face, origin)
+	var edges := Edges.near(st.origin, 600.0)
+	if edges.is_empty(): return "Cherthala's sheds handed over no eaves"
+	var eaves := 0
+	for e: Array in edges:
+		var a: Vector3 = e[0]; var b: Vector3 = e[1]
+		var fall: float = e[3]
+		# Eaves at the tie beam (6.30 m over the datum), falling 5.04 m to the floor or ~6.5 m to the track bed.
+		if fall < 4.9 or fall > 6.6: return "Eave fall %.2f m" % fall
+		if a.distance_to(b) > 12.5: return "Eave piece %.1f m long" % a.distance_to(b)
+		if (e[2] as Vector3).y != 0.0 or absf((e[2] as Vector3).length() - 1.0) > .01: return "Outward direction not horizontal and unit"
+		if absf(a.y - (g.position(st.platform_tracks[0], 1.0).y + Civil.TIE)) > 3.0: return "Eave at %.1f m, far from the tie beam" % a.y
+		eaves += int(e[4] == Edges.EAVE or e[4] == Edges.EDGE)
+	if eaves < 8: return "Only %d eave pieces" % eaves
+	# Built a second time (the station streamed out and back in): nothing doubles.
+	var before := Edges.count("station:SRTL")
+	for face in Bands.faces(st):
+		Civil.shelters(MeshBuilder.new(), g, st, face, origin)
+	if Edges.count("station:SRTL") != before: return "Rebuilding doubled the eaves: %d -> %d" % [before, Edges.count("station:SRTL")]
+	return true
+
+func test_drip_edges_are_found_only_near_the_eye():
+	Edges.clear()
+	Edges.add("t", Vector3(0, 6, 0), Vector3(8, 6, 0), Vector3(0, 0, 1), 5.0, Edges.EAVE)
+	Edges.add("t", Vector3(500, 6, 0), Vector3(508, 6, 0), Vector3(0, 0, 1), 5.0, Edges.EAVE)
+	if Edges.near(Vector3(4, 1.7, 10), 48.0).size() != 1: return "Expected the near eave only"
+	if Edges.near(Vector3(4, 1.7, 10), 1000.0).size() != 2: return "Expected both eaves in 1 km"
+	Edges.add("t", Vector3(0, 6, 0), Vector3(8, 6, 0), Vector3(0, 0, 1), .1, Edges.EAVE)
+	if Edges.count("t") != 2: return "A fall under 0.3 m (or a repeat) must not be added"
+	Edges.clear()
+	return true
+
+func test_drip_mesh_has_every_lane_and_drop():
+	var mesh := Drips.mesh_of_lanes()
+	var arrays := mesh.surface_get_arrays(0)
+	var quads := Drips.LANES * (Drips.DROPS + 1)
+	if (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() != quads * 4: return "Vertex count"
+	if (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() != quads * 6: return "Index count"
+	# The shader's DROPS constant must match the script's.
+	var code: String = (load("res://game/shaders/weather_drip.gdshader") as Shader).code
+	if not ("const float DROPS = %d.0;" % Drips.DROPS) in code: return "weather_drip.gdshader DROPS differs from weather_drips.gd"
+	return true
+
+func test_drips_draw_nothing_when_dry_and_cap_the_pool():
+	var d = Drips.new()
+	d._ready()
+	d.update(.016, 0.0, 0.0, Vector2.ZERO)
+	var dry: bool = d.static_count == 0 and d.coach_count == 0
+	# A 200 m eave in a storm: 25 segments of 8 m, each with every lane pouring.
+	var n: int = d._segments(d.static_mm, 0, Drips.MAX_STATIC, Vector3.ZERO, Vector3(200, 0, 0), Vector3(0, 0, 1), 5.0, Edges.EAVE, 1.0, 1.0)
+	var capped: int = d._segments(d.static_mm, 0, 10, Vector3.ZERO, Vector3(200, 0, 0), Vector3(0, 0, 1), 5.0, Edges.EAVE, 1.0, 1.0)
+	d.free()
+	if not dry: return "Drips drawn in dry weather"
+	if n != 25: return "A 200 m eave should be 25 segments of 8 m, got %d" % n
+	if capped != 10: return "The pool limit was not kept (%d)" % capped
+	var storm := Drips.lane_data(8.0, Edges.EAVE, 1.0, 1.0)
+	if storm.a < 40.0 or storm.a > Drips.LANES: return "Lanes on an 8 m storm eave: %.0f" % storm.a
+	if storm.g < .9: return "A storm should pour in streams off a sheet eave (flow %.2f)" % storm.g
+	var light := Drips.lane_data(8.0, Edges.EAVE, .25, 1.0)
+	if light.g > 0.0 or light.a > 30.0 or light.r >= storm.r: return "Light rain should drip, sparsely and slowly (flow %.2f, lanes %.0f)" % [light.g, light.a]
+	var moving := Drips.lane_data(8.0, Edges.CANTRAIL, 1.0, 0.0)
+	if moving.a > 0.0: return "A coach running fast should not drip from its gutters"
+	return true
+
+func test_globals_follow_the_override_and_carry_the_origin():
+	var node = Wet.new()
+	node.override = Vector3(.8, .5, .75)
+	node.wv = {coordinate_origin = Vector3(2048, 0, -4096)}
+	var water: Vector4 = node.water_global()
+	var state: Vector3 = node.state()
+	node.free()
+	if not water.is_equal_approx(Vector4(.5, .75, 2048, -4096)): return "weather_water %s" % water
+	if not state.is_equal_approx(Vector3(.8, .5, .75)): return "Override not kept: %s" % state
+	return true
+
+func test_every_train_shader_goes_through_the_wet_hook():
+	# Each generated train shader closes with the AO call the macro reroutes (train_occlusion.gdshaderinc).
+	var include: String = FileAccess.get_file_as_string("res://game/shaders/train_occlusion.gdshaderinc")
+	if not "#define train_ambient_visibility(v) train_wet_visibility(" in include: return "The wet hook macro is missing"
+	if "float train_ambient_visibility(" in include: return "The function cannot carry the macro's name"
+	var checked := 0
+	for folder in DirAccess.get_directories_at("res://assets/models/ported"):
+		var dir := "res://assets/models/ported/%s/shaders" % folder
+		if not DirAccess.dir_exists_absolute(dir): continue
+		for file in DirAccess.get_files_at(dir):
+			if not file.ends_with(".gdshader"): continue
+			var text := FileAccess.get_file_as_string(dir + "/" + file)
+			if not "train_occlusion" in text: continue
+			checked += 1
+			if not "AO = train_ambient_visibility(COLOR.rg);" in text: return file + " has no AO call to wet"
+			for name in ["author_position", "author_normal"]:
+				if not ("varying vec3 " + name) in text: return file + " lacks " + name
+	if checked < 150: return "Only %d train shaders found" % checked
+	return true
+
+func test_wet_shaders_skip_their_work_in_clear_weather():
+	# Clear weather costs nothing new: every wet block sits behind weather_wetness > 0.
+	for path in ["geographic_ground.gdshaderinc", "ground.gdshader", "scenery_road.gdshader", "station_surface.gdshader", "station_boundary.gdshader",
+			"station_furniture.gdshader", "kerala_station_building.gdshader", "track_ballast.gdshader", "track_concrete.gdshader",
+			"track_rail.gdshader", "track_shoulder.gdshader", "fleet_surface.gdshader", "road_vehicle.gdshader", "train_wet.gdshaderinc"]:
+		var text := FileAccess.get_file_as_string("res://game/shaders/" + path)
+		if not "weather_wet.gdshaderinc" in text: return path + " does not include weather_wet.gdshaderinc"
+		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text or "weather_wetness<=0.0" in text): return path + " has no dry early-out"
+	return true
+
+func test_vehicle_insides_stay_dry():
+	var Finish := preload("res://game/train_material_finish.gd")
+	for role in ["wap7_CABV02_ART_gauge_bp.png", "wap7_CABV02_Instrument cover glass", "icf_sl_Blue passenger upholstery", "lhb_3a_Warm_FRP_liners", "icf_sl_Speckled nonslip lino"]:
+		if Finish.outside(role): return role + " would get wet inside the vehicle"
+	for role in ["icf_sl_ICF blue enamel", "wap7_Livery red", "lhb_3a_Lower_body_light_grey", "icf_sl_Painted steel roof softly weathered", "vb_dtc_Body_white"]:
+		if not Finish.outside(role): return role + " is outside but kept dry"
+	var include: String = FileAccess.get_file_as_string("res://game/shaders/train_wet.gdshaderinc")
+	if not "uniform bool train_wet_outside" in include or not "!train_wet_outside" in include: return "train_wet.gdshaderinc ignores train_wet_outside"
+	return true
+
+func test_reflections_keep_the_brightest_sources_ahead():
+	var Reflections := preload("res://game/weather_reflections.gd")
+	var found := []
+	# 40 lamps along the view, each farther; 5 behind the eye; the 16 nearest ahead must win.
+	for i in 40:
+		Reflections._offer_at(found, Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 6, -10.0 - i * 5.0), Color(1, .9, .7) * 9.0, .45, 220.0, null)
+	for i in 5:
+		Reflections._offer_at(found, Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 6, 5.0 + i), Color(1, .9, .7) * 9.0, .45, 220.0, null)
+	if found.size() != Reflections.MAX: return "Kept %d sources" % found.size()
+	for entry: Dictionary in found:
+		if entry.at.z > 0.0: return "A lamp behind the eye was kept"
+		if entry.at.z < -10.0 - 15 * 5.0 - .1: return "A far lamp beat a nearer one: %s" % entry.at
+	return true

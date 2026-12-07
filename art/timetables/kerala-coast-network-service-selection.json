@@ -1,0 +1,124 @@
+{
+  "format": "train-game-network-service-selection",
+  "version": 1,
+  "source_count": 208,
+  "selected_count": 179,
+  "excluded": [
+    {
+      "service": "M021",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M025",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M057",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M067",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M052",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M066",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M090",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M098",
+      "reason": "Reduce the opposing evening mail groups and receiving-road pressure observed in candidate32; retain all other service records and every acceptance gate."
+    },
+    {
+      "service": "M032",
+      "reason": "Reduce the northbound group observed in both original40 outcomes. Baseline M055 accumulated1208seconds for the reserved M032 approach plus M032-related AMPA receiving waits; delayed M032 belongs to the earlier northern group. No receiving-road or full-day improvement is guaranteed."
+    },
+    {
+      "service": "M055",
+      "reason": "Remove one southbound evening mail from the opposing ALLP-AMPA group: original40 baseline M055 failed at bookedALLP and its occupied road constrained M034/L012. Preserve all other services and all acceptance gates."
+    },
+    {
+      "service": "M056",
+      "reason": "Reduce the NCJ northbound evening mail wave seen in both original40 outcomes: baseline M056 occupiedERL_P2 ahead ofL028/L030/L038; delayed S035 encounteredM056 before the following local/superfast opposing group. No guarantee of escape or recovery."
+    },
+    {
+      "service": "M058",
+      "reason": "Reduce the same northbound mail wave: baseline M058 accumulated2066seconds atERL ahead ofM056/local followers and approachedPASA at failure; delayed M058 accumulated814seconds atERL plus2034signal-wait seconds on its approach before following northbound locals. Retain every local, superfast andVB service."
+    },
+    {
+      "service": "M043",
+      "reason": "Candidate42 modest cut informed by both original41 outcomes: baseline L009 waited348seconds for M043 overtake,84seconds in its occupied blocks and178seconds in combinedM043/S037 receiving; delayed M043 waited1688seconds atERS including1360 for M027 KUMM approach. Reduce northern evening mail density while retaining L009, M027 and all superfast/local/VB services. No capacity or improvement guarantee."
+    },
+    {
+      "service": "M089",
+      "reason": "Candidate42 modest cut informed by both original41 outcomes: delayed M089 occupiedNEM_P2 alongsideS053, constraining L028 atNYY and the following PASA/KZT queue; baseline M089 accumulated1386signal seconds before proceeding towardNYY. Retain all other service records and all acceptance gates; no guaranteed recovery or escape."
+    },
+    {
+      "service": "M099",
+      "reason": "Candidate42 modest cut informed by both original41 outcomes: delayed M099 occupiedNYY_P2 constraining L030 atPASA; baseline L031 waited938seconds for its overtake and L030/L038 were constrained by its KZT approach. Reduce the southern southbound mail group without changing locals, superfast, VB or runtime."
+    },
+    {
+      "service": "S021",
+      "reason": "Candidate43 bounded cut informed by both original42 outcomes: baseline L009 accrued576seconds with S021 named as unavailable KUMM receiving; S021 itself accrued758 KUMM signal seconds before continuing south. Delayed S021 accrued648 KUMM signal seconds before continuing south. Reduce the earlier northern southbound group while retaining every local, M027 and all other opponents. Actual42 times are not43 predictions; no capacity, escape or recovery guarantee."
+    },
+    {
+      "service": "S055",
+      "reason": "Candidate43 bounded cut informed by both original42 outcomes: baseline L030 accrued716seconds awaiting S055 reserved PASA approach and144 opposing it; L038 also awaited combined L030/S055 approaches and combined L031/S055 crossing capacity. Delayed S055 occupiedNYY_P2, constraining M087 NEM receiving through718 reserved approach and468 no-free receiving seconds, while L039 failed atTVC origin. Retain M087, L039, L031 and all other services; no capacity, full-tail clearance, escape, recovery or improvement guarantee."
+    },
+    {
+      "service": "M031",
+      "reason": "Candidate44 bounded cut informed by both original43 failures: M034 exceeded2700seconds at Turavur while awaiting the late southbound group including M031. Baseline M031 was moving through TUVR_P2; delayed M031 stopped on TUVR_P3 awaiting SRTL receiving and also constrained L012. Remove its22:30 departure while retaining M034, every local/VB and all other service records. Combined wait buckets do not give individual attribution or predicted savings; no capacity, escape or recovery guarantee."
+    },
+    {
+      "service": "M029",
+      "reason": "Candidate44 bounded cut informed by both original43 failures: M029 was moving south after its22:52:28.75 actual ERS departure in each run while M034 exceeded the45minute signal-wait limit. M029 appears in both exact opposing KUMM wait records. Remove its22:45 authored departure together with M031 to test a gap in the late southbound wave, retaining all other departures and acceptance gates. Actual43 observations are not44 predictions; no guaranteed compatible road, full-tail clearance, improvement or recovery."
+    },
+    {
+      "service": "M062",
+      "reason": "Candidate45 bounded cut after both original44 failures were preserved and inspected: baseline M062 occupied KZT_P1, appeared with L032 in476seconds of L031 no-free receiving and held L032 for326seconds of planned overtaking. Delayed M062 itself failed at bookedERL after2702seconds awaiting opposing groups and downstream receiving. Remove its22:35 northbound mail departure to test lower southern receiving pressure while retaining every local, all remaining superfast/VB and all other service fields. Combined buckets are not attributable savings and this does not guarantee capacity, escape, recovery or improvement."
+    },
+    {
+      "service": "M087",
+      "reason": "Candidate45 bounded cut informed by both original44 outcomes: baseline M087 occupiedNYY_P1 with1552extra seconds, constraining L038 atPASA for526seconds and appearing in L039/M069 NYY receiving. Delayed M087 waited960extra seconds atNYY before progressing throughPASA and towardKZT. Remove its22:40 southbound mail departure together with M062 to test a gap in the opposing southern group. Retain L031/L032/L038/L039/S040/S053 and all other records. The delayed movement is not an escape or capacity certificate; no guaranteed improvement or predicted wait savings."
+    },
+    {
+      "service": "M003",
+      "reason": "Candidate47 bounded cut after BOTH original46 outcomes were preserved and inspected: remove the20:40 southbound northern mail service. In normal46 it contributed460seconds of L011 planned overtaking atSRTL, while M003 itself waited912signal seconds atMAKM; in delayed46 it joined the S038/L011 opposing and reserved-receiving group while M034 failed BOOKEDAMPA after2702seconds, and occupiedALLP_P3 awaitingL012. These observations motivate testing lower northern pressure. Combined buckets cannot be attributed to M003 alone; no predicted savings or capacity, escape, recovery or improvement guarantee."
+    },
+    {
+      "service": "S041",
+      "reason": "Candidate47 bounded cut after BOTH original46 outcomes were preserved and inspected: remove the23:00 southbound TVC-to-south-boundary superfast. Normal46 S041 physically stopped onNEM_P2 awaitingNYY, besideL037 onNEM_P1; L038 atNYY_P1 accumulated1456seconds of combinedNEM receiving, whileM069 onNYY_P2 awaitedPASA occupiedbyS040. S040 ultimately failed SIGNALPASA-N2 after2702seconds. Delayed46 ended earlier, beforeS041 was due, so this cut is not claimed to solve that earlier northern failure. Test lower southern receiving pressure without changing retained records. Combined waits are not attributable savings or proof of permanent deadlock; no capacity, escape, recovery or improvement guarantee."
+    },
+    {
+      "service": "M069",
+      "reason": "Candidate48 bounded one-service cut after BOTH original47 outcomes were fully preserved and inspected locally a4032dd/9c875799: remove the19:25 southbound northern mail. In normal47 M069 physically occupied NYY_P2: S040 recorded872seconds of M069-only unavailable NYY receiving and240seconds combined L037/M069, while M069 itself recorded1340station seconds awaiting PASA. In delayed47 M042 recorded1344seconds unavailable NYY receiving (134 M069-only and1210 combined L037/M069) plus446seconds protecting M069 onward crossing; it also had912seconds of earlier L039 escape protection. M069 itself waited2380station seconds for PASA. These actual dependencies motivate testing one fewer through journey without altering retained records. Joint buckets are not individual attribution or predicted savings. No permanent-deadlock, capacity, full-tail clearance, escape, recovery or improvement guarantee."
+    },
+    {
+      "service": "M042",
+      "reason": "Candidate49 bounded one-service cut after BOTH original48 outcomes were fully preserved and inspected locally2b251d9d/139b5a62: remove only the22:55 northbound Nagercoil-to-north-boundary mail. Normal48 L039 failed BOOKEDPASA after2702seconds:406 opposing M042,146 combinedM042/L032 unavailableKZTreceiving,322 combinedL032/M042 reservedKZTreceiving and12M042 route conflict. L032 itself recorded466seconds waiting for M042 overtake and60M042 block atKZT before its2162second station wait ended. Delayed48 L039 failed BOOKEDNYY after2702seconds:576 opposingM042,148M042-only PASAreceiving,46 combinedM042/L032 receiving,64 combinedL032/M042 downstreamKZT protection and12M042 conflict. DelayedL032 had640M042overtake and60M042block seconds atKZT. These actual dependencies motivate testing one fewer northbound through journey. All retained service fields and all acceptance gates remain unchanged. Joint buckets are not individually attributable or predicted savings; no capacity, full-tail clearance, escape, recovery, improvement or permanent-deadlock certificate."
+    },
+    {
+      "service": "M035",
+      "reason": "Candidate50 bounded two-service trial after BOTH original49 outcomes were preserved and inspected locally59e52e48/0b8f5ba3. Remove the23:15 southbound Vadodara-to-TVC mail entering atERS. Delayed49 completed all183 but failed cumulative wait gates; its maximum station episode was M035 BOOKEDALLP2582seconds:570 opposingM104,1090 S003overtake,82 occupiedblocks,516 unavailableAMPAreceiving,320 reservedAMPAreceiving and4authority. M035 also appeared in664seconds of L020 AMPA1662second wait. Normal49 M035 appeared in650seconds of M005 ERS1304second wait and154seconds of M037 ERS878second wait, and was stopped444continuous seconds atMAKM at the failed endpoint. This tests less southbound pressure in the northern single-line corridor. Joint buckets are not individually attributable savings. All retained service fields and acceptance gates remain unchanged; no predicted wait improvement, capacity, full-tail clearance, escape or recovery certificate."
+    },
+    {
+      "service": "M059",
+      "reason": "Candidate50 bounded two-service trial after BOTH original49 outcomes were preserved and inspected locally59e52e48/0b8f5ba3. Remove the19:55 southbound Indore-to-NCJ mail entering atERS. Normal49 failed M059 BOOKEDNYY at2702 audited seconds:1256 earlier/current L032 PASA escape protection,596 S043overtake,50 S043block,708 unavailablePASAreceiving,4 M060 KZTcrossing protection,88 reservedPASAreceiving. M059 was also named in L032 PASA1508second wait:200 M059-only receiving,284 jointS043/M059 receiving and226 jointreserved receiving. At the endpoint L032 was moving towardNYY, M059 physically occupiedNYY_P2, M060 occupiedPASA_P1, and one activePASA escape plan remained; that is not permanent-deadlock proof. Delayed49 M059 NYY wait ended after1464seconds, but M059 appeared in634seconds of L003 KUMM640,440seconds of L004 SRTL1210,128seconds of S043 TVC754 and180seconds of M060 KZT636 station waits. This tests removing one southbound journey involved in observed receiving-road dependencies, alongside M035 in the northern corridor. Joint buckets are not individually attributable savings. No promised wait improvement, capacity, full-tail clearance, escape or recovery certificate."
+    },
+    {
+      "service": "S003",
+      "reason": "Candidate51 bounded two-service trial after BOTH original50 outcomes were fully preserved and inspected locally b469651c/f5b61c3c. Remove only the23:35 southbound Pune-to-TVC superfast entering atERS, alongside S023. Normal50 failed L020 BOOKEDAMPA2702seconds; S003 appears in562 opposing-single-line seconds and200 joint ALLP receiving seconds of this episode, and the same762 seconds of M104 AMPA2286. S003 also appears in614seconds of S020 ALLP1236. At the normal endpoint S003 was moving16.3855227m/s onPUPR_AMPA_M3 while L020/M104 occupiedAMPA_P2/P3. Delayed50 failed M041 BOOKEDALLP2702; this episode contains1094 S003overtake and54 S003block seconds. S003 appears in736seconds of delayed L020 AMPA1896 and148seconds of delayed M104 AMPA2162. Joint buckets are not individual attribution or predicted savings. Test less late southbound pressure on the ALLP-AMPA single line while preserving all retained service fields and every safety/completion/wait/overtake gate. No guaranteed improvement, shared-capacity, full-tail clearance, escape or recovery claim."
+    },
+    {
+      "service": "S023",
+      "reason": "Candidate51 bounded two-service trial after BOTH original50 outcomes were fully preserved and inspected locally b469651c/f5b61c3c. Remove only the23:00 southbound Tatanagar-to-TVC superfast entering atERS, alongside S003. Normal50 L020 BOOKEDAMPA2702 includes596 opposing S023seconds,12 route-conflict seconds and448 joint receiving/reserved seconds mentioning S023 (1056 total mentions); normal M104 AMPA2286 includes896 S023-mentioned seconds. Normal M041 BOOKEDALLP1964 includes1278 S023overtake,82 blocks and272 joint receiving/reserved seconds (1632 mentions). Delayed50 M041 BOOKEDALLP2702 includes1224 S023overtake,82 blocks and184 joint reserved receiving seconds (1490 mentions); delayed M104 AMPA2162 includes1224 S023-mentioned seconds and L020 AMPA1896 includes924. All these are observed dependencies, not individual savings or proof of permanent deadlock. Retained departures/calls/dwell/stock/priority/speed remain unchanged, minimum3origins/hour remains mandatory, and no future population is fixed. Both full V2 trials and all acceptance gates remain required."
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+RAIN HEARD INSIDE, above 300 Hz (car recordings carry engine and road rumble below that)
+  game cab-glass                               (above 300 Hz) centroid  2669 Hz  85% rolloff  4840 Hz  300-1k -12.7  1-4k  -1.8  4-12k  -5.4 dB
+  game cab-glass                               impacts  19.0 /s  (median height 34.1 dB over the bed)
+  game cab-glass-dense                         (above 300 Hz) centroid  2800 Hz  85% rolloff  4910 Hz  300-1k -11.1  1-4k  -1.9  4-12k  -5.7 dB
+  game cab-glass-dense                         impacts  28.9 /s  (median height 12.8 dB over the bed)
+  game cab-roof                                (above 300 Hz) centroid   572 Hz  85% rolloff   803 Hz  300-1k  -0.2  1-4k -13.1  4-12k -48.3 dB
+  game cab-roof                                impacts   0.9 /s  (median height  8.1 dB over the bed)
+  game coach-roof                              (above 300 Hz) centroid   615 Hz  85% rolloff   914 Hz  300-1k  -0.5  1-4k  -9.4  4-12k -50.6 dB
+  game coach-roof                              impacts   0.7 /s  (median height  8.6 dB over the bed)
+  rec moderate rain on car windscreen          (above 300 Hz) centroid   745 Hz  85% rolloff  1072 Hz  300-1k  -0.8  1-4k  -8.2  4-12k -18.1 dB
+  rec moderate rain on car windscreen          impacts   3.7 /s  (median height  9.0 dB over the bed)
+  rec heavy rain in the car                    (above 300 Hz) centroid  1680 Hz  85% rolloff  3469 Hz  300-1k  -2.0  1-4k  -5.7  4-12k  -9.6 dB
+  rec heavy rain in the car                    impacts   1.5 /s  (median height  9.9 dB over the bed)
+  rec rain in car                              (above 300 Hz) centroid  3734 Hz  85% rolloff  9475 Hz  300-1k  -4.3  1-4k  -5.6  4-12k  -4.6 dB
+  rec rain in car                              impacts   6.1 /s  (median height 10.0 dB over the bed)
+  rec rain on a canvas car roof                (above 300 Hz) centroid  2115 Hz  85% rolloff  4090 Hz  300-1k  -3.9  1-4k  -3.6  4-12k  -8.1 dB
+  rec rain on a canvas car roof                impacts  16.4 /s  (median height 11.3 dB over the bed)
+
+STEREO CHECK: cab-glass left channel alone vs the mono sum (a comb in the sum means the channels carry the same drop at a delay)
+  inter-channel correlation peak 0.91 at lag 0 samples (0.00 ms)
+
+WIPERS above 300 Hz
+  game wiper-swish                             (above 300 Hz) centroid  3469 Hz  85% rolloff  5971 Hz  300-1k -11.0  1-4k  -2.2  4-12k  -4.9 dB
+  game wiper-motor                             (above 300 Hz) centroid   640 Hz  85% rolloff   867 Hz  300-1k  -0.3  1-4k -12.0  4-12k -20.0 dB
+  game wiper-squeak-0                          (above 300 Hz) centroid  1418 Hz  85% rolloff  1764 Hz  300-1k  -2.4  1-4k  -4.0  4-12k -15.5 dB
+  game wiper-flip-0                            (above 300 Hz) centroid   435 Hz  85% rolloff   439 Hz  300-1k  -0.0  1-4k -21.4  4-12k -51.9 dB
+  rec 327389_5569519-hq                        (above 300 Hz) centroid  3448 Hz  85% rolloff  8186 Hz  300-1k  -5.0  1-4k  -4.5  4-12k  -4.8 dB
+  rec 668988_14100561-hq                       (above 300 Hz) centroid   629 Hz  85% rolloff   803 Hz  300-1k  -0.5  1-4k  -9.9  4-12k -23.2 dB
+  rec 818302_13610145-hq                       (above 300 Hz) centroid   837 Hz  85% rolloff   949 Hz  300-1k  -0.6  1-4k -10.5  4-12k -14.0 dB
+  rec 635928_12740013-hq                       (above 300 Hz) centroid  1842 Hz  85% rolloff  4096 Hz  300-1k  -2.2  1-4k  -6.2  4-12k  -7.9 dB
+  rec 171371_3065829-hq                        (above 300 Hz) centroid   869 Hz  85% rolloff  1477 Hz  300-1k  -1.0  1-4k  -7.0  4-12k -19.8 dB
+
+KNOCK RING: strongest narrow line 100-300 ms after the hit, relative to the hit spectrum peak
+  clank-buffer-0                               strongest tail line   237 Hz at  33.4 dB under the hit
+  clank-buffer-1                               strongest tail line   258 Hz at  39.3 dB under the hit
+  clank-buffer-2                               strongest tail line   215 Hz at  39.0 dB under the hit
+  clank-buffer-3                               strongest tail line   215 Hz at  35.0 dB under the hit
+  clank-buffer-4                               strongest tail line  2239 Hz at  26.3 dB under the hit
+  clank-buffer-5                               strongest tail line  5749 Hz at  40.5 dB under the hit
+  clank-buffer-dull-0                          strongest tail line   237 Hz at  39.3 dB under the hit
+  clank-buffer-dull-1                          strongest tail line   215 Hz at  25.7 dB under the hit
+  clank-buffer-dull-2                          strongest tail line   237 Hz at  37.2 dB under the hit
+  clank-0 (old BBC, removed)                   strongest tail line  1249 Hz at   7.8 dB under the hit
+  clank-1 (old BBC, removed)                   strongest tail line  1249 Hz at   2.9 dB under the hit
+  rec train car coupling (first hit)           strongest tail line   211 Hz at   3.6 dB under the hit
+  rec rail cars slam and couple                strongest tail line   281 Hz at   5.0 dB under the hit

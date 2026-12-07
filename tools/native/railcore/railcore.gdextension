@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "railcore_library_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+windows.x86_64 = "res://.local/native_bin/railcore.dll"
