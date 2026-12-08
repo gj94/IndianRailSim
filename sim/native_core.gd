@@ -1,10 +1,9 @@
 extends RefCounted
 ## Loads the railcore GDExtension and hands RailWorld's track to its RailTrack
-## class (tools/native/railcore). From the project folder it is off unless
-## asked for: `--native-core` after `--`, or the environment variable
-## TRAIN_GAME_NATIVE_CORE (1, or "verify" to also check every native answer
-## against the script). A packaged game with the library beside it uses it
-## unless told not to: `--script-core` after `--`, or TRAIN_GAME_NATIVE_CORE=0.
+## class (tools/native/railcore). It is on everywhere, packaged or from the project
+## folder, unless told not to: `--script-core` after `--`, or TRAIN_GAME_NATIVE_CORE=0.
+## `--native-core-verify` or TRAIN_GAME_NATIVE_CORE=verify also checks every native
+## answer against the script.
 const EXTENSION := "res://tools/native/railcore/railcore.gdextension"
 const LIBRARY := "res://.local/native_bin/railcore.dll"
 static var _checked := false
@@ -16,12 +15,11 @@ static func requested() -> bool:
 	var setting := OS.get_environment("TRAIN_GAME_NATIVE_CORE")
 	if "--script-core" in arguments or setting == "0":
 		return false
-	if "--native-core" in arguments or "--native-core-verify" in arguments or setting != "":
-		return true
-	# A packaged game uses the native core when its build put the library
-	# beside the executable (R77). Everything run from the project folder -
-	# tests, audits, tools - stays on the script path unless asked.
-	return FileAccess.file_exists(packaged())
+	# The native core is the default everywhere, from the project folder too (the user,
+	# 7 December 2026: "DX12 + Native core always", after a source run on the script
+	# simulation stuttered once a second). Where the library is missing the railway
+	# falls back to the script path by itself (RailWorld).
+	return true
 
 
 ## Where a packaged game finds the extension: beside its executable.

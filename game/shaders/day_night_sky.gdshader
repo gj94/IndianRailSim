@@ -1,4 +1,8 @@
 shader_type sky;
+// The rain cells are drawn in the half-resolution pass (soft cloud loses nothing there) and
+// laid over the full-resolution sky; with no cells that pass writes nothing and costs next to
+// nothing.
+render_mode use_half_res_pass;
 // Art-directed tropical sky driven by solar elevation: humid pale horizon,
 // blue zenith, golden glow toward a low sun, sunset reds, blue hour, night.
 // Procedural cumulus on a fixed dome, moon and stars. No TIME, POSITION or
@@ -17,6 +21,17 @@ uniform float darkness = 0.0; // weather: the deck's darkening in heavy rain and
 uniform vec3 ground_colour = vec3(.075,.068,.052);
 uniform vec3 moon_direction = vec3(0.0,-1.0,0.0); // toward the moon (day_night.gd)
 uniform float moon_light = 1.0; // lit fraction of the disc, 0 new .. 1 full
+// Weather over the map (game/weather_sky_cells.gd): the rain cells round the eye, five rows
+// of SLOTS texels (see weather_sky_cells.gdshaderinc). The texture's contents are refreshed a
+// few times a second without touching the material, so the cached cubemap is not re-rendered
+// for it: the background shows the cells at once, the cubemap (ambient light, reflections,
+// the haze's colour) takes them at its next bounded update. cell_count 0 (a fixed weather
+// level): nothing of this runs and the sky is as before.
+uniform sampler2D storm_cells : filter_nearest, repeat_disable;
+uniform int cell_count = 0;
+uniform int cell_debug = 0; // development: 1 colours the layers (red mass, green base, blue rain), 2 their opacity
+uniform float haze_reach = 40000.0; // plan distance at which a cell is 63 % lost in the haze
+#include "res://game/shaders/weather_sky_cells.gdshaderinc"
 
 float hash31(vec3 p) {
 	p=fract(p*vec3(.1031,.11369,.13787));
@@ -73,10 +88,8 @@ vec3 clear_sky(vec3 dir, vec3 sun, float e) {
 	return base * brightness;
 }
 
-void sky() {
-	vec3 dir = normalize(EYEDIR);
-	vec3 sun = normalize(sun_direction);
-	float e = degrees(asin(clamp(sun.y, -1.0, 1.0)));
+// The sky without the rain cells: clear sky, cumulus, the overcast deck.
+vec3 background(vec3 dir, vec3 sun, float e) {
 	vec3 colour = clear_sky(dir, sun, e);
 
 	// Cumulus: a fixed cloud dome (no TIME, so cached), lit by the sun.
@@ -86,6 +99,9 @@ void sky() {
 		float detail = fbm(uv * 4.3 + vec2(base * 2.0));
 		float cover = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + .25, base * .78 + detail * .32);
 		cover *= smoothstep(0.0, 0.10, dir.y);
+		// With weather over the map the cells fill the low sky; this dome's texture, drawn out
+		// near the horizon, only streaks there (S-shaped swirls): it fades out lower down.
+		if (cell_count > 0) cover *= smoothstep(.06, .30, dir.y);
 		float lit = (.62 + .38 * smoothstep(-.3, .7, dot(dir, sun))) * (.62 + .38 * detail);
 		vec3 sky_fill = clear_sky(vec3(0.0, 1.0, 0.0), sun, e);
 		vec3 day_cloud = sun_tint * lit * 1.15 * daylight + sky_fill * .45;
@@ -104,7 +120,7 @@ void sky() {
 			// uneven shafts. Static, like the cumulus (the sky stays cached).
 			vec2 uv = dir.xz / (max(dir.y, 0.0) + .06);
 			float scud = fbm(uv * .55 + vec2(41.0, 7.0));
-			float rag = smoothstep(.40, .78, scud) * smoothstep(.02, .30, dir.y);
+			float rag = smoothstep(.40, .78, scud) * smoothstep(cell_count > 0 ? .12 : .02, .30, dir.y);
 			float az = atan(dir.x, dir.z);
 			float shafts = fbm(vec2(az * 7.0, dir.y * 3.0) + vec2(3.0, 11.0));
 			float low = 1.0 - smoothstep(.0, .25, dir.y);
@@ -115,18 +131,88 @@ void sky() {
 		deck = mix(deck, colour * (1.0 - .6 * darkness), night * .7);
 		colour = mix(colour, deck, overcast * smoothstep(-.12, .05, dir.y));
 	}
+	return colour;
+}
+
+// The rain cells round the eye over `colour` (weather_sky_cells.gdshaderinc): their summed
+// mass, base and rain, shaded once. Returns their opacity.
+float cells_over(vec3 dir, vec3 sun, float e, inout vec3 colour) {
+	if (cell_count <= 0 || dir.y <= -.06) return 0.0;
+	float hl = max(length(dir.xz), 1e-5);
+	float s_base = sc_reach(dir.y / hl, SKY_CELL_BASE);
+	vec4 mass = vec4(0.0), base = vec4(0.0), rain = vec4(0.0);
+	vec4 texsel = vec4(-1.0, 10000.0, -1.0, 10000.0);
+	for (int i = 0; i < cell_count; i++) {
+		vec4 cp = texelFetch(storm_cells, ivec2(i, 1), 0);
+		if (cp.w <= .002) continue;
+		sc_cell(dir, texelFetch(storm_cells, ivec2(i, 0), 0), cp, texelFetch(storm_cells, ivec2(i, 2), 0), texelFetch(storm_cells, ivec2(i, 3), 0), texelFetch(storm_cells, ivec2(i, 4), 0).x, s_base, mass, base, rain, texsel);
+	}
+	if (mass.x <= 1.0 && base.x <= .001 && rain.x <= .0005) return 0.0;
+	// The mass's own shadow: how much of it lies a couple of kilometres towards the sun.
+	float shadow = 1.0;
+	if (mass.x > 1.0 && daylight > .01 && sun.y > -.05 && overcast < .85) { // under a full deck no sun reaches the cloud
+		float s_m = mass.y / mass.x;
+		vec3 at = vec3(dir.x / hl * s_m, SKY_EYE + sc_height(dir.y / hl, s_m), dir.z / hl * s_m) + sun * 2200.0;
+		float dens = 0.0;
+		for (int i = 0; i < cell_count; i++) {
+			vec4 cp = texelFetch(storm_cells, ivec2(i, 1), 0);
+			if (cp.w <= .002) continue;
+			dens += sc_density(at, texelFetch(storm_cells, ivec2(i, 0), 0), cp, texelFetch(storm_cells, ivec2(i, 2), 0), texelFetch(storm_cells, ivec2(i, 3), 0));
+		}
+		shadow = exp(-2.8 * dens);
+	}
+	vec4 shared_texel = texelFetch(storm_cells, ivec2(cell_count, 0), 0);
+	float lum = dot(clear_sky(vec3(0.0, 1.0, 0.0), sun, e), vec3(.33));
+	vec4 c = sc_shade(dir, mass, base, rain, texsel, s_base, sun, lum, daylight, sun_tint, overcast, shadow, shared_texel.xy, shared_texel.zw, colour, haze_reach);
+	if (cell_debug == 1) c.rgb = vec3(clamp(mass.x / 3000.0, 0.0, 1.0), clamp(base.x, 0.0, 1.0), clamp(rain.x, 0.0, 1.0)) * c.a;
+	if (cell_debug == 2) { colour = vec3(c.a); return 1.0; }
+	colour = colour * (1.0 - c.a) + c.rgb;
+	return c.a;
+}
+
+void sky() {
+	vec3 dir = normalize(EYEDIR);
+	vec3 sun = normalize(sun_direction);
+	float e = degrees(asin(clamp(sun.y, -1.0, 1.0)));
+	if (AT_HALF_RES_PASS) {
+		// The cells only, premultiplied: what they add over the sky behind them.
+		COLOR = vec3(0.0); ALPHA = 0.0;
+		if (cell_count > 0 && dir.y > -.06) {
+			vec3 behind = background(dir, sun, e);
+			vec3 c = behind;
+			float a = cells_over(dir, sun, e, c);
+			COLOR = c - behind * (1.0 - a);
+			ALPHA = a;
+		}
+	} else {
+	vec3 colour = background(dir, sun, e);
+	float cells_a = 0.0;
+	if (cell_count > 0) {
+		if (AT_CUBEMAP_PASS) {
+			// The light the sky sheds (ambient, reflections) takes the cells at half strength:
+			// the camera's own sample already darkens it, as a fixed level of the same rain does,
+			// and the cells' full darkness on top made mid-afternoon rain darker than Heavy rain.
+			vec3 lit = colour;
+			cells_a = cells_over(dir, sun, e, lit) * .5;
+			colour = mix(colour, lit, .5);
+		} else {
+			vec4 half_res = HALF_RES_COLOR;
+			cells_a = clamp(half_res.a, 0.0, 1.0);
+			colour = colour * (1.0 - cells_a) + half_res.rgb;
+		}
+	}
 	if (AT_CUBEMAP_PASS) {
 		vec3 ground = mix(vec3(.0015,.002,.003), ground_colour, daylight);
 		colour = mix(colour, ground, 1.0 - smoothstep(-.15, .035, dir.y));
 	}
 	float sun_dot = dot(dir, sun);
 	float disc = smoothstep(cos(.0050), cos(.0041), sun_dot);
-	colour += sun_tint * 24.0 * disc * smoothstep(-.018, .015, sun.y) * (1.0 - overcast);
+	colour += sun_tint * 24.0 * disc * smoothstep(-.018, .015, sun.y) * (1.0 - overcast) * (1.0 - cells_a);
 	if (!AT_CUBEMAP_PASS && night > .001 && dir.y > 0.0) {
 		vec3 cell = floor(dir * 650.0);
 		float stars = step(.9988, hash31(cell)) * pow(max(0.0, 1.0 - length(fract(dir * 650.0) - .5) * 2.0), 3.0);
 		// Cloud hides the stars, and in rain the moon too.
-		float veil = 1.0 - overcast;
+		float veil = (1.0 - overcast) * (1.0 - cells_a);
 		colour += vec3(.40,.46,.60) * stars * night * smoothstep(.04, .3, dir.y) * veil * veil;
 		// Moon with its phase: a sphere lit from the sun's direction, so the
 		// terminator falls where it should for any elongation.
@@ -148,4 +234,5 @@ void sky() {
 		colour += vec3(.02,.03,.05) * pow(max(moon_dot, 0.0), 60.0) * night * moon_light * above * mix(1.0, 2.5, overcast) * sqrt(veil);
 	}
 	COLOR = max(colour, vec3(0.0));
+	}
 }

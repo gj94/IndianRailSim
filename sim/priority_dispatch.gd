@@ -147,6 +147,7 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 	# Station searches that do not depend on the other train, made once (perf).
 	var crossing_next:={};var crossing_known:=false
 	var catch_next:={};var catch_slow:=INF;var catch_known:=false
+	var lossy: bool=w.dispatcher().rules.get("overtake_loss",false)
 	# Perf (exact): where it is known up front that no opposing train is a candidate
 	# (see above), and the table of this pass is in use, only this direction's
 	# trains not yet complete are looked at, in the same order (arrival_table): every
@@ -231,9 +232,13 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 			# before it can reach the next passing loop, not only when it is close.
 			if forecast<0:
 				if not catch_known:
-					catch_next=next_loop(w,st,direction);catch_known=true
-					if not catch_next.is_empty():catch_slow=eta(w,t,catch_next.s)
-				if _catches_at(w,t,other,catch_next,catch_slow):window=budget
+					catch_next=passing_place(w,t,st,direction) if lossy else next_loop(w,st,direction);catch_known=true
+					if not catch_next.is_empty():catch_slow=_slow_to(w,t,catch_next) if lossy else eta(w,t,catch_next.s)
+				if lossy:
+					# Rule overtake_loss: held no longer than the stand is worth to the follower.
+					var loss:=_loss_at(w,t,other,catch_next,catch_slow)
+					if loss>0.0:window=clampf(loss*_weight(t,other),LOOKAHEAD_SECONDS,budget)
+				elif _catches_at(w,t,other,catch_next,catch_slow):window=budget
 			if forecast<0 and other_leaves>own_eta+window:continue
 			if forecast<0 and other.max_speed<=t.max_speed and not (t.timetable!=null and t.timetable.at_stop):continue
 		# Several lines only: no overtake by a train that leaves by another way (below).
@@ -410,6 +415,63 @@ static func next_loop(w: RailWorld,st: Dictionary,direction: int) -> Dictionary:
 		if not next.get("through_halt",false) and (next.platform_tracks.size()>=3 or _single_both(w,next)):return next
 		next=Frames.neighbour(w,next,direction)
 	return {}
+
+## Rule overtake_loss (8 Dec 2026). The next place beyond st where a train of
+## this direction could be passed: the next loop (next_loop), or before it a call
+## of t's own with a booked stand of at least PASS_STAND at a station with a second
+## road this direction can run through. The timetable books its overtakes at such
+## stands (the planner's passing places include the other line's road where the
+## station's crossovers let both directions use both roads): on the physics day
+## L140 was booked 12 min at Ollur, two roads, for two expresses to pass, and was
+## held 35 min at Chalakudi instead, for those two and a third, because the next
+## loop seen from Chalakudi was Thrissur (the trials of 7 Dec 2026).
+const PASS_STAND := 180.0
+static func passing_place(w: RailWorld,t: Train,st: Dictionary,direction: int) -> Dictionary:
+	var loop:=next_loop(w,st,direction)
+	var tt=t.timetable
+	if tt==null:return loop
+	var frames: Array=w.scenery.get("frames",[])
+	var at:=chainage(w,t)
+	var st_at: float=Frames.seen(frames,st.s,at)
+	var limit: float=INF if loop.is_empty() else (Frames.seen(frames,loop.s,at)-st_at)*direction
+	for i in range(tt.index+(1 if tt.at_stop else 0),tt.stops.size()-1):
+		var stop: Dictionary=tt.stops[i]
+		if float(stop.dwell_minutes)*60.0<PASS_STAND:continue
+		var there:=station(w,stop.block)
+		if there.is_empty() or there.code==st.code:continue
+		var ahead: float=(Frames.seen(frames,there.s,at)-st_at)*direction
+		if ahead<=0.0:continue
+		if ahead>=limit:break
+		var through:=0
+		for r: String in there.platform_tracks:
+			if not there.platform_details[r].get("storage",false) and w.graph.allows(r,direction):through+=1
+		if through>=2:return there
+	return loop
+
+## Seconds until t reaches `place`: the estimate, or its booking from its departure
+## here when that is longer (the runs are booked from the trains' own physics).
+static func _slow_to(w: RailWorld,t: Train,place: Dictionary) -> float:
+	var seconds:=eta(w,t,place.s)
+	var tt=t.timetable
+	if tt==null or not tt.at_stop or is_inf(seconds):return seconds
+	for i in range(tt.index+1,tt.stops.size()):
+		if station(w,tt.stops[i].block).get("code","")==place.code:
+			var booked: float=tt.planned_arrival(i)-tt.planned_departure(tt.index)
+			return maxf(seconds,maxf(0.0,tt.release_time()-w.clock_seconds())+booked)
+	return seconds
+
+## What `other` would lose behind t before `place` if t went on now: 0 when t is
+## clear into it first (the clearance of _catches_at).
+static func _loss_at(w: RailWorld,t: Train,other: Train,place: Dictionary,slow_there: float) -> float:
+	if place.is_empty() or is_inf(slow_there):return 0.0
+	var fast_there:=eta(w,other,place.s)
+	if is_inf(fast_there):return 0.0
+	var clearance: float=t.length/maxf(5.0,t.max_speed*.5)+60.0
+	return maxf(0.0,slow_there+clearance-fast_there)
+
+## The priority weight of the forecast comparison (dispatch_order_comparison.gd).
+static func _weight(t: Train,other: Train) -> float:
+	return (10.0+other.dispatch_priority)/(10.0+t.dispatch_priority)
 
 static func _catches_before_next_loop(w: RailWorld,t: Train,other: Train,st: Dictionary) -> bool:
 	var next:=next_loop(w,st,t.path[0].dir)
@@ -812,3 +874,4 @@ static func choose_platform(w: RailWorld,t: Train,options: Array,stop: Dictionar
 			if not hold.is_empty() and not _passing_road_available(w,w.trains[hold.other],st,last.edge):hold={}
 			best={option=option,stop=goal if stopping else {},hold=hold}
 	return best
+

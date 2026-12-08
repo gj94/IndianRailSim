@@ -8,10 +8,25 @@ fields there (`wiper_mode`, `wiper_phase`) for the wiper sound.
 ## What you see
 
 - **Drops on the windscreen** land at the rate the rain, your speed and the wind give. They bead
-  and hang; they grow by merging with what they touch; once heavy enough they run down. On the
-  move the air pushes them up and out over the cab front (from a stagnation point low on the
-  glass, moved to windward by a crosswind); at high speed the small ones are torn off.
-  Running drops leave a wet trail of tiny droplets.
+  and hang; they grow with the rain that lands on them and by merging with what they touch; once
+  heavy enough they run down. On the move the air pushes them up and out over the cab front (from
+  a stagnation point low on the glass, moved to windward by a crosswind); at high speed the small
+  ones are torn off. Running drops leave a wet trail of tiny droplets, and the next drop takes
+  the same wet track, so the water runs in rivulets.
+- **How wet the glass is follows the rain and your speed together** (8 December 2026). A drizzle
+  at a stand leaves beads that hang for minutes; a downpour at a stand streams down the glass
+  without a pause. A train drives into the rain: at 130 km/h a raked nose takes four or five
+  times the water it takes standing, an upright loco front (which catches little falling rain)
+  far more, so moderate rain at speed sheets the glass as a downpour does at a stand, and the
+  water races up the glass, faster the faster you go. About 30 km/h is the in-between: the air
+  holds the drops against gravity and they swell before they go either way.
+- **Rain landing** (from the windscreen lab): a drop arriving on the glass
+  splashes out into a ragged blotch for a moment before it beads; on glass that is already wet
+  each raindrop's strike shows as a short-lived blotch, a great many in a downpour. A raindrop
+  falling into a running drop adds to it without a splash.
+- **Water the blades leave**: the bank a blade drops where it turns gathers into drops only just
+  big enough to run, unevenly spaced, and runs down from there; water lines start where a drop
+  lets go and run to the edge of the glass.
 - **A film**: between wipes the glass fills with micro-droplets (mist); in a downpour a sheet of
   running water with rivulets flows down at a stand and up the glass at speed; each blade leaves
   a thin streaky smear along its arcs and a ridge of water at the edge of its sweep.
@@ -70,14 +85,31 @@ model), `game/wipers.gd` (switch and motion), `game/cab_glass.gd` (finding the w
    volume (`K_G r³ cos(rake)`): beads of 1-2 mm hang, bigger ones slide (from 1.8 mm on vertical
    glass). Air drag pushes with `K_D r² U²`, U the air at that point of the glass (a share of
    speed + headwind, more on a raked nose, sheltered for small drops sitting in the boundary
-   layer). Moving drops slide at a speed growing with the excess force over r², meander over the
-   dirt, leave trail splats every 1.6 r (and now and then a real residue drop), merge with any drop
-   they touch (volume kept, centre of mass), run off edges and onto frames, and at air speeds over
-   24 m/s small ones are torn off. Rain lands at `900 rain^1.6 (0.15 + 0.85 sin rake)` drops per m²
-   per second at a stand (plus `8 rain |crosswind|`) and `12 rain (speed + headwind)` on the move; a full glass takes fewer
-   new drops (the rest only wets the film). It runs 30 steps a second on a worker thread
-   (`WorkerThreadPool`): about 1.5-2.5 ms a step for 1,200 drops, nothing on the main thread but
-   handing over the buffer. Drops are drawn 2.4 times their size (a 2 mm bead covers two or three
+   layer). Moving drops slide at a speed growing with the excess force over r (`K_V`: a 3 mm drop
+   runs down raked glass at about 15 cm/s, a 5 mm one at 50; at 130 km/h the water runs up at
+   half a metre a second), meander over the dirt, leave trail splats every 1.6 r (and at a stand
+   now and then a real residue drop), merge with any drop they touch (volume kept, centre of
+   mass), run off edges and onto frames, and at air speeds over 24 m/s small ones are torn off.
+   **The water reaching the glass** is one number, `wetting() = rain^1.5 x catch()`, 1 for a
+   downpour on level glass. `catch()` is the glass's share of the rain: its slope under the
+   falling rain (`0.15 + 0.85 sin rake`) plus the rain the train drives into,
+   `(speed + headwind) cos rake / fall speed` (the drops fall at 4 m/s in a drizzle, 8 in a
+   downpour, so speed counts for more in light rain). New drops land at
+   `900 rain^1.6 min(catch, 2.5)` per m² per second; every drop on the glass grows by
+   `ACCRETE x wetting` (0.25 mm of radius a second at wetting 1: the rain landing on it and
+   the film draining into it) until it runs; the film's mist, its running sheet and what a blade
+   gathers follow the same number. **Wet tracks**: a 5 mm grid remembers for 5 s where water ran;
+   a drop about to let go looks at the three cells ahead of it, is held half as hard on wet glass
+   and turns towards the wetter side, so rivulets keep their channels. It runs 30 steps a second
+   on a worker thread (`WorkerThreadPool`): 2.4 ms a step for 1,200 drops at rest, 4.4 ms with
+   all of them running (a downpour at speed), nothing on the main thread but handing over the
+   buffer. The drop count (700 / 1,800 / 2,600 by quality) is for a windscreen of
+   up to 2.2 m²; a bigger one gets more in proportion, up to 2.4 times (the Vande Bharat's 5 m²:
+   about 4,100 at High), so a downpour beads it as densely (7 Dec 2026: with 1,800 its glass
+   looked nearly dry with the wipers off). The blades push the water: what a blade sweeps (drops, and the
+   film's rain between them) rides ahead of the rubber as a bank of beads; a full bank runs out
+   past the tip; where the stroke turns the bank is left on the glass and breaks into drops that
+   run down; water pushed to the glass's edge stops at the seal and runs down along it. Drops are drawn 2.4 times their size (a 2 mm bead covers two or three
    pixels at a driver's distance, but the eye sees it as a soft blob) and merge when the drawn
    drops touch.
 3. **Drawing the drops**: a MultiMesh of quads lying on the glass, one per drop (transform, glass
@@ -90,11 +122,16 @@ model), `game/wipers.gd` (switch and motion), `game/cab_glass.gd` (finding the w
    swept since the step, so nothing lags the blade.
 4. **The film**: two float (RGBA16F) SubViewports take turns (ping-pong), each running
    `windshield_state.gdshader` over the other's last state at ~220 texels a metre: R mist builds
-   at a rate from the impact rate and dries when the rain stops; B sheet is fed in streaks in heavy
-   rain and advected along the flow (down at a stand, up and out at speed); G smear decays; A is a
+   at a rate from the wetting and dries when the rain stops; B sheet is fed in streaks once the
+   wetting passes 0.3 (heavy rain at a stand, moderate rain at speed) and advected along the flow
+   (down at a stand, faster the more water there is; up and out at speed); G smear decays; A is a
    seed that changes at each wipe so the micro-droplets come back elsewhere. The wipers clear the
-   exact sector each blade swept this frame (independent of frame rate), leave a streaky smear
-   with concentric lines and push a ridge of water along the tip's arc. Running drops add their
+   exact sector each blade swept this frame (independent of frame rate) and leave a streaky smear
+   with concentric lines. The water a blade gathers rides ahead of it as a lumpy ridge along its
+   whole length (`wiper_load`, building over the first half radian of a stroke, as wet as the rain
+   and the glass make it); where the stroke turns the ridge stays on the glass and runs down with
+   the sheet (up and off with the air at speed); water pushed off the tip piles up along the outer
+   edge of the sweep. Running drops add their
    trails as dots (`windshield_trail.gdshader`, a 2D MultiMesh).
 5. **The overlay** (`windshield_film.gdshader`) draws the windscreen's own triangles again a few
    millimetres inside the glass, with the state: micro-droplets as two layers of cellular lenses
@@ -108,7 +145,13 @@ model), `game/wipers.gd` (switch and motion), `game/cab_glass.gd` (finding the w
    along its arm) make one wiper, pivot at its lowest end, the rubber (or the longest part) its
    blade. A blade set at an angle to its arm (the WAP-7's) trails its tip: the sector tests offset
    the angle by radius. The sweep is the range of angles over which the blade stays on the glass,
-   at most 115 degrees, parked at the end nearer the horizontal; the body surface holding the
+   at most 115 degrees, parked at the end nearer the horizontal unless the model has the arm
+   resting at the other end (within 10 degrees). Two blades on one glass whose sweeps would meet
+   (the Vande Bharat's: pivots either side of one wide glass, each reaching past its middle;
+   parked flat at the bottom they lay across each other) are a tandem pair, as on the real train
+   (the user's photo, 7 December 2026): parallel at every moment, resting leaning left (118
+   degrees) and sweeping right (to 64), their tips allowed out to the edge of the curved glass.
+   Without a common 40-degree sweep both would stop short of each other instead. The body surface holding the
    wiper is hidden for your cab only and drawn again without those triangles (as
    `stone_guards.gd` does for the guards); `release()` puts it back. The motion is a crank-like
    sine.
@@ -169,6 +212,18 @@ within reach).
   the main cabs' windscreens found).
 
 ## Not yet / limits
+
+- The Vande Bharat's tandem sweep follows a photo of the real train at rest (both arms leaning
+  left); the exact angles are worked out from the model's glass, not from drawings.
+- The Vande Bharat gets new wipers (`cab_wipers.gd LONG_BLADES`): the model's blades (0.57 m of
+  rubber) swept a band through the middle of its 2.2 m glass. Plain steel arms and rubber blades
+  of 65 % of the glass's height (rubber from 0.12 to 1.45 m), pivots at 45 % and 80 % of the
+  pane, tandem, resting nearly flat to the left along the foot of the glass and sweeping 115
+  degrees to the right: about 80 % of the glass and 88 % of its lower half, where the driver
+  looks out (from the windscreen lab). The blades of 95 % before could not lie
+  lower than 124 degrees without leaving the glass: they cleared the top (64 % in all) and left
+  the driver's own view wet. The arms are straight and lifted clear; the blades lie on the
+  curved glass in 24 stretches (`CabWipers.conform`).
 
 - The WDM-3A/3D (and the WAG-9's) cab glass is not found as a windscreen (their driver looks out
   over the hood at the side): those cabs get no drops yet.

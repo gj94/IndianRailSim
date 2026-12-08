@@ -15,13 +15,28 @@ uniform float crown_height = 4.5;
 uniform float crown_share = .6;
 varying float canopy_shade;
 varying vec3 crown_normal;
+// Wind (docs/weather.md, "Wind in the vegetation"): x, z wind m/s (world, towards),
+// gust 0..1, a phase that runs faster in more wind (TIME when no weather runs).
+global uniform vec4 weather_wind;
 void vertex() {
  crown_normal=(MODELVIEW_MATRIX*vec4(normalize(VERTEX-vec3(0.0,crown_height,0.0)+vec3(0.0,.001,0.0)),0.0)).xyz;
  canopy_shade=mix(.70,1.0,smoothstep(2.0,8.0,VERTEX.y));
  vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
  float height=clamp((VERTEX.y-1.4)*.4,0.0,1.0);
- VERTEX.x+=sin(p.x*.85+p.z*.6+TIME*1.1)*height*.025;
- VERTEX.z+=cos(p.x*.65+p.z*.8+TIME*.8)*height*.018;
+ float ph=dot(weather_wind,weather_wind)==0.0 ? TIME : weather_wind.w;
+ float speed=length(weather_wind.xy);
+ // A breeze stirs the leaves as before; by 10 m/s about 2.4 times as far, plus a
+ // flicker with the gusts and a lean of a few centimetres downwind.
+ float more=height*(1.0+1.4*smoothstep(2.5,11.0,speed));
+ VERTEX.x+=sin(p.x*.85+p.z*.6+ph*1.1)*more*.025;
+ VERTEX.z+=cos(p.x*.65+p.z*.8+ph*.8)*more*.018;
+ if(speed>.05) {
+  float s=min(speed*.1,1.15);
+  float flicker=.02*s*weather_wind.z*sin(ph*2.9+p.x*1.3+p.y*1.1+p.z*1.7);
+  vec3 push=vec3(weather_wind.x,0.0,weather_wind.y)/speed*(.06*s*s+flicker)*height+vec3(0.0,flicker*.6*height,0.0);
+  mat3 m=mat3(MODEL_MATRIX);
+  VERTEX+=(transpose(m)*push)/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
+ }
 }
 void fragment() {
  vec4 leaf=texture(leaf_albedo,UV);

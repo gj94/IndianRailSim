@@ -9,18 +9,9 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, world_vertex_coords;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-// Glass axes in world space (metres), for moving drops on between simulation steps.
-uniform vec3 glass_right_w = vec3(1.0, 0.0, 0.0);
-uniform vec3 glass_up_w = vec3(0.0, 1.0, 0.0);
-uniform float since_step = 0.0;
-// Wipers: what the blades swept since the last simulation step goes at once.
-uniform int wiper_count = 0;
-uniform vec2 wiper_pivot[2];
-uniform vec2 wiper_reach[2];
-// A blade set at an angle to its arm: its near end trails the tip by this (radians).
-uniform float wiper_phi[2];
-uniform float wiper_from[2];
-uniform float wiper_now[2];
+// Glass axes in world space, the time since the last simulation step and the wipers: where the
+// drop is drawn now (water a blade pushes follows the blade; what it swept since goes at once).
+#include "res://game/shaders/glass_drop_place.gdshaderinc"
 // A drop is a strong lens: whatever its size it shows most of the scene ahead, upside down
 // (the sky at its bottom, the ground at its top). `reach` is the half-height of what it shows,
 // as a fraction of the screen height.
@@ -44,26 +35,21 @@ varying float alive;
 varying float stretch;
 varying float seed;
 varying float alpha_in;
+// 1 when rain has just landed on the drop (a blotch splashed out flat), 0 for a bead.
+varying float splash;
 
 void vertex() {
 	local = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
 	stretch = max(INSTANCE_CUSTOM.y, 1.0);
 	seed = INSTANCE_CUSTOM.z;
-	alpha_in = INSTANCE_CUSTOM.w;
-	vec2 g = COLOR.xy + COLOR.zw * since_step;
-	alive = 1.0;
-	for (int w = 0; w < wiper_count; w++) {
-		vec2 d = g - wiper_pivot[w];
-		float dist = length(d);
-		float lo = min(wiper_from[w], wiper_now[w]);
-		float span = abs(wiper_now[w] - wiper_from[w]);
-		float bend = wiper_phi[w] * clamp((wiper_reach[w].y - dist) / max(wiper_reach[w].y - wiper_reach[w].x, 0.01), 0.0, 1.0);
-		float rel = mod(atan(d.y, d.x) - bend - lo + PI, TAU) - PI;
-		if (span > 0.0005 && dist > wiper_reach[w].x && dist < wiper_reach[w].y && rel > -0.006 && rel < span + 0.006) {
-			alive = 0.0;
-		}
-	}
-	VERTEX += (glass_right_w * COLOR.z + glass_up_w * COLOR.w) * since_step;
+	// (3..4: a raindrop's strike on wet glass, all blotch, fading with what is left of it.)
+	bool strike = INSTANCE_CUSTOM.w >= 2.5;
+	alpha_in = strike ? clamp(INSTANCE_CUSTOM.w - 3.0, 0.0, 1.0) : min(INSTANCE_CUSTOM.w, 1.0);
+	splash = strike ? 1.0 : clamp(INSTANCE_CUSTOM.w - 1.0, 0.0, 1.0);
+	float shown;
+	vec2 moved = drop_offset(COLOR, shown);
+	alive = shown;
+	VERTEX += glass_right_w * moved.x + glass_up_w * moved.y;
 }
 
 void fragment() {
@@ -80,11 +66,19 @@ void fragment() {
 		if (td < d) { d = td; lens = vec2(0.0, q.y / max(half_width, 0.001)) * 0.8; }
 	}
 	// Slightly irregular outline: a drop on real glass is never a perfect circle.
-	float wobble = 0.06 * sin(atan(lens.y, lens.x) * 3.0 + seed * 40.0);
+	float turn = atan(lens.y, lens.x);
+	float wobble = 0.06 * sin(turn * 3.0 + seed * 40.0);
+	// A blotch: a ragged splash with fingers round it, no two alike.
+	// (Low, uneven lobes: with five to eight even fingers of a fifth of the radius every blotch
+	// was a little star, which showed all over the glass at night, 7 December 2026.)
+	wobble += splash * (0.10 * sin(turn * 2.0 + seed * 9.0) + 0.07 * sin(turn * 3.0 + seed * 71.0) + 0.045 * sin(turn * 5.0 + seed * 23.0) + 0.03 * sin(turn * 8.0 + seed * 47.0));
 	d *= 1.0 + wobble;
 	if (d > 1.0) discard;
 	float aa = max(fwidth(d), 0.02);
-	float edge = 1.0 - smoothstep(1.0 - 1.5 * aa, 1.0, d);
+	// A drop only a few pixels across (the driver's distance) is a soft blob to the eye, not a
+	// black ring: a softer edge and a lighter rim, by its radius in pixels.
+	float big = smoothstep(2.0, 7.0, 1.0 / aa);
+	float edge = 1.0 - smoothstep(1.0 - max(1.5 * aa, 0.55 * (1.0 - big)), 1.0, d);
 	// Where the drop's centre is on screen, from the quad's own derivatives.
 	vec2 dx = dFdx(local);
 	vec2 dy = dFdy(local);
@@ -98,7 +92,8 @@ void fragment() {
 	vec2 centre = SCREEN_UV + to_centre * px;
 	// Inverted: the view through the cap's slope at this point, wider towards the rim. The
 	// slope is in the quad's axes (x along the motion); the derivatives turn it into pixels.
-	vec2 slope = lens * (1.0 + 0.8 * d * d);
+	// (Splashed out it is a thin film with a thicker rim: it bends the view only near its edge.)
+	vec2 slope = lens * (1.0 + 0.8 * d * d) * mix(1.0, smoothstep(0.3, 1.0, d) * 0.6, splash);
 	vec2 in_px = abs(det) > 1e-9 ? vec2(dy.y * slope.x - dy.x * slope.y, -dx.y * slope.x + dx.x * slope.y) / det : slope;
 	vec2 screen_dir = normalize(in_px + vec2(1e-6)) * length(slope);
 	screen_dir.x *= VIEWPORT_SIZE.y / VIEWPORT_SIZE.x;
@@ -109,7 +104,12 @@ void fragment() {
 	col += lamp * catch_gain * (1.0 - 0.5 * d);
 	// The rim bends light from inside the cab and darkens; a thin bright ring of reflection.
 	float rim = smoothstep(0.55, 1.0, d);
-	col *= mix(1.0, 0.18, rim);
+	// A splash is broken water: milky, it greys what is behind it (darker than the sky, lighter
+	// than the trees), with a ragged darker edge.
+	// (The grey it adds is daylight scattered in it: next to none at night, where a constant
+	// grey made every blotch a pale mark on the dark glass.)
+	col = mix(col, textureLod(screen_tex, centre, 5.0).rgb * mix(0.56, 0.85, night) + vec3(mix(0.07, 0.004, night)), splash * mix(0.8, 0.45, night));
+	col *= mix(1.0, mix(mix(0.6, 0.18, big), 0.4, splash), rim);
 	vec3 around = textureLod(screen_tex, centre, 4.0).rgb;
 	col += around * 0.18 * smoothstep(0.85, 0.98, d) * (1.0 - smoothstep(0.98, 1.0, d));
 	// A glint of the light above on the crown.
@@ -119,6 +119,6 @@ void fragment() {
 	// (the headlight shines up from below the windscreen).
 	col += spill_color * spill * (0.04 + 0.2 * smoothstep(0.4, 1.0, d) * (1.0 - smoothstep(-0.8, 0.3, lens.y)));
 	ALBEDO = col;
-	ALPHA = edge * alpha_in;
+	ALPHA = edge * alpha_in * mix(1.0, 0.85, splash);
 	if (debug_solid == 1) { ALBEDO = vec3(1.0, 0.0, 0.0); ALPHA = 1.0; }
 }

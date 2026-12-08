@@ -128,6 +128,23 @@ func test_wet_shaders_skip_their_work_in_clear_weather():
 		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text or "weather_wetness<=0.0" in text): return path + " has no dry early-out"
 	return true
 
+## Rain on open water: backwaters, ponds and flooded paddy ring and go matte in rain, and do
+## nothing new in clear weather. The surfaces that call the include keep their entry points.
+func test_open_water_takes_the_rain_only_in_the_wet():
+	for path in ["geographic_water.gdshader", "paddy_water.gdshader", "kerala_paddy.gdshader"]:
+		var text := FileAccess.get_file_as_string("res://game/shaders/" + path)
+		if not "weather_wet.gdshaderinc" in text: return path + " does not include weather_wet.gdshaderinc"
+		if not "wet_rain_on_water(" in text: return path + " has no rain on its water"
+		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text): return path + " has no dry early-out"
+	var include := FileAccess.get_file_as_string("res://game/shaders/weather_wet.gdshaderinc")
+	for signature in ["vec2 wet_ripples(vec2 xz, float rain, float time)", "vec2 wet_puddle(vec2 xz, float gather, vec2 stretch)",
+			"float wet_darkening(float porosity)", "vec3 wet_water_normal(vec2 slope, mat4 view_matrix)", "float wet_puddle_ambient(float water)",
+			"vec3 wet_light_reflections(vec3 view_pos, vec3 view_normal, mat4 view_matrix, float roughness)"]:
+		if not signature in include: return "weather_wet.gdshaderinc lost " + signature
+	# The fine rings (5 and 7 a metre) and the bubbles of heavy rain are in the puddles' ripples.
+	if not "wet_bubbles(" in include or not "per_metre=layer==0?5.0:7.0" in include: return "No fine rings or bubbles in wet_ripples"
+	return true
+
 func test_vehicle_insides_stay_dry():
 	var Finish := preload("res://game/train_material_finish.gd")
 	for role in ["wap7_CABV02_ART_gauge_bp.png", "wap7_CABV02_Instrument cover glass", "icf_sl_Blue passenger upholstery", "lhb_3a_Warm_FRP_liners", "icf_sl_Speckled nonslip lino"]:
@@ -150,4 +167,43 @@ func test_reflections_keep_the_brightest_sources_ahead():
 	for entry: Dictionary in found:
 		if entry.at.z > 0.0: return "A lamp behind the eye was kept"
 		if entry.at.z < -10.0 - 15 * 5.0 - .1: return "A far lamp beat a nearer one: %s" % entry.at
+	return true
+
+## A standing Vande Bharat's gutters stop where its nose slopes away: at roof height over the
+## nose they poured from the air in front of the windscreen (7 Dec 2026). Coaches and boxy
+## locomotives keep a gutter along nearly their whole length.
+func test_no_gutter_over_a_sloping_nose():
+	var d = Drips.new()
+	var vb: Array = d._box_of(null, {model = "vb_dtc", pitch = 24.0})
+	var coach: Array = d._box_of(null, {model = "lhb_3a", pitch = 24.0})
+	var wap7: Array = d._box_of(null, {model = "wap7", pitch = 20.0})
+	d.free()
+	if vb.size() < 7 or float(vb[6]) < 2.5: return "vb_dtc: no nose (%s)" % str(vb)
+	if float(coach[6]) != 0.0 or float(wap7[6]) != 0.0: return "A nose on a coach or a WAP-7: %s %s" % [coach[6], wap7[6]]
+	# The gutter begins behind the driver: the cab eye of the Vande Bharat is 9.39 m ahead of its centre.
+	var start: float = -(float(vb[1]) - float(vb[6]))
+	if start < -9.0: return "vb_dtc gutter starts %.1f m ahead of the centre, over the windscreen" % -start
+	return true
+
+## Roof and gutter water follows the rain now: up within seconds, gone about two minutes after a
+## storm stops, however long the ground stays wet.
+func test_roof_runoff_follows_the_rain_and_drains_after_it():
+	var d = Drips.new()
+	if absf(d.runoff(.1, .6, 1.0) - .6) > .01: d.free(); return "the first look takes the rain as it is"
+	for i in 200: d.runoff(.1, 1.0, 1.0)
+	var storm: float = d.runoff(.1, 1.0, 1.0)
+	if storm < .95: d.free(); return "20 s into a storm the roofs pour: %.2f" % storm
+	for i in 300: d.runoff(.1, .2, 1.0)
+	var eased: float = d.runoff(.1, .2, 1.0)
+	if eased > .5: d.free(); return "30 s after the storm eased to light rain the roofs still pour: %.2f" % eased
+	for i in 1200: d.runoff(.1, .2, 1.0)
+	if absf(d.runoff(.1, .2, 1.0) - .2) > .02: d.free(); return "in steady light rain the roofs run at the rain's rate"
+	for i in 200: d.runoff(.1, 1.0, 1.0)
+	for i in 300: d.runoff(.1, 0.0, 1.0)
+	var after: float = d.runoff(.1, 0.0, 1.0)
+	if after < .15 or after > .45: d.free(); return "30 s after a storm stops the roofs still drain, less: %.2f" % after
+	for i in 900: d.runoff(.1, 0.0, 1.0)
+	var late: float = d.runoff(.1, 0.0, 1.0)
+	d.free()
+	if late >= .02: return "two minutes after the rain the roofs still run on a wet ground: %.3f" % late
 	return true

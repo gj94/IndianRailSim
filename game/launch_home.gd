@@ -103,6 +103,7 @@ func _ready() -> void:
 	guide.visibility_changed.connect(func():shade.visible=guide.visible)
 	if guide.get_parent()==null:add_child(guide)
 	guide.hide();resized.connect(queue_redraw)
+	_make_weather_page()
 	resized.connect(_fit.bind(margin,col,hero,space));_fit(margin,col,hero,space)
 
 func _fit(margin: MarginContainer, col: VBoxContainer, hero: Label, space: Control) -> void:
@@ -245,7 +246,9 @@ func _benchmark_result(run: Dictionary, before: Dictionary, fresh: bool) -> void
 		var kept:=Style.label(column,"Full report: "+str(run.file),13,Style.FAINT);kept.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 func open() -> void:
-	show();options.hide();guide.hide();buttons.get(_last_action,buttons.services).grab_focus()
+	show();options.hide()
+	if weather_page!=null:weather_page.hide()
+	guide.hide();buttons.get(_last_action,buttons.services).grab_focus()
 
 # ---- Developer start (Ctrl+D; not in the menu) ----
 
@@ -370,7 +373,41 @@ func load_feedback(message: String,failed: bool=false) -> void:
 	info_title.text="Your saved journeys are unchanged."
 	info.text=message
 
+## The weather screen (game/weather_screen.gd): the presets and fixed levels beside an overview
+## of the whole railway with the highlighted one's rain over it. A page of its own over the
+## settings; B / Esc returns to Light & shadow.
+var weather_page: PanelContainer
+var weather_screen
+
+func show_weather() -> void:
+	_make_weather_page()
+	graphics.restore()
+	# A seed for the preview, kept for the session and handed to the next journey when a
+	# weather is used (game/weather_driver.gd hand_seed).
+	# (The same seed Explore by time shows, game/weather_map_rain.gd journey_seed.)
+	var Rain:=preload("res://game/weather_map_rain.gd")
+	if Rain.journey_seed<0:Rain.journey_seed=preload("res://game/weather_field.gd").random_seed()
+	weather_page.show();weather_screen.open(str(graphics.values.weather),-1.0,Rain.journey_seed)
+
+## Made with Home (hidden), so the screen opens without building anything.
+func _make_weather_page() -> void:
+	if weather_page==null:
+		weather_page=PanelContainer.new();add_child(weather_page);weather_page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		var page:=Style.box(Style.INK,0);page.set_border_width_all(0);page.set_corner_radius_all(0)
+		page.content_margin_left=56;page.content_margin_right=56;page.content_margin_top=40;page.content_margin_bottom=32
+		weather_page.add_theme_stylebox_override("panel",page)
+		weather_screen=preload("res://game/weather_screen.gd").new();weather_page.add_child(weather_screen)
+		weather_screen.applied.connect(func(choice: String):
+			if graphics.set_option("weather",choice):preference_result(graphics.save())
+			# The next journey takes the seed previewed, so it meets the showers on the map.
+			preload("res://game/weather_driver.gd").hand_seed(weather_screen.field_seed))
+		weather_page.hide()
+
+func weather_open() -> bool:
+	return weather_page!=null and weather_page.visible
+
 func show_settings(group: String="") -> void:
+	if group=="lighting" or group.is_empty():preload("res://game/weather_overview.gd").warm()
 	_settings_group=group;graphics.restore();options.show()
 	settings_kicker.text="MAKE YOURSELF AT HOME"
 	settings_title.text="Settings & controls"
@@ -410,11 +447,19 @@ func show_settings(group: String="") -> void:
 			var spec: Dictionary=graphics.OPTIONS[key]
 			if spec.group!=group:continue
 			var b:=_setting(spec.label+" · "+graphics.label_for(key),func():
+				# The weather has a screen of its own: the choices beside a map of what each does.
+				if key=="weather":show_weather();return
 				var index: int=spec.values.find(graphics.values[key]);graphics.set_option(key,spec.values[(index+1)%spec.values.size()]);var result: int=graphics.save();show_settings(group)
 				focus_setting(spec.label);preference_result(result))
 			b.tooltip_text=spec.help
 			var help:=Style.label(option_list,spec.help,15,Style.MUTED);help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	option_list.get_child(0).grab_focus()
+	if mixer()!=null:mixer().grab_focus()
+
+## The sound mixer's screen when its page is the one open (game/sound_mix_panel.gd).
+func mixer() -> Control:
+	if not options.visible or guide.visible or _settings_group!="sound":return null
+	return preferences.mixer if preferences.mixer!=null and is_instance_valid(preferences.mixer) else null
 
 func preference_result(result: int) -> void:
 	settings_status.text="Saved for your next journey.  B / Esc back" if result==OK else "Could not save preferences. Check access to the user-data folder, then try again."
@@ -428,7 +473,8 @@ func _setting(text: String, callback: Callable) -> Button:
 	var b:=Button.new();b.text=text;b.alignment=HORIZONTAL_ALIGNMENT_LEFT;Style.button(b,46);option_list.add_child(b);b.pressed.connect(callback);return b
 
 func back() -> void:
-	if guide.visible:guide.hide();option_list.get_child(1).grab_focus()
+	if weather_open():weather_page.hide();show_settings("lighting");focus_setting("Weather")
+	elif guide.visible:guide.hide();option_list.get_child(1).grab_focus()
 	elif options.visible:
 		if _settings_group=="benchmark":
 			options.hide();buttons.benchmark.grab_focus()
@@ -445,15 +491,18 @@ func back() -> void:
 	else:buttons.services.grab_focus()
 
 func navigate(direction: Vector2i) -> void:
+	if weather_open():weather_screen.navigate(direction);return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus==null:buttons.services.grab_focus();return
 	var next:=focus.find_valid_focus_neighbor(SIDE_BOTTOM if direction.y>0 else SIDE_TOP if direction.y<0 else SIDE_RIGHT if direction.x>0 else SIDE_LEFT)
 	if next!=null:next.grab_focus()
 
 func confirm() -> void:
+	if weather_open():weather_screen.apply();return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus is Button and not focus.disabled:focus.pressed.emit()
 
 func scroll(amount: float) -> void:
+	if weather_open():return
 	if guide.visible:guide.scroll.scroll_vertical+=roundi(amount)
 	elif options.visible:option_list.get_parent().scroll_vertical+=roundi(amount)

@@ -76,6 +76,21 @@ const LOCO_OUTSIDE_DB := -3.5
 # only that low end and lets it hang (low-pass, all-wet dark reverb, low-pass), so the
 # attack and the treble stay the dry clack's.
 const LOCO_BODY := {cutoff = 650.0, room = .35, damping = .6, spread = .4, gain_db = 14.0, delay_ms = 8.0}
+## Heard from inside a cab or a coach, the body is much lower and its room small and dead (9
+## December 2026, the user: in the WAP-7 and the other locomotives "the track clacks have a large
+## metallic reverb to them"; the Vande Bharat, not a locomotive, has no body layer). The body was
+## fitted to a pass-by heard from the lineside: +14 dB of all-wet reverb under every clack, which
+## in the cab, a metre or two over the axles, rang on after each one. Measured head out at 90
+## km/h (tools/audio-comparison/pass-by/capture_game.gd --headout): a clack took 640 ms to fall
+## 20 dB with the lineside body, 190 ms with none, 250 ms with this one (a short low thud; the
+## middle and treble as with none). For anyone aboard, head out included.
+const LOCO_BODY_INSIDE := {gain_db = 6.0, room = .04, damping = 1.0}
+var _loco_verb: AudioEffectReverb
+var _loco_verb_inside := false
+## Aboard the train (the cab, a seat, walking it, or head out of it).
+func _inside() -> bool:
+	return _onboard()
+
 ## Tools only (capture_game.gd): try another body level or no locomotive EQ.
 var experiment_body_db := INF
 var experiment_loco_eq := true
@@ -1029,7 +1044,7 @@ func _start_event(event: Dictionary) -> void:
 			var body:=_loco_body()
 			event.body_ids=[]
 			# Its player may not be playing yet (not in the tree): no body layer this once.
-			for side in (2 if body!=null else 0):event.body_ids.append(body.play_stream(_kernel(event.variant,side),offset,linear_to_db(maxf(.000001,gains[side]))+(LOCO_BODY.gain_db if experiment_body_db==INF else experiment_body_db),1.0))
+			for side in (2 if body!=null else 0):event.body_ids.append(body.play_stream(_kernel(event.variant,side),offset,linear_to_db(maxf(.000001,gains[side]))+((LOCO_BODY_INSIDE.gain_db if _inside() else LOCO_BODY.gain_db) if experiment_body_db==INF else experiment_body_db),1.0))
 			if mix_log!=null:_log(["locobody",event.key,body!=null])
 
 		if timed:began=_part("st_play",began)
@@ -1100,12 +1115,18 @@ func _loco_body() -> AudioStreamPlaybackPolyphonic:
 		var verb:=AudioEffectReverb.new();verb.room_size=LOCO_BODY.room;verb.damping=LOCO_BODY.damping;verb.spread=LOCO_BODY.spread
 		verb.hipass=0.0;verb.dry=0.0;verb.wet=1.0;verb.predelay_msec=LOCO_BODY.delay_ms;verb.predelay_feedback=0.0
 		AudioServer.add_bus_effect(index,verb)
+		_loco_verb=verb;_loco_verb_inside=false
 		var after:=AudioEffectLowPassFilter.new();after.cutoff_hz=LOCO_BODY.cutoff;after.db=AudioEffectFilter.FILTER_12DB
 		AudioServer.add_bus_effect(index,after)
 		AudioServer.add_bus_effect(index,_loco_eq())
 		_body_bus_player=_poly_player(48);_body_bus_player.bus=bus
 		_body_bus_pb=_body_bus_player.get_stream_playback()
 	_body_bus_pb=_playing(_body_bus_player,_body_bus_pb);_loco_body_until=_time+IDLE_AFTER+1.0
+	var inside:=_inside()
+	if _loco_verb!=null and inside!=_loco_verb_inside:
+		_loco_verb_inside=inside
+		_loco_verb.room_size=LOCO_BODY_INSIDE.room if inside else LOCO_BODY.room
+		_loco_verb.damping=LOCO_BODY_INSIDE.damping if inside else LOCO_BODY.damping
 	return _body_bus_pb
 
 func _stop_body(event: Dictionary) -> void:

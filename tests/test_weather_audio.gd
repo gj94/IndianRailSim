@@ -344,3 +344,39 @@ func test_bank_is_on_disk():
 	for file in provenance.files:
 		if float(provenance.files[file].peak_dbfs) > -.99: return "%s does not clip" % file
 	return true
+
+class MixGame extends RefCounted:
+	var audio_options
+
+## Every rain layer has its own level and mute under its group (the user, 7 December 2026), named,
+## explained and listed in the mixer, kept in the file, and heard: muting the hiss silences the
+## hiss alone, -6 dB on the drops halves them.
+func test_each_rain_layer_has_its_own_level():
+	var path := "user://test_weather_rain_layers.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var prefs = Prefs.new(path)
+	for key in Prefs.RAIN_LAYERS:
+		if not prefs.levels.has(key) or prefs.levels[key] != 0.0: return "%s starts at 0 dB" % key
+		if not Menu.NAMES.has(key) or not Menu.DETAILS.has(key): return "%s is named and explained in the mixer" % key
+		if not key in Menu.WEATHER_ORDER: return "%s is listed" % key
+		if not key in Weather.MIX.values(): return "%s plays nothing" % key
+	if Menu.WEATHER_ORDER.find("rain_hiss") != Menu.WEATHER_ORDER.find("rain") + 1: return "The rain layers follow Rain"
+	_weather("heavy")
+	var node := _node("outside")
+	var game := MixGame.new(); game.audio_options = prefs
+	node.game = game
+	_run(node, 1.5)
+	var hiss: float = node.gains.hiss
+	var drops: float = node.gains.drops
+	prefs.muted.rain_hiss = true; prefs.levels.rain_drops = -6.0
+	_run(node, 1.5)
+	var hiss_muted: float = node.gains.hiss
+	var drops_lower: float = node.gains.drops
+	_restore(node)
+	if hiss <= 0.01 or drops <= 0.01: return "Heavy rain outside: hiss %.3f, drops %.3f" % [hiss, drops]
+	if hiss_muted > 0.001: return "Muted, the hiss still plays (%.3f)" % hiss_muted
+	if absf(drops_lower / drops - 0.5) > 0.05: return "-6 dB on the drops gives %.2f of them" % (drops_lower / drops)
+	prefs.save()
+	var again = Prefs.new(path)
+	if not again.muted.rain_hiss or again.levels.rain_drops != -6.0: return "Rain layer levels and mutes are kept"
+	return true

@@ -46,34 +46,140 @@ vec2 wet_puddle(vec2 xz, float gather, vec2 stretch) {
  return vec2(smoothstep(line,line+soft,level),smoothstep(line-.10,line,level));
 }
 
+// One raindrop's ring in a layer of cells: the slope at `f` (the pixel's place in `cell`).
+// Each cycle the drop falls at a new place in the cell (its middle half, so a ring of up
+// to `reach` cells never needs more than the 2 x 2 cells nearest the pixel), and only when
+// the rain is heavy enough. A capillary ring: a few short crests running out, dying away.
+vec2 wet_drop_ring(vec2 cell, vec2 f, float seed, float rain, float time, float period, float reach) {
+ float h=wet_hash(cell+vec2(seed*41.0,seed*7.0));
+ float t=time/(period*mix(.85,1.15,fract(h*5.37)))+h*11.0;
+ float cycle=floor(t),age=t-cycle;
+ vec2 key=cell+vec2(cycle*7.0+seed*17.0,cycle*3.0);
+ if(wet_hash(key.yx+vec2(13.0,29.0))>rain*1.15+.08) return vec2(0.0);
+ vec2 centre=vec2(.25)+.5*vec2(wet_hash(key),wet_hash(key+vec2(5.0,11.0)));
+ vec2 d=f-centre;float r=max(length(d),.0001);
+ float x=(r-age*reach)*34.0;
+ if(abs(x)>9.0) return vec2(0.0);
+ float wave=sin(x*1.7)*exp(-x*x*.18);
+ return d/r*wave*(1.0-age)*(1.0-age);
+}
+// A drop ring layer: the 2 x 2 cells nearest the pixel, so rings cross cell borders whole.
+vec2 wet_ring_layer(vec2 q, float seed, float rain, float time, float period, float reach) {
+ vec2 cell=floor(q),f=fract(q);
+ vec2 o=sign(f-.5);
+ return wet_drop_ring(cell,f,seed,rain,time,period,reach)
+  +wet_drop_ring(cell+vec2(o.x,0.0),f-vec2(o.x,0.0),seed,rain,time,period,reach)
+  +wet_drop_ring(cell+vec2(0.0,o.y),f-vec2(0.0,o.y),seed,rain,time,period,reach)
+  +wet_drop_ring(cell+o,f-o,seed,rain,time,period,reach);
+}
+// Bubbles in heavy rain (from about .7): small domes, 0.8-1.6 cm, where drops trap air;
+// each floats 1-3 s, drifting a little, then is gone. Only within a few metres.
+vec2 wet_bubbles(vec2 xz, float rain, float time, float footprint) {
+ float heavy=smoothstep(.68,1.0,rain);
+ if(heavy<=0.0) return vec2(0.0);
+ float fade=1.0-smoothstep(.012,.03,footprint*6.0);
+ if(fade<=0.0) return vec2(0.0);
+ vec2 q=wet_cells(xz,6.0)+vec2(.37,.71);
+ vec2 cell=floor(q),f=fract(q);
+ float h=wet_hash(cell+vec2(77.0,19.0));
+ float period=3.4;
+ float t=time/period+h*13.0;
+ float cycle=floor(t),age=(t-cycle)*period;
+ vec2 key=cell+vec2(cycle*5.0,cycle*11.0+3.0);
+ float k=wet_hash(key);
+ float life=1.0+2.0*k;
+ if(age>life || wet_hash(key.yx+vec2(2.0,9.0))>heavy*.75) return vec2(0.0);
+ // Radius in cells (6 a metre): 0.8 .. 1.6 cm; grows from the drop in a tenth of a second.
+ float radius=(.008+.008*fract(k*7.7))*6.0*smoothstep(0.0,.12,age);
+ vec2 centre=vec2(.15)+.7*vec2(fract(k*3.1),fract(k*5.3))+(vec2(fract(k*9.1),fract(k*2.9))-.5)*.05*age;
+ vec2 d=f-centre;float r2=dot(d,d);
+ if(r2>=radius*radius) return vec2(0.0);
+ // A dome: steep at its rim (limited, it is a few pixels wide), level on top.
+ vec2 s=d*inversesqrt(max(radius*radius-r2,radius*radius*.04));
+ return s*fade*.6;
+}
+
 // Raindrop rings on standing water: the slope (world x, z) to tilt the water's normal by.
-// Two staggered layers of cells, each with one drop at its own place and moment; more
-// cells carry drops as the rain gets heavier. Faded out before the rings get thinner than
-// a pixel (beyond about 15-20 m the water keeps only a little extra roughness).
-vec2 wet_ripples(vec2 xz, float rain, float time) {
+// Two staggered layers of cells (3 and 4 a metre), one drop per cell per cycle, each at
+// its own place and moment; more cells carry drops as the rain gets heavier (about 45 drops
+// a square metre a second at most). Faded out before the rings get thinner than a pixel
+// (beyond about 15-20 m the water keeps only roughness). Within about 7 m two finer layers
+// (5 and 7 a metre) bring heavy rain to 150-250 drops a square metre a second (real heavy
+// rain), and above .7 bubbles float on the water. Rings 5-13 cm across their life of
+// 0.35-0.6 s.
+// `footprint`: length(fwidth(xz)), a pixel's size in metres, taken by the caller before any
+// branch (derivatives in divergent flow are undefined).
+vec2 wet_ripples_at(vec2 xz, float rain, float time, float footprint) {
  vec2 slope=vec2(0.0);
  if(rain<=.002) return slope;
  for(int layer=0;layer<2;layer++){
   float per_metre=layer==0?3.0:4.0;
+  float fade=1.0-smoothstep(.05,.16,footprint*per_metre);
+  if(fade<=0.0) return slope;
   vec2 q=wet_cells(xz,per_metre)+(layer==0?vec2(0.0):vec2(.5,.31));
-  float fade=1.0-smoothstep(.05,.16,length(fwidth(q)));
-  if(fade<=0.0) break;
-  vec2 cell=floor(q),f=fract(q);
-  float h=wet_hash(cell+float(layer)*vec2(41.0,7.0));
-  float busy=wet_hash(cell.yx+vec2(13.0,29.0));
-  float period=mix(1.10,.55,rain);
-  float age=fract(time/period+h*11.0);
-  // A drop lands in this cell this cycle only when the rain is heavy enough.
-  if(busy>rain*1.15+.08) continue;
-  vec2 centre=vec2(.28)+.44*vec2(h,fract(h*7.13));
-  vec2 d=f-centre;float r=max(length(d),.0001);
-  float x=(r-age*.40)*34.0;
-  float wave=sin(x*1.7)*exp(-x*x*.18);
-  float strength=(1.0-age)*(1.0-age)*fade;
-  slope+=d/r*wave*strength*.34;
+  slope+=wet_ring_layer(q,float(layer),rain,time,mix(1.10,.55,rain),.40)*fade*.34;
  }
- return slope;
+ for(int layer=0;layer<2;layer++){
+  float per_metre=layer==0?5.0:7.0;
+  float fade=1.0-smoothstep(.045,.11,footprint*per_metre);
+  if(fade<=0.0) return slope;
+  vec2 q=wet_cells(xz,per_metre)+(layer==0?vec2(.21,.67):vec2(.83,.13));
+  slope+=wet_ring_layer(q,float(layer+2),rain,time,mix(.60,.38,rain),.42)*fade*.26;
+ }
+ return slope+wet_bubbles(xz,rain,time,footprint);
 }
+vec2 wet_ripples(vec2 xz, float rain, float time) {
+ return wet_ripples_at(xz,rain,time,length(fwidth(xz)));
+}
+
+// Splash craters on open water: each drop's first tenth of a second, the crater and its
+// low crown (2.5 cm), which tilt the surface steeply enough to catch the bright sky (or the
+// dark bank) where the rings are already too fine to see. Cells of 8 a metre, about 120
+// drops a square metre a second in a storm; kept while a crater is at least a pixel.
+vec2 wet_splash_craters(vec2 xz, float rain, float time, float footprint) {
+ float fade=1.0-smoothstep(.12,.40,footprint*8.0);
+ if(fade<=0.0) return vec2(0.0);
+ vec2 q=wet_cells(xz,8.0)+vec2(.57,.09);
+ vec2 cell=floor(q),f=fract(q);
+ float h=wet_hash(cell+vec2(23.0,61.0));
+ float t=time/.5+h*17.0;
+ float cycle=floor(t),age=(t-cycle)*.5;
+ if(age>.13) return vec2(0.0);
+ vec2 key=cell+vec2(cycle*13.0,cycle*5.0+7.0);
+ if(wet_hash(key)>rain) return vec2(0.0);
+ vec2 centre=vec2(.25)+.5*vec2(wet_hash(key.yx+vec2(3.0,1.0)),wet_hash(key+vec2(9.0,4.0)));
+ // Grows to its full size (a fifth of a cell) and settles: a pit with a raised lip.
+ float radius=.20*smoothstep(0.0,.04,age)+.0001;
+ vec2 d=f-centre;float r=length(d);
+ if(r>=radius) return vec2(0.0);
+ float x=r/radius;
+ return d/max(r,.0001)*sin(x*6.2832)*(1.0-age/.13)*fade*.8;
+}
+
+// Rain on open water (backwaters, ponds, flooded paddy). xy: the slope to tilt the normal
+// by (wet_ripples near the eye, splash craters further out); z: the roughness the water
+// takes on; w: how much the splashes' spray pales it (0..1, wet_rain_pale()). Where the
+// rings are finer than a pixel the surface reads as it does in a real downpour: a matte
+// grey dimpled sheet that keeps no sharp image of the banks, in proportion to the rain,
+// with slow patches where squalls drive the rain harder. Close by, the rings themselves
+// break the reflections and the water stays nearly as glossy as before.
+vec4 wet_rain_on_water(vec2 xz, float rain, float time) {
+ float footprint=length(fwidth(xz));
+ if(rain<=.002) return vec4(0.0);
+ float unresolved=smoothstep(.05,.16,footprint*3.0);
+ float squall=wet_noise(wet_cells(xz,.03125)+vec2(time*.021,time*.008))*.6+wet_noise(wet_cells(xz,.125)+vec2(time*.06,-time*.03))*.4;
+ float rate=clamp(rain*mix(.80,1.20,squall),0.0,1.0);
+ float rough=mix(.08,.30,sqrt(rate))*mix(.45,1.0,unresolved);
+ vec2 slope=unresolved<1.0 ? wet_ripples_at(xz,rain,time,footprint)*(1.0-unresolved*.5) : vec2(0.0);
+ slope+=wet_splash_craters(xz,rate,time,footprint);
+ return vec4(slope,rough,rate*rate*mix(.35,1.0,unresolved));
+}
+// Spray and broken water from countless splashes pale the surface towards the grey of the
+// rain (a level, not marks): a soaked pond in a downpour reads nearly as light as the sky.
+vec3 wet_rain_pale(vec3 albedo, float amount) { return mix(albedo,vec3(.068,.073,.064),amount*.30); }
+// How much the rain has broken a water surface's sharp reflections (0 glassy .. 1 matte),
+// for shaders that draw part of their reflection themselves (the banks in a backwater).
+float wet_rain_matte(float rain) { return smoothstep(.05,.9,rain); }
 
 // A horizontal water surface's normal in view space, tilted by ripple slopes.
 vec3 wet_water_normal(vec2 slope, mat4 view_matrix) {

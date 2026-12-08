@@ -14,10 +14,33 @@ var _sky_clock:=-INF
 var light_updates:=0
 var weather:=preload("res://game/weather.gd").preset("clear")
 var far_lamps: Node3D
+## The rain cells round the camera in the sky (game/weather_sky_cells.gd), with weather over
+## the map; idle with a fixed level.
+var sky_cells:=preload("res://game/weather_sky_cells.gd").new()
+var _cell_count_shown:=0
+## With cells in the sky the deck overhead keeps this share of the weather's darkening: the
+## cells' own bases draw the rest, so looking out from under a storm the sky beyond is lighter.
+const DECK_DARK_SHARE:=.35
+## Gloom 0..1 from the weather's darkness above Stormy's, and lamps 0..1 (see update()).
+var gloom:=0.0
+var lamps:=0.0
+var _lamps_latched:=false
+## Lamps by gloom, with hysteresis: they come on when the darkness passes LAMPS_ON (the
+## light of a dusk in Heavy rain), go off again only below LAMPS_OFF, and in between follow
+## the darkness up to full at .85 (a peak storm's core is .94).
+const LAMPS_ON:=.72
+const LAMPS_OFF:=.62
+static func lamp_level(dark: float,on: bool) -> float:
+	if dark>=LAMPS_ON or (on and dark>LAMPS_OFF):return clampf((dark-.55)/.30,.2,1.0)
+	return 0.0
+## The deck's darkening shown now (the sky's `darkness`).
+var deck_dark:=0.0
 
 func _init(env: Environment, daylight: DirectionalLight3D, parent: Node3D) -> void:
 	environment=env;sun=daylight
 	sky_material=env.sky.sky_material
+	# Set once: later the texture's contents change, never the material (the cubemap stays cached).
+	sky_material.set_shader_parameter("storm_cells",sky_cells.texture)
 	moon=DirectionalLight3D.new();moon.name="Moonlight"
 	moon.light_color=Color(.64,.73,.91)
 	moon.shadow_enabled=false
@@ -29,9 +52,32 @@ func _init(env: Environment, daylight: DirectionalLight3D, parent: Node3D) -> vo
 	parent.add_child(far_lamps)
 
 func update(clock: float,force: bool=false) -> bool:
+	sky_cells.tick(clock)
+	# Cells come into the sky or the last one has faded: the one material change this needs.
+	var cells_now:=sky_cells.count
+	if cells_now!=_cell_count_shown:
+		_cell_count_shown=cells_now
+		sky_material.set_shader_parameter("cell_count",cells_now)
+		force=true
 	if not force and clock==_clock:return false
 	_clock=clock;light_updates+=1
 	state=Daylight.sample(clock)
+	# Gloom: under a peak storm noon falls to the light of deep dusk (under the thickest cloud
+	# well under 1 % of direct sun). `dark` above Stormy's .70 (the weather field's peak storms
+	# reach .92-.95) takes the land's light down towards that, smoothly; and the things that
+	# light up at night come on by gloom as well as by the clock: lamps from about a Heavy-rain
+	# dusk, fully under a peak storm. `state.night` is what lamp, window and glow consumers read:
+	# it becomes max(night by the clock, lamps by gloom); the sky's own night (stars, moon, its
+	# night colours) stays with the clock (`state.clock_night`).
+	# The land's light under a storm is the weather's (game/weather_field.gd's gloom gives the
+	# look dark .94, sun .005, ambient .30 at a peak storm's core): it is not darkened again
+	# here. `gloom` here only gives the deck back its full darkening.
+	var dark_now: float=float(weather.get("dark",0.0))
+	gloom=smoothstep(.62,.95,dark_now)
+	lamps=lamp_level(dark_now,_lamps_latched)
+	_lamps_latched=lamps>0.0
+	state.clock_night=state.night
+	state.night=maxf(float(state.night),lamps)
 	# Direct light follows every changed simulation clock. Throttling this
 	# together with the expensive sky made stationary shadows jump every 5 s.
 	sun.basis=Basis.looking_at(-state.sun,Vector3.UP)
@@ -48,7 +94,7 @@ func update(clock: float,force: bool=false) -> bool:
 	moon_lit=moon_illumination(clock)
 	var moon_up:=smoothstep(-.02,.14,moon_dir.y)
 	moon.basis=Basis.looking_at(-moon_dir,Vector3.UP)
-	moon.light_energy=MOON_PEAK*moon_lit*moon_up*state.night*float(weather.sun);moon.visible=moon.light_energy>.0001
+	moon.light_energy=MOON_PEAK*moon_lit*moon_up*float(state.clock_night)*float(weather.sun);moon.visible=moon.light_energy>.0001
 	# Keep sky radiance/window materials cached; moving the sun does not need
 	# to rebuild their cubemap every frame. Skips/load still apply immediately.
 	var now:=Time.get_ticks_msec()
@@ -61,11 +107,13 @@ func update(clock: float,force: bool=false) -> bool:
 	sky_material.set_shader_parameter("moon_light",moon_lit)
 	sky_material.set_shader_parameter("daylight",state.daylight)
 	sky_material.set_shader_parameter("twilight",state.twilight)
-	sky_material.set_shader_parameter("night",state.night)
+	sky_material.set_shader_parameter("night",state.clock_night)
 	sky_material.set_shader_parameter("cloud_cover",float(weather.cover))
 	sky_material.set_shader_parameter("overcast",float(weather.overcast))
 	var dark: float=float(weather.get("dark",0.0))
-	sky_material.set_shader_parameter("darkness",dark)
+	# (Under a peak storm the deck overhead is the storm's own base: all of the darkening.)
+	deck_dark=dark*(lerpf(DECK_DARK_SHARE,1.0,gloom) if _cell_count_shown>0 else 1.0)
+	sky_material.set_shader_parameter("darkness",deck_dark)
 	var tint:=sun_colour(state.elevation)
 	sky_material.set_shader_parameter("sun_tint",Vector3(tint.r,tint.g,tint.b))
 	RenderingServer.global_shader_parameter_set("train_night_glow",1.8*state.night)
@@ -93,7 +141,10 @@ func update(clock: float,force: bool=false) -> bool:
 	# The scatter glow belongs to the sun; the moon must not light a halo in the
 	# distance fog, and the night sky is too dark to tint it much.
 	environment.fog_sun_scatter=.25*state.daylight
-	environment.fog_aerial_perspective=lerpf(.2,.4,state.daylight)
+	# With cells in the sky the distance takes more of the sky's colour in its own direction
+	# (from the cached cubemap): the land under a storm's wall darkens, the land under a
+	# bright sky stays light.
+	environment.fog_aerial_perspective=lerpf(.2,.4,state.daylight)+(.25 if _cell_count_shown>0 else 0.0)
 	# Thicker humid air at night and at dawn makes beams and lamp halos read.
 	# By clear day it stays thin: .0016 put a 23% white veil over everything
 	# beyond the 160 m volume and made noon read as overcast.

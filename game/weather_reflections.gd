@@ -150,6 +150,17 @@ func _group_lamps(g: int, group: Dictionary) -> Array:
 	_group_reach[g] = packed
 	return packed
 
+## How much a train's lamp shines at the eye (0..1), by the way its beam points: a lamp you see
+## head on (an oncoming train) glints in the wet in full; one pointing away (your own train's,
+## a train going away) shows nothing of itself in the ground ahead: its mirror image falls behind
+## and under you, and its beam already lights the ground. Offered regardless, your own headlights
+## laid a white sheet over the wet ballast ahead (the user, 7 December 2026).
+static func lamp_facing(glare: Node3D, to_eye: Vector3) -> float:
+	var lamp := glare.get_parent() as Node3D
+	if lamp == null or to_eye.length_squared() < .0001: return 1.0
+	var forward := -lamp.global_basis.z.normalized()
+	return smoothstep(-.1, .5, forward.dot(to_eye.normalized()))
+
 ## Keeps the MAX best-scoring sources in `found` (unsorted), replacing the weakest.
 static func _offer(found: Array, at: Vector3, colour: Color, radius: float, d: float, flat: Vector2, flat_ahead: Vector2, node) -> void:
 	var facing := flat.normalized().dot(flat_ahead) if flat.length_squared() > .0001 else 1.0
@@ -177,13 +188,16 @@ func _trains(found: Array, eye: Vector3, ahead: Vector3, night: float) -> void:
 			if Vector2(car.global_position.x + wv.coordinate_origin.x - eye.x, car.global_position.z + wv.coordinate_origin.z - eye.z).length() > LAMP_REACH: continue
 			var key: int = car.get_instance_id()
 			if not _train_lamps.has(key):
-				_train_lamps[key] = [car.find_children("HeadlightGlare", "", true, false), car.find_children("*ail*amp*", "", true, false),
+				_train_lamps[key] = [car.find_children("HeadlightGlare*", "", true, false), car.find_children("*ail*amp*", "", true, false),
 					car.find_children("Headlight", "SpotLight3D", true, false)]
 			for beam in _train_lamps[key][2]:
 				if is_instance_valid(beam): wet_beam(beam, _wet)
 			for glare in _train_lamps[key][0]:
 				if is_instance_valid(glare) and glare is Node3D and glare.is_visible_in_tree():
-					_offer_at(found, eye, ahead, glare.global_position + wv.coordinate_origin, TRAIN_HEAD * 14.0 * level, .30, LAMP_REACH, glare)
+					var at: Vector3 = glare.global_position + wv.coordinate_origin
+					var facing := lamp_facing(glare, eye - at)
+					if facing <= .01: continue
+					_offer_at(found, eye, ahead, at, TRAIN_HEAD * 14.0 * level * facing, .30, LAMP_REACH, glare)
 			for tail in _train_lamps[key][1]:
 				if not is_instance_valid(tail): continue
 				if tail is Node3D and tail.is_visible_in_tree():

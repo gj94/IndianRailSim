@@ -6,12 +6,30 @@ extends RefCounted
 ## parked). find() picks them out of what game/cab_glass.gd found just outside the windscreen:
 ## thin, long, slanting parts lying on the glass, grouped by touching ends, the pivot at the
 ## lowest end. Each wiper's sweep is the range of angles over which its blade stays on the glass
-## (at most 115 degrees), parked at the end nearer the horizontal. attach() takes those parts
+## (at most 115 degrees), parked at the end nearer the horizontal, unless the model has the arm
+## resting at the other end. Two blades on one glass whose sweeps would meet (the Vande Bharat's)
+## turn in tandem, parallel, resting leaning left (_pair_up). attach() takes those parts
 ## off the body (the body surface is drawn again without them, as game/stone_guards.gd does)
 ## and puts them on a pivot that turns about the glass normal.
 const CabGlass := preload("res://game/cab_glass.gd")
 const MAX_SWEEP := deg_to_rad(115.0)
 const MARGIN := deg_to_rad(3.0)
+## A model pose this close to an end of the sweep is the wiper at rest: it parks there.
+const PARK_SNAP := deg_to_rad(10.0)
+## Closest two blades on one glass may come (metres).
+const CLEAR := 0.05
+## Cabs whose own wipers are too short for their glass get new ones: plain steel arms and rubber
+## blades sweeping most of the windscreen in tandem (the Vande Bharat's: the model's blades, 0.57 m
+## of rubber, wiped only a band through the middle of a 2.2 m tall glass; the user, 7 December 2026:
+## "the wiping rubber contact area should encompass the entire windscreen"). The model's own are
+## still taken off the body. Pivots at these shares of the pane's width; the reach a share of the
+## glass's height; the rubber from `from` of the reach out to the tip.
+## (The Vande Bharat's layout, 8 December 2026: blades of 65 % of the glass's height, pivots at
+## 45 % and 80 % of the pane, resting nearly flat to the left along the foot of the glass and
+## sweeping 115 degrees to the right: 79 % of the glass and 88 % of its lower half, where the
+## driver looks out. The blades of 95 % it had before could not lie lower than 124 degrees
+## without leaving the glass, so they cleared its top and left the driver's own view wet.)
+const LONG_BLADES := {"vb_dtc": {pivots = [.45, .80], reach = .65, from = .08}}
 
 static var _hidden: ShaderMaterial
 static var _plain_arm: StandardMaterial3D
@@ -71,6 +89,8 @@ static func find(glass: Dictionary) -> Array:
 		w.parts = members
 		w.plain = false
 		wipers.append(w)
+	_long_blades(glass, wipers)
+	_pair_up(glass, wipers)
 	if wipers.is_empty():
 		for pane: Dictionary in glass.panes:
 			var width: float = pane.x1 - pane.x0
@@ -84,6 +104,101 @@ static func find(glass: Dictionary) -> Array:
 			wipers.append(w)
 	wipers.sort_custom(func(p, q): return p.pivot.x < q.pivot.x)
 	return wipers
+
+## New, longer wipers for a cab listed in LONG_BLADES (two of the model's found): plain arms at
+## their own pivots, lifted clear of the curved glass under their sweep.
+static func _long_blades(glass: Dictionary, wipers: Array) -> void:
+	var spec = LONG_BLADES.get(str(glass.get("key", "")))
+	if spec == null or wipers.size() != 2 or glass.panes.is_empty(): return
+	var pane: Dictionary = glass.panes[0]
+	for p: Dictionary in glass.panes:
+		if (p.x1 - p.x0) * (p.y1 - p.y0) > (pane.x1 - pane.x0) * (pane.y1 - pane.y0): pane = p
+	var width: float = pane.x1 - pane.x0
+	var reach: float = float(glass.size.y) * float(spec.reach)
+	for i in 2:
+		var w: Dictionary = wipers[i]
+		w.pivot = Vector2(pane.x0 + width * float(spec.pivots[i]), float(w.pivot.y))
+		w.r1 = reach
+		w.r0 = reach * float(spec.from)
+		w.phi = 0.0
+		w.plain = true
+		w.park = PI * 0.5; w.far = PI * 0.5
+		# Lift the straight arm clear of the glass wherever it may lie (the glass bulges).
+		var base: float = CabGlass.glass_at(glass, w.pivot.x, w.pivot.y).x
+		var lift := 0.0
+		for k in range(10, 171, 10):
+			for f: float in [.25, .5, .75, 1.0]:
+				var p: Vector2 = w.pivot + Vector2(cos(deg_to_rad(float(k))), sin(deg_to_rad(float(k)))) * reach * f
+				var hit: Vector2 = CabGlass.glass_at(glass, p.x, p.y)
+				if hit.y >= 0.5: lift = maxf(lift, hit.x - base)
+		w.lift = lift
+	# Their sweep: tandem from the start (the long blades always reach across each other's way).
+	if not _tandem(glass, wipers[0], wipers[1]):
+		for w: Dictionary in wipers:
+			var own := _sweep(glass, w.pivot, w.r0, w.r1, 0.0, PI * 0.5)
+			if not own.is_empty(): w.park = own.park; w.far = own.far
+
+## Wipers on one glass turn together (one sweep for all). Two whose blades would meet on the way
+## (the Vande Bharat's: pivots either side of one wide glass, each reaching past its middle) are a
+## tandem pair, as on the real train (the user's photo, 7 December 2026): both parallel at every
+## moment, resting leaning left and sweeping to the right, so they never meet. Their tips may run
+## out to the edge of the curved glass (the coverage grid holds its flatter middle). If no common
+## sweep of 40 degrees is found, both stop short of each other instead (opposed, an unswept wedge
+## between them).
+static func _pair_up(glass: Dictionary, wipers: Array) -> void:
+	for i in wipers.size():
+		for j in range(i + 1, wipers.size()):
+			var a: Dictionary = wipers[i]
+			var b: Dictionary = wipers[j]
+			var meet := false
+			for k in range(0, 101):
+				if blade_gap(a, angle(a, k / 100.0), b, angle(b, k / 100.0)) < CLEAR: meet = true; break
+			if not meet or _tandem(glass, a, b): continue
+			if blade_gap(a, float(a.park), b, float(b.park)) < CLEAR: continue
+			var limit := 1.0
+			for k in range(1, 101):
+				if blade_gap(a, angle(a, k / 100.0), b, angle(b, k / 100.0)) < CLEAR:
+					limit = (k - 1) / 100.0
+					break
+			for w: Dictionary in [a, b]: w.far = lerpf(float(w.park), float(w.far), limit)
+
+## Makes `a` and `b` a tandem pair if a common sweep of 40 degrees or more keeps both blades on the
+## glass (their near half on it, the tip within its outline): parked at the left end, sweeping right.
+static func _tandem(glass: Dictionary, a: Dictionary, b: Dictionary) -> bool:
+	var size: Vector2 = glass.size
+	var on := func(w: Dictionary, at: float) -> bool:
+		for f: float in [0.0, 0.5]:
+			var rho := lerpf(float(w.r0), float(w.r1), f)
+			var turned := at + blade_offset(w, rho)
+			var p: Vector2 = w.pivot + Vector2(cos(turned), sin(turned)) * rho
+			if CabGlass.glass_at(glass, p.x, p.y).y < 0.5: return false
+		var tip: Vector2 = w.pivot + Vector2(cos(at), sin(at)) * float(w.r1)
+		return tip.x > -0.02 and tip.x < size.x + 0.02 and tip.y > 0.0 and tip.y < size.y + 0.02
+	var lo := INF
+	var hi := -INF
+	for k in range(0, 181):
+		var at := deg_to_rad(float(k))
+		if on.call(a, at) and on.call(b, at):
+			lo = minf(lo, at); hi = maxf(hi, at)
+	if hi - lo - 2.0 * MARGIN < deg_to_rad(40.0): return false
+	hi -= MARGIN; lo = maxf(lo + MARGIN, hi - MAX_SWEEP)
+	for k in range(0, 101):
+		var at := lerpf(hi, lo, k / 100.0)
+		var pa := {pivot = a.pivot, r0 = a.r0, r1 = a.r1, park = at, far = at}
+		var pb := {pivot = b.pivot, r0 = b.r0, r1 = b.r1, park = at, far = at}
+		if blade_gap(pa, at, pb, at) < CLEAR: return false
+	for w: Dictionary in [a, b]:
+		w.park = hi; w.far = lo; w.tandem = true
+	return true
+
+## How far apart two wipers' arms and blades are (metres, 0 where they cross), each at its angle.
+static func blade_gap(a: Dictionary, angle_a: float, b: Dictionary, angle_b: float) -> float:
+	var pa: Vector2 = a.pivot
+	var pb: Vector2 = b.pivot
+	var ta: Vector2 = pa + Vector2(cos(angle_a), sin(angle_a)) * float(a.r1)
+	var tb: Vector2 = pb + Vector2(cos(angle_b), sin(angle_b)) * float(b.r1)
+	if Geometry2D.segment_intersects_segment(pa, ta, pb, tb) != null: return 0.0
+	return minf(minf(_to_segment(pa, pb, tb), _to_segment(ta, pb, tb)), minf(_to_segment(pb, pa, ta), _to_segment(tb, pa, ta)))
 
 static func _ends(part: Dictionary) -> Array:
 	var c: Vector2 = part.centre
@@ -145,8 +260,12 @@ static func _sweep(glass: Dictionary, pivot: Vector2, r0: float, r1: float, phi:
 	while lo > deg_to_rad(-4.0) and ok.call(lo - step): lo -= step
 	lo += MARGIN; hi -= MARGIN
 	if hi - lo < deg_to_rad(30.0): return {}
-	# Park at the end nearer the horizontal (the bottom of the glass).
+	# Park at the end nearer the horizontal (the bottom of the glass), unless the model has the
+	# arm at the other end: then that is where it rests (the Vande Bharat's, nearly upright; parked
+	# flat at the bottom its two long blades lay across each other).
 	var park := lo if absf(sin(lo)) < absf(sin(hi)) else hi
+	if absf(model_pose - lo) < PARK_SNAP: park = lo
+	elif absf(model_pose - hi) < PARK_SNAP: park = hi
 	var far := hi if park == lo else lo
 	if absf(far - park) > MAX_SWEEP: far = park + signf(far - park) * MAX_SWEEP
 	w.park = park; w.far = far; w.model_angle = model_pose
@@ -308,8 +427,12 @@ static func _hide() -> ShaderMaterial:
 		_hidden.shader = shader
 	return _hidden
 
-## A plain wiper where the model has none: a steel arm on a spindle and a rubber blade with
-## its spine, lying a centimetre and a half off the glass. Built along +x (angle 0).
+## Stretches a plain blade is built of, each lying on the glass under it (conform).
+const BLADE_SEGMENTS := 24
+
+## A plain wiper where the model has none: a steel arm on a spindle, held clear of the glass
+## (lift), and a rubber blade with its spine in stretches that lie on the glass wherever the arm
+## has turned it, as a flexible blade does on a curved windscreen. Built along +x (angle 0).
 static func _plain_arm_mesh(turn: Node3D, w: Dictionary, glass: Dictionary) -> void:
 	if _plain_arm == null:
 		_plain_arm = StandardMaterial3D.new()
@@ -320,17 +443,50 @@ static func _plain_arm_mesh(turn: Node3D, w: Dictionary, glass: Dictionary) -> v
 		_plain_rubber.albedo_color = Color(0.02, 0.02, 0.022)
 		_plain_rubber.roughness = 0.75
 	var reach: float = w.r1
+	var up: float = w.get("lift", 0.0)
 	var parts := [
-		[Vector3(reach * 0.5, 0, 0.022), Vector3(reach, 0.012, 0.008), _plain_arm],
-		[Vector3((w.r0 + reach) * 0.5, 0, 0.011), Vector3(reach - w.r0, 0.018, 0.012), _plain_arm],
-		[Vector3((w.r0 + reach) * 0.5, 0, 0.004), Vector3(reach - w.r0, 0.006, 0.008), _plain_rubber],
-		[Vector3(0, 0, 0.018), Vector3(0.045, 0.045, 0.03), _plain_arm]]
+		[Vector3(reach * 0.5, 0, 0.022 + up), Vector3(reach, 0.012, 0.008), _plain_arm],
+		[Vector3(0, 0, 0.018 + up * 0.5), Vector3(0.045, 0.045, 0.03 + up), _plain_arm]]
 	for p in parts:
-		var box := BoxMesh.new()
-		box.size = p[1]
-		var mi := MeshInstance3D.new()
-		mi.mesh = box
-		mi.position = p[0]
-		mi.material_override = p[2]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		turn.add_child(mi)
+		turn.add_child(_box(p[0], p[1], p[2]))
+	# The blade: spine and rubber in stretches, each set on the glass by conform().
+	var length: float = reach - float(w.r0)
+	var each := length / BLADE_SEGMENTS
+	var segments := []
+	for k in BLADE_SEGMENTS:
+		var seg := Node3D.new()
+		seg.name = "Blade%d" % k
+		seg.position = Vector3(float(w.r0) + each * (k + 0.5), 0.0, up)
+		# A hair longer than the stretch, so the joints never open.
+		seg.add_child(_box(Vector3(0, 0, 0.011), Vector3(each * 1.04, 0.018, 0.012), _plain_arm))
+		seg.add_child(_box(Vector3(0, 0, 0.004), Vector3(each * 1.04, 0.006, 0.008), _plain_rubber))
+		turn.add_child(seg)
+		segments.append(seg)
+	turn.set_meta("blade_segments", segments)
+	turn.set_meta("blade_base", CabGlass.glass_at(glass, w.pivot.x, w.pivot.y).x)
+
+static func _box(at: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = box
+	mi.position = at
+	mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+## Sets each stretch of a plain blade on the glass under it, with the arm turned to `angle`
+## (radians in the glass frame): the blade flexes to the curved glass; off the glass it carries
+## on at the height of the last stretch that was on it.
+static func conform(turn: Node3D, w: Dictionary, glass: Dictionary, angle: float) -> void:
+	var segments: Array = turn.get_meta("blade_segments", [])
+	if segments.is_empty(): return
+	var base: float = turn.get_meta("blade_base", 0.0)
+	var pivot: Vector2 = w.pivot
+	var dir := Vector2(cos(angle), sin(angle))
+	var z: float = w.get("lift", 0.0)
+	for seg: Node3D in segments:
+		var p := pivot + dir * seg.position.x
+		var hit := CabGlass.glass_at(glass, p.x, p.y)
+		if hit.y >= 0.5: z = hit.x - base
+		seg.position.z = z

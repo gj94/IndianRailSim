@@ -6,6 +6,7 @@ extends CanvasLayer
 const SHADER := preload("res://game/shaders/lens_drops.gdshader")
 const PortedView := preload("res://game/ported_train_view.gd")
 const MAX := 6
+const ENABLED := false
 
 var game
 ## Also in the cab when it has no windscreen in front of the eye (the WDM-3A/3D driver sits at
@@ -30,7 +31,10 @@ func _ready() -> void:
 
 func update(delta: float, rain: float, speed: float) -> void:
 	var head_out: bool = game != null and game.cam != null and (game.cam.mode == 3 or (exposed and game.cam.mode == 1))
-	if not head_out:
+	# Off (the user, 7 December 2026, of a grey disc over the headlit track: "I want it to look
+	# realistic"): the view is a person's eyes, not a camera's lens, and rain in your face does
+	# not hang in front of the scene as a soft ball.
+	if not ENABLED or not head_out:
 		_drops.clear()
 		_rect.visible = false
 		return

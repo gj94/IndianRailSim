@@ -1,0 +1,32 @@
+wait 5
+run show_browser(false)
+wait 2
+run _select(0)
+run start_selected(false)
+wait 5
+shot prompt-open
+key Down
+wait 3
+shot prompt-next-weather
+run weather_prompt.choose(weather_prompt.rows.size() - 9)
+wait 4
+shot prompt-severe
+key R
+wait 4
+shot prompt-new-map
+key F
+wait 8
+shot prompt-found
+key Tab
+wait 1
+key Right
+wait 3
+shot prompt-sliders
+key Tab
+run weather_prompt.choose(weather_prompt.rows.size() - 2)
+wait 3
+shot prompt-fixed-level
+key Escape
+wait 2
+shot prompt-back
+quit

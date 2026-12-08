@@ -109,7 +109,9 @@ route metres, once per edge (a station built again adds nothing):
   mouldings over the doors near each end, while the train stands or creeps (fading out by
   15 km/h). Sizes from the formation (`ported_train_view.gd`: the model and its pitch) and
   Indian Railways' standard dimensions, so no mesh is visited; other views fall back to the
-  car's mesh bounds once per model.
+  car's mesh bounds once per model. A sloping nose has no gutter (`weather_drips.gd` `NOSES`:
+  the Vande Bharat's driving car 3.3 m from its cab end, the WAP-5s 2.4-2.6 m): at roof height
+  over the nose it poured from the air in front of the windscreen (7 Dec 2026).
 
 Drawn as the rain is (`game/weather_rain_taa.gd`, the rain agent's): subtractive blending of
 negated light, which adds the light as `blend_add` would and lowers the colour buffer's alpha,
@@ -120,8 +122,8 @@ One MultiMesh instance per edge segment (at most 8 m): 48 lanes x 4 drops + a sp
 lane live in one mesh, and the vertex shader moves everything (gravity, the fall to the
 ground, the splash after each landing, wind drift). Light rain: a few lanes drip slowly;
 heavier rain: more lanes, faster; a downpour: broken streams (up to four drops in flight
-per lane). Spouts pour from moderate rain. Roofs keep dripping a while after the rain while
-they are wet. Drops answer the scene's lights from any side (custom `light()`, no N.L): bright
+per lane). Spouts pour from moderate rain. The amount is the roofs' runoff (`runoff()`): the rain
+now, a few seconds behind as it gathers and draining over a minute or two once it stops, however long the ground stays wet. Drops answer the scene's lights from any side (custom `light()`, no N.L): bright
 in lamplight at night, faint grey streaks by day; a far drop is kept a pixel and a third wide
 (its light shared over the streak) so it glints rather than flickers. Station edges within 48 m are re-picked
 every 0.5 s or after 4 m of camera movement (pool 480 segments), coaches within 45 m every
@@ -143,6 +145,47 @@ frame (pool 160).
   within about 10 m, the threads standing proud of the paint.
 - **Other stock** (`fleet_surface.gdshader`: MEMU, gj94 units, plain-colour models): the
   same darkening, threads and clear coat; the running gear stays as it is.
+- **Simulated water on the body** (8-9 Dec 2026, from the train water lab,
+  `E:/ClaudeWS/train-water-lab`): on every family with a measured side in
+  `game/train_body_profiles.gd` (Vande Bharat, ICF, LHB and the gj94 LHB-bodied cars, units,
+  locomotives) clear drops bead, run down (back at speed) and leave the body as drops, broken
+  streams, an ICF's corner spouts, a unit's rain-strip shedding (`train_body_*.gd`,
+  `shaders/train_body_*`; those, `weather_train_water.gd` and `shaders/train_wet.gdshaderinc`
+  are the lab's, kept byte-identical: `tools/compare-with-game.ps1 -Copy` in the lab).
+  `game/weather_body_water.gd` (game only) dresses the trains near the camera:
+  - one simulation per train and simulated shape (a `train_body_water.gd` "leader" under the
+    nearest car's model, handed on as the train or the camera moves, never seen itself); cars
+    that differ only in what is drawn (holes, doors, glass, lips, rails) share it;
+  - every car within 60 m draws copies of the leader's nodes, its parts' too (a locomotive's
+    cab fronts and hoods), with the same `body_place`; a car standing the other way round is
+    mirrored along its length (its water runs back with the air) and its openings with it;
+  - materials: the leader's own for cars of its drawn shape, else a "source" per drawn shape,
+    door state and (asymmetric openings only) turn, its slow uniforms carried over at 10 Hz and
+    the time since the step every frame; sources are pooled for the next train;
+  - cab fronts only on an outer end, trailing spray only on the last car, doors from the
+    passengers (sim/passenger_service.gd side), sky light from the game's haze, night from
+    day_night;
+  - under TAA/FSR 2 every drop and falling-water material has a mark pass made from the
+    shader's own code (unshaded, subtractive, alpha 1.5) for `weather_rain_taa.gd`: without it
+    TAA blended the drops away;
+  - 1/2/3 simulations at once and the drop count by "Other train detail distance".
+  A dressed car has meta `train_body_water`: `train_air.w` gets +2 and the body shader leaves
+  its own running drops out; `weather_drips.gd` hangs nothing (roof edge, corner spouts, door
+  mouldings) from a model with a shape unless its profile has `roof_streams = true`; the
+  LHB-bodied ir_ cars have no gutter, and the ICF gutter edge is 1.643 m out, 3.385 m up. Not yet: shelter under platform roofs
+  (a car's side under a canopy gets the full rain).
+  Known oddity, not the layer's: in `.local/water-game-shots/s_vb_night_open_4m.png` (9 Dec)
+  a wide pale column with sharp edges crosses the whole frame, sky to ballast; four reshoots of
+  the same view (with the layer, the volumetric fog, the beams and the drips each off) never
+  showed it. Most likely a rain streak of the near rain layer passing a few centimetres from the
+  eye: the near rain should fade drops that close (`game/weather_rain.gd`, another day).
+  Development: `TRAIN_GAME_BODY_WATER_LOG=1` (what is dressed, timings, slow frames and a dump
+  of the light and uniforms every 5 s), `TRAIN_GAME_BODY_WATER_DEBUG=solid` (drops red),
+  `TRAIN_GAME_BODY_WATER_EYE=car,side,off,up,along,look[,notaa]` (a camera beside a car of your
+  train, for close pictures with tools/dev-launch.ps1), `TRAIN_GAME_BODY_WATER_SCRIPT=res://...`
+  (a script extending train_body_water.gd for the leaders, e.g. one that times them),
+  `TRAIN_GAME_BODY_WATER_OFF=all` or a list of `falls,spray,fronts,drops,marks,beams,drips,volfog`
+  (that part not drawn), and an eye field `walk<m/s>` (the eye walks in from 260 m).
 - **Road vehicles** (`road_vehicle.gdshader`): paint and glass glossier, tyres darker.
 
 ## Tools and tests
@@ -164,3 +207,7 @@ frame (pool 160).
 - `smoothstep` with its edges reversed returned garbage (negative values among it): write
   `1.0 - smoothstep(a, b, x)` with a < b. Checked in every shader here.
 - `PROJECTION_MATRIX[1][1]` is negative: take `abs()` before using it as a pixel scale.
+
+- A train's lamp glints in the wet by the way it points (`weather_reflections.gd lamp_facing`):
+  in full head on, not at all pointing away. Your own train's headlights, offered regardless,
+  laid a white sheet over the wet ballast ahead (7 December 2026).

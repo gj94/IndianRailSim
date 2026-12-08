@@ -113,38 +113,102 @@ const LEAF_TINT := Color(.74,.80,.66)
 static var _tuned_meshes:={}
 static var _tuned_impostors:={}
 static var _tune_lock:=Mutex.new()
+## Each palm's crown (its trunk top, model space): the frond and midrib wind bends about it
+## (scenery_frond.gdshader frond_wind(), docs/weather.md "Wind in the vegetation").
+const PALM_CROWNS := {"Coconut_Tall_A":Vector3(.99,11.74,0.0),"Coconut_Leaning_B":Vector3(3.05,8.70,0.0),"Coconut_Juvenile_C":Vector3(.11,2.28,0.0)}
+static func _palm_crown(kind: String) -> Vector3:
+	for model in PALM_CROWNS:
+		if kind.contains(model):return PALM_CROWNS[model]
+	return PALM_CROWNS.Coconut_Tall_A
+static var _palettes:={}
 static func tune_mesh(kind: String,mesh: Mesh) -> void:
-	if not kind.contains("KL_LS_Coconut") and not kind.contains("KL_LS_Jackfruit"):return
+	var banana:=kind.contains("KL_LS_Banana_Clump")
+	if not kind.contains("KL_LS_Coconut") and not kind.contains("KL_LS_Jackfruit") and not banana:return
 	_tune_lock.lock()
 	if not _tuned_meshes.has(mesh.get_instance_id()):
 		_tuned_meshes[mesh.get_instance_id()]=true
+		var crown:=_palm_crown(kind)
 		for surface in mesh.get_surface_count():
 			var mat:=mesh.surface_get_material(surface)
+			# The palm's midribs, nuts and crown parts (vertex-colour palette): they move with
+			# the leaflets. One material per palm model (LOD0-2 share it).
+			if kind.contains("KL_LS_Coconut") and mat is ShaderMaterial and mat.shader!=null and mat.shader.resource_path.ends_with("scenery_palette.gdshader"):
+				var key:="%s %s" % [mat.get_rid(),crown]
+				if not _palettes.has(key):
+					var moving: ShaderMaterial=mat.duplicate()
+					moving.set_shader_parameter("frond_wind_on",true)
+					moving.set_shader_parameter("frond_crown",crown)
+					_palettes[key]=moving
+				mesh.surface_set_material(surface,_palettes[key])
+				continue
 			if not mat is StandardMaterial3D:continue
 			var name: String=mat.resource_name
-			if name.ends_with("Coconut_Frond"):
-				mesh.surface_set_material(surface,_frond(mat,FROND_TINT,.72,.2))
-			elif name.ends_with("Coconut_Old_Fawn"):
-				mesh.surface_set_material(surface,_frond(mat,Color.WHITE,mat.roughness,mat.metallic_specular))
+			if name.ends_with("Coconut_Frond") and kind.contains("KL_LS_Coconut"):
+				mesh.surface_set_material(surface,_frond(mat,FROND_TINT,.72,.2,crown))
+			elif name.ends_with("Coconut_Old_Fawn") and kind.contains("KL_LS_Coconut"):
+				mesh.surface_set_material(surface,_frond(mat,Color.WHITE,mat.roughness,mat.metallic_specular,crown))
 			elif name.ends_with("Elliptic_Leaf"):
 				mat.albedo_color=LEAF_TINT;mat.roughness=.6;mat.metallic_specular=.3
+		# Banana clumps and jackfruit trees sway in the wind (game/shaders/scenery_sway.gdshader):
+		# every surface of the model alike, so leaves, stalks and fruit stay together.
+		if banana or kind.contains("KL_LS_Jackfruit"):
+			for surface in mesh.get_surface_count():
+				var mat:=mesh.surface_get_material(surface)
+				if mat is StandardMaterial3D:mesh.surface_set_material(surface,_sway(mat,banana))
+				elif mat is ShaderMaterial and mat.shader!=null and mat.shader.resource_path.ends_with("scenery_palette.gdshader"):
+					mesh.surface_set_material(surface,_sway_palette(mat,banana))
 	_tune_lock.unlock()
 ## Coconut leaflets are strips a few centimetres wide: beyond about 40 m they are
 ## thinner than a pixel, and with TAA the crowns read half transparent and smeared
 ## against the sky. The frond shader keeps each strip at least about a pixel wide.
 ## One material per source material (LOD0-2 of a palm share theirs).
 static var _fronds:={}
-static func _frond(source: StandardMaterial3D,tint: Color,roughness: float,specular: float) -> ShaderMaterial:
-	var key:="%s %s %s" % [source.resource_name,tint,source.albedo_texture.get_rid() if source.albedo_texture else 0]
+static func _frond(source: StandardMaterial3D,tint: Color,roughness: float,specular: float,crown:=PALM_CROWNS.Coconut_Tall_A) -> ShaderMaterial:
+	var key:="%s %s %s %s" % [source.resource_name,tint,source.albedo_texture.get_rid() if source.albedo_texture else 0,crown]
 	if _fronds.has(key):return _fronds[key]
 	var mat:=ShaderMaterial.new();mat.resource_name=source.resource_name
 	mat.shader=load("res://game/shaders/scenery_frond.gdshader")
+	mat.set_shader_parameter("frond_crown",crown)
 	mat.set_shader_parameter("albedo_texture",source.albedo_texture)
 	mat.set_shader_parameter("normal_texture",source.normal_texture)
 	mat.set_shader_parameter("albedo_tint",Vector3(tint.r,tint.g,tint.b)*Vector3(source.albedo_color.r,source.albedo_color.g,source.albedo_color.b))
 	mat.set_shader_parameter("roughness",roughness);mat.set_shader_parameter("specular",specular)
 	mat.set_shader_parameter("normal_depth",source.normal_scale if source.normal_enabled else 0.0)
 	_fronds[key]=mat
+	return mat
+## The swaying TF3 plants (game/shaders/scenery_sway.gdshader): height of the model's top,
+## the breeze sway there, the lean downwind at 10 m/s and the gust flap, metres.
+const SWAY := {true:[4.7,.06,.10,.05], false:[8.4,.07,.12,.03]} # banana clump, jackfruit
+static var _sways:={}
+static func _sway_params(mat: ShaderMaterial,banana: bool) -> void:
+	var s: Array=SWAY[banana]
+	mat.set_shader_parameter("sway_height",s[0]);mat.set_shader_parameter("sway_amp",s[1])
+	mat.set_shader_parameter("sway_lean",s[2]);mat.set_shader_parameter("sway_flap",s[3])
+## The StandardMaterial3D look (albedo colour x texture, roughness, specular, normal map:
+## all these models use) in a shader that sways. One material per source material.
+static func _sway(source: StandardMaterial3D,banana: bool) -> ShaderMaterial:
+	var key:="%s %s" % [source.get_rid(),banana]
+	if _sways.has(key):return _sways[key]
+	var mat:=ShaderMaterial.new();mat.resource_name=source.resource_name
+	mat.shader=load("res://game/shaders/scenery_sway.gdshader")
+	mat.set_shader_parameter("albedo",source.albedo_color)
+	mat.set_shader_parameter("use_albedo_texture",source.albedo_texture!=null)
+	if source.albedo_texture!=null:mat.set_shader_parameter("texture_albedo",source.albedo_texture)
+	mat.set_shader_parameter("roughness",source.roughness)
+	mat.set_shader_parameter("specular",source.metallic_specular)
+	mat.set_shader_parameter("use_normal_map",source.normal_enabled and source.normal_texture!=null)
+	if source.normal_texture!=null:mat.set_shader_parameter("texture_normal",source.normal_texture)
+	mat.set_shader_parameter("normal_scale",source.normal_scale)
+	_sway_params(mat,banana)
+	_sways[key]=mat
+	return mat
+static func _sway_palette(source: ShaderMaterial,banana: bool) -> ShaderMaterial:
+	var key:="palette %s %s" % [source.get_rid(),banana]
+	if _sways.has(key):return _sways[key]
+	var mat: ShaderMaterial=source.duplicate()
+	mat.set_shader_parameter("sway_on",true)
+	_sway_params(mat,banana)
+	_sways[key]=mat
 	return mat
 static func tune_foliage(atlas_meshes: Dictionary) -> void:
 	_tune_lock.lock()

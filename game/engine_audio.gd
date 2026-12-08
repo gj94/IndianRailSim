@@ -116,7 +116,12 @@ func _departure_horn_due(paused: bool, now: float) -> bool:
 	if _horn_seen==train.horn_sequence:return false
 	_horn_seen=train.horn_sequence
 	var age:=now-train.horn_emitted_at
-	return train.automatic and not paused and _horn_seen>_horn_blocked_through and age>=0 and age<.6
+	return train.automatic and not paused and _horn_seen>_horn_blocked_through and age>=0 and age<.6 and not _own_horn_off()
+
+## Your own train with its automatic horn turned off (Sound mixer): the AI's calls stay silent
+## there; other trains still sound theirs, and the H key always does.
+func _own_horn_off() -> bool:
+	return game != null and game.get("train") == train and game.get("audio_options") != null and game.audio_options.get("own_auto_horn") == false
 
 func _process(delta: float) -> void:
 	# Marked and timed for the stall recorder (game/hang_watchdog.gd).
@@ -159,7 +164,9 @@ func _update(delta: float) -> void:
 	horn_player.stream_paused=paused
 	horn_player.pitch_scale=shift
 	var release:=clampf((_horn_end-_clock)/.18,0,1) if _horn_end>=0 else 1.0
-	horn_player.volume_db=-10+linear_to_db(maxf(.0001,Space.response(game.audio_space,own,"horn").x*release))
+	# Your own train's horn has a level of its own in the mixer, on top of Horn.
+	var own_horn: float=game.audio_options.gain("own_horn") if own and game.get("audio_options")!=null and game.audio_options.has_method("gain") else 1.0
+	horn_player.volume_db=-10+linear_to_db(maxf(.0001,Space.response(game.audio_space,own,"horn").x*release*own_horn))
 
 func _exit_tree() -> void:
 	# These native emitters belong to the car nodes, not this node.

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley;
 uniform sampler2D grass_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D soil_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+#include "weather_wet.gdshaderinc"
 varying vec3 world_pos;
 // Integer lattice hash: bit-identical for shared cell corners at any
 // coordinate size (sin-based hashes lose precision far from the origin).
@@ -41,6 +42,7 @@ vec4 parcel(vec2 p){
  float stage=fract(noise((cell+.5)*PLOT*.0021)*1.6+seed*.22);
  return vec4(edge,seed,main_bund,stage);
 }
+global uniform vec4 weather_wind; // the wind over the crop, below: x, z m/s, gust, phase
 void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1)).xyz;}
 void fragment(){
  // Absolute route UVs survive rebasing and cross 512 m streaming boundaries.
@@ -61,12 +63,14 @@ void fragment(){
  float soil_grain=dot(soil,vec3(.299,.587,.114));
  vec3 mud=vec3(.085,.075,.050)*mix(.75,1.2,soil_grain*2.0);
  vec3 crop;float rough=.90;float spec=.12;
+ float flood=0.0;
  if(stage<.07){
   // Flooded and just transplanted: dark muddy water, seedlings in rows near by.
   vec3 water=mix(vec3(.034,.038,.024),vec3(.052,.050,.030),patch);
   float shoots=smoothstep(.80,.96,rows)*near_rows*row_aa;
   crop=mix(water,vec3(.07,.12,.03),shoots*.7+.18);
   rough=mix(.30,.70,shoots);spec=.18;
+  flood=1.0-shoots;
  } else if(stage<.42){
   crop=mix(vec3(.038,.090,.018),vec3(.080,.150,.032),patch*.6+texture_grass*.4);
  } else if(stage<.70){
@@ -85,6 +89,19 @@ void fragment(){
  }
  crop*=mix(.86,1.10,streak*.5+patch*.5);
  crop*=mix(.93,1.05,rows*near_rows*row_aa+.5*(1.0-near_rows*row_aa));
+ // --- Wind over the standing crop (docs/weather.md, "Wind in the vegetation") ---
+ // Gusts comb the rice and show its paler leaf backs: soft bright bands about 10 m
+ // apart run downwind in patches, at most +-5% at 10 m/s, nothing in a breeze.
+ float wind_speed=length(weather_wind.xy);
+ if(wind_speed>.5 && stage>=.07 && stage<.90){
+  vec2 down=weather_wind.xy/wind_speed;
+  float along=dot(p,down);float across=dot(p,vec2(-down.y,down.x));
+  float ph=weather_wind.w; // tenths of the phase only: it wraps at 1000 turns
+  float band=sin(along*.6-ph*1.5+noise(vec2(across*.08,along*.02))*4.0);
+  float swell=.5+.5*sin(along*.09-ph*.2+2.0*sin(across*.07));
+  crop*=1.0+.05*min(wind_speed*.1,1.2)*(.6+.4*weather_wind.z)*(1.0-smoothstep(150.0,450.0,dist))*band*swell;
+ }
+ // --- end of the wind over the crop ---
  // Bunds: a grassed crown with wet earth flanks. Main bunds are wider footpaths.
  float width=mix(.55,1.6,plot.z)+(noise(p*.31)-.5)*.35;
  float crown=1.0-smoothstep(width*.45,width*.8,edge);
@@ -104,4 +121,14 @@ void fragment(){
  ALBEDO=albedo;
  ROUGHNESS=mix(mix(rough,.95,max(crown,flank)),.94,margin);
  SPECULAR=mix(mix(spec,.15,max(crown,flank)),.15,margin);
+ // Rain on a flooded plot (docs/wet-weather.md): rings near the eye, a matte grey dimpled
+ // sheet further off. Outside the crop-stage branches (it differentiates); only in the wet.
+ if(weather_wetness>0.0 && weather_water.y>0.0){
+  vec4 rain=wet_rain_on_water(world_pos.xz,weather_water.y,TIME);
+  float open=flood*(1.0-max(crown,flank))*(1.0-margin);
+  NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(-rain.x,0.0,-rain.y,0.0)).xyz*open);
+  ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,rain.z),open);
+  ALBEDO=mix(ALBEDO,wet_rain_pale(ALBEDO,rain.w),open);
+  SPECULAR=mix(SPECULAR,.45,open*wet_rain_matte(weather_water.y));
+ }
 }

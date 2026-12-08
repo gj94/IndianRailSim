@@ -10,16 +10,26 @@ const LEGACY := {"horn":"traction","brake_air":"ambience"}
 ## Detail sounds (7 December 2026, the user: "train sway physics, screech etc."): each its
 ## own level and mute in the mixer, below the seven. No bus of their own: the train's sound
 ## nodes read gain() as they play (they share the clack, squeal and stopping buses).
-const DETAILS := ["brake_squeal","flange","points","flats","buffers"]
+const DETAILS := ["brake_squeal","flange","points","flats","buffers","own_horn"]
+## "own_horn" (9 December 2026, the user: "a way to reduce horn sound for my train alone"): the
+## horn of the train you are aboard, on top of the Horn level; other trains keep theirs
+## (game/engine_audio.gd reads gain("own_horn")).
 ## Weather sounds (night of 7-8 December 2026, docs/weather-sounds.md): each its own bus,
 ## level and mute, listed after the details; game/weather_audio.gd plays them.
 const WEATHER := {"rain":"WeatherRain","rain_roof":"WeatherRoof","thunder":"WeatherThunder",
 	"gusts":"WeatherGusts","wipers":"WeatherWipers","spray":"WeatherSpray","night":"WeatherNight"}
+## The rain's own sounds (the user, 7 December 2026: "sound layer mixing ... for all the rain
+## layers"): each a level and mute, listed under Rain or Rain on roofs & glass, whose buses stay
+## the group levels. No bus of their own: game/weather_audio.gd reads gain() as it sets each one.
+const RAIN_LAYERS := ["rain_hiss","rain_drops","rain_puddles","rain_drips","shed_drum","shed_runoff","cab_roof","windscreen","coach_roof"]
 var levels: Dictionary = {}
 var muted: Dictionary = {}
 var headphones := false
 var quiet := false
 var reference := false
+## The horn the AI sounds on your own train (departure calls, whistle boards): off silences it
+## there alone (the user, 7 December 2026); other trains keep theirs, and H always sounds.
+var own_auto_horn := true
 var settings_path:=FILE
 
 func _init(path: String=FILE) -> void:
@@ -29,13 +39,14 @@ func _init(path: String=FILE) -> void:
 		var value=config.get_value("levels",key,config.get_value("levels",LEGACY.get(key,key),0.0))
 		levels[key]=clampf(float(value),-60,6) if (value is float or value is int) and is_finite(float(value)) else 0.0
 		muted[key]=config.get_value("muted",key,false)==true
-	for key in DETAILS+WEATHER.keys():
+	for key in DETAILS+WEATHER.keys()+RAIN_LAYERS:
 		var value=config.get_value("levels",key,0.0)
 		levels[key]=clampf(float(value),-60,6) if (value is float or value is int) and is_finite(float(value)) else 0.0
 		muted[key]=config.get_value("muted",key,false)==true
 	headphones=config.get_value("mix","headphones",false)==true
 	quiet=config.get_value("mix","quiet",false)==true
 	reference=config.get_value("mix","reference",false)==true
+	own_auto_horn=config.get_value("mix","own_auto_horn",true)!=false
 	apply()
 
 static func bus(name: String, send: String="Master") -> int:
@@ -71,7 +82,7 @@ func save(path: String="") -> Error:
 	var config:=ConfigFile.new()
 	for key in levels:config.set_value("levels",key,levels[key])
 	for key in muted:config.set_value("muted",key,muted[key])
-	for key in ["headphones","quiet","reference"]:config.set_value("mix",key,get(key))
+	for key in ["headphones","quiet","reference","own_auto_horn"]:config.set_value("mix",key,get(key))
 	return config.save(settings_path if path.is_empty() else path)
 
 ## A detail sound's level as a linear gain (0 when muted); 1 for anything else.

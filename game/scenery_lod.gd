@@ -25,7 +25,7 @@ static func groups(placements: Array,parts: Array,cell_size: float=64.0) -> Arra
 			var box: AABB=pose*model_bounds
 			bounds=box if first else bounds.merge(box)
 			first=false
-		group.bounds=bounds.grow(.25) # Covers .13 m foliage wind and scaled instances.
+		group.bounds=bounds.grow(.6) # Covers the wind's sway and lean (docs/weather.md, up to about .55 m at a frond tip) and scaled instances.
 		# How far a placement stands from the point Godot measures the batch from.
 		var centre:=bounds.get_center()
 		var reach:=0.0

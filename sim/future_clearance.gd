@@ -7,6 +7,19 @@ const Prediction := preload("res://sim/dispatch_prediction.gd")
 const HORIZON := 1200.0
 ## The longest a planned crossing may hold its opponent for the incoming train.
 const MAX_OPPONENT_WAIT := 600.0
+## Rule crossing_outsider_wait (8 Dec 2026): the longest a plan's reserved sections may
+## hold back a train that takes no part in it. A plan is made when its three trains are
+## close; when one of them is then late, the plan kept the escape section closed for the
+## rest: M005 stood 47 min outside Kumbalam ("Escape section protected for L004") with K1
+## held 20 min, the day stood on the coast single line. After this wait the plan is
+## withdrawn, unless its incoming train is already on, or routed into, its approach
+## section; ordinary admission takes over (physical routes and occupation stay protected
+## by the interlocking), and no plan over those sections is made while that train still
+## waits. A refusal is remembered in the plan (`refused`: id -> [first, last]).
+const MAX_OUTSIDER_WAIT := 600.0
+## Off while a route is only previewed (dispatch_engine.route_preview): a refusal counts
+## only when the dispatcher itself is asked.
+var record_refusals := true
 var enabled := true
 var plans: Array = []
 var _next_search := 0.0
@@ -48,6 +61,12 @@ func update(w, engine, discover: bool) -> void:
 		if p.received and p.opponent_received and p.escaped:
 			engine._record(w,"crossing_complete",p.incoming,"Planned platform succession completed at "+p.station)
 			plans.erase(p)
+			continue
+		if engine.rules.get("crossing_outsider_wait",false):
+			var held:=_outsider_held(w,engine,p)
+			if not held.is_empty():
+				engine._record(w,"crossing_cancelled",p.incoming,"Planned crossing at "+p.station+" withdrawn: "+held+" held more than %d min outside its reserved sections" % roundi(MAX_OUTSIDER_WAIT/60.0))
+				plans.erase(p)
 	if not enabled or not discover or w.time < _next_search: return
 	# Not with several lines: there a train enters a single line only with a road
 	# kept for it at the far end (dispatch_planner keep_crossing_road and admission),
@@ -131,6 +150,7 @@ func propose(w, engine, t: Train) -> Dictionary:
 			var sections: Array=[approach.section,escape.section]
 			if Planner._network(w) and not (Planner.old_coast_section(w,approach.section) and Planner.old_coast_section(w,escape.section)):continue
 			if not _exclusive(w,sections,actors):continue
+			if engine.rules.get("crossing_outsider_wait",false) and _outsider_waiting(w,engine,sections,actors):continue
 			if plans.any(func(p):return p.station==st.code or p.escape_station==st.code or p.station==escape.station.code or p.escape_station==escape.station.code or p.approach_section in sections or p.escape_section in sections):continue
 			if _departure_committed(w,o,approach.section):continue
 			var opposing_eta:=Prediction.arrival_seconds(w,o,st.s)
@@ -149,7 +169,7 @@ func propose(w, engine, t: Train) -> Dictionary:
 			return {station=st.code,escape_station=escape.station.code,incoming=t.id,opponent=o.id,vacater=v.id,
 				future_road=road,opponent_road=other_roads[0],escape_road=available_escape[0],
 				approach_section=approach.section,escape_section=escape.section,direction=t.path[0].dir,
-				received=false,opponent_received=false,escaped=false,created=w.time}
+				received=false,opponent_received=false,escaped=false,created=w.time,opponent_due=w.time+opposing_eta}
 	return {}
 
 ## The rest of the call 	 is drawing in to make, in seconds: the arrival estimate
@@ -233,6 +253,49 @@ func _exclusive(w,sections: Array,actors: Array) -> bool:
 		if not found:return false
 	return true
 
+## crossing_outsider_wait: a train outside plan p that p still refuses (asked in the last
+## 30 s) and that has waited more than MAX_OUTSIDER_WAIT, counted from the first refusal
+## or from when it began to wait, whichever is earlier, when p's incoming train is not yet
+## on or routed into its approach section; else "".
+func _outsider_held(w,engine,p: Dictionary) -> String:
+	var refused: Dictionary=p.get("refused",{})
+	if refused.is_empty() or p.received:return ""
+	var incoming: Train=w.trains[p.incoming]
+	if incoming.path.any(func(seg):return w.single_line_sections.get(seg.edge,"")==p.approach_section) or _departure_committed(w,incoming,p.approach_section):return ""
+	var ids:=refused.keys()
+	ids.sort()
+	for id in ids:
+		var r: Array=refused[id]
+		var since: float=minf(float(r[0]),float(engine._wait_since.get(id,r[0])))
+		if w.time-float(r[1])<=30.0 and float(r[1])-since>MAX_OUTSIDER_WAIT:return id
+	return ""
+
+## crossing_outsider_wait: a train other than `actors` standing for more than
+## MAX_OUTSIDER_WAIT at a signal whose routes enter one of `sections`.
+func _outsider_waiting(w,engine,sections: Array,actors: Array) -> bool:
+	for o: Train in w.active_trains():
+		if o.id in actors or o.speed>.01 or w.time-float(engine._wait_since.get(o.id,w.time))<=MAX_OUTSIDER_WAIT:continue
+		var ns: Dictionary=w.next_signal(o)
+		if ns.is_empty():continue
+		for option in w.route_options(ns.id):
+			if option.edges.any(func(entry):return w.single_line_sections.get(entry.edge,"") in sections):return true
+	return false
+
+## Rule crossing_late_opponent (8 Dec 2026): the vacater waits for the opponent to come
+## through the escape section first only while the opponent keeps to the time the plan was
+## made on. A's longest wait, Kalavur: M068 (vacater) stood 24 min for K1 (opponent, 19 min
+## late), V002 (incoming, already on its approach) 26 min, and the reserved sections held
+## S002 and V001 behind them. Once the opponent is more than MAX_OPPONENT_WAIT past when it
+## was due and is not yet on or routed into the escape section, the vacater goes first: to
+## its own reserved escape road, which is free; the line's direction lock then holds the
+## opponent back until the vacater is through, and the opponent's road here stays reserved.
+## Plans made before the rule carry no due time and are left as they are.
+func _opponent_late(w,p: Dictionary) -> bool:
+	if not p.has("opponent_due") or w.time<=float(p.opponent_due)+MAX_OPPONENT_WAIT:return false
+	var o: Train=w.trains[p.opponent]
+	if o.path.any(func(seg):return w.single_line_sections.get(seg.edge,"")==p.escape_section):return false
+	return not _departure_committed(w,o,p.escape_section)
+
 func _departure_committed(w,t: Train,section: String) -> bool:
 	var ns: Dictionary=w.next_signal(t)
 	return not ns.is_empty() and w.signals[ns.id].route.any(func(seg):return w.single_line_sections.get(seg.edge,"")==section)
@@ -293,16 +356,28 @@ func section_reason(w,t: Train,option: Dictionary) -> String:
 			var section: String=w.single_line_sections.get(entry.edge,"")
 			if section==p.approach_section:
 				if t.id==p.incoming or (t.id==p.opponent and p.received):continue
+				_refusal(w,p,t)
 				return "Approach reserved for "+p.incoming+" to enter "+p.future_road
 			if section==p.escape_section:
 				if t.id==p.opponent or t.id==p.vacater or (t.id==p.incoming and p.received):continue
+				_refusal(w,p,t)
 				return "Escape section protected for "+p.vacater+" at "+p.station
 	return route_reason(t,option)
+
+## A plan refused train t a section (crossing_outsider_wait): first and last time.
+func _refusal(w,p: Dictionary,t: Train) -> void:
+	if not record_refusals or t.id.is_empty() or not w.trains.has(t.id):return
+	if not p.has("refused"):p.refused={}
+	var r: Array=p.refused.get(t.id,[])
+	# A gap of more than 30 s starts the count again.
+	if r.is_empty() or w.time-float(r[1])>30.0:p.refused[t.id]=[w.time,w.time]
+	else:r[1]=w.time
 
 func hold(w,t: Train) -> String:
 	for p in plans:
 		if t.id==p.opponent and _contained(t,p.opponent_road) and not p.received:
 			return "Expect a wait at "+p.station+" until "+w.trains[p.incoming].service_name+" ("+p.incoming+") enters "+p.future_road+" after "+p.vacater+" leaves"
 		if t.id==p.vacater and _contained(t,p.future_road) and not p.opponent_received:
+			if w.dispatcher().rules.get("crossing_late_opponent",false) and _opponent_late(w,p):continue
 			return "Expect a wait at "+p.station+" until "+w.trains[p.opponent].service_name+" ("+p.opponent+") clears the escape approach"
 	return ""

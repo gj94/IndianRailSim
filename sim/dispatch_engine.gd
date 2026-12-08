@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true}
+var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false
@@ -687,7 +687,10 @@ func route_preview(source: String, destination: String) -> Dictionary:
 		if ns.get("id","")!=source or t.timetable==null:continue
 		var planned_hold: String=future_clearances.hold(w,t)
 		if not planned_hold.is_empty():return {ok=false,reason=planned_hold}
-		for option in _planner.candidates(w,t,source):
+		future_clearances.record_refusals=false
+		var previewed: Array=_planner.candidates(w,t,source)
+		future_clearances.record_refusals=true
+		for option in previewed:
 			if option.destination==destination:
 				return {ok=option.available,reason=option.reason,stop=option.stop,train=t.id}
 	for option in w.route_options(source):

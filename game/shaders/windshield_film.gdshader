@@ -19,6 +19,8 @@ uniform float mist_stretch = 1.0;
 uniform float mist_shift = 0.0;
 uniform float time = 0.0;
 uniform vec2 sheet_flow = vec2(0.0, -0.1);
+// Metres the running sheet has travelled along its flow.
+uniform float sheet_run = 0.0;
 uniform float night = 0.0;
 uniform float rain = 0.0;
 uniform int wiper_count = 0;
@@ -63,29 +65,87 @@ void fragment() {
 	float cover = 0.0;
 	float rimdark = 0.0;
 	// Micro-droplets: two sizes; denser mist reveals more of them.
-	vec4 m = micro_drops(g, mist, seed, mist_flow, mist_stretch, mist_shift);
-	if (m.z > 0.0) {
-		// Inverted view inside each micro-lens: flatter caps than the big drops, so a
-		// narrower cone (about 6 degrees), whatever their size on screen.
-		vec2 dir_px = normalize(to_px * m.xy + vec2(1e-7)) * m.w;
-		offset_px = -dir_px * (1.0 + m.w * m.w) * VIEWPORT_SIZE.y * 0.035;
-		cover = (1.0 - smoothstep(0.75, 1.0, m.w)) * 0.85;
-		rimdark = smoothstep(0.6, 1.0, m.w) * 0.45;
-	}
-	// Running sheet: rivulets drawn out along the flow, moving with it.
+	float mpp = max(length(gx), length(gy));
 	float flow_speed = length(sheet_flow);
 	vec2 along = flow_speed > 0.001 ? sheet_flow / flow_speed : vec2(0.0, -1.0);
 	vec2 across = vec2(-along.y, along.x);
-	vec2 fp = vec2(dot(g, across), dot(g, along) - time * max(flow_speed, 0.05));
+	// Rivulets: as the rain gets heavier the beads run together into lines of water. Each lane
+	// of glass has a path that wanders a little (fixed to the glass: water keeps its channel)
+	// and water comes down it in pulses; more lanes run, wider and for longer, the more water
+	// there is (the sheet), until the glass is all lines. A line is a lens across its width;
+	// from the driver's seat it is a pixel wide, so it is never drawn thinner than that.
+	float streams = clamp(sheet * 1.35, 0.0, 1.0);
+	float line_d = 2.0;
+	float line_on = 0.0;
+	float line_w = 0.0;
+	if (streams > 0.02) {
+		float u = dot(g, across);
+		float v = dot(g, along);
+		// How far along the flow this point is, 0 where the water comes from .. 1 where it leaves.
+		float v0 = min(0.0, along.x * glass_size.x) + min(0.0, along.y * glass_size.y);
+		float v1 = max(0.0, along.x * glass_size.x) + max(0.0, along.y * glass_size.y);
+		float way = (v - v0) / max(v1 - v0, 0.01);
+		// Driven up by the air (the flow points up the glass) nothing starts at the foot of the
+		// glass: the air is slow there, and a line begins where a drop lets go, higher up.
+		float foot = smoothstep(0.2, 0.7, along.y) * 0.14;
+		const float LANE = 0.03;
+		for (int k = -1; k <= 1; k++) {
+			float lane = floor(u / LANE) + float(k);
+			float h = hash12(vec2(lane, 3.7));
+			if (hash12(vec2(lane, 5.1)) > 0.2 + 0.8 * streams) continue;
+			float cx = (lane + 0.5 + 0.34 * sin(v * 8.0 + h * 40.0) + 0.15 * sin(v * 21.0 + h * 90.0)) * LANE;
+			// A line starts where a drop let go, somewhere on the glass (lower down the flow the
+			// less water there is; the place drifts as drops come and go), and from there it runs
+			// all the way to the edge: more lines, the further along.
+			float start = foot + hash12(vec2(lane, 11.3)) * (0.85 - 0.5 * streams) * (0.8 + 0.2 * sin(sheet_run * 0.6 + h * 50.0));
+			float on = smoothstep(start, start + 0.02, way);
+			// Thicker and thinner along its length, the lumps running with the water; widening
+			// from its head.
+			float lumps = 0.55 + 0.9 * vnoise(vec2(lane * 3.1, (v - sheet_run) * 26.0));
+			float w = max((0.0016 + 0.0030 * streams) * lumps * (0.6 + 0.4 * smoothstep(start, start + 0.25, way)), 0.75 * mpp);
+			float d = (u - cx) / w;
+			if (on > 0.0 && abs(d) < abs(line_d)) { line_d = d; line_on = on; line_w = w; }
+		}
+	}
+	float fine = 1.0;
+	// (Fewer beads the more of the water runs in lines.)
+	vec4 m = abs(line_d) < 1.0 ? vec4(0.0) : micro_drops_at(g, mist * (1.0 - 0.7 * streams), seed, mist_flow, mist_stretch, mist_shift, mpp, fine);
+	float line_dark = 0.0;
+	if (abs(line_d) < 1.0) {
+		float resolved = smoothstep(0.8, 2.5, line_w / mpp);
+		float big = smoothstep(2.0, 7.0, line_w / mpp);
+		vec2 dir_px = normalize(to_px * across + vec2(1e-7));
+		offset_px = -dir_px * line_d * (1.0 + line_d * line_d) * VIEWPORT_SIZE.y * 0.03 * resolved * line_on;
+		cover = (1.0 - smoothstep(mix(0.3, 0.7, big), 1.0, abs(line_d))) * 0.85 * line_on;
+		rimdark = smoothstep(0.55, 1.0, abs(line_d)) * 0.4 * big * line_on;
+		// Its steep edges turn the light away whatever is behind it: against a plain sky a line
+		// of water is two dark edges (bending the view alone shows nothing there). Too thin to
+		// see through, a faint darker thread.
+		line_dark = (mix(1.0 - abs(line_d), smoothstep(0.35, 0.95, abs(line_d)) * 0.8, resolved)) * 0.16 * line_on;
+	}
+	if (m.z > 0.0) {
+		// Inverted view inside each micro-lens: flatter caps than the big drops, so a
+		// narrower cone (about 6 degrees), whatever their size on screen. A bead only a few
+		// pixels across is a soft blob to the eye: a softer edge and no black rim.
+		float big = smoothstep(2.0, 7.0, m.z / mpp);
+		vec2 dir_px = normalize(to_px * m.xy + vec2(1e-7)) * m.w;
+		offset_px = -dir_px * (1.0 + m.w * m.w) * VIEWPORT_SIZE.y * 0.035 * fine;
+		cover = (1.0 - smoothstep(mix(0.3, 0.75, big), 1.0, m.w)) * 0.85 * fine;
+		rimdark = smoothstep(0.6, 1.0, m.w) * 0.45 * big;
+	}
+	// Droplets too small to draw from here: a haze over what is behind.
+	float haze = mist * (1.0 - fine) * (m.z > 0.0 ? 1.0 : 0.6);
+	// Running sheet: rivulets drawn out along the flow, moving with it.
+	vec2 fp = vec2(dot(g, across), dot(g, along) - sheet_run);
 	float n1 = vnoise(fp * vec2(55.0, 9.0));
 	float n2 = vnoise(fp * vec2(130.0, 22.0) + 7.3);
 	float riv = smoothstep(0.35, 0.95, n1 * 0.65 + n2 * 0.35);
 	vec2 sheet_shift = (across * (n1 - 0.5) * 0.010 + along * (n2 - 0.5) * 0.006) * sheet * (0.4 + riv);
 	offset_px += to_px * sheet_shift;
-	float lod = 1.4 * mist * mist + 3.2 * sheet * (0.5 + riv) + 1.6 * smear + 1.2 * cover;
+	float lod = 1.4 * mist * mist + 3.2 * sheet * (0.5 + riv) + 1.6 * smear + 1.2 * cover + 1.0 * haze;
 	vec2 uv = clamp(SCREEN_UV + offset_px * px, vec2(0.001), vec2(0.999));
 	vec3 col = textureLod(screen_tex, uv, lod).rgb;
-	col *= mix(1.0, 0.45, rimdark * cover);
+	col *= mix(1.0, 0.45, rimdark * cover) * (1.0 - line_dark);
 	// Lights: halos in the mist and running water, streaks across the wiper arcs. A lamp is a
 	// small bright thing against its surroundings: a fine mip level less a coarse one finds it
 	// (and its spread light) at night and by day alike, where a fixed threshold would either
@@ -98,9 +158,23 @@ void fragment() {
 	vec3 l7 = textureLod(screen_tex, SCREEN_UV, 7.0).rgb;
 	// A lamp stands far above its surroundings (twice the coarser level); a large lit area (the
 	// headlight's pool on the track, a floodlit yard) does not, and gets no halo of its own.
-	vec3 halo = max(l5 - l7 * 2.0, vec3(0.0)) * 5.0 + max(l3 - l5 * 2.0, vec3(0.0)) * 1.6;
+	// (7 December 2026, the user of a night cab: "white blooms ... the headlight reflecting off
+	// catenary posts" and "the signals are pulsing ... most light sources". At five times the
+	// band a mast lit by the train's own headlight bloomed into a white ball as a lamp does,
+	// and the halo's strength followed the film's state, which every pass of a wiper resets:
+	// all the lights breathed with the wipers. Less than half the gain, a floor a lit surface
+	// does not clear, a cap, and a strength that follows the rain with only a little of the film.)
+	vec3 halo = max(l5 - l7 * 2.0 - vec3(0.03), vec3(0.0)) * 2.2 + max(l3 - l5 * 2.0 - vec3(0.03), vec3(0.0)) * 0.9;
 	halo = max(halo - vec3(0.02 * (1.0 + 20.0 * (1.0 - night))), vec3(0.0));
-	col += halo * halo_gain * wet;
+	// A coloured lamp (a signal) blooms; a white or grey thing does so far less: a mast or a
+	// board lit by the train's own headlight is as bright as a lamp in the picture, and only its
+	// colour tells them apart (8 December 2026: through a wet screen the masts showed and the
+	// green beside them did not).
+	float halo_max = max(halo.r, max(halo.g, halo.b));
+	float halo_sat = halo_max > 1e-4 ? (halo_max - min(halo.r, min(halo.g, halo.b))) / halo_max : 0.0;
+	halo *= 0.35 + 2.8 * halo_sat;
+	halo = min(halo, vec3(0.4 + 1.0 * halo_sat));
+	col += halo * halo_gain * clamp(rain * 0.55 + wet * 0.3, 0.0, 1.0);
 	vec3 streak = vec3(0.0);
 	// Only near a lamp: a coarse band-pass (a 64-pixel mip less a 256-pixel one) says whether
 	// anything bright lies within a streak's reach; most of the screen at night is dark and
@@ -136,8 +210,8 @@ void fragment() {
 	float veil = spill * wet * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.8, g.y / glass_size.y))) * 0.035;
 	col += spill_color * veil;
 	ALBEDO = col;
-	float film = clamp(mist * 0.3 + smear * 0.55 + sheet * 0.85, 0.0, 1.0);
+	float film = clamp(mist * 0.3 + smear * 0.55 + sheet * 0.85 + haze * 0.25, 0.0, 1.0);
 	float glow_alpha = clamp(dot(halo + streak, vec3(0.33)) * 2.0 + veil * 6.0, 0.0, 1.0);
-	ALPHA = clamp(max(max(cover * 0.95, film), glow_alpha), 0.0, 1.0);
+	ALPHA = clamp(max(max(max(cover * 0.95, line_dark * 5.0), film), glow_alpha), 0.0, 1.0);
 	if (debug_state == 1) { ALBEDO = vec3(mist, smear, sheet); ALPHA = 1.0; }
 }

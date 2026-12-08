@@ -21,8 +21,13 @@ whole day is planned from scratch. Not a published Indian Railways timetable.
 - **Author:** `<godot> --headless --path . --script res://tools/author_round_the_clock_timetable.gd`
   writes `art/timetables/kerala-round-the-clock.json` (about 8 minutes).
 - **Make the day:** `tools/prepare_timetable_variant.gd -- --pack=res://art/timetables/kerala-round-the-clock.json
-  --predictive --network --lively --native-core` (add `--delay=600 --delay-at=27000` for the
-  delayed day, `--snapshots` for the installed one).
+  --predictive --network --lively --native-core` (add `--delay=600 --delay-at=24600` for the
+  delayed day, K1 held at its booked 06:50 departure; `--snapshots` for the installed one).
+- **Running times (7 December 2026):** each run between stops is booked at the train's technical
+  minimum running time from the sim's own physics plus 7 % (`BOOKING` in
+  `kerala_round_the_clock.gd`, `tools/timetables/physics_booking.gd`), no longer at a share of line
+  speed; `tools/check_day_pack.gd` runs the timetable checks on the pack. See `docs/new-day.md`,
+  "Running times from physics".
 
 ## What is in it
 

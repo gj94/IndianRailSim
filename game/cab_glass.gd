@@ -43,7 +43,15 @@ static func to_root(root: Node3D, node: Node3D) -> Transform3D:
 ## {} when the cab has none. `with_outside` also lists what lies just outside the glass.
 static func analyse(model: Node3D, key: String, eye: Vector3, forward_sign: float, with_outside: bool = true) -> Dictionary:
 	var cache_key := "%s|%.2f|%.2f|%.2f|%d" % [key, eye.x, eye.y, eye.z, int(forward_sign)]
-	if _cache.has(cache_key) and (not with_outside or _cache[cache_key].has("outside")): return _cache[cache_key]
+	if _cache.has(cache_key):
+		var known: Dictionary = _cache[cache_key]
+		if not with_outside or known.is_empty(): return known
+		# What lies outside the glass (the wipers) is this model's own nodes: found again for
+		# each model. (Kept with the first, a second cab of the class kept its wipers on the
+		# body and got another pair on top.)
+		var again := known.duplicate()
+		again.outside = _outside(model, known.frame, known.size, known.mask, known.grid.x, known.grid.y)
+		return again
 	var f := Vector3(0, 0, forward_sign)
 	# 1. Window triangles ahead of the eye, facing along the track.
 	var toward := PackedVector3Array()   # triangles whose winding faces the eye
@@ -147,9 +155,11 @@ static func analyse(model: Node3D, key: String, eye: Vector3, forward_sign: floa
 		frame = frame, size = size, rake_deg = rad_to_deg(asin(clampf(out.y, -1, 1))),
 		grid = Vector2i(gw, gh), mask = mask, depth = depth, panes = panes,
 		local_triangles = local, materials = materials}
-	if with_outside: result.outside = _outside(model, frame, size, mask, gw, gh)
 	_cache[cache_key] = result
-	return result
+	if not with_outside: return result
+	var mine := result.duplicate()
+	mine.outside = _outside(model, frame, size, mask, gw, gh)
+	return mine
 
 static func _within(tris: PackedVector3Array, eye: Vector3, f: Vector3, limit: float) -> PackedVector3Array:
 	var kept := PackedVector3Array()

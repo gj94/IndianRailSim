@@ -33,8 +33,10 @@ static func draw(text: String) -> int:
 ## discs whisper, a Vande Bharat stops on its motors and is almost silent.
 const BRAKE_LEVEL := {"icf": 1.0, "loco": .3, "unit": .55, "disc": .2, "vb": .07}
 ## Speed (m/s) below which the brakes begin to squeal, and where they are at their loudest.
-## Tread blocks from about 22 km/h, loudest under 10; discs only in the last few km/h.
-const BRAKE_ONSET := {"icf": Vector2(6.0, 2.8), "loco": Vector2(4.5, 2.2), "unit": Vector2(5.5, 2.6), "disc": Vector2(2.8, 1.0), "vb": Vector2(1.4, .5)}
+## Only in the last 5 km/h of a stop (9 December 2026, the user: "the screech when braking is too
+## prolonged. It should only be heard under 5 kmph to 0"; tread blocks began at 22 km/h and were
+## loudest under 10): tread blocks from 5 km/h, loudest under 2.5; discs and the Vande Bharat later.
+const BRAKE_ONSET := {"icf": Vector2(1.39, .7), "loco": Vector2(1.3, .65), "unit": Vector2(1.35, .7), "disc": Vector2(1.1, .5), "vb": Vector2(.8, .35)}
 ## Share of the vehicles whose wheels squeal at a given stop (each stop draws again).
 const BRAKE_SHARE := {"icf": .8, "loco": .5, "unit": .6, "disc": .45, "vb": .3}
 

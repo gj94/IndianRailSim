@@ -21,7 +21,7 @@ const OPTIONS := {
 	"station_shadows": {group="lighting",label="Nearby station lamp shadows",values=[false,true],labels=["Standard","Epic / distance-faded"],default=false,help="Adds real nearby station-lamp shadows, fading from 20 to 60 metres. Uses the existing bounded light pool without adding lamps or changing brightness. Can be expensive at dense stations."},
 	"sky_detail": {group="lighting",label="Sky reflection detail",values=[false,true],labels=["Standard","Epic / sharper sky"],default=false,help="Uses a sharper 512-pixel sky reflection map on reflective surfaces. Uses more GPU memory. Independent of screen-space reflections and anti-aliasing."},
 	"reflections": {group="lighting",label="Screen-space reflections (advanced)",values=[false,true],labels=["Off","On / experimental"],default=false,help="Optional Forward+ reflections for water and polished surfaces. Godot 4.7.2 MSAA may prevent a visible response; this option does not change anti-aliasing. Expensive at high resolution and cannot reflect off-screen objects. Not enabled by Epic."},
-	"weather": {group="lighting",label="Weather",values=["clear","hazy","overcast","light","medium","heavy","stormy","changing"],labels=["Clear","Humid haze","Overcast","Light rain","Medium rain","Heavy rain","Stormy","Monsoon (changing)"],default="clear",help="Presentation only: sky and light, haze, rain, wet ground and puddles, wind, and lightning in a storm. Monsoon (changing) brings showers that build, pass and come back over minutes. Rain costs GPU time: most in Heavy and Stormy, at night most of all. Never changes the railway or timetable."},
+	"weather": {group="lighting",label="Weather",values=preload("res://game/weather.gd").NAMES,labels=preload("res://game/weather.gd").LABELS,default="clear",help="Presentation only. Presets over the whole map (showers that form, drift and die away, storms over the ghats, rain on the coast) or one weather everywhere (Clear .. Stormy). Opens a screen with a map of what each does. Rain costs GPU time: most in heavy rain and storms, at night most of all. Never changes the railway or timetable."},
 	"glow": {group="lighting",label="Light bloom",values=[false,true],labels=["Off","On"],default=true,help="Adds a subtle halo around bright lights."},
 	"view_distance": {group="scenery",label="Maximum view distance",values=[1500.0,1800.0,2200.0],labels=["1.5 km","1.8 km","2.2 km"],default=2200.0,help="Moves the far clip and matching haze together. Terrain remains continuous and the 60 m free-camera ceiling stays in place."},
 	"distant_hills": {group="scenery",label="Distant hills",values=[false,true],labels=["Off","On / 40 km"],default=true,help="Draws coarse real terrain (SRTM) beyond the detailed world, so the Western Ghats and nearby ridges show on the horizon through a long humid haze. Render only."},
@@ -63,6 +63,8 @@ func preset_name() -> String:
 	return "Custom"
 
 func set_option(key: String,value: Variant) -> bool:
+	# The weather may also be a preset over the whole map (game/weather_field.gd presets()).
+	if key=="weather" and value is String and weather_preset(value).size()>0:values[key]=value;return true
 	if not OPTIONS.has(key) or not OPTIONS[key].values.has(value):return false
 	# Reject numeric/bool coercion in hand-edited config files.
 	if typeof(value)!=typeof(OPTIONS[key].default):return false
@@ -110,7 +112,16 @@ func _save_engine_overrides() -> void:
 	overrides.save(ENGINE_OVERRIDES)
 
 func label_for(key: String) -> String:
+	if key=="weather" and not OPTIONS.weather.values.has(values.weather):return str(weather_preset(values.weather).get("name",values.weather))
 	return OPTIONS[key].labels[OPTIONS[key].values.find(values[key])]
+
+## The weather field's preset id ({id, name, summary}), or {} when it is not one.
+static func weather_preset(id: String) -> Dictionary:
+	var script: Script=preload("res://game/weather_overview.gd").field_script()
+	if script==null:return {}
+	for preset: Dictionary in script.presets():
+		if str(preset.get("id",""))==id:return preset
+	return {}
 
 func apply() -> void:
 	EpicVisuals.set_surface_detail(values.surface_detail)
@@ -146,7 +157,11 @@ func apply() -> void:
 		# atlas gave each a small slice: jagged, shimmering coach shadows. Give the
 		# nearest light a whole quadrant of a larger atlas and filter it well.
 		vp.positional_shadow_atlas_size=maxi(4096,values.shadows)
-		vp.positional_shadow_atlas_16_bits=true
+		# 32-bit depth: the headlight's beam reaches 620 m, and with 16 bits the depth steps a few
+		# hundred metres out were metres long, so each mast flickered between lit and its own
+		# shadow as the train ran (its lit length "contracting and lengthening", the user,
+		# 7 December 2026). About 32 MB more of GPU memory at the 4096 atlas.
+		vp.positional_shadow_atlas_16_bits=false
 		vp.positional_shadow_atlas_quad_0=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
 		vp.positional_shadow_atlas_quad_1=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4
 		vp.positional_shadow_atlas_quad_2=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16
@@ -243,12 +258,83 @@ func action(command: String) -> void:
 		if index<0 or index>=OPTIONS[key].values.size():return
 		set_option(key,OPTIONS[key].values[index]);_commit()
 		_show("graphics:"+OPTIONS[key].group,"graphics:option:"+key)
+	elif command=="graphics:option:weather" or command=="graphics:weather":
+		open_weather()
+	elif parts[1]=="weather_use" and parts.size()==3:
+		if set_option("weather",parts[2]):_commit()
 	elif parts[1]=="back":
 		back()
 	elif parts[1]=="resume":
 		game._set_paused(false);game.hud.show_modal("")
 	else:
 		_show(command)
+
+## The weather screen over the paused journey (game/weather_screen.gd): the choices beside
+## the whole railway with the highlighted one's rain over it, at the railway's own clock and
+## the run's own field.
+func open_weather() -> void:
+	_show("graphics:weather")
+	if _open_journey_weather():return
+	var screen=game.hud.weather_screen
+	if screen==null:return
+	if not screen.applied.is_connected(_weather_chosen):screen.applied.connect(_weather_chosen)
+	var State:=preload("res://game/weather_state.gd")
+	var field=State.field
+	var place: Vector2=State.place if field!=null else Vector2(INF,INF)
+	var clock: float=game.world.clock_seconds() if game.get("world")!=null else 14.0*3600.0
+	# The run's own seed (every journey has one from its start), so a preset chosen now meets
+	# the showers previewed.
+	var run_seed: int=preload("res://game/weather_driver.gd").run_seed()
+	screen.open(str(values.weather),clock,run_seed if run_seed>=0 else (int(field.seed) if field!=null else 1),place)
+
+## On a service: the weather for the rest of it (game/weather_prompt.gd), from now on by its
+## booked times shifted by its lateness, with the run's own preset, seed and sliders.
+func _open_journey_weather() -> bool:
+	var prompt=game.hud.get("weather_prompt")
+	var train=game.get("train")
+	if prompt==null or train==null or train.get("timetable")==null:return false
+	var Forecast:=preload("res://game/weather_forecast.gd")
+	var calls:=Forecast.calls_of(train)
+	var now: float=game.world.clock_seconds()
+	var lateness:=_lateness(train,now)
+	if calls.filter(func(c):return float(c.departure)+lateness>=now).size()<1:return false
+	game.hud.weather_screen.hide();prompt.show()
+	if not prompt.start_requested.is_connected(_journey_weather_chosen):prompt.start_requested.connect(_journey_weather_chosen)
+	if not prompt.back_requested.is_connected(back):prompt.back_requested.connect(back)
+	var Driver:=preload("res://game/weather_driver.gd")
+	var State:=preload("res://game/weather_state.gd")
+	var seed_now: int=Driver.run_seed() if Driver.run_seed()>=0 else (int(State.field.seed) if State.field!=null else 1)
+	prompt.open({id=train.id,name=str(train.get("service_name")),calls=calls},false,str(values.weather),now,lateness,{choice=str(State.field.preset) if State.field!=null else str(values.weather),seed=seed_now,tuning=Driver.run_tuning()})
+	prompt.grab_focus.call_deferred()
+	return true
+
+## How late the train is now: its last actual departure against the booked one.
+static func _lateness(train,now: float) -> float:
+	var tt=train.timetable
+	var late:=0.0
+	var i: int=int(tt.index)-1
+	if i>=0 and i<tt.actual_departures.size() and float(tt.actual_departures[i])>=0:
+		late=float(tt.actual_departures[i])-(float(tt.departure)+(float(tt.stops[i].minutes_from_origin)+float(tt.stops[i].dwell_minutes))*60.0)
+	# Not yet at the next call although its booked time is past: at least that late.
+	var j: int=int(tt.index)
+	if j>=0 and j<tt.stops.size():
+		late=maxf(late,now-(float(tt.departure)+float(tt.stops[j].minutes_from_origin)*60.0))
+	return maxf(0.0,late)
+
+## A on the journey's forecast: this preset now (as the settings' weather) and, where the
+## writer can take them mid-journey, this seed and these sliders.
+func _journey_weather_chosen(choice: String,seed_value: int,tuning: Dictionary) -> void:
+	var Driver:=preload("res://game/weather_driver.gd")
+	var driver: Script=Driver
+	var took:=false
+	for method: Dictionary in driver.get_script_method_list():
+		if method.name=="set_run_weather":driver.call("set_run_weather",choice,seed_value,tuning);took=true
+	if not took:Driver.hand_seed(seed_value)
+	if set_option("weather",choice):_commit()
+	back()
+
+func _weather_chosen(choice: String) -> void:
+	if set_option("weather",choice):_commit()
 
 func _commit() -> void:
 	apply()
@@ -261,6 +347,9 @@ func _show(kind: String,focus_action: String="") -> void:
 
 func back() -> void:
 	var parts: PackedStringArray=game.hud.modal.split(":")
-	if parts.size()>2 and parts[1]=="option":_show("graphics:"+OPTIONS[parts[2]].group,"graphics:option:"+parts[2])
+	if parts.size()==2 and parts[1]=="weather":
+		if game.hud.get("weather_prompt")!=null and game.hud.weather_prompt.visible and game.hud.weather_prompt.cancel_search():return
+		_show("graphics:lighting","graphics:option:weather")
+	elif parts.size()>2 and parts[1]=="option":_show("graphics:"+OPTIONS[parts[2]].group,"graphics:option:"+parts[2])
 	elif parts.size()>1:_show("graphics","graphics:"+parts[1])
 	else:game.hud.show_modal("pause",game.labels_enabled)

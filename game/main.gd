@@ -106,6 +106,7 @@ var simulation_ms := 0.0
 ## on the main thread, which has the time: it no longer waits for the GPU.
 var step_in_draw := "--step-on-main" not in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless" and not preload("res://game/render_thread.gd").separate()
 var step_ms := 0.0        # the last step, on its own thread
+var _step_parts_over := float(OS.get_environment("TRAIN_GAME_STEP_PARTS"))
 var step_wait_ms := 0.0   # how long the main thread then had to wait for it
 var step_count := 0
 var step_ms_total := 0.0
@@ -427,6 +428,8 @@ func _ready() -> void:
 	var weather_audio=preload("res://game/weather_audio.gd").new();weather_audio.name="WeatherAudio";weather_audio.game=self;add_child(weather_audio)
 	# Rain on the windscreen and coach windows, the wipers (Z; pad R3 + RB/LB) (docs/windshield-rain.md).
 	var windshield=preload("res://game/windshield_rain.gd").new();windshield.game=self;add_child(windshield)
+	# Development console: ` shows the weather, glass, train, camera and frame as they are now; \ freezes the game with no menu (game/debug_console.gd).
+	var console=preload("res://game/debug_console.gd").new();console.game=self;add_child(console)
 	StartupTrace.mark("walker, boards, controller")
 	passenger_crowd=preload("res://game/passenger_crowd.gd").new()
 	add_child(passenger_crowd)
@@ -661,7 +664,8 @@ func _physics_tick(delta: float) -> void:
 	if not _drive_keys_armed:
 		if not Input.is_physical_key_pressed(KEY_W) and not Input.is_physical_key_pressed(KEY_S) and not Input.is_physical_key_pressed(KEY_UP) and not Input.is_physical_key_pressed(KEY_DOWN): _drive_keys_armed=true
 		dir=0.0
-	if walker!=null and walker.active: dir=0.0
+	# The mixer's live preview runs the railway under its arrow keys: they are not the handle.
+	if walker!=null and walker.active or hud.modal=="sound_mix": dir=0.0
 	var pad_target: float=controller.drive_handle(train.controller,HANDLE_RATE*delta) if controller!=null else train.controller
 	if dispatcher._root.visible or (walker!=null and walker.active): pad_target=train.controller
 	var pad_intent: float=controller.drive_input() if controller!=null else 0.0
@@ -747,8 +751,21 @@ func _step_loop() -> void:
 		_step_wake.wait()
 		if _step_quit:return
 		var began:=Time.get_ticks_usec()
+		# TRAIN_GAME_STEP_PARTS=<ms>: the railway's own profiled parts of every step over
+		# that long, in the log (a hitch that only shows in the running game).
+		if _step_parts_over>0.0:world.profile_enabled=true
+		var before: Dictionary=world.profile_usec.duplicate() if _step_parts_over>0.0 else {}
 		_step_advanced=_run_steps(_step_work,StepPacer.stop_usec(began,_step_budget_ms))
 		step_ms=(Time.get_ticks_usec()-began)*.001
+		if _step_parts_over>0.0 and step_ms>_step_parts_over:
+			var parts:=[]
+			for phase in world.profile_usec:
+				var ms:=(int(world.profile_usec[phase])-int(before.get(phase,0)))*.001
+				if ms>1.0:parts.append([ms,phase])
+			parts.sort();parts.reverse()
+			var line:="STEPPARTS t=%.2f %.1f ms (%d calls, budget %.1f):" % [world.clock_seconds(),step_ms,_step_work.size(),_step_budget_ms]
+			for part in parts.slice(0,12):line+=" %s=%.1f" % [part[1],part[0]]
+			print(line)
 		_step_done.post()
 
 ## A step is due: the previous one, long finished, is taken up by the motions.
@@ -889,6 +906,8 @@ func _render_trains(fraction: float,ride_delta: float=0.0) -> void:
 			if profiling:
 				frame_costs.train_ride+=(Time.get_ticks_usec()-part)*.001;part=Time.get_ticks_usec()
 			view.update()
+			# An outside camera near or inside a train lights the coaches there.
+			if cam!=null and view.has_method("look_inside"):view.look_inside(cam.global_position)
 			if profiling:
 				frame_costs.train_pose+=(Time.get_ticks_usec()-part)*.001;part=Time.get_ticks_usec()
 		if "interior_meshes" in view and cam!=null:
@@ -1033,6 +1052,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif hud.modal == "time_skip": time_skip.back()
 				elif hud.modal.begins_with("graphics"): graphics_options.back()
 				elif hud.modal in ControllerInput.MENU_PAGES: controller.menu_back()
+				elif hud.modal == "sound_mix": preload("res://game/audio_menu.gd").back(self)
 				elif hud.modal != "" and hud.modal != "pause": hud.show_modal("pause", labels_enabled)
 				else: _toggle_pause()
 				return
@@ -1375,6 +1395,11 @@ func _ui_action(action: String) -> void:
 		hud.controller_options.merge(controller.action_context(),true)
 	if action.begins_with("audio:"):
 		preload("res://game/audio_menu.gd").action(self,action);return
+	if action.begins_with("cabview:"):
+		var cab_menu:=preload("res://game/cab_view_menu.gd")
+		if action=="cabview:open":cab_menu.show(self)
+		else:cab_menu.action(self,action)
+		return
 	if action.begins_with("assists:"):
 		var menu:=preload("res://game/assists_menu.gd")
 		if action=="assists:open":menu.show(self)

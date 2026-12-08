@@ -10,23 +10,34 @@ extends RefCounted
 ##   wet      ground/road wetness when it has rained a while (the writer eases towards it)
 ##   rain     rain rate 0..1 (WeatherState.rain_for)
 ##   dark     cloud darkening 0..1: the deck and everything it lights (WeatherState.darkness)
-##   wind     mean wind at ground level, m/s (gusts come on top)
+##   wind     mean wind at ground level, m/s (gusts come on top). It slants the rain: at a
+##            stand the mean slant is about 13 degrees in light rain, 18 medium, 23 heavy,
+##            30 in a storm (fall speeds 6.3-9.6 m/s, game/weather_rain.gd); gusts reach
+##            about 42 in a storm. South-west monsoon rain mostly falls within 10-30 degrees.
 ##   gusty    how strong the gusts are, 0..1 of the mean wind again
-##   strikes  lightning strikes a minute (sheet and bolts, mostly far off)
+##   strikes  lightning strikes a minute (sheet and bolts, mostly far off; the south-west
+##            monsoon has little lightning)
+##   visibility  metres: in rain the depth haze closes to a pale wall here, starting near
+##               the eye (a downpour is clear close by, white-grey a few hundred metres off)
 ## The levels and how they look: docs/weather.md. The writer: game/weather_driver.gd.
 const PRESETS := {
-	"clear":    {cover=.45,overcast=0.0,sun=1.0, ambient=1.0, fog=1.0, haze=1.0,wet=0.0, rain=0.0, dark=0.0, wind=1.5, gusty=.3, strikes=0.0},
-	"hazy":     {cover=.30,overcast=.25,sun=.80, ambient=1.05,fog=.62, haze=1.8,wet=0.0, rain=0.0, dark=0.0, wind=1.0, gusty=.2, strikes=0.0},
-	"overcast": {cover=.95,overcast=.75,sun=.30, ambient=1.25,fog=.70, haze=1.4,wet=.15, rain=0.0, dark=.08, wind=2.5, gusty=.4, strikes=0.0},
-	"light":    {cover=1.0,overcast=.90,sun=.20, ambient=1.15,fog=.58, haze=1.7,wet=.85, rain=.25, dark=.20, wind=3.0, gusty=.45,strikes=0.0},
-	"medium":   {cover=1.0,overcast=.96,sun=.13, ambient=1.05,fog=.46, haze=2.1,wet=1.0, rain=.50, dark=.36, wind=4.5, gusty=.55,strikes=0.0},
-	"heavy":    {cover=1.0,overcast=1.0,sun=.08, ambient=.95, fog=.34, haze=2.7,wet=1.0, rain=.75, dark=.54, wind=6.5, gusty=.65,strikes=.35},
-	"stormy":   {cover=1.0,overcast=1.0,sun=.05, ambient=.85, fog=.26, haze=3.3,wet=1.0, rain=1.0, dark=.70, wind=10.0,gusty=.85,strikes=4.0},
+	"clear":    {cover=.45,overcast=0.0,sun=1.0, ambient=1.0, fog=1.0, haze=1.0,wet=0.0, rain=0.0, dark=0.0, wind=1.5, gusty=.3, strikes=0.0, visibility=60000.0},
+	"hazy":     {cover=.30,overcast=.25,sun=.80, ambient=1.05,fog=.62, haze=1.8,wet=0.0, rain=0.0, dark=0.0, wind=1.0, gusty=.2, strikes=0.0, visibility=60000.0},
+	"overcast": {cover=.95,overcast=.75,sun=.30, ambient=1.25,fog=.70, haze=1.4,wet=.15, rain=0.0, dark=.08, wind=1.2, gusty=.4, strikes=0.0, visibility=60000.0},
+	"light":    {cover=1.0,overcast=.90,sun=.20, ambient=1.15,fog=.58, haze=1.7,wet=.85, rain=.25, dark=.20, wind=1.5, gusty=.4, strikes=0.0, visibility=9000.0},
+	"medium":   {cover=1.0,overcast=.96,sun=.13, ambient=1.05,fog=.46, haze=1.9,wet=1.0, rain=.50, dark=.36, wind=2.4, gusty=.45,strikes=0.0, visibility=4000.0},
+	"heavy":    {cover=1.0,overcast=1.0,sun=.08, ambient=.95, fog=.34, haze=2.3,wet=1.0, rain=.75, dark=.54, wind=3.6, gusty=.5, strikes=.35, visibility=1800.0},
+	"stormy":   {cover=1.0,overcast=1.0,sun=.05, ambient=.85, fog=.26, haze=2.7,wet=1.0, rain=1.0, dark=.70, wind=5.5, gusty=.5, strikes=1.3, visibility=900.0},
 }
-## The menu's values, in order. "changing" is the monsoon as it comes: showers that build,
-## pass and come back over minutes (shower_rain), from a dry overcast lull to a storm.
-const NAMES := ["clear","hazy","overcast","light","medium","heavy","stormy","changing"]
-const LABELS := ["Clear","Humid haze","Overcast","Light rain","Medium rain","Heavy rain","Stormy","Monsoon (changing)"]
+## The menu's values, in order (the rule since 8 Dec 2026): the fixed levels (FIXED, one
+## weather everywhere), then the presets of the weather over the whole map in
+## game/weather_field.gd presets() order, labelled with their names. "changing" (Monsoon
+## (changing) until 8 Dec 2026) is the Active monsoon preset, so old preferences keep working.
+## tests/test_weather_field.gd keeps these in step with presets().
+const NAMES := ["clear","hazy","overcast","light","medium","heavy","stormy","break","scattered","changing","coast","ghat_storms","widespread","stormy_night","severe"]
+const LABELS := ["Clear","Humid haze","Overcast","Light rain","Medium rain","Heavy rain","Stormy","Break in the monsoon","Scattered showers","Active monsoon","Heavy rain on the coast","Storms over the ghats","Widespread rain","Stormy night","Severe thunderstorms"]
+## The fixed levels: one weather everywhere, no field.
+const FIXED := ["clear","hazy","overcast","light","medium","heavy","stormy"]
 ## Rain levels in order of rain rate; blend() walks along them.
 const RAIN_STEPS := ["overcast","light","medium","heavy","stormy"]
 
@@ -34,12 +45,17 @@ const RAIN_STEPS := ["overcast","light","medium","heavy","stormy"]
 static func canonical(name: String) -> String:
 	var n := name.to_lower()
 	if n=="monsoon":return "heavy"
-	return n if n in NAMES else "clear"
+	if n in NAMES:return n
+	return "clear"
 
-## The preset of a level. "changing" gives the blend for the rain falling now.
+## Whether a choice is a preset of the weather over the whole map (not a fixed level).
+static func is_field(name: String) -> bool:
+	return canonical(name) not in FIXED
+
+## The preset of a level. A field preset gives the blend for the rain falling at the camera now.
 static func preset(name: String) -> Dictionary:
 	var n:=canonical(name)
-	if n=="changing":return blend(preload("res://game/weather_state.gd").rain)
+	if is_field(n):return blend(preload("res://game/weather_state.gd").rain)
 	return PRESETS[n]
 
 ## The look of rain at rate `rain` (0 a dry overcast lull .. 1 a storm), between the levels.
@@ -48,6 +64,22 @@ static func blend(rain: float) -> Dictionary:
 	var i:=mini(int(r),3)
 	var a: Dictionary=PRESETS[RAIN_STEPS[i]];var b: Dictionary=PRESETS[RAIN_STEPS[i+1]]
 	return mix(a,b,r-i)
+
+## Changing weather: the sky darkens and the wind rises a couple of minutes before the rain
+## (the cloud and its outflow come ahead of the shower). These keys take the rain
+## LEAD_SECONDS ahead (at LEAD_SHARE of it) when that is more than the rain now; the rain,
+## the haze, the wetness and the lightning stay with the rain now.
+const LEAD_KEYS := ["overcast","dark","sun","wind","gusty"]
+const LEAD_SECONDS := 150.0
+const LEAD_SHARE := .85
+
+static func changing_look(rain_now: float,rain_ahead: float) -> Dictionary:
+	var look:=blend(rain_now)
+	var lead:=rain_ahead*LEAD_SHARE
+	if lead>rain_now:
+		var front:=blend(lead)
+		for key in LEAD_KEYS:look[key]=front[key]
+	return look
 
 static func mix(a: Dictionary,b: Dictionary,t: float) -> Dictionary:
 	var out:={}
@@ -66,7 +98,8 @@ static func level_for_rain(rain: float,now: String="") -> String:
 		if absf(rain-edge)<.03:return now
 	return RAIN_STEPS[index]
 
-## Monsoon (changing): the rain rate at railway clock `clock` (seconds). A pure function
+## The single-place monsoon of 8 Dec 2026 (before the weather field), kept for its tests and
+## tools: the rain rate at railway clock `clock` (seconds). A pure function
 ## of the clock, so a save, a time skip or fast-forward meet the same showers. Every
 ## 13-minute cell may hold a shower (most do): it builds over a minute or two, holds, and
 ## dies away; the strongest of the neighbouring cells' showers is what falls. Between
@@ -113,7 +146,18 @@ static func apply(game, name: String, haze: Dictionary) -> void:
 ## Distance-haze range for the weather (graphics_options applies it; the writer moves it
 ## with the rain in changing weather).
 static func haze_range(haze: Dictionary, name: String) -> Vector2:
-	return haze_range_for(haze,float(preset(name).fog))
+	var w:=preset(name)
+	return haze_range_for(haze,float(w.fog),float(w.get("visibility",INF)),float(w.rain))
 
-static func haze_range_for(haze: Dictionary, f: float) -> Vector2:
-	return Vector2(haze.begin*f,lerpf(haze.begin*f+200.0,haze.end,f))
+## Where the depth haze starts in rain: close to the eye, so it builds over the whole view.
+const RAIN_HAZE_BEGIN := 30.0
+
+## `f` the weather's range multiplier; `visibility` (metres) and `rain` (0..1): in rain the
+## haze starts RAIN_HAZE_BEGIN out and ends at the visibility, a wall a downpour's distance
+## off, instead of a veil close to the eye. Dry weather keeps the old range.
+static func haze_range_for(haze: Dictionary, f: float, visibility: float=INF, rain: float=0.0) -> Vector2:
+	var r:=Vector2(haze.begin*f,lerpf(haze.begin*f+200.0,haze.end,f))
+	var wet:=smoothstep(0.0,.25,rain)
+	r.x=lerpf(r.x,minf(r.x,RAIN_HAZE_BEGIN),wet)
+	r.y=maxf(minf(r.y,visibility),r.x+100.0)
+	return r

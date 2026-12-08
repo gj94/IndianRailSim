@@ -16,7 +16,34 @@ uniform float normal_depth = .33;
 uniform float leaflet_width = .06;  // metres, a typical source leaflet
 uniform float min_pixels = 1.0;     // narrowest a leaflet may be drawn, in pixels
 uniform float max_widen = .35;      // metres added at most (keeps far crowns from turning into blobs)
+// Wind (docs/weather.md, "Wind in the vegetation"): the fronds bend downwind by
+// (distance from the trunk axis / frond_reach)^2 x (wind / 10 m/s)^2, about 0.4 m at a
+// 4.5 m frond's tip at 10 m/s (capped at 11.5 m/s), with a slow flutter that rises with
+// the gusts. frond_crown is the trunk top in the model's own space (Tall_A's by default;
+// Leaning_B 3.05,8.70,0; Juvenile_C 0.11,2.28,0, set per palm by scenery_library.gd);
+// nothing more than 4.2 m below it moves (every frond hangs above 3.3 m below it).
+// The frond midribs are drawn by scenery_palette.gdshader: frond_wind() must be the same
+// function there, or the leaflets slide off their midribs at the tips.
+global uniform vec4 weather_wind;   // x, z: wind m/s (world, towards); gust 0..1; phase
+uniform vec3 frond_crown = vec3(.99, 11.74, 0.0);
+uniform float frond_reach = 4.5;
+vec3 frond_wind(vec3 v, mat4 model, vec3 crown, float reach_m) {
+ vec2 wind=weather_wind.xy;
+ float speed=length(wind);
+ vec2 off=v.xz-crown.xz;
+ float reach=min(dot(off,off)/(reach_m*reach_m),1.2)*smoothstep(crown.y-4.2,crown.y-3.3,v.y);
+ if(speed<.05 || reach<=0.0) return v;
+ float s=min(speed*.1,1.15);
+ // Tenths of the phase: the driver wraps it at 1000 turns without a jump.
+ float ph=weather_wind.w;
+ float around=atan(off.y,off.x);   // each frond its own timing; 3x and 2x keep it seamless
+ float flutter=(.025+.045*weather_wind.z)*min(s,1.0)*(sin(ph*2.3+3.0*around)+.4*sin(ph*3.7+2.0*around+v.y*.5));
+ vec3 push=vec3(wind.x/speed,0.0,wind.y/speed)*(.4*s*s+flutter)+vec3(0.0,flutter*.5,0.0);
+ mat3 m=mat3(model);               // world to model for a rotated, scaled instance
+ return v+(transpose(m)*push)/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))*reach;
+}
 void vertex() {
+ VERTEX=frond_wind(VERTEX,MODEL_MATRIX,frond_crown,frond_reach);
  // Widened across the leaflet as it shows on screen (across its length and the
  // view ray), not across its own surface: the hanging leaflets of a drooping
  // frond are often seen edge-on, where widening the surface adds nothing.

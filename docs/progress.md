@@ -1,3 +1,367 @@
+## 9 December 2026, 00:00-02:30 - main PC: the weather for your journey, storm tuning, playtest fixes; R119 built
+- **The weather for your journey** (`game/weather_prompt*.gd` and the weather screen; `docs/weather.md` "The weather for your journey"): after Drive / Passenger a step with the forecast at each booked call and on the runs between, the route on the map, Y another weather map, X find a storm / rain / dry / mixed, six sliders (`WeatherField.tuning_keys()`), A starts (`weather_driver.hand_weather`); in the pause menu the rest of the service, and `set_run_weather` changes the running journey's weather without a jump. Preset, seed and sliders are in the save.
+- **Storm presets retuned** (4cf0920a) after the user's "Even severe thunderstorms only have overcast in a few places?": Severe thunderstorms builds from 09:30, crosses the line from 11:30, full 13:00-21:30 (rain 41 % of 12-21 h on the line, lamps-dark 10 %); Storms over the ghats and Stormy night lifted.
+- **Playtest fixes:** locomotive clack body aboard (a clack dies in 250 ms, was 640); brake squeal only under 5 km/h; "Horn: your own train" in the mixer; the camera rides with the train between a seat and head out; splashes only where water stands and never on the track bed; level-crossing lamps by gloom.
+- **Suite:** 2,039 passed, 0 failed. **R119** built as a local play folder (`docs/builds.md`, `docs/r119-release-notes.md`).
+- **Playtest (R119):** pick K1, Ride, Severe thunderstorms: read the forecast, X to find a storm, start; an afternoon service (S009 12:50, M134 12:51) on Severe: two to four storm systems, dusk at the cores, lamps on; change the weather from the pause menu inside rain; the sliders' ends; save in a storm and load; a WAP-7 cab and head out at 90 km/h (no ring); an ICF stop (squeal only at the end); your own horn's level; a seat to head out at speed; a MEMU or Amrit Bharat passing at night (lit windows); frame rate under a storm core against a clear day.
+- **Open:** the storm wall's charcoal, the shelf, the horizon under a storm; roof-edge streams by day (the user has not said); the weather step for the F5 designer; signals by light.
+
+## 8 December 2026, 12:00-24:00 - main PC: the weather over the whole map (three agents), playtest fixes; in source, no build
+- **Weather map** (`docs/weather.md`: "The weather field", "Saves", "The weather map in the sky", "Choosing the weather"; brief `.local/weather-map-brief.md`). Presentation only: nothing under `sim/`, the day unchanged.
+  - Field (`game/weather_field.gd`): rain cells at real sizes (showers 5-20 km, storms to 30 km, sheets of steady rain), drifting, in lines and clumps; eight presets (break, scattered, active monsoon, coast, ghat storms, widespread, stormy night, severe thunderstorms) beside the fixed levels; the weather at the camera sampled on a worker; local wetness; the seed in the user save (`session.weather`); peak storms darken past Stormy (`gloom`, darkness to 0.94, about 1.5 % of an overcast day).
+  - Sky (`game/weather_sky_cells.gd`, the sky shaders, `game/day_night.gd`, `game/weather_lightning.gd`): cells as billowed cloud in their true bearing, dark by direction, lightning inside electric cells, thunder by distance; lamps come on by gloom (platform, station, windows, coach glow; level crossings too).
+  - Choosing it (`game/weather_screen.gd`, `game/weather_overview.gd`, `game/weather_map_rain.gd`): a weather screen with the whole map and a clock, rain on the dispatcher's map and Explore by time, the console's cell lines.
+  - Cost measured: field 0.03 ms a frame on the main thread; sky +0.13 to +0.28 ms GPU with cells in view in the test scene (not measured in a journey); map steps under 1 ms.
+- **Playtest fixes:** cab wipers keep their style in the dry; roof-edge water follows the rain and drains within two minutes; the plain-glass stock's windows glow at night; splashes follow the drops that land, only where water stands and never on the track bed; more standing water for the rain; the development console (` and \).
+- **Suite:** 2,027 passed, 0 failed (native), at 6b72fc5e.
+- **Open:** the storm wall is dark slate, not charcoal; the shelf does not show; the horizon stays sharp under a storm; the sky's cost in a journey; a faint wedge in one sky picture; roof-edge streams hardly show by day (asked the user); signals do not change with light; nobody has driven a journey through the weather map.
+- **Playtest:** Graphics -> Light & shadow -> Weather: each preset on the map, the scrubber, apply with A; a journey on "Severe thunderstorms" around 14:00-18:00: the approach (light going, wind, first drops), the core (dusk at noon, lamps on), leaving; the same storm on the dispatcher's map; save in a storm, load: the same weather; "Storms over the ghats" from Palakkad in the afternoon; "Widespread rain"; splashes and puddles in heavy rain by day and at night with headlights; the console (`) for rain, gloom and the nearest cells; frame rate against a fixed level.
+
+## 9 December 2026 - the sound mixer as one screen, with a live preview (UI only)
+The user: "Can we improve the sound mix presentation in menu. A more intuitive way for controller users to tweak them rather than so many button press." and, of the design, "allow the user to keep running the train under AI while mixing so they can get a live idea. Only take up a small portion of the screen in the live preview option". Detail: `docs/sound-mixer.md`.
+- **Before:** one list of 30 rows and a page a sound (Quieter, Louder, Mute, Restore; 2 dB a press). Frogs & crickets to -6 dB was 35 presses, on a paused, silent railway.
+- **Now:** `game/sound_mix_panel.gd`, one screen at Home and in a journey. Four groups as tabs (Overall, Train, Track, Weather; LB / RB), a row a sound with its level as a bar, left / right changes it by 1 dB and runs when held, X mutes, Y is the standard level, A opens the layers under Rain and Rain on roofs & glass, and the first row of a group moves all of it together. The same change is about 10 presses. Keyboard: arrows, M, R, Enter, Page Up / Down, L, Esc; mouse: click, drag the bar, click the hints.
+- **Live preview** (View / L in a journey): the journey runs on with the AI driving and the mixer is 440 x 404 in the bottom right corner; leaving it returns to the running journey. The mixer opens as it was last used in the session. Full (the first time) is paused, as before.
+- **Saved mixes:** `user://audio.cfg` unchanged; a change is written half a second after the last one and on leaving. The old per-sound pages are gone from Home and the journey.
+- **Tests:** `tests/test_sound_mix_panel.gd` (8: groups cover every sound, presses, held levels, layers, mute / standard / group row, switches and presets, saving and an old file, the live preview); sound_mixer, home_preferences, weather_audio, train_detail_sound, journey_hud pass. No full run (UI only), no reseal, no build. `tools/check_sound_menu_ui.gd` rewritten for the new screen (9 checks).
+- **Playtest (next build, or from source):** with the controller, Menu, Settings, Sound mixer. (1) Are the four groups where you would look for each sound? (2) Left / right on a row: is 1 dB a press right, and does a held level run at a speed you can stop where you want? (3) Press View: the train runs on under the AI with the mixer in the corner; change Rain, Traction and Rolling roar and hear each move. Is the corner panel small enough, and readable? (4) B from the live preview: you are back in the journey with the AI driving; hold X to take over. (5) If you were driving when you opened it, was the hand-over to the AI acceptable? (6) Home, Settings & controls, Sound mixer: the same screen; change a level, start a journey, and it is as you set it. (7) Your old mix: are the levels you had before still there?
+- **Not done:** the right stick does not look around during the live preview; clacks, squeals and thunder are heard in it only when the journey makes them.
+
+## 8 December 2026, 09:30-11:30 - main PC: the other PC's physics timetable merged, the day re-made, R118 built
+- **Pushed first:** R117 to the private backup (47412c89) and, filtered, to the code-only repo (local 47412c89 -> remote cda6ae90).
+- **Merged** `route/junctions-and-kinks` at 825d6862 (fast-forward): the day booked from the trains' physics, the dispatcher rules `overtake_loss` and `crossing_outsider_wait` (on), the planner's settings (off), `tools/day_trials.sh`, `tools/day_trial_report.py`.
+- **Re-made** with checkpoints: normal 29.7 min longest, 58 / 3 / 0 calls over 10 / 20 / 30 min; delayed 27.6 min, 48 / 4 / 0; both 448/448, 0 events (the other PC's figures exactly). Installed, traffic sorts, new replay proof, verified (d8551804).
+- **Benchmark arrival:** V002 into Ernakulam Junction at 08:45 (26b92971); V008 at 16:05 no longer fits this day.
+- **Suite:** 1,969 passed, 0 failed. **R118** built as a local play folder and copied to `D:/Games` (`docs/builds.md`, `docs/r118-release-notes.md`).
+- **Playtest (R118):** K1 from 06:50 (booked 8 h 30 min now): does it keep its booking better, and are its long booked stands (Mararikulam 34 min, Kalavur 21 min, Tumboli 19 min, on the coast single line) acceptable; an evening local through Angamaly / Chalakudi (L186, L188, L134): no long stand for an express behind; the coast single line around Alappuzha in the afternoon (V008, S002): crossings without a queue; L191 from Ernakulam Jn at 16:30; the dispatcher's desk around 16:00-19:00; "Benchmark this PC" (the new arrival, V002 at 08:45).
+- **Next:** the other PC's notes: plan the phase-1 mails by precedence (M132 stands 75 min at Kadakavur in the plan); 60 planned overtakes are at two-road stations the dispatcher does not treat as loops.
+
+## 7-8 December 2026, 23:30-07:00 - other PC: the overnight pass, planner and dispatcher (three agents) - READY with noted exceptions (recommended)
+Merged into `route/junctions-and-kinks` (backup) by the coordinator, 8 December 07:00; made on `next/physbook` (the day f1f2c868; docs after it), with `next/overtakes` (4a84771a) and `next/dispatchplan`
+(1352e7c8) merged. Detail: `docs/new-day.md`, "Where the planner books overtakes", "The dispatcher's holds for an
+express behind", "Single lines and crossings" and "The combined day and the verdict".
+- **Tools** (d4d24b7b): `tools/day_trials.sh` (author a pack with the checks' instant checks; run the normal,
+  delayed and disturbance days in the background; `TRIAL_ARGS`) and `tools/day_trial_report.py` (the A/B table,
+  the long waits with the dispatcher's reasons, long waits so far in running trials); `prepare_timetable_variant.gd`
+  takes `--enable-rule=`.
+- **Overtakes** (planner): no setting trial-proven; all off (`dispatch_loops`, `caught_start`, `shared_run_holds`,
+  `fresh_holds`, `ahead_margin`). Found: 60 of the plan's 604 overtakes at two-road stations the dispatcher does not
+  treat as loops; holds only grow; the longest booked stands are phase-1 mails planned after locals they may not
+  pass (M132 75 min at Kadakavur): plan those by precedence, not by phase.
+- **Dispatcher**: rule `overtake_loss` (cb40bc23, on): a local stands for a train behind it only as long as that
+  train would lose before the next place it could pass. The evening Angamaly/Chalakudi and the Kadakavur and
+  Kazhakuttam stands are gone on the physics day. The forecast's departure-horn allowance fixed (6e2fae6d).
+- **Lead**: planner settings `crossing_margin`, `single_face_limits`, `single_stand_cap` (6131c0b2, off): negative.
+  Rule `crossing_outsider_wait` (0ea42f5e, on): a planned crossing on the coast single line is withdrawn once it has
+  held a train outside it more than 10 min, unless its incoming train is already on its approach. Against the
+  same code without it: K1 15 38.8 / 7 / 4 -> 33.8 / 7 / 1, K1 20 32.2 / 11 / 1 -> 29.2 / 11 / 0, normal 7 / 1 ->
+  6 / 1 waits over 20 / 30; the delayed day and A unchanged. Rule `crossing_late_opponent` (9ce2edd4, off): did
+  not fire at Kalavur, not effective.
+- **The day**: S1's pack, L191 25 min later (f1f2c868: it stood 36 min at its Ernakulam Jn start on the D cabin
+  leg), with both rules. `--check` REPRODUCED; suite 1878 passed, 0 failed (a8dc2681, before the L191 move, which
+  changes only the definitions and the pack); checks 0 too fast / 0 meets / 5 headway.
+  Longest / over 20 / over 30 min: normal 29.7 / 6 / 0 (A 26.2 / 7 / 0), delayed 27.6 / 6 / 0 (A 35.8 / 10 / 2),
+  the day's own disturbance runs (finished 06:50, after the verdict; checked by the coordinator against the audits):
+  M014 21.3 / 5 / 0 (A 26.2 / 8 / 0), M012 30.2 / 7 / 1 (A 31.9 / 10 / 1), K1 15 33.8 / 6 / 2 (A 37.6 / 11 / 1),
+  K1 20 28.8 / 4 / 0 (A 26.7 / 9 / 0); all 448/448, 0 events; 40-43 % within 5 min of booking (A 31 %),
+  overtakes 544 / 532.
+- **A on the new sim** (R115's pack with the rules): normal 35.9 / 14 / 2 (worse), delayed 30.5 / 5 / 2 (better).
+  The rules ship only with the physics day, never on R115's day.
+- **Verdict**: READY with noted exceptions (the lead's recommendation): the delayed day and K1 15 clearly better
+  than A, waits over 20 / 30 min as few or fewer than A's on every day run but K1 20, B's gains kept. Exceptions: normal
+  longest 29.7 against A's 26.2 (one late-night wait); K1 20 28.8 against 26.7; K1 15 two waits over 30 min against
+  one. One run each. Rules and day ship together.
+- **For the main PC** (if taken): merge; re-make with checkpoints (normal; delayed with K1 held at 24600; expect
+  29.7 / 6 / 0 and 27.6 / 6 / 0); register 448 (unchanged); install with the delayed audit; reseal
+  (`--bootstrap --force`); suite; build. The two dispatcher rules are on by default and go with this day only.
+
+## 7 December 2026, 21:20-22:45 - other PC: the floor mode (lengthen only the too-fast runs) - NOT READY; the day stays the replace pass's
+On `next/physbook`, continuing the entries below. Detail: `docs/new-day.md`, "The floor mode".
+- **The setting** (d6371622): `BOOKING.mode = "floor"` (`physics_booking.gd mode`, `path_planner.gd
+  _floor_times`): each station at the later of the planner's own time (share of line speed) and the technical
+  minimum + 7 %, everything after a lengthened run later by as much; too-fast runs 0 by construction. "replace"
+  stays the default; with physics off the R115 pack is reproduced; a planner test added (17 passed). Author
+  options `--booking-mode=floor`, `--no-booking-rules`.
+- **Tried from R115's MOVES** (the replace pass's moves dropped): with the planner's three rules or without,
+  with L005 kept at 07:08 and L223 at 09:15. On paper none is less invasive: 85-103 departures move against
+  R115 (108 with replace), booked holds 127-157 h (R115 97, replace 122), locals slower than with either timing
+  (each run takes the slower of the two); with the rules up to 107-min single holds (L186 at Karukutty),
+  without the one-hold rule about 50 trains given up on; the checks' meets 5-14 and headways 22-84.
+- **Trials** (one run each): F0 (no rules) 40.5 min by 09:20; F1 (rules) 46.4 / 60.1 by 13:00, L186 43-58 min
+  at Angamaly with a queue behind it; F2 (+L005 07:08) **stopped at 09:40 both days** (S002 45 min, the coast
+  single line stood); F4 37.5 by 08:50; F5 (D cabin rule only) 49.1 by 12:30 (the Nagercoil single line), delayed 61.1 by 09:50 (L134 55 at
+  Angamaly). The unfinished ones were stopped by hand once past A's longest wait.
+- **Result**: no floor variant comes near A (normal 26.2 / 7 / 0, delayed 35.8 / 10 / 2); the replace day of
+  73f9240e stays the branch's pack (its delayed day 32.7 / 9 / 1 meets A, its normal day 35.3 / 12 / 4 does
+  not). **NOT READY**: the main PC keeps R115. The floor stays available as a setting.
+
+## 7 December 2026, 19:00-21:40 - other PC: the retime pass on the physics timings - NOT READY (the delayed day is as good as A's, the normal day is not)
+On `next/physbook` (worktree), continuing the entry below. Detail: `docs/new-day.md`, "The retime pass on these
+timings".
+- **Merged** `route/junctions-and-kinks` e0955442 (the integrated timetable builder, sound fixes, R115, R116): the
+  builder's files are its versions; `physics_booking.gd` and `check_day_pack.gd` unchanged and working (`--check`
+  REPRODUCED, quick checks 0 / 0 / 5, planner, check, operating-days and reversing tests 50 passed); the builder's
+  hook in `persistence/operating_days.gd` as merged. No sim change, so A and B stand.
+- **The pass**: nine move sets authored side by side and run as normal and delayed days at once (up to 15 runs).
+  L082 +40 and L022 +30 / -15 (with L033 +20) cleared the normal day's midday, but every delayed day with them
+  stood on the coast single line at 16:17 (V008 45 min at Alappuzha, no platform at Tumboli); the evening moves
+  of L195 / L188 made the evening worse (L195 32 min at its start; L011 36.5 at Tanur). A planner rule (wait at
+  the origin, not at the first crossing station) moved 39 departures, 17 by over 30 min: dropped. Kept: **L033
+  +20** (73f9240e).
+- **Trials** (one run each; delayed = K1 10 min at 24600):
+
+  | | A normal | B normal | **new B normal** | A delayed | B delayed | **new B delayed** |
+  |---|---|---|---|---|---|---|
+  | Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+  | Longest wait (min) | 26.2 | 35.7 (L033) | 35.3 (L140, Chalakudi) | 35.8 | 47.5 (L195) | **32.7** (L188, Angamaly) |
+  | Waits over 20 / 30 min | 7 / 0 | 10 / 2 | 12 / 4 | 10 / 2 | 11 / 4 | **9 / 1** |
+  | Station calls over 10 / 20 / 30 min | 89 / 6 / 0 | 64 / 9 / 2 | 68 / 11 / 4 | 79 / 9 / 2 | 60 / 9 / 3 | 68 / 8 / 1 |
+  | Late at the end: mean / median; within 5 min | 14.8 / 11.4; 31 % | 13.7 / 8.4; 40 % | 13.5 / 8.9; 40 % | 15.0 / 11.5; 31 % | 13.8 / 7.6; 41 % | 13.7 / 7.8; 40 % |
+  | Runs within their booking | 61.6 % | 68.2 % | 68.5 % | 61.5 % | 68.0 % | 67.8 % |
+  | Overtakes / crossings | 509 / 3,534 | 554 / 3,579 | 527 / 3,584 | 495 / 3,501 | 556 / 3,577 | 559 / 3,566 |
+  | Reversals | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+
+  Further disturbances on the new B (A's pack had 26.2 / 8 / 0, 31.9 / 10 / 1, 37.6 / 11 / 1, 26.7 / 9 / 0):
+  M014 10 min 35.3, 10 / 3; M012 10 min 35.3, 16 / 3; K1 15 min 44.5, 23 / 4; K1 20 min 47.5, 12 / 3; all
+  448/448, 0 events.
+- **NOT READY**: the delayed day now meets A's (32.7, 9 / 1 against 35.8, 10 / 2) and B's gains are kept
+  (punctuality, 0 too-fast runs, the checks' meets at 0, more overtakes), but the normal day (35.3, 12 / 4 against
+  26.2, 7 / 0) and K1 held 15 or 20 min do not. Left: on-time locals held 20-35 min for expresses at Angamaly and
+  Chalakudi in the evening (L140, L225, L195, L184, L188), L082's long stand at Cherthala, Kadakavur (L026, L024),
+  the coast single line when K1 is held longer. A move clears its own wait and as often sets off another; the
+  main PC keeps R115.
+
+## 7 December 2026, 14:40-19:00 - other PC: running times from physics; the day re-authored (448 services) - NOT READY to re-make yet
+On `next/physbook` (worktree, from `route/junctions-and-kinks` b126a4ba, the R115 day's source). Detail:
+`docs/new-day.md`, "Running times from physics".
+- **The timetable checks** (`tools/tt_builder/check/`, the core files they need, their docs and two test
+  files, from `next/ttbcheck` file by file; not merged: its game hook stays there). `tools/check_day_pack.gd`
+  runs their instant checks on any pack. On the R115 day: 779 runs booked faster than the trains can run
+  them (579 locals', 170 mails'), 6 single-line meets, 48 headway conflicts. The planner booked a share of
+  line speed (`RUNNING_SHARE`, class `PACE`); trains run their minimum, so they lost time on those runs
+  every day (trial A: 62 % of runs within their booking, median train 11.4 min late at its end).
+- **Booked from physics** (`tools/timetables/physics_booking.gd`, `BOOKING` in `kerala_round_the_clock.gd`):
+  each run between stops at the train's technical minimum (the sim's own Train, rake, booked family and
+  speed cap, driven as `automatic_control.gd` drives, on the quickest roads, as the checks work it out)
+  plus **7 %**, spread over the run. 7 %: the checks' recommendation; UIC 451-1 books a few per cent and
+  Indian Railways adds engineering and traffic allowances; here about one stop's passenger overrun (15-21 s
+  at 48 calls) on a typical run. Read from the railway the sim builds, no station named; portal legs as
+  before. 4 % and 10 % (same moves) each stopped their normal day (11:40, 22:54); 10 % also books about
+  40 h more holds.
+- **The planner with it** (`path_planner.gd`; settings in `BOOKING.planner`, off for every other day; with
+  `BOOKING` empty the R115 pack is reproduced): block-signal headways (`signal_headway`, the checks' rule);
+  one hold for a train ahead, at a call (`hold_once`; technical halts 171 -> 110); out over the Ernakulam
+  Jn-D cabin leg two minutes after a train has come in, or the starter waits (`leg_margin_out`); a train
+  given up keeps its holds' times. Tests in `tests/test_path_planner.gd` (6 new).
+- **Re-authored**: same 448 services and ids; K1 06:50 (the delayed day's hold at 24600 still bites:
+  K1 left 10.1 min late). Moves for the new timings, each in MOVES with its reason: S015 +5, S014 -2 (K1),
+  L005 07:08 again, seven starters round the D cabin leg (-3 to +10), S048 -10, S049 -30, L081 +45, L216
+  +70, L180 +13, L087 +26; S052, S049, S050, M126, M149 free. 108 departures differ from R115 (55 by 5 min
+  or less, 6 by more than 30: L216 +77, L063 +76, L081 +72, L215 +56, L044 +52, L011 -35). Booked holds
+  97.1 -> 122.7 h; planned overtakes 563 -> 608. `--check` REPRODUCED.
+- **Quick checks**: too fast 779 -> **0**; single-line meets 6 -> **0**; headway 48 -> **5** (10-60 s;
+  S048 and S049, which the planner gives up on, and V013 behind L226).
+- **Trials** (native, no checkpoints, one run each; delayed = K1 10 min at 24600):
+
+  | | A normal | B normal | A delayed | B delayed |
+  |---|---|---|---|---|
+  | Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+  | Longest wait (min) | 26.2 (V002) | 35.7 (L033, Kayamkulam) | 35.8 (L161) | 47.5 (L195, Angamaly) |
+  | Waits over 20 / 30 min | 7 / 0 | 10 / 2 | 10 / 2 | 11 / 4 |
+  | Station calls over 10 / 20 / 30 min | 89 / 6 / 0 | 64 / 9 / 2 | 79 / 9 / 2 | 60 / 9 / 3 |
+  | Late at the end: mean / median (min); within 5 min | 14.8 / 11.4; 31 % | 13.7 / 8.4; 40 % | 15.0 / 11.5; 31 % | 13.8 / 7.6; 41 % |
+  | Runs within booking; lost on runs | 61.6 %; 73.1 h | 68.2 %; 63.6 h | 61.5 %; 72.8 h | 68.0 %; 65.0 h |
+  | Unbooked waiting, all trains | 89.2 h | 86.6 h | 90.6 h | 87.3 h |
+  | Overtakes / crossings (detector) | 509 / 3,534 | 554 / 3,579 | 495 / 3,501 | 556 / 3,577 |
+  | Reversals | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+
+  Trains keep their booking much better and the day is livelier; the worst waits are longer. The first
+  pack of these timings stopped its normal day at 11:30 (L080 65 min at Aroor for a platform at Kumbalam,
+  then V002, 50 min late, locked Shoranur's B cabin leg): L081's move. Then M144 52 min at Melattur both
+  days (L216's move), L180 and L087 (theirs).
+- **Suite**: 1,805 passed, 0 failed (8 processes, on d21f1fbe); on the final commit the planner's, the checks',
+  the operating days' and the reversing tests again: 50 passed (later commits are moves, the pack and docs).
+- **NOT READY**: the delayed day's longest wait (47.5 min, L195 held at Angamaly for S006 and M086) and its
+  4 waits over 30 min are above the retimes' targets (about 40, 3), and the normal day's 35.7 above 33.
+  Next: a retime pass on these timings (the Angamaly evening L195 / L188 / L184, L033 at Kayamkulam, L082
+  and L022's long booked stands, the Turavur approach for M019), then the further disturbances (M014,
+  M012, K1 15 / 20 min). The main PC keeps R115 until then.
+- **Risks**: the day is chaotic on these timings as before (single moves turned a stall into a clean
+  day); a gridlock on the coast single line is still reachable by timing (the first pack); L063 and
+  L044 leave the Central an hour later than in R115 (its platform limit); 163 runs are a little inside
+  the 7 % margin by the checks' own routing.
+
+## 8-9 December 2026, night - main PC: simulated rain water on train bodies in the game (in source, not built)
+The train water lab's body water (worked out there per family by an overnight fleet of agents) is now in the
+game: `game/weather_body_water.gd` dresses the trains near the camera; the lab's files are copied byte-identical
+(`tools/compare-with-game.ps1 -Copy` in the lab). Details: `docs/wet-weather.md` "Simulated water on the body".
+Tests `wet` 20 / 0, `train_body` 51 / 0; no full run here (the supervisor runs it before the build).
+- **In:** every family with a measured side (Vande Bharat, ICF, LHB and gj94 LHB-bodied, MEMU/DEMU/EMU, the
+  locomotives); one simulation per train and simulated shape, copies on every car within 60 m (turned cars
+  mirrored), cab fronts only on outer ends, spray only on the last car, doors from the passengers; TAA/FSR 2
+  marks (alpha 1.5) for drops and falling water, without which TAA erased them; `weather_drips.gd` hangs no
+  streams from cars with the layer; ICF gutter edge corrected.
+- **Cost:** on the quiet PC 0.11 ms a frame (1 simulation, 5 cars) and 0.20 ms (2 simulations); a train coming
+  into range mid-play: worst frame 1.66 ms, none over 2 ms. On the PC shared with other agents' Godots 0.3-0.5
+  ms with 2 simulations, nothing over 4 ms after the journey is ready. During loading the first uploads can
+  stall 1-2 s (before "ready"). 1/2/3 simulations at Low/High/Epic train detail. Lab state: 4223024.
+- **Weak / not done:** shelter under platform roofs (a side under a canopy gets the full rain); from more than
+  about 5 m the drops are faint; falling water from the lower edge is hard to tell from the rain at 5 m by day;
+  a crossing train at speed was not measured for its arrival frame. One night picture showed a pale column
+  across the frame, not reproducible and not the layer (a near rain streak; `docs/wet-weather.md`).
+  Seen in the game by the last checks: nothing drawn across the gangway gap between two ICF coaches,
+  drops on both coaches up to their ends; the ICF corner spouts, drawn wide for the check
+  (`TRAIN_GAME_BODY_WATER_DEBUG=spouts`, `sp_side.png`, `sp_last.png`), are at the coach ends on the
+  gangway ends and on the last coach's open end, falling to the ballast: right place, just faint at
+  normal width. A MEMU with its doors open was not caught in a picture (the development eye at the station of origin kept landing inside a train on
+  the next track); the WAP-7 and WDM-3A carry the layer (log: 3 and 5 strips) but no close picture.
+- **Playtest (from source):** a Vande Bharat standing at a platform in a storm, outside view close to the open
+  side, by day and at night; head out looking back at 60-130 km/h; an ICF sleeper rake (dry open windows, corner
+  spouts); a MEMU; a WAP-7 with its rake; Graphics High vs Epic (2 vs 3 simulations) for smoothness.
+
+## 8 December 2026, 01:00-03:00 - main PC: playtest fixes to the night rain (in source, not built)
+From the user's play of the first monsoon round, each from a screenshot of his game:
+- **DX12 + native core always:** `sim/native_core.gd requested()` is true unless `--script-core` or
+  `TRAIN_GAME_NATIVE_CORE=0` (a source run used the script core and stuttered once a second).
+- **Cab eye position:** pause menu, Train & camera, "Cab eye position": one offset per train class, all three
+  axes, ±30 cm in 2 cm steps (`game/cab_view_preferences.gd`, `game/cab_view_menu.gd`, `user://cab_view.cfg`).
+- **Signals:** the lens is opaque with an LED dot grid and a blended halo as a second pass
+  (`signal_lens.gdshader`, `signal_lens_halo.gdshader`), so a signal shows through a wet windscreen and no
+  longer pulses; night strength up. Overhead-line masts are dull galvanised grey (no white block in the beam).
+- **Coach lamps:** the two coaches either side of the one you are in stay lit, and so does any coach the
+  outside camera comes near (`ported_train_view.gd _light_neighbours`, `look_inside`).
+- **Rain:** falls plumb between blows of wind (lulls in `weather_driver._wind`); the grey sheet in the headlight
+  beam, the star-shaped splashes and the lens drops are gone or toned down; shelter streams are uneven and are
+  drawn aside by a passing train; roof-edge streams left each model's measured edge (`tools/measure_gutters.gd`).
+- **Water on the body:** the moving creases and the shader-only running drops were rejected ("the paint is
+  flowing"), which led to the train water lab (`E:\ClaudeWS\train-water-lab`) and the entry above.
+- **Not done:** the wind sound's thresholds (`weather_audio.gd wind_amps`) are now too quiet for the lower
+  winds; spray off a moving train; the cab offset is not in Home's settings; lamp glows other than signals
+  still fade behind wet glass.
+
+## 7-8 December 2026, 23:00-01:00 - main PC: the monsoon pass, first round (in source, not built)
+Three Opus agents built in parallel, each on its own files, supervised from pictures; tests `weather` 48 / 0,
+`wet_weather` 11 / 0, `train_water` 6 / 0, `weather_wind` 5 / 0, `scenery` 51 / 0. No full run (nothing under `sim/`).
+- **Train edges** (5f6c031d and after): water leaves coach gutters at any speed (it stopped at 15 km/h), is taken
+  back by the air past each car, and in a cloudburst the gutters overflow along their length as pale ropes of
+  water (`weather_drips.gd`, `weather_drip.gdshader`: the air rides in the segment basis' y.x / y.z). Body water
+  keeps its ridges in a storm and they stand prouder. **Weak:** streams are straight rods and vanish in front of
+  a pale coach side; at speed little shows (no spray off roof ends or the last coach yet).
+- **Open water and puddles** (878a86ad): backwaters, ponds and flooded paddy take the rain (rings near, matte grey
+  far); puddle rings about four times denser, with bubbles in heavy rain. Beyond 40 m storm water is a flat grey.
+- **Air** (0664f093): rain at a stand slants 13 / 18 / 23 / 30 degrees by level (37 and 46 before; wind 1.5 / 2.4 /
+  3.6 / 5.5 m/s); each level has a visibility (9000 / 4000 / 1800 / 900 m) with the depth haze from 30 m, less
+  haze and curtain near the eye; in changing weather the sky darkens and the wind rises 150 s before a shower;
+  stormy has 1.3 strikes a minute (4) and bolts dim through the rain; night rain haze cut.
+- **Wind in the plants** (0664f093): global `weather_wind`; coconut fronds bend downwind (0.4 m at the tip at
+  10 m/s) with their midribs, each palm about its own crown; banana, jackfruit, foliage and scanned leaves sway
+  and lean with the wind; a faint wave over standing paddy.
+- **Follow-ups the agents flagged:** the wind sound (`weather_audio.gd wind_amps`) is silent below 2.5 m/s, so
+  medium rain's wind is now silent but for gusts and the storm's roar about 8 dB down; no jackfruit close-up was
+  checked; palm shadows do not move; `tools/check_wet_shaders.gd` should list the three water shaders;
+  `docs/wet-weather.md` needs the new rings and open-water section.
+- **Not started:** spray off roof ends, cantrail and the last coach; blotchy wheel-spray patches; flowing brown
+  water in drains; slower, patchy drying; drip-line puddles; laterite splash-back; lamp halos in rain; low scud.
+- **Playtest (from source):** a storm at a stand at Ernakulam from outside and head out (streams off the roof
+  edge, rain angle); the same pulling away and at speed; a backwater and a paddy field in heavy rain; palms and
+  banana in a storm against calm; a changing-weather day for the wind before the rain; lightning in a storm.
+
+## 7 December 2026, 22:00-23:00 - main PC: night rain fixes; the Kerala monsoon plan; water on trains, step 1
+- **Fixed, committed, not built:** head out at night the grey sheet over the track (the headlight's rain haze,
+  `weather_beams.gd GAIN` .009 to .0022) and the grey ball (lens drops, off); star-shaped splash blotches on the
+  windscreen (uneven low lobes, next to no grey at night; lab copy updated).
+- **The user's brief:** "proper recapture of Kerala monsoon": water running over our trains in the outside view in
+  proportion to the rain and splashing from the edges, for our train and trains near the camera; puddles,
+  splashes and the rest. Three Opus agents read the code against the real thing (reports in the session, not
+  in files). The ranked gaps:
+  - **Trains:** bodies did not follow the rain rate, the speed or the wind; nothing comes off a moving train
+    (drips stop by 15 km/h, no blown-back gutter streams, no mist off roof ends, no wake).
+  - **Ground:** open water (backwaters, ponds, flooded paddy) ignores the rain; rain rings a fifth of the real
+    density, no bubbles; water never flows (drains, cess, gutters); puddles dry in under an hour and evenly; no
+    drip-line puddles under eaves; no laterite splash-back; no spray from road vehicles.
+  - **Air:** greying is in the first 160 m (fog near the eye) instead of a wall at 900-1800 m; palms, banana
+    and paddy ignore the wind; wind and darkness arrive with the rain, not before; stormy has 4 strikes a
+    minute (the SW monsoon has few) and bolts show crisp through the downpour; lamp halos ignore the rain; night
+    lamp haze risks grey domes.
+- **Built (step 1 of the trains):** `game/train_water_model.gd` (slant 15 degrees at 60 km/h, 45 at 130; coverage
+  by rain; beads gone by 90 km/h; corner flow from mm/h), `game/weather_train_water.gd` (the air past each car of
+  your train and trains within 150 m, as the instance uniform `train_air`, slot 14, two cars a frame), the
+  body shaders slant and thin the running water by it. `--filter=train_water` 6 / 0, `wet_weather` 10 / 0.
+  **In stills the running water hardly shows** (an overcast sky reflects flat): it needs more contrast, then
+  the blown-back streams and the spray (steps 4-5 of the trains agent's order).
+- **Next, in order:** make the body water read; gutter streams blown back and spray off roof ends and the last
+  coach; rain on open water; denser rings; the visibility wall; wind in the palms; wind before the rain.
+
+## 7 December 2026, 21:15-21:50 - main PC: "stutters" in a source run were the script simulation
+- The user's latest save (V011, 18:36, 130 km/h, stormy), two minutes under the AI with the frame trace: 278
+  frames over 35 ms, 249 of them waiting for a railway step of 130-250 ms about once a second. The same in clear
+  weather: not the rain work. Cause: a game started from the project folder runs the **script** simulation unless
+  asked (`sim/native_core.gd`), and tonight's source launches did not ask. With `--native-core`: no step over
+  16 ms, 11 long frames in two minutes (40-60 ms, in the draw; one every 12 s or so, not looked into).
+- `tools/dev-launch.ps1` now adds `--native-core` to every source run (`-Extra '--script-core'` turns it off).
+  `tools/step_peaks.gd --save=<file.tgs>` times a save's own railway; `TRAIN_GAME_STEP_PARTS=<ms>` logs the
+  railway's profiled parts of every slower step in the running game (`STEPPARTS` lines).
+
+## 7 December 2026, 20:40-21:00 (the PC's clock) - main PC: the lab's second round in the game (in source, not built)
+- **Carried from the windscreen lab** (its 89a1ba2..7c59a36; `tools/compare-with-game.ps1` there lists nothing):
+  - **Vande Bharat wipers moved:** blades of 65 % of the glass's height (95 % before), pivots at 45 % and 80 % of
+    the pane (37 % and 74 %), resting nearly flat to the left along the foot of the glass, sweeping 115 degrees to
+    the right: about 80 % of the glass (64 %) and 88 % of its lower half, where the driver looks out.
+  - **Rain landing:** a drop splashes out into a ragged blotch before it beads; on wet glass each raindrop's strike
+    is a short-lived blotch (a great many in a downpour); a raindrop into a running drop adds to it, no splash.
+  - **Water the blades leave** gathers into drops only just big enough to run, unevenly spaced; smaller beads on
+    the blade and off its tip; shorter tails. Water lines show against plain sky, start where a drop lets go and
+    run to the edge. Drops drawn smaller.
+  - **A fault the lab found:** the second cab of a class kept the model's wipers on the body and got another pair
+    on top (`cab_glass.gd` kept the first cab's outside nodes with the cached glass).
+- **Tests:** `--filter=windshield` 24 / 0 on the native core, the lab's own 21 / 0, parse checks of every script
+  that uses the glass. UI-only: no full run.
+- **Looked at in the game** (scratch profile, V001 at 07:20, heavy rain, cab, 104 km/h, wipers fast): the log is
+  clean, both blades rest along the foot of the glass and sweep right, 680-1,230 drops on the glass. Stills only:
+  how the water moves is for the playtest.
+- **Cost:** a drop step measured 4.7 ms with 1,288 drops running in the test (worker thread; 4.4 ms before).
+- **Playtest (from source, or the next build):** VB cab in heavy rain: where the blades rest and how much of your
+  view they clear; rain landing on the glass with the wipers off, at a stand and at speed; what a blade leaves at
+  the end of its stroke; a WAP-7 cab for comparison; the rear cab of a VB (one pair of wipers, not two).
+
+## 8 December 2026 - main PC: windscreen water follows the rain and the speed together (in source, not built)
+- **Why:** measured in the windscreen lab (`tools/water_table.gd` there): a downpour at a stand left a glass of
+  hanging beads (2 of 3,000 drops running), and at 100 km/h the glass filled with thousands of stuck specks with
+  a few dozen drops creeping; speed added only half again to the water on a Vande Bharat nose.
+- **Now** (`game/glass_drops.gd`, `game/windshield_view.gd`, `docs/windshield-rain.md`): one measure of the
+  water reaching the glass, `wetting() = rain^1.5 x catch()` (the glass's slope under the falling rain plus the
+  rain the train drives into: 4-5 times at 130 km/h on the VB, far more on an upright loco front). New drops,
+  drop growth (beads swell in the rain until they run), the film's mist and sheet and the blades' banks all
+  follow it. Running drops keep to wet tracks (rivulets) and run faster the bigger they are (10-50 cm/s down
+  the glass in a downpour; half a metre a second up it at 130 km/h). Moderate rain at speed now sheets the
+  glass as a downpour does at a stand. The sheet's rivulets no longer jump when the speed changes.
+- **Also carried from the lab:** the blades push the water (the bank ahead of the rubber, left at the stroke's
+  end, stopped at the seal) and plain blades lying on curved glass - the lab work of 7 December.
+- **Cost:** a drop step is 2.4 ms with the drops at rest, 4.4 ms with 1,200 all running (worker thread).
+- **Tests:** `--filter=windshield` 24 / 0 (4 new: rain caught at speed, beads grow until they run, a downpour
+  streams and light rain beads, rivulets keep their track), `wet_weather` 10 / 0, `night_lights` 7 / 0. UI-only:
+  no full run.
+- **Not looked at in the game itself yet**, only on the lab's bench (stills; no clips on this PC).
+- **Playtest (next build):** VB and WAP-7 cabs, wipers off then auto: drizzle at a stand (beads hang), a
+  downpour at a stand (streams down), then pull away - around 30 km/h the drops hesitate, above 60 they run
+  up the glass, at 110-130 with wipers off you should see little; with wipers on, how fast the wiped glass
+  wets again in light and heavy rain.
+
+## 7 December 2026, evening - main PC: rain and wiper playtest fixes (in source, not built); the windscreen lab
+- **Playtest fixes, committed, not in a build yet** (b670e877..7545ad56): windscreen water denser on big glass and
+  carried by the blades to the stroke ends; no streams from mid-air over the VB's nose; masts no longer blink in the
+  headlight (32-bit shadow atlas); a mixer level for every rain layer; "Your train's automatic horn (AI driving)"
+  off switch; the VB's headlamps from its two side lamps; no white sheet over wet track from your own lamps; VB
+  tandem wipers, long plain blades sweeping 64 % of the glass.
+- **Windscreen lab** (`E:/ClaudeWS/windscreen-lab`, its own local git, gj94): the game's windscreen files
+  byte-identical (with the game's uids) on cab glass exported by `tools/export_glass_fixture.gd` (VB, WAP-7, MEMU),
+  wiper layouts to try, a night bench, whole-glass and driver cameras, debug views, 12 headless tests, unattended
+  picture series. Work on the water and wipers there; `tools/compare-with-game.ps1 -Copy` carries it back.
+- **Open from the pictures:** the head-out beam haze is strong; dark smudges beside moving blades in some frames.
+- **Not pushed:** everything since a0a655ed (backup and Train-Game). IndianRailSim is at 3b3b769a's tree.
+- **Playtest (next build):** rain at night in the VB and a WAP-7 cab, wipers fast and off; the mixer's rain levels;
+  the AI horn switch; head-out in heavy rain at night.
+
 ## 7 December 2026, 14:50-15:50 - main PC: R116 built (sounds, timetable builder, V008 benchmark, licence), NOT pushed
 - Merged `route/junctions-and-kinks` at 81277df7 (a fast-forward of 57 commits over 36ad50cb). Day unchanged, sealed,
   verified. The builder's game hook kept (off by default). Suite 1,850 / 0. R116 in `D:/Games` (see `docs/builds.md`).

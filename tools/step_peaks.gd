@@ -32,9 +32,16 @@ func run() -> void:
 	var best: Dictionary = catalogue.data.states[0]
 	for row: Dictionary in catalogue.data.states:
 		if absf(float(row.clock) - wanted) < absf(float(best.clock) - wanted):best = row
-	var restored := Times.load_state(best)
+	var restored := Times.load_state(best) if option("save").is_empty() else {}
+	# --save=<file.tgs>: a saved journey's railway instead (a hitch that only that save shows).
+	if not option("save").is_empty():
+		var read: Dictionary = preload("res://persistence/save_store.gd").new().read_file(option("save"))
+		if not read.ok:printerr(read.reason);quit(1);return
+		restored = preload("res://sim/world_snapshot.gd").restore(read.data.checkpoint)
+		best = {id = "save", clock = 0.0}
 	if not restored.ok:printerr(restored.reason);quit(1);return
 	var w: RailWorld = restored.world
+	if not option("save").is_empty():best.clock = w.clock_seconds()
 	w.simulation_workers = 0
 	if "--sync" in OS.get_cmdline_user_args():
 		w.dispatcher().predictive.asynchronous = false

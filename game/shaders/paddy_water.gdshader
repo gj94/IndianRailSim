@@ -1,5 +1,6 @@
 shader_type spatial;
 // Shallow flooded rice plots; original procedural ripples, no external asset.
+#include "weather_wet.gdshaderinc"
 varying vec3 world_pos;
 uniform float ripple_strength = 1.0;
 uniform float water_roughness = 0.14;
@@ -21,4 +22,14 @@ void fragment() {
 	ROUGHNESS = mix(water_roughness, 0.88, planted);
 	SPECULAR = mix(0.9, 0.12, rice_rows);
 	METALLIC = mix(0.2, 0.0, rice_rows);
+	if (weather_wetness > 0.0 && weather_water.y > 0.0) {
+		// Rain on the open water between the shoots (docs/wet-weather.md): rings near the
+		// eye, a matte grey dimpled sheet further off.
+		vec4 rain = wet_rain_on_water(world_pos.xz, weather_water.y, TIME);
+		float open = 1.0 - planted;
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(-rain.x, 0.0, -rain.y, 0.0)).xyz * open);
+		NORMAL_MAP_DEPTH *= 1.0 - .6 * wet_rain_matte(weather_water.y);
+		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, rain.z), open);
+		ALBEDO = mix(ALBEDO, wet_rain_pale(ALBEDO, rain.w), open);
+	}
 }

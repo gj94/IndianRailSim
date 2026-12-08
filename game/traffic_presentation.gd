@@ -200,6 +200,8 @@ func _poll_horns() -> void:
 		var heard: bool=_heard[id] and not sound._paused
 		var blast: Dictionary=horns.poll(game.world,t,heard,now)
 		if blast.is_empty() or not t.automatic:continue
+		# Your own train with its automatic horn off (Sound mixer): the AI's blasts stay silent.
+		if t==game.train and game.audio_options.get("own_auto_horn")==false:continue
 		_horn_queue.append({id=id,blast=blast})
 
 ## Starts one queued blast, on a frame without a poll: a horn's start costs about

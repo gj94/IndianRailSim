@@ -69,6 +69,11 @@ var history_open := false
 var modal := ""
 var graphics_options
 var save_menu: Dictionary = {}
+## The sound mixer's screen (game/sound_mix_panel.gd, docs/sound-mixer.md).
+var sound_mix
+## The weather screen: presets and levels beside a map of each (docs/weather.md).
+var weather_screen
+var weather_prompt
 var desk_open := false
 ## On no train (docs/on-foot.md): the platform panel replaces the driving panel, the
 ## line-ahead card and the dispatcher's notice.
@@ -321,6 +326,21 @@ func _build_modal() -> void:
 	control_guide=preload("res://game/controller_guide.gd").new()
 	control_guide.go_back=func():action_requested.emit("pad_back")
 	_shade.add_child(control_guide);control_guide.hide()
+	sound_mix=preload("res://game/sound_mix_panel.gd").new()
+	sound_mix.back_requested.connect(func():action_requested.emit("pad_back"))
+	_shade.add_child(sound_mix);sound_mix.hide()
+	# The weather screen (game/weather_screen.gd), opened by game/graphics_options.gd.
+	weather_screen=preload("res://game/weather_screen.gd").new()
+	_shade.add_child(weather_screen);weather_screen.hide()
+	weather_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in [SIDE_LEFT,SIDE_TOP]:weather_screen.set_offset(side,56.0 if side==SIDE_LEFT else 44.0)
+	for side in [SIDE_RIGHT,SIDE_BOTTOM]:weather_screen.set_offset(side,-56.0 if side==SIDE_RIGHT else -36.0)
+	# In a journey on a service the weather is chosen on the journey's forecast (game/weather_prompt.gd).
+	weather_prompt=preload("res://game/weather_prompt.gd").new()
+	_shade.add_child(weather_prompt);weather_prompt.hide()
+	weather_prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in [SIDE_LEFT,SIDE_TOP]:weather_prompt.set_offset(side,48.0 if side==SIDE_LEFT else 36.0)
+	for side in [SIDE_RIGHT,SIDE_BOTTOM]:weather_prompt.set_offset(side,-48.0 if side==SIDE_RIGHT else -28.0)
 
 func show_modal(kind: String, labels_on: bool = false, description: String = "") -> void:
 	if modal=="pause":pause_menu.remember()
@@ -334,14 +354,22 @@ func show_modal(kind: String, labels_on: bool = false, description: String = "")
 	_modal_content.move_child(_button_scroll,1 if _modal_content.vertical or time_skip_map.visible else 0)
 	_resize_modal()
 	_shade.visible = kind != ""
-	_dialog.visible=kind not in ["controller_guide","pause"]
+	_dialog.visible=kind not in ["controller_guide","pause","sound_mix","graphics:weather"]
+	sound_mix.visible=kind=="sound_mix"
+	weather_screen.visible=kind=="graphics:weather"
+	if kind!="graphics:weather":weather_prompt.hide()
+	if kind!="sound_mix":sound_mix_live(false)
 	pause_menu.visible=kind=="pause"
 	control_guide.visible=kind=="controller_guide"
+	if kind=="graphics:weather":
+		_refresh_visibility();weather_screen.grab_focus.call_deferred();return
 	if kind=="pause":
 		pause_menu.open(labels_on,_menu_context);_refresh_visibility()
 		_pause_awaits_facts=not _menu_context.has("train_id")
 		if controller_active:call_deferred("focus_first")
 		return
+	if kind=="sound_mix":
+		sound_mix.place();_refresh_visibility();sound_mix.grab_focus.call_deferred();return
 	if kind=="controller_guide":
 		control_guide.open(control_guide.page);_refresh_visibility();return
 	for button in _buttons.get_children():
@@ -432,6 +460,13 @@ func show_modal(kind: String, labels_on: bool = false, description: String = "")
 		if focus != null: focus.release_focus()
 	_refresh_visibility()
 
+## The mixer's live preview: the railway shows through and the mixer keeps to a corner.
+func sound_mix_live(on: bool) -> void:
+	sound_mix.live=on
+	_shade.color.a=0.0 if on else 0.90
+	_shade.mouse_filter=Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+	sound_mix.place()
+
 func _resize_modal() -> void:
 	if _dialog==null:return
 	var available:=get_viewport().get_visible_rect().size-Vector2(32,32)
@@ -485,6 +520,11 @@ func focus_action(action: String) -> void:
 func focus_first() -> void:
 	if modal.is_empty(): return
 	if modal=="pause":pause_menu.focus_first();return
+	if modal=="sound_mix":sound_mix.grab_focus();return
+	if modal=="graphics:weather":
+		if weather_prompt.visible:weather_prompt.grab_focus()
+		else:weather_screen.grab_focus()
+		return
 	if modal=="game_speed":focus_action("time:"+str(int(_menu_context.get("time_scale",1))));return
 	if modal=="controller_guide":control_guide.tabs[control_guide.page].grab_focus();return
 	if modal=="seats":
@@ -509,7 +549,7 @@ func _name_tool(action: String, text: String) -> void:
 func set_controller_hint(text: String) -> void:
 	if modal=="pause":pause_menu.update_input_hint()
 	_pad_hint.text = text
-	_pad_hint.visible = controller_active and modal!="pause" and (not desk_open or modal != "") and (not clean_view or modal != "")
+	_pad_hint.visible = controller_active and modal not in ["pause","sound_mix"] and (not desk_open or modal != "") and (not clean_view or modal != "")
 
 func set_clean(value: bool) -> void:
 	clean_view = value
@@ -521,7 +561,7 @@ func toggle_history() -> void:
 
 func _refresh_visibility() -> void:
 	if _dispatch_notice != null: _show_notice(not clean_view and not desk_open and modal.is_empty() and not _dispatch_notice.text.is_empty() and not untied)
-	if _pad_hint != null: _pad_hint.visible = controller_active and modal!="pause" and (not desk_open or modal != "") and (not clean_view or modal != "")
+	if _pad_hint != null: _pad_hint.visible = controller_active and modal not in ["pause","sound_mix"] and (not desk_open or modal != "") and (not clean_view or modal != "")
 	_info.visible = not clean_view and not desk_open and modal == "" and not untied
 	_strip.visible = _info.visible
 	_mode.visible = not clean_view and not desk_open and modal == "" and not untied

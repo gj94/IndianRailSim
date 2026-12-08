@@ -105,6 +105,99 @@ var refuge_hold_later := true
 const REFUGE_MARGIN := 120.0
 ## Stands booked on the other line's main: {train, station, dir, from, to}.
 var refuges: Array = []
+## Running times from the trains' own physics (7 Dec 2026, physics_booking.gd). Off
+## (null): a train is timed between stations by a share of the line speed with a
+## start and a stop allowance, as before. On: a train whose request carries `sim`
+## (the Train the sim runs) and `sim_key` (physics_booking.train_key) is timed from
+## each stop (or the first station it passes after a portal) to the next stop by
+## booker.booked(): its technical minimum plus the booker's recovery allowance, every
+## station passed on the way timed with it; a leg to or from a portal, or a run the
+## booker cannot route, is timed as before. Times are rounded up to BOOKED_STEP
+## from the departure, so the pack's tenths of a minute carry them exactly. With the
+## booker's `mode` "floor" the booker's times are a floor under the planner's own
+## (_floor_times): only runs booked faster than the train can run them are lengthened.
+var booker = null
+const BOOKED_STEP := 6.0
+## Block signals (7 Dec 2026; needs `booker`, with its signals()): a train following
+## another the same way must not reach the sighting point of a block signal of the
+## plain line before the train ahead's tail has passed the next signal, so that it
+## runs on clear signals (the timetable checks' headway rule, quick.gd
+## _headway_checks). Conflicts are of kind "signal" (this train behind a planned
+## one) or "caught" (a planned train behind it). Off: HEADWAY at stations only.
+var signal_headway := false
+## A hold for a train ahead the same way (kinds "headway" and "signal", 7 Dec 2026):
+## as long as keeps this train behind that one over the rest of their common way (not
+## only at the conflict), booked at this train's last call before the conflict (a
+## technical halt only where it has none). Off: the hold for the one conflict, at the
+## last station where it can wait, a technical halt if it does not call there.
+var hold_once := false
+## Seconds a train running out over a single leg (from the leg's first station) leaves
+## after one running in has reached that station (7 Dec 2026; separate_legs). The
+## timetable checks count a meet until the one running in has its tail off the single
+## line. 0: it may leave as the other arrives, as before.
+var leg_margin_out := 0.0
+## separate_legs: a train starting out over a single leg that may not start as soon as
+## the one coming in is in (its new times meet another planned train) is tried a minute
+## later each time, up to LEG_GIVE_WAY (8 Dec 2026). Off: that one time only.
+var leg_start_search := false
+## Seconds a single-line block stays protected for the opposing train after a train has
+## left it (crossings). BLOCK_MARGIN (60 s) as before; more gives a crossing the time a
+## train can be late by before the other has to wait for it (7 Dec 2026).
+var crossing_margin := BLOCK_MARGIN
+## Count the trains booked to stop at a station with single line on either side against
+## its platform faces (as face_limits, for those stations only; 7 Dec 2026): the
+## dispatcher stands every booked stop, a technical one included, at a face, and three
+## stopping trains for two faces stood each other off on the coast single line. Off: as
+## before.
+var single_face_limits := false
+## A train waiting for an opposing train on a single line for longer than this (seconds,
+## its stand at that station with this wait) waits instead at its last call before the
+## single line began (a station with double line on one side), or starts later where it
+## began on the single line (7 Dec 2026). A local booked 40-50 min at a crossing station
+## kept a road and a face there all that time, and a late train then had none. 0: off.
+var single_stand_cap := 0.0
+## Every planned train's block signals, by signal: [[head, sighting, clear, id], ...]
+## in order of head (signal_headway).
+var _signal_index := {}
+## Seconds a train holds a block past its last signal when its tail clears the next
+## signal only after it leaves its stop there (physics_booking.signals: -1).
+const SIGNAL_STAND := 60.0
+## Overtakes only where the dispatcher makes them (8 Dec 2026, the overtakes pass): a
+## train is passed only at a station marked `pass_loop` (kerala_overtakes.world_stations,
+## the dispatcher's next_loop test). The planner counted a two-road double-line
+## station as a loop (the held train standing on the other line's main), but the
+## dispatcher, deciding at the station before whether a faster train catches a slower
+## one before the next loop, looks past it: the slower train was held there, at the
+## station before, unbooked, and then stood its booked hold as well (the physics day's
+## evening at Angamaly, the plan's overtakes at Karukutty). Crossings and holds for a
+## train ahead are not affected. Off: every station with a second road and a face.
+var dispatch_loops := false
+## A hold for a faster train that catches this one (kind "caught") only at a station
+## on the way both run together up to the conflict (8 Dec 2026): before, the search
+## went back past where their ways part, and booked a train 59 min at Kayamkulam for a
+## Vande Bharat that catches it beyond Ernakulam, having run there by the other line.
+## Off: as before.
+var shared_run_holds := false
+## A train caught by a faster one before any station where it could be passed, and
+## where that train does not pass its start (8 Dec 2026): it starts later, behind it,
+## by up to CAUGHT_START_MAX, instead of being left unresolved (a branch train joining
+## the main line just ahead of an express: L226 and V013 into Thrissur). Off: unresolved.
+var caught_start := false
+const CAUGHT_START_MAX := 1200.0
+## A hold booked at a call drops the holds booked at later calls of the same train
+## (8 Dec 2026, the overtakes pass): those were for conflicts met on the times before
+## it, and the conflicts on the new times book again what is still needed. Before, they
+## stayed: L045 was held 15 min at Murukkampuzha for M041 and V001, then 12 min at a
+## halt on the main before it for a full loop, then 53 min at Kadakavur, earlier, for
+## the same trains and others, and kept all three (80 min). The value is a priority:
+## the rule applies to trains ranked below it (planned both ways, the cheaper kept;
+## applied to every train the changed plans of the expresses moved K1). 0: off, holds
+## only grow.
+var fresh_holds := 0.0
+var _fresh := false
+## Nodes of the attempt in hand where dispatch_loops fell back on a station that is not
+## the dispatcher's loop (no loop of its was found before the conflict).
+var _pass_fallback := {}
 ## Refuge-road conflicts the attempt in hand gave up on (node index, or "r<k>" for
 ## refuges[k]): planned as without the rule.
 var _waived := {}
@@ -124,6 +217,7 @@ static func budget(priority: int) -> float:
 ## train: {id, direction, priority, departure (s), calls: [{station (index or -1), s, dwell, boundary}],
 ##   accel_s, decel_s}. Returns the plan stored for the train.
 func add(train: Dictionary) -> Dictionary:
+	_fresh = int(train.get("priority", 0)) < fresh_holds
 	var best := _choose(train)
 	if refuge_road and not best.resolved:
 		# The rule left this train unresolved: planned as without it, if that resolves it.
@@ -134,6 +228,15 @@ func add(train: Dictionary) -> Dictionary:
 			best = alt
 			refuge_off.append(train.id)
 			best.log.append({train=train.id, kind="refuge_off", at="", where="", other="", delay=0.0})
+	if _fresh:
+		# Planned both ways, the one that resolves with the least waiting kept: the holds
+		# are resolved one conflict at a time, so dropping later ones can also end in more.
+		_fresh = false
+		var kept := _choose(train)
+		_fresh = true
+		# Only with the same departure: a later start takes a terminal's platform and
+		# road from the trains planned after it.
+		if best.cost > kept.cost or best.shift != kept.shift:best = kept
 	return _store(train, best)
 
 ## Trains planned without the refuge road rule (it left them unresolved).
@@ -176,14 +279,78 @@ func _store(train: Dictionary, best: Dictionary) -> Dictionary:
 	plan.start_shift = best.shift
 	plan.slot = best.slot
 	plan.nodes = best.nodes
+	if not best.get("fallback", {}).is_empty():plan.pass_fallback = best.fallback
 	if not legs.is_empty():plan.train = train
 	if train.get("general", false):plan.general = true
 	plan.index = {}
 	for i in best.nodes.size():
 		if best.nodes[i].station >= 0:plan.index[best.nodes[i].station] = i
 	if refuge_road:_record_refuges(train, plan)
+	if signal_headway:_index_signals(plan)
 	planned.append(plan)
 	return plan
+
+## A plan's block signals into the index (signal_headway).
+func _index_signals(plan: Dictionary) -> void:
+	plan.signal_of = {}
+	for x: Array in plan.get("signals", []):
+		plan.signal_of[x[0]] = x
+		if not _signal_index.has(x[0]):_signal_index[x[0]] = []
+		var list: Array = _signal_index[x[0]]
+		list.insert(_first_after(list, float(x[1])), [float(x[1]), float(x[2]), float(x[3]), plan.id])
+
+## single_stand_cap: where the train should wait instead of the station the crossing
+## would put it at, or -1 to place the wait as usual: the stand there would pass the cap
+## and the station has single line on either side; then its last call (or its origin)
+## before the run of such stations it is in.
+func _before_single_line(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dictionary) -> int:
+	var at := -1
+	for i in range(mini(int(conflict.node), nodes.size() - 2), -1, -1):
+		var n: Dictionary = nodes[i]
+		if i == 0:
+			at = 0 if n.call else -1
+			break
+		if n.station >= 0 and _can_wait(n.station, _dir(train, n)):
+			at = i
+			break
+	if at <= 0 or nodes[at].station < 0 or not _is_single_station(nodes[at].station):return -1
+	var stand: float = float(plan.dep[at]) - float(plan.arr[at]) - float(nodes[at].dwell) + float(conflict.delay)
+	if stand <= single_stand_cap:return -1
+	for i in range(at - 1, -1, -1):
+		var n: Dictionary = nodes[i]
+		# Not a train whose departure is fixed (`fixed`: K1, held at it on the delayed day).
+		if i == 0:return 0 if n.call and n.station >= 0 and not train.get("fixed", false) else -1
+		if n.station >= 0 and n.call and not _is_single_station(n.station):return i
+	return -1
+
+## Index of the first entry of a signal's list whose head is after `head`.
+static func _first_after(list: Array, head: float) -> int:
+	var lo := 0; var hi := list.size()
+	while lo < hi:
+		var mid := (lo + hi) / 2
+		if float(list[mid][0]) <= head:lo = mid + 1
+		else:hi = mid
+	return lo
+
+## The first block-signal conflict of this attempt with the planned trains
+## (signal_headway): at a signal, this train's sighting before the tail of the planned
+## train just ahead has passed the next signal ("signal"), or the planned train just
+## behind sighting it before this one's tail has ("caught", that train's id).
+func _signal_conflict(train: Dictionary, plan: Dictionary) -> Dictionary:
+	var ignore: Array = train.get("ignore", [])
+	for x: Array in plan.get("signals", []):
+		var list: Array = _signal_index.get(x[0], [])
+		if list.is_empty():continue
+		var k := _first_after(list, float(x[1]))
+		var ahead := k - 1
+		while ahead >= 0 and (list[ahead][3] == train.id or list[ahead][3] in ignore):ahead -= 1
+		if ahead >= 0 and float(x[2]) < float(list[ahead][2]):
+			return {kind="signal", node=int(x[4]), time=float(x[2]), delay=float(list[ahead][2]) - float(x[2]), other=list[ahead][3]}
+		var behind := k
+		while behind < list.size() and (list[behind][3] == train.id or list[behind][3] in ignore):behind += 1
+		if behind < list.size() and float(list[behind][1]) < float(x[3]):
+			return {kind="caught", node=int(x[4]), time=float(x[1]), delay=0.0, other=list[behind][3]}
+	return {}
 
 ## A held train at node i has no loop long enough here and would stand on the
 ## other line's main (see refuge_road).
@@ -286,6 +453,7 @@ func _attempt(train: Dictionary, slot: float, give_up: float) -> Dictionary:
 	var waited := 0.0
 	var conflict := {}
 	_waived = {}
+	_pass_fallback = {}
 	for _i in MAX_ITERATIONS:
 		plan = _times(train, nodes, holds, shift)
 		conflict = _first_conflict(train, nodes, plan)
@@ -300,13 +468,54 @@ func _attempt(train: Dictionary, slot: float, give_up: float) -> Dictionary:
 			continue
 		if at < 0 or tried.get(key, 0) > 6:break
 		tried[key] = tried.get(key, 0) + 1
+		if hold_once and conflict.kind in ["headway", "signal"]:conflict.delay = maxf(float(conflict.delay), _behind_for_good(train, nodes, plan, conflict))
 		var delay: float = ceilf(maxf(conflict.delay, 60.0) / 60.0) * 60.0
 		entries.append({train=train.id, kind=conflict.kind, at=_code(nodes[at].station), where=_code(nodes[conflict.node].station), other=conflict.other, delay=delay / 60.0})
+		if _fresh and conflict.kind == "caught" and at > 0:
+			# Holds booked further on were for conflicts met on the old times: dropped,
+			# booked again below only if a conflict on the new times still asks for one.
+			for k in holds.keys():
+				if int(k) > at:
+					waited -= float(holds[k])
+					holds.erase(k)
+					if nodes[k].get("technical", false):
+						nodes[k].call = false; nodes[k].erase("technical")
 		if at == 0 and nodes[0].call:shift += delay
 		else:holds[at] = holds.get(at, 0.0) + delay
 		waited += delay
-		if waited > give_up:break
-	return {plan=plan, holds=holds, shift=shift, slot=slot, nodes=nodes, waited=waited, resolved=conflict.is_empty(), conflict=conflict, log=entries}
+		if waited > give_up:
+			# Given up: with the booker its times include every hold it is booked
+			# (without it, as before, they are those from before the last hold).
+			if booker != null:plan = _times(train, nodes, holds, shift)
+			break
+	return {plan=plan, holds=holds, shift=shift, slot=slot, nodes=nodes, waited=waited, resolved=conflict.is_empty(), conflict=conflict, log=entries, fallback=_pass_fallback.duplicate()}
+
+## hold_once: how long this train must wait at the conflict to stay behind
+## conflict.other over the rest of their common way: at each station both pass the
+## same way after the conflict, HEADWAY behind it; and at each block signal both
+## pass (signal_headway), sighting it only once the other's tail has passed the
+## next signal. Seconds (0 when it is not behind the other there).
+func _behind_for_good(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dictionary) -> float:
+	var other: Dictionary = {}
+	for p in planned:
+		if p.id == conflict.other:other = p
+	if other.is_empty():return 0.0
+	var need := 0.0
+	for i in range(maxi(0, int(conflict.node)), nodes.size()):
+		var j: int = other.index.get(nodes[i].station, -1) if nodes[i].station >= 0 else -1
+		if j < 0 or _dir(train, nodes[i]) != int(other.nodes[j].get("dir", other.direction)):continue
+		# Only while it is the one ahead.
+		if plan.arr[i] < other.arr[j]:break
+		need = maxf(need, other.arr[j] + HEADWAY - plan.arr[i])
+		if i < nodes.size() - 1 and j < other.nodes.size() - 1:need = maxf(need, other.dep[j] + HEADWAY - plan.dep[i])
+	var theirs: Dictionary = other.get("signal_of", {})
+	if not theirs.is_empty():
+		for x: Array in plan.get("signals", []):
+			if int(x[4]) < int(conflict.node) or not theirs.has(x[0]):continue
+			var o: Array = theirs[x[0]]
+			if float(o[1]) > float(x[1]):break
+			need = maxf(need, float(o[3]) - float(x[2]))
+	return need
 # Every station passed between the first and last call, in running order.
 func _nodes(train: Dictionary) -> Array:
 	if train.has("gnodes"):return train.gnodes.duplicate(true)
@@ -403,7 +612,23 @@ var cap := INF
 static func clearance(mine: int, theirs: int) -> float:
 	return VB_CLEAR if theirs >= 90 and mine < 90 else HEADWAY
 
+## Seconds more a slower train must keep ahead of a higher-ranked one (8 Dec 2026, the
+## overtakes pass): with running times from physics the faster train's booking carries
+## its recovery allowance, which it runs early on a clear road, and the dispatcher
+## judges a catch by both trains' estimates, not their bookings. 0: clearance() only.
+var ahead_margin := 0.0
+
+## clearance() with ahead_margin for a higher-ranked train behind.
+func _gap(mine: int, theirs: int) -> float:
+	return clearance(mine, theirs) + (ahead_margin if theirs > mine else 0.0)
+
 func _times(train: Dictionary, nodes: Array, holds: Dictionary, shift: float) -> Dictionary:
+	if booker != null and train.has("sim"):
+		return _floor_times(train, nodes, holds, shift) if str(booker.get("mode")) == "floor" else _physics_times(train, nodes, holds, shift)
+	return _share_times(train, nodes, holds, shift)
+
+## The timing by a share of the line speed (the planner's own, before the booker).
+func _share_times(train: Dictionary, nodes: Array, holds: Dictionary, shift: float) -> Dictionary:
 	var arr := []; var dep := []
 	var t: float = float(train.departure) + shift
 	pace = float(train.get("pace", 1.0))
@@ -434,6 +659,116 @@ func _times(train: Dictionary, nodes: Array, holds: Dictionary, shift: float) ->
 		dep.append(t)
 	return {arr=arr, dep=dep}
 
+## _times with the booker (see `booker`): runs between stations from physics, legs
+## to and from portals as before.
+func _physics_times(train: Dictionary, nodes: Array, holds: Dictionary, shift: float) -> Dictionary:
+	var count := nodes.size()
+	var arr := []; var dep := []
+	arr.resize(count); dep.resize(count)
+	pace = float(train.get("pace", 1.0))
+	cap = float(train.get("cap", INF))
+	direction = int(train.direction)
+	accel = float(train.get("accel", .3))
+	var start: float = float(train.departure) + shift
+	arr[0] = start
+	dep[0] = start + holds.get(0, 0.0)
+	var signals := []
+	var a := 0
+	while a < count - 1:
+		var b := a + 1
+		if nodes[a].station >= 0 and nodes[b].station >= 0:
+			# On to the next stop, or to the last station before a portal.
+			while b < count - 1 and not nodes[b].call and nodes[b + 1].station >= 0:b += 1
+			var along := []
+			for j in range(a, b + 1):along.append(nodes[j].station)
+			var offsets: Array = booker.booked(train.sim, train.sim_key, along, nodes[a].call, nodes[b].call, dep[a])
+			if not offsets.is_empty():
+				for j in range(a + 1, b + 1):
+					arr[j] = dep[a] + _step_up(float(offsets[j - a]))
+					dep[j] = arr[j] + _stand(nodes, j, holds)
+				if signal_headway:
+					for x: Array in booker.signals(train.sim, train.sim_key, along, nodes[a].call, nodes[b].call, dep[a]):
+						var clear: float = dep[a] + float(x[3]) if float(x[3]) >= 0.0 else dep[b] + SIGNAL_STAND
+						signals.append([x[0], dep[a] + float(x[1]), dep[a] + float(x[2]), clear, a + int(x[4])])
+				a = b
+				continue
+			b = a + 1
+		arr[b] = dep[a] + _step_up(_leg_seconds(train, nodes, b, dep[a]))
+		dep[b] = arr[b] + _stand(nodes, b, holds)
+		a = b
+	return {arr=arr, dep=dep, signals=signals}
+
+## _times with a booker in mode "floor" (7 Dec 2026, physics_booking.gd): each station
+## the share of line speed times later than the booker's technical minimum plus
+## allowance allows is booked at that instead; every other time is the planner's own
+## (later by what the train lost on the runs before it). Runs the old timing booked
+## slower than the train needs keep it, so only the runs booked faster than the train
+## can run them change.
+func _floor_times(train: Dictionary, nodes: Array, holds: Dictionary, shift: float) -> Dictionary:
+	var old := _share_times(train, nodes, holds, shift)
+	var count := nodes.size()
+	var arr := []; var dep := []
+	arr.resize(count); dep.resize(count)
+	arr[0] = old.arr[0]
+	dep[0] = old.dep[0]
+	var signals := []
+	var lag := 0.0
+	var a := 0
+	while a < count - 1:
+		var b := a + 1
+		if nodes[a].station >= 0 and nodes[b].station >= 0:
+			while b < count - 1 and not nodes[b].call and nodes[b + 1].station >= 0:b += 1
+			var along := []
+			for j in range(a, b + 1):along.append(nodes[j].station)
+			var offsets: Array = booker.booked(train.sim, train.sim_key, along, nodes[a].call, nodes[b].call, dep[a])
+			if not offsets.is_empty():
+				for j in range(a + 1, b + 1):
+					var floor_s := float(offsets[j - a])
+					arr[j] = old.arr[j] + lag if old.arr[j] - old.dep[a] >= floor_s else dep[a] + _step_up(floor_s)
+					dep[j] = arr[j] + _stand(nodes, j, holds)
+				if signal_headway:
+					# The booker's profile stretched over the run as booked.
+					var stretch: float = (arr[b] - dep[a]) / maxf(1.0, float(offsets[-1]))
+					for x: Array in booker.signals(train.sim, train.sim_key, along, nodes[a].call, nodes[b].call, dep[a]):
+						var clear: float = dep[a] + float(x[3]) * stretch if float(x[3]) >= 0.0 else dep[b] + SIGNAL_STAND
+						signals.append([x[0], dep[a] + float(x[1]) * stretch, dep[a] + float(x[2]) * stretch, clear, a + int(x[4])])
+				lag = dep[b] - old.dep[b]
+				a = b
+				continue
+			b = a + 1
+		arr[b] = old.arr[b] + lag
+		dep[b] = arr[b] + _stand(nodes, b, holds)
+		lag = dep[b] - old.dep[b]
+		a = b
+	return {arr=arr, dep=dep, signals=signals}
+
+static func _step_up(seconds: float) -> float:
+	return ceilf(seconds / BOOKED_STEP - 1e-6) * BOOKED_STEP
+
+## Dwell and booked hold at node i (a call between the first and the last).
+static func _stand(nodes: Array, i: int, holds: Dictionary) -> float:
+	var n: Dictionary = nodes[i]
+	return float(n.dwell) + float(holds.get(i, 0.0)) if n.call and i > 0 and i < nodes.size() - 1 else 0.0
+
+## The old timing of the leg into node i (from leaving node i - 1 at `from`), for
+## portal legs and runs the booker cannot route.
+func _leg_seconds(train: Dictionary, nodes: Array, i: int, from: float) -> float:
+	var n: Dictionary = nodes[i]
+	var seconds := 0.0
+	if n.has("leg_m"):
+		seconds = float(n.leg_m) / (minf(cap, float(n.leg_mps)) * float(n.get("leg_share", .856))) * pace
+	else:
+		var a: float = nodes[i - 1].s; var b: float = n.s
+		if (a >= axis_limit) != (b >= axis_limit):
+			if a < axis_limit:a = nodes[i - 1].get("s_k", a)
+			else:b = n.get("s_k", b)
+		if n.has("dir"):direction = int(n.dir)
+		clock = from
+		seconds = _segment_seconds(a, b)
+	if nodes[i - 1].call and nodes[i - 1].boundary.is_empty():seconds += train.accel_s
+	if n.call and n.boundary.is_empty():seconds += train.decel_s
+	return seconds
+
 func _code(station: int) -> String:
 	return "portal" if station < 0 else stations[station].code
 
@@ -448,9 +783,16 @@ func _roads(station: int, direction: int) -> int:
 	return st.total if _is_single_station(station) else st.roads[direction]
 
 ## A train can wait here: a second road to pass it and a platform face.
-func _holdable(station: int, direction: int) -> bool:
+## With dispatch_loops, node `at` of the train in hand may be named to allow a station
+## the attempt fell back on (_pass_fallback).
+func _holdable(station: int, direction: int, at: int = -1) -> bool:
 	if station < 0:return false
+	if dispatch_loops and not bool(stations[station].get("pass_loop", true)) and not _pass_fallback.has(at):return false
 	return _roads(station, direction) >= 2 and stations[station].loops[direction] >= 1
+
+## _holdable without dispatch_loops.
+func _holdable_plain(station: int, direction: int) -> bool:
+	return station >= 0 and _roads(station, direction) >= 2 and stations[station].loops[direction] >= 1
 
 ## A train can stand here while nobody needs to pass it in its own direction:
 ## crossing an opposing train or keeping its distance behind the train ahead.
@@ -498,6 +840,9 @@ func _first_conflict(train: Dictionary, nodes: Array, plan: Dictionary) -> Dicti
 	if refuge_road and refuge_hold_later and not _rule_off and not refuges.is_empty():
 		var c := _refuge_conflict(train, nodes, plan)
 		if not c.is_empty() and (best.is_empty() or c.time < best.time):best = c
+	if signal_headway and plan.has("signals"):
+		var c := _signal_conflict(train, plan)
+		if not c.is_empty() and (best.is_empty() or c.time < best.time):best = c
 	# Station capacity: standing trains at each call (and, at the terminals
 	# listed in terminal_capacity, at this train's first and last calls too).
 	for i in range(0 if not terminal_capacity.is_empty() else 1, nodes.size() if not terminal_capacity.is_empty() else nodes.size() - 1):
@@ -533,7 +878,7 @@ func _first_conflict(train: Dictionary, nodes: Array, plan: Dictionary) -> Dicti
 		if single_station:limits.append([false, stations[n.station].total, false])
 		if terminal:
 			for limit in limits:limit[1] = mini(limit[1], int(terminal_capacity.get(n.station, general_terminals.get(n.station, 99))))
-		if face_limits and n.call and not terminal:
+		if (face_limits or (single_face_limits and single_station)) and n.call and not terminal:
 			# A train booked to stop needs a platform face, even for a technical
 			# stop to cross or be overtaken (receiving_berths.gd): at a
 			# single-line station the faces are one pool for both directions.
@@ -598,17 +943,17 @@ func _conflict_with(train: Dictionary, nodes: Array, plan: Dictionary, my_blocks
 					return {kind="catch", node=i - 1, time=plan.dep[i - 1], delay=oa + HEADWAY - ma, other=other.id}
 				return {kind="caught", node=i - 1, time=plan.dep[i - 1], delay=0.0, other=other.id, other_node=j}
 			if absf(ma - oa) < HEADWAY and order_arr > 0:
-				return {kind="headway", node=i, time=ma, delay=oa + HEADWAY - ma, other=other.id}
+				return {kind="headway", node=i, time=ma, delay=oa + HEADWAY - ma, other=other.id, arrival=true}
 			if absf(md - od) < HEADWAY and order_dep > 0 and i < nodes.size() - 1:
 				return {kind="headway", node=i, time=md, delay=od + HEADWAY - md, other=other.id}
 			# Running just ahead of a planned train: it would be checked by our
 			# signals. Stand aside earlier (a faster train) or keep the gap.
-			var gap := clearance(int(train.get("priority", 0)), int(other.get("priority", 0)))
+			var gap := _gap(int(train.get("priority", 0)), int(other.get("priority", 0)))
 			if order_arr < 0 and order_dep < 0 and i > 0 and (oa - ma < gap or (i < nodes.size() - 1 and od - md < gap)):
 				return {kind="caught", node=i, time=ma, delay=0.0, other=other.id, need=gap}
 			if order_arr != order_dep:
 				# Passed here: we must be standing in a loop at a call.
-				if order_arr < 0 and not (nodes[i].call and _holdable(nodes[i].station, train.direction)):
+				if order_arr < 0 and not (nodes[i].call and _holdable(nodes[i].station, train.direction, i)):
 					return {kind="caught", node=i, time=ma, delay=0.0, other=other.id}
 				# Its refuge here is the other line's main, and that line's trains are due.
 				if order_arr < 0 and _refuge_blocked(train, nodes, i, ma, md):
@@ -623,8 +968,8 @@ func _conflict_with(train: Dictionary, nodes: Array, plan: Dictionary, my_blocks
 	for b in my_blocks:
 		for o in their:
 			if o.lo >= b.hi or b.lo >= o.hi:continue
-			if b.start < o.end + BLOCK_MARGIN and o.start < b.end + BLOCK_MARGIN:
-				return {kind="block", node=b.entry, time=b.start, delay=o.end + BLOCK_MARGIN - b.start, other=other.id}
+			if b.start < o.end + crossing_margin and o.start < b.end + crossing_margin:
+				return {kind="block", node=b.entry, time=b.start, delay=o.end + crossing_margin - b.start, other=other.id}
 	return {}
 
 ## _conflict_with when either train is general: the same-direction rules over the
@@ -655,14 +1000,14 @@ func _conflict_general(train: Dictionary, nodes: Array, plan: Dictionary, my_blo
 				return {kind="catch", node=i - 1, time=plan.dep[i - 1], delay=oa + HEADWAY - ma, other=other.id}
 			return {kind="caught", node=i - 1, time=plan.dep[i - 1], delay=0.0, other=other.id, other_node=j}
 		if absf(ma - oa) < HEADWAY and order_arr > 0:
-			return {kind="headway", node=i, time=ma, delay=oa + HEADWAY - ma, other=other.id}
+			return {kind="headway", node=i, time=ma, delay=oa + HEADWAY - ma, other=other.id, arrival=true}
 		if absf(md - od) < HEADWAY and order_dep > 0 and i < nodes.size() - 1:
 			return {kind="headway", node=i, time=md, delay=od + HEADWAY - md, other=other.id}
-		var gap := clearance(int(train.get("priority", 0)), int(other.get("priority", 0)))
+		var gap := _gap(int(train.get("priority", 0)), int(other.get("priority", 0)))
 		if order_arr < 0 and order_dep < 0 and i > 0 and (oa - ma < gap or (i < nodes.size() - 1 and od - md < gap)):
 			return {kind="caught", node=i, time=ma, delay=0.0, other=other.id, need=gap}
 		if order_arr != order_dep:
-			if order_arr < 0 and not (nodes[i].call and _holdable(nodes[i].station, _dir(train, nodes[i]))):
+			if order_arr < 0 and not (nodes[i].call and _holdable(nodes[i].station, _dir(train, nodes[i]), i)):
 				return {kind="caught", node=i, time=ma, delay=0.0, other=other.id}
 			if order_arr < 0 and _refuge_blocked(train, nodes, i, ma, md):
 				return {kind="caught", node=i, time=ma, delay=0.0, other=other.id, waive=i}
@@ -673,8 +1018,8 @@ func _conflict_general(train: Dictionary, nodes: Array, plan: Dictionary, my_blo
 	for b in my_blocks:
 		for o in their:
 			if not b.keys.any(func(k):return k in o.keys):continue
-			if b.start < o.end + BLOCK_MARGIN and o.start < b.end + BLOCK_MARGIN:
-				return {kind="block", node=b.entry, time=b.start, delay=o.end + BLOCK_MARGIN - b.start, other=other.id}
+			if b.start < o.end + crossing_margin and o.start < b.end + crossing_margin:
+				return {kind="block", node=b.entry, time=b.start, delay=o.end + crossing_margin - b.start, other=other.id}
 	return {}
 
 # Latest call at or before the conflict where this train can wait.
@@ -687,14 +1032,25 @@ func _hold_node(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dic
 		for p in planned:
 			if p.id == conflict.other:other = p
 		var blocked := -1; var blocked_need := 0.0
+		var seen := -1
+		var fallback := -1
 		for i in range(limit, -1, -1):
 			var n: Dictionary = nodes[i]
+			if shared_run_holds and n.station >= 0 and not other.is_empty():
+				# Only back along the way both run together up to the conflict.
+				var k: int = other.index.get(n.station, -1)
+				if seen >= 0 and (k < 0 or absi(k - seen) != 1):break
+				if k >= 0:seen = k
 			if n.station < 0 or i == nodes.size() - 1:continue
 			if i == 0 and not n.call:continue
-			if i > 0 and not _holdable(n.station, _dir(train, n)):continue
+			if i > 0 and not _holdable(n.station, _dir(train, n), i):
+				# dispatch_loops: a station that is a loop but not the dispatcher's, kept in
+				# case there is no other.
+				if dispatch_loops and fallback < 0 and other.index.get(n.station, -1) >= 0 and _holdable_plain(n.station, _dir(train, n)):fallback = i
+				continue
 			var j: int = other.index.get(n.station, -1)
 			if j < 0:continue
-			var need: float = other.dep[j] + clearance(int(train.get("priority", 0)), int(other.get("priority", 0))) - plan.dep[i]
+			var need: float = other.dep[j] + _gap(int(train.get("priority", 0)), int(other.get("priority", 0))) - plan.dep[i]
 			# Not where it would stand on the other line's main with that line's trains
 			# due, unless there is nowhere else (then as without the rule).
 			if need > 0 and _refuge_blocked(train, nodes, i, plan.arr[i], plan.dep[i] + need):
@@ -706,16 +1062,51 @@ func _hold_node(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dic
 				if not n.call:
 					n.call = true; n.technical = true; n.dwell = 0.0
 				return i
+		if fallback >= 0 and blocked < 0:
+			# dispatch_loops found no loop of the dispatcher's: passed where it was before.
+			var o: int = other.index.get(nodes[fallback].station, -1)
+			var fneed: float = other.dep[o] + _gap(int(train.get("priority", 0)), int(other.get("priority", 0))) - plan.dep[fallback]
+			if fneed > 0:
+				_pass_fallback[fallback] = true
+				conflict.delay = fneed
+				var f: Dictionary = nodes[fallback]
+				if not f.call:
+					f.call = true; f.technical = true; f.dwell = 0.0
+				return fallback
 		if blocked >= 0 and not conflict.has("waive"):
 			conflict.delay = blocked_need
 			var b: Dictionary = nodes[blocked]
 			if not b.call:
 				b.call = true; b.technical = true; b.dwell = 0.0
 			return blocked
+		if caught_start and nodes[0].call and nodes[0].station >= 0 and not other.is_empty():
+			# No loop between its start and the conflict: it starts behind the other,
+			# its first station shared with it reached once the other has left it.
+			for f in range(0, limit + 1):
+				var k: int = other.index.get(nodes[f].station, -1) if nodes[f].station >= 0 else -1
+				if k < 0 or _dir(train, nodes[f]) != int(other.nodes[k].get("dir", other.direction)):continue
+				var sneed: float = other.dep[k] + _gap(int(train.get("priority", 0)), int(other.get("priority", 0))) - plan.arr[f]
+				if sneed <= 0.0 or sneed > CAUGHT_START_MAX:break
+				conflict.delay = sneed
+				return 0
+		return -1
+	# hold_once (and every signal conflict): at the last call before the conflict
+	# (before the station, for a train arriving too close behind another), so a train
+	# held for one ahead does not stop where it is not booked to.
+	if conflict.kind == "signal" or (hold_once and conflict.kind == "headway"):
+		var last := maxi(0, limit - 1) if conflict.get("arrival", false) else limit
+		for i in range(mini(last, nodes.size() - 2), -1, -1):
+			if i == 0:return 0 if nodes[0].call else -1
+			if nodes[i].station >= 0 and nodes[i].call:return i
 		return -1
 	# A full terminal at the first call: start later (the departure moves).
 	if conflict.kind == "capacity" and limit == 0:return 0 if nodes[0].call else -1
 	if conflict.kind == "capacity":limit -= 1
+	# single_stand_cap: a long wait for a crossing is not booked at a station on the
+	# single line; the train waits at its last call before the single line, or starts later.
+	if single_stand_cap > 0.0 and conflict.kind == "block":
+		var before := _before_single_line(train, nodes, plan, conflict)
+		if before >= 0:return before
 	# Prefer a call with a loop, so a waiting train never blocks the main line.
 	var fallback := -1
 	for i in range(limit, -1, -1):
@@ -747,7 +1138,7 @@ func _leg_uses(nodes: Array, plan: Dictionary) -> Array:
 ## arrives.
 func _legs_meet(x: Dictionary, y: Dictionary) -> bool:
 	if x.leg != y.leg or x.way == y.way:return false
-	return x.start < y.end + (LEG_MARGIN if y.way == 1 else 0.0) and y.start < x.end + (LEG_MARGIN if x.way == 1 else 0.0)
+	return x.start < y.end + (LEG_MARGIN if y.way == 1 else leg_margin_out) and y.start < x.end + (LEG_MARGIN if x.way == 1 else leg_margin_out)
 
 ## The check and adjust step for the single legs, after every train is planned
 ## (the new day, 6 Dec 2026). The planner books the Ernakulam Jn-D cabin leg as
@@ -789,6 +1180,8 @@ func separate_legs() -> Array:
 			var key := "%s|%s" % [pair.into.id, pair.out.id]
 			if refused.has(key):continue
 			var entry := _leg_stand(pair.into, pair.use, pair.out, pair.other, runs)
+			# Else the one running out waits to start, where it starts at the leg's station.
+			if entry.is_empty() and leg_margin_out > 0.0:entry = _leg_start(pair.out, pair.other, pair.into, pair.use, runs)
 			if entry.is_empty():
 				refused[key] = true
 				continue
@@ -822,13 +1215,68 @@ func _leg_stand(into: Dictionary, use: Dictionary, out: Dictionary, other: Dicti
 			if r[0] != into and _legs_meet(u, r[1]):return {}
 	# Judged from the call where it stands on: before it nothing moves (and trains
 	# planned after it were planned around it there).
-	var index := planned.find(into)
-	planned.remove_at(index)
-	var clash := _first_conflict(into.train, into.nodes.slice(at), {arr=times.arr.slice(at), dep=times.dep.slice(at)})
-	planned.insert(index, into)
-	if not clash.is_empty():return {}
-	into.arr = times.arr; into.dep = times.dep; into.holds = holds
+	if not _moves_clear(into, at, times):return {}
+	into.holds = holds
+	_retime(into, times)
 	return {train=into.id, kind="leg", at=_code(into.nodes[at].station), where=_code(into.nodes[use.entry + 1].station), other=out.id, delay=delay / 60.0}
+
+## separate_legs with leg_margin_out: `out` (its run `use` out over the leg) starts at
+## the leg's station and leaves leg_margin_out after `into` has come in over the leg.
+## {} when it may not (as _leg_stand).
+func _leg_start(out: Dictionary, use: Dictionary, into: Dictionary, other: Dictionary, runs: Array) -> Dictionary:
+	if not out.has("train") or use.entry != 0 or not out.nodes[0].call:return {}
+	var first: float = ceilf((other.end + leg_margin_out - use.start) / 60.0) * 60.0
+	if first <= 0.0 or first > LEG_GIVE_WAY:return {}
+	var holds: Dictionary = {}
+	var times: Dictionary = {}
+	var delay := first
+	# leg_start_search: a minute later each time, up to LEG_GIVE_WAY, until its new
+	# times are clear. Off: the first only.
+	while delay <= (LEG_GIVE_WAY if leg_start_search else first):
+		holds = out.holds.duplicate()
+		holds[0] = holds.get(0, 0.0) + delay
+		times = _times(out.train, out.nodes, holds, out.start_shift)
+		var clear := true
+		for u in _leg_uses(out.nodes, times):
+			for r in runs:
+				if r[0] != out and _legs_meet(u, r[1]):clear = false
+		if clear and _moves_clear(out, 0, times):break
+		times = {}
+		delay += 60.0
+	if times.is_empty():return {}
+	out.holds = holds
+	_retime(out, times)
+	return {train=out.id, kind="leg_start", at=_code(out.nodes[0].station), where=_code(out.nodes[1].station), other=into.id, delay=delay / 60.0}
+
+## A planned train's new times from node `at` on meet no other planned train (before
+## it nothing moves, and trains planned after it were planned around it there).
+func _moves_clear(p: Dictionary, at: int, times: Dictionary) -> bool:
+	var index := planned.find(p)
+	planned.remove_at(index)
+	var part := {arr=times.arr.slice(at), dep=times.dep.slice(at)}
+	if times.has("signals"):
+		part.signals = []
+		for x: Array in times.signals:
+			if int(x[4]) >= at:part.signals.append([x[0], x[1], x[2], x[3], int(x[4]) - at])
+	var kept := _pass_fallback
+	_pass_fallback = {}
+	for k in p.get("pass_fallback", {}):
+		if int(k) >= at:_pass_fallback[int(k) - at] = true
+	var clash := _first_conflict(p.train, p.nodes.slice(at), part)
+	_pass_fallback = kept
+	planned.insert(index, p)
+	return clash.is_empty()
+
+## A planned train's times replaced (separate_legs), its block signals re-indexed.
+func _retime(p: Dictionary, times: Dictionary) -> void:
+	if signal_headway:
+		for x: Array in p.get("signals", []):
+			var list: Array = _signal_index.get(x[0], [])
+			for k in range(list.size() - 1, -1, -1):
+				if list[k][3] == p.id:list.remove_at(k)
+	p.arr = times.arr; p.dep = times.dep
+	if times.has("signals"):p.signals = times.signals
+	if signal_headway:_index_signals(p)
 
 ## Same-direction order changes between planned trains: who passed whom where.
 func overtakes() -> Array:

@@ -103,7 +103,11 @@ func _process(delta: float) -> void:
 	WeatherState.wiper_phase = wipers.phase
 	var walking: bool = game.walker != null and game.walker.active
 	var in_cab: bool = game.cam != null and game.cam.mode == 1 and not walking and not suppressed
-	var wanted: bool = tv is PortedView and not tv.cars.is_empty() and (rain > 0.0 or wipers.mode != "off" or wipers.phase > 0.0 or (view != null and view.drops != null and view.drops.n > 0))
+	# The view carries the cab's wipers as well as its water, so it stays with the cab in the dry:
+	# dropped when the glass dried, the body got its own model wipers back (the Vande Bharat's
+	# short ones, halfway up the glass) until the next rain put the long ones on again.
+	var wanted: bool = tv is PortedView and not tv.cars.is_empty()
+	var water: bool = rain > 0.0 or wipers.mode != "off" or wipers.phase > 0.0 or (view != null and view.drops != null and view.drops.n > 0)
 	if wanted:
 		var lead: int = tv.cars.size() - 1 if train.cab_end == 2 else 0
 		var cab := _cab(tv, lead)
@@ -125,6 +129,7 @@ func _process(delta: float) -> void:
 			var right := Vector3(-fwd.z, 0.0, fwd.x).normalized()
 			var wind := wind_now()
 			var w3 := Vector3(wind.x, 0.0, wind.y)
+			view.idle = not water
 			view.rain = rain
 			view.speed = speed
 			view.headwind = -w3.dot(Vector3(fwd.x, 0.0, fwd.z).normalized())

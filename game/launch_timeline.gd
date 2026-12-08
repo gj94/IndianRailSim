@@ -6,6 +6,8 @@ const UI:=preload("res://game/dispatch_theme.gd")
 var directory:=Times.DIRECTORY
 var view_button: Button
 var turn_button: Button
+var rain_button: Button
+const PlanMap := preload("res://game/dispatch_plan_map.gd")
 static var plan_view:=true
 static var turned_view:=false
 var dispatcher_mode:="classic"
@@ -122,6 +124,12 @@ func _build() -> void:
 		if map!=null:map.set_turned(turned_view)
 		turn_button.text="North up" if turned_view else "Turn")
 	turn_button.tooltip_text="Turn the map so the line runs across the screen, or back to north up"
+	# The rain of the weather in the settings over the map, at this time (docs/weather.md).
+	rain_button=UI.button(tools_row,"Rain: on" if PlanMap.show_rain else "Rain: off",func():
+		PlanMap.show_rain=not PlanMap.show_rain
+		if map!=null:map.queue_redraw()
+		rain_button.text="Rain: on" if PlanMap.show_rain else "Rain: off")
+	rain_button.tooltip_text="Show the rain and storms of the weather in your settings over the map, or hide them"
 	mark_button=UI.button(tools_row,"Mark track at centre",func():_mark_at(Vector2.INF))
 	mark_button.tooltip_text="Mark the track under the cross at the middle of the map as a place to start beside it (or right-click any track on the map)"
 	var columns:=HBoxContainer.new();columns.size_flags_vertical=SIZE_EXPAND_FILL;columns.add_theme_constant_override("separation",18);body.add_child(columns)
@@ -234,6 +242,8 @@ func _show_world(value: RailWorld) -> void:
 	map=preload("res://game/dispatch_plan_map.gd").new();map.clip_contents=true;map.world=world;map.geographic=plan_view;map.turned=turned_view;map_host.add_child(map)
 	map.train_selected.connect(_select_train);map.station_selected.connect(_station)
 	map.place_picked.connect(_mark_place);map.show_centre_mark=true;map.marked_place=track_place
+	map.weather_field=preload("res://game/weather_map_rain.gd").settings_field()
+	rain_button.visible=map.weather_field!=null
 	_fill_platforms()
 	map.signal_selected.connect(func(id):
 		var signal_state: Dictionary=world.signals[id]
@@ -365,7 +375,42 @@ func _select_train(id: String,focus: bool=true) -> void:
 
 func _board(passenger: bool=false) -> void:
 	if board_button.disabled or (passenger and passenger_button.disabled) or world==null:return
-	_enter({service=selected_id,mode="ride",passenger_start=passenger})
+	# The weather for the rest of this journey first (game/weather_prompt.gd).
+	var train=world.trains.get(selected_id)
+	var Forecast:=preload("res://game/weather_forecast.gd")
+	_make_weather_prompt()
+	_prompt_choice={service=selected_id,mode="ride",passenger_start=passenger}
+	var graphics=preload("res://game/graphics_options.gd").new();graphics.restore(false)
+	weather_page.show()
+	weather_prompt.open({id=selected_id,name=str(train.service_name) if train!=null else selected_id,calls=Forecast.calls_of(train)},passenger,str(graphics.values.weather),world.clock_seconds())
+
+var weather_page: PanelContainer
+var weather_prompt
+var _prompt_choice:={}
+
+func _make_weather_prompt() -> void:
+	if weather_page!=null:return
+	weather_page=PanelContainer.new();add_child(weather_page);weather_page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var page_box:=preload("res://game/menu_theme.gd").box(preload("res://game/menu_theme.gd").INK,0);page_box.set_border_width_all(0);page_box.set_corner_radius_all(0)
+	page_box.content_margin_left=48;page_box.content_margin_right=48;page_box.content_margin_top=36;page_box.content_margin_bottom=28
+	weather_page.add_theme_stylebox_override("panel",page_box)
+	weather_prompt=preload("res://game/weather_prompt.gd").new();weather_page.add_child(weather_prompt)
+	weather_prompt.start_requested.connect(func(chosen: String,chosen_seed: int,chosen_tuning: Dictionary):
+		weather_page.hide()
+		var graphics=preload("res://game/graphics_options.gd").new();graphics.restore(false)
+		# A journey from Explore takes the seed the map showed (weather_map_rain.gd journey_seed).
+		preload("res://game/weather_map_rain.gd").journey_seed=chosen_seed
+		preload("res://game/weather_prompt.gd").hand(chosen,chosen_seed,chosen_tuning,graphics)
+		_enter(_prompt_choice))
+	weather_prompt.back_requested.connect(_close_weather)
+	weather_page.hide()
+
+func weather_open() -> bool:
+	return weather_page!=null and weather_page.visible
+
+func _close_weather() -> void:
+	weather_page.hide()
+	if board_button!=null and board_button.is_visible_in_tree():board_button.grab_focus()
 
 func _visit() -> void:
 	if visit_button.disabled or world==null:return
@@ -398,7 +443,11 @@ func _input(event: InputEvent) -> void:
 	if picker_input.handle(event,[station_picker,platform_picker]):accept_event();return
 	if picker_input.active([station_picker,platform_picker])!=null:return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_ESCAPE:_back();accept_event()
+		if event.keycode==KEY_ESCAPE:
+			if weather_open():
+				if not weather_prompt.cancel_search():_close_weather()
+			else:_back()
+			accept_event()
 		elif event.keycode==KEY_F11 or (event.keycode==KEY_ENTER and event.alt_pressed):display.toggle();accept_event()
 	if event is InputEventJoypadMotion:
 		if event.axis==JOY_AXIS_LEFT_X:_pan.x=event.axis_value
@@ -408,6 +457,11 @@ func _input(event: InputEvent) -> void:
 		_zoom=_triggers.y-_triggers.x
 		accept_event()
 	if not event is InputEventJoypadButton or not event.pressed:return
+	if weather_open():
+		if event.button_index==JOY_BUTTON_B:
+			if not weather_prompt.cancel_search():_close_weather()
+		else:weather_prompt.pad_button(event.button_index)
+		accept_event();return
 	match event.button_index:
 		JOY_BUTTON_B:_back();accept_event()
 		JOY_BUTTON_LEFT_SHOULDER:choose(requested-1);accept_event()
@@ -432,6 +486,7 @@ func _input(event: InputEvent) -> void:
 			_navigate(directions[event.button_index]);accept_event()
 
 func _navigate(direction: Vector2i) -> void:
+	if weather_open():weather_prompt.navigate(direction);return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus==null:slider.grab_focus();return
 	if focus==slider and direction.x!=0:choose(requested+direction.x);return

@@ -8,13 +8,20 @@ extends Node3D
 const WeatherState := preload("res://game/weather_state.gd")
 const NightLights := preload("res://game/train_night_lights.gd")
 const MAX_BEAMS := 4
+## Cones drawn at most: a beam shining from two lamps either side of a nose (the Vande Bharat's,
+## meta "glows" on the lamp) takes one for each.
+const MAX_CONES := 6
 const LENGTH := 140.0
 const RANGE := 700.0
 ## The cone drawn round a beam: a little wider than the lamp's 12 degrees, so the soft edge
 ## fits inside it.
 const HALF_ANGLE := 15.0
 ## Light scattered by rain at full rate (heavy .75, stormy 1), per unit of lamp energy.
-const GAIN := .009
+## (.009 until 7 December 2026: head out at night in a storm it laid a flat grey sheet over the
+## track ahead, hiding the ballast the lamp lights. Rain in a headlight shows as lit streaks
+## and a faint glow near the lamp, not as fog: a quarter of it.)
+## (.0022 was still a plain grey disc over the track head out, the same evening: .0009.)
+const GAIN := .0009
 var rain
 var _cones: Array[MeshInstance3D] = []
 var _materials: Array[ShaderMaterial] = []
@@ -34,7 +41,7 @@ func _ready() -> void:
 	mesh.cap_top=false
 	mesh.cap_bottom=true
 	var shader:=preload("res://game/shaders/weather_beam.gdshader")
-	for i in MAX_BEAMS:
+	for i in MAX_CONES:
 		var cone:=MeshInstance3D.new();cone.name="Beam%d" % i
 		cone.mesh=mesh
 		var m:=ShaderMaterial.new();m.shader=shader
@@ -70,12 +77,19 @@ func _frame(delta: float) -> void:
 		_scan=.4
 		_chosen=_choose(cam.global_position)
 		if _log:print("WEATHER beams: %d of %d lamps chosen, density %.2f" % [_chosen.size(),NightLights.beams.size(),density])
-	for i in MAX_BEAMS:
+	# Each chosen lamp's sources: its lamp clusters (two either side of a nose), else the lamp.
+	var sources:=[]
+	for lamp in _chosen:
+		if not is_instance_valid(lamp) or not (lamp as SpotLight3D).is_visible_in_tree():continue
+		var glows: Array=(lamp as SpotLight3D).get_meta("glows",[Vector3.ZERO])
+		for g: Vector3 in glows:sources.append([lamp,g,1.0/glows.size()])
+	for i in MAX_CONES:
 		var cone:=_cones[i]
-		if i>=_chosen.size() or not is_instance_valid(_chosen[i]) or not (_chosen[i] as SpotLight3D).is_visible_in_tree():
+		if i>=sources.size():
 			cone.visible=false;continue
-		var lamp: SpotLight3D=_chosen[i]
-		var at:=lamp.global_position
+		var lamp: SpotLight3D=sources[i][0]
+		var share: float=sources[i][2]
+		var at:=lamp.global_transform*(sources[i][1] as Vector3)
 		var d:=-lamp.global_basis.z.normalized()
 		# The cylinder's top (its point) at the lamp, its axis down the beam.
 		var y:=-d
@@ -87,7 +101,7 @@ func _frame(delta: float) -> void:
 		m.set_shader_parameter("lamp_position",at)
 		m.set_shader_parameter("lamp_direction",d)
 		m.set_shader_parameter("colour",Vector3(lamp.light_color.r,lamp.light_color.g,lamp.light_color.b))
-		m.set_shader_parameter("strength",lamp.light_energy*GAIN*density*(1.0+.4*WeatherState.gust))
+		m.set_shader_parameter("strength",lamp.light_energy*GAIN*density*(1.0+.4*WeatherState.gust)*share)
 		m.set_shader_parameter("sheet_phase",_phase)
 
 ## The lit headlight beams within range, nearest first.

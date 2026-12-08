@@ -77,28 +77,212 @@ func test_rain_rate_follows_rain_speed_and_wind():
 	if d.n < 50: return "heavy rain at a stand should bead the glass within seconds, %d drops" % d.n
 	return true
 
-func test_wiper_clears_its_arc_and_leaves_the_water_at_the_end():
+func test_glass_catches_the_rain_it_drives_into():
+	# An upright loco front and a raked nose, standing and at 130 km/h.
+	var upright := Drops.new(2.0, 1.0, 10, 2)
+	upright.rake = deg_to_rad(10.0)
+	var raked := Drops.new(2.0, 1.0, 10, 2)
+	raked.rake = deg_to_rad(50.0)
+	for d: Drops in [upright, raked]: d.rain = 1.0
+	var stand_upright := upright.wetting()
+	var stand_raked := raked.wetting()
+	if not (stand_raked > stand_upright * 2.0): return "raked glass catches more falling rain: %.2f against %.2f" % [stand_raked, stand_upright]
+	for d: Drops in [upright, raked]: d.speed = 130.0 / 3.6
+	if upright.wetting() < stand_upright * 8.0: return "an upright front at 130 km/h drives into far more rain than falls on it: %.2f against %.2f" % [upright.wetting(), stand_upright]
+	if raked.wetting() < stand_raked * 3.0 or raked.wetting() > stand_raked * 7.0: return "a raked nose at 130 km/h: %.2f against %.2f" % [raked.wetting(), stand_raked]
+	# Moderate rain at speed wets the glass as a downpour does at a stand.
+	raked.rain = 0.5
+	if raked.wetting() < stand_raked: return "half the rain at 130 km/h %.2f, a downpour standing %.2f" % [raked.wetting(), stand_raked]
+	# A drizzle's small drops fall slowly, so speed matters more to it.
+	raked.rain = 0.1
+	var slow_drops := raked.catch()
+	raked.rain = 1.0
+	if slow_drops <= raked.catch(): return "drizzle should be caught more by speed"
+	# The film and the new drops follow the same water.
+	if raked.film_rate() <= 0.0 or raked.impact_rate() <= 0.0: return "no water"
+	return true
+
+func test_beads_grow_in_the_rain_until_they_run():
+	# One bead alone (no room for others) on a raked nose: a downpour swells it until it runs,
+	# light rain leaves it hanging.
+	for heavy: bool in [true, false]:
+		var d := Drops.new(1.0, 1.0, 1, 3)
+		d.rake = deg_to_rad(50.0)
+		d.rain = 1.0 if heavy else 0.2
+		d.add_drop(0.5, 0.9, 0.0012)
+		_run(d, 12.0)
+		var fell := 0.9 - d.py[0] if d.n > 0 else 1.0
+		if heavy and fell < 0.03: return "a bead in a downpour should swell and run within seconds, fell %.3f m (%.2f mm)" % [fell, d.pr[0] * 1000.0]
+		if not heavy and (fell > 0.002 or d.pr[0] < 0.0012 or d.pr[0] > 0.0018): return "a bead in light rain should hang and grow a little, fell %.3f m, %.2f mm" % [fell, d.pr[0] * 1000.0]
+	return true
+
+func test_a_downpour_streams_and_light_rain_beads():
+	var counts := {}
+	for rain: float in [0.25, 1.0]:
+		var d := Drops.new(2.4, 1.0, 1500, 4)
+		d.rake = deg_to_rad(50.0)
+		d.rain = rain
+		_run(d, 20.0)
+		var running := 0
+		for i in d.n: if d.moving[i] != 0: running += 1
+		counts[rain] = [running, int(d.stats.ran_off)]
+	if counts[0.25][0] > 10: return "light rain at a stand should bead, not stream: %d running" % counts[0.25][0]
+	if counts[1.0][0] < 60 or counts[1.0][1] < 100: return "a downpour should stream down the glass: %d running, %d off the bottom in 20 s" % counts[1.0]
+	return true
+
+func test_running_water_keeps_its_track():
+	# A big drop runs down upright glass; a bead too small to run on dry glass, set on its
+	# track, follows it down, and the same bead beside the track hangs.
+	var d := Drops.new(1.0, 1.0, 40, 6)
+	d.add_drop(0.5, 0.95, 0.0032)
+	var path := []
+	for k in 45:
+		d.step(1.0 / 30.0)
+		path.append(Vector2(d.px[0], d.py[0]))
+	if path[-1].y > 0.8: return "the big drop should have run down, at %.2f" % path[-1].y
+	var on := Vector2.ZERO
+	for at: Vector2 in path:
+		var grip := Drops.dirt(at.x, at.y)
+		if at.y < 0.9 and at.y > path[-1].y + 0.1 and grip > 0.9 and grip < 1.1: on = at
+	if on == Vector2.ZERO: return "no ordinary glass on the track to try"
+	if d.wet_at(on.x, on.y) <= 0.3: return "the track should still be wet, %.2f" % d.wet_at(on.x, on.y)
+	var off := Vector2(0.2, on.y)
+	for k in 200:
+		var grip := Drops.dirt(off.x, off.y)
+		if grip > 0.9 and grip < 1.1: break
+		off.x += 0.001
+	var follower := d.add_drop(on.x, on.y, 0.0015)
+	var beside := d.add_drop(off.x, off.y, 0.0015)
+	_run(d, 1.0)
+	# (Indices hold: nothing left the glass or merged in a second.)
+	if on.y - d.py[follower] < 0.01: return "a bead on a wet track should run down it, moved %.3f m" % (on.y - d.py[follower])
+	if absf(d.py[beside] - off.y) > 0.001: return "the same bead on dry glass should hang, moved %.3f m" % (off.y - d.py[beside])
+	return true
+
+## A blade on a 1.6 x 1.0 glass, pivot in the middle of the bottom edge, rubber 0.15-0.75 m
+## (inside the glass whichever way it points), its glass dotted with small drops.
+func _wiped_glass(rain: float = 0.0, count: int = 600, radius: float = 0.0006) -> Drops:
+	var d := Drops.new(1.6, 1.0, 3000, 4)
+	d.set_wipers([{pivot = Vector2(0.8, 0.0), r0 = 0.15, r1 = 0.75}])
+	d.rain = rain
+	for k in count: d.add_drop(d.rng.randf() * 1.6, d.rng.randf() * 1.0, radius)
+	return d
+
+## One stroke of the blade from `a` to `b` radians in steps of 0.08.
+func _stroke(d: Drops, a: float, b: float) -> void:
+	var s := signf(b - a)
+	while absf(b - a) > 1e-6:
+		var next := a + s * minf(0.08, absf(b - a))
+		d.wiper_from[0] = a; d.wiper_to[0] = next
+		d.step(1.0 / 30.0)
+		a = next
+
+func _swept(x: float, y: float, lo: float, hi: float) -> bool:
+	var r := Vector2(x - 0.8, y).length()
+	var a := atan2(y, x - 0.8)
+	return r > 0.17 and r < 0.73 and a > lo and a < hi
+
+func test_wiper_pushes_the_water_ahead_of_it():
+	var d := _wiped_glass()
+	var before := d.volume()
+	_stroke(d, 0.2, 1.6)
+	var behind := 0
+	var riding := 0
+	for i in d.n:
+		if d.ride[i] == 0: riding += 1
+		elif _swept(d.px[i], d.py[i], 0.3, 1.5): behind += 1
+	if behind > 3: return "the glass behind the blade should be clear, %d drops left on it" % behind
+	if riding < 10: return "the blade should push a bank of water, %d beads on it" % riding
+	if d.carried[0] <= 0.0: return "no water counted on the blade"
+	# Water is pushed, not lost: what was on the glass is still there (none went off its edges).
+	var after := d.volume()
+	if absf(after - before) > before * 0.02: return "water lost or made by the blade: %.3g -> %.3g" % [before, after]
+	# Every riding bead sits just ahead of the rubber, at the blade's angle.
+	for i in d.n:
+		if d.ride[i] != 0: continue
+		var a := atan2(d.py[i], d.px[i] - 0.8)
+		if a < 1.6 or a > 1.6 + 0.2: return "a riding bead at %.3f rad, the blade at 1.6" % a
+	return true
+
+func test_stroke_end_leaves_the_bank_and_it_runs_down():
+	# A wet glass (beads of 0.9 mm, too small to run), leaning back a little.
+	var d := _wiped_glass(0.0, 1000, 0.0009)
+	d.rake = 0.3
+	_stroke(d, 0.2, 2.6)
+	var carried := d.carried[0]
+	# The blade turns: its bank stays beyond the end of the stroke.
+	_stroke(d, 2.6, 2.4)
+	if d.stats.deposited < 5: return "the blade should leave its bank where it turned, %d beads left" % d.stats.deposited
+	var left := 0.0
+	var big := 0
+	var riding := 0.0
+	for i in d.n:
+		# (A drop of the bank that ran straight back under the returning blade may ride again.)
+		if d.ride[i] >= 0:
+			riding += pow(d.pr[i], 3.0)
+			continue
+		var a := atan2(d.py[i], d.px[i] - 0.8)
+		if a > 2.6:
+			left += pow(d.pr[i], 3.0)
+			if d.pr[i] > 0.0021: big += 1
+	if riding > carried * 0.15: return "the bank should not ride back with the blade: %.3g of %.3g" % [riding, carried]
+	if left < carried * 0.75: return "the bank should stay at the stroke's end: %.3g of %.3g" % [left, carried]
+	if big == 0: return "the bank should break up into drops big enough to run"
+	# Parked: the big drops run down the glass from there.
+	d.wiper_from[0] = 2.4; d.wiper_to[0] = 2.4
+	for k in 15: d.step(1.0 / 30.0)
+	var running := 0
+	for i in d.n:
+		if atan2(d.py[i], d.px[i] - 0.8) > 2.5 and d.moving[i] != 0 and d.vy[i] < -0.005: running += 1
+	if running == 0: return "none of the bank's %d big drops runs down" % big
+	return true
+
+func test_blade_gathers_the_film_in_rain():
+	var dry := _wiped_glass(0.0)
+	var wet := _wiped_glass(0.85)
+	for d in [dry, wet]:
+		d.n = 0
+		_stroke(d, 0.2, 1.6)
+	if dry.stats.gathered != 0: return "no rain, no film to gather"
+	if wet.stats.gathered < 20: return "a downpour's film should join the bank, %d beads" % wet.stats.gathered
+	if wet.ride_load(0) < 0.2: return "the film's ridge should show a bank, load %.2f" % wet.ride_load(0)
+	return true
+
+## A blade reaching past the glass: the water it pushes stops at the glass's edge (the seal),
+## none of it lost there.
+func test_water_pushed_to_the_edge_stays_there():
 	var d := Drops.new(1.2, 1.0, 1500, 4)
 	d.set_wipers([{pivot = Vector2(0.6, 0.0), r0 = 0.15, r1 = 0.85}])
-	for k in 600: d.add_drop(d.rng.randf() * 1.2, d.rng.randf() * 1.0, 0.0006)
-	var inside := func(x: float, y: float) -> bool:
-		var r := Vector2(x - 0.6, y).length()
-		var a := atan2(y, x - 0.6)
-		return r > 0.17 and r < 0.83 and a > 0.25 and a < PI - 0.25
-	# One stroke from 0.1 rad to PI - 0.1, in steps.
+	for k in 400: d.add_drop(d.rng.randf() * 1.2, d.rng.randf() * 1.0, 0.0006)
+	var before := d.volume()
 	var a := 0.1
 	while a < PI - 0.1:
 		d.wiper_from[0] = a; d.wiper_to[0] = minf(a + 0.08, PI - 0.1)
 		d.step(1.0 / 30.0)
 		a += 0.08
-	var left := 0
-	for i in d.n: if inside.call(d.px[i], d.py[i]): left += 1
-	if left > 3: return "the swept arc should be clear, %d drops left in it" % left
-	# Reversal: the carried water is left beyond the end of the stroke.
-	d.wiper_from[0] = PI - 0.1; d.wiper_to[0] = PI - 0.2
-	d.step(1.0 / 30.0)
-	if d.stats.deposited < 1: return "the blade should leave a line of water at the end of its stroke"
-	if d.stats.wiped < 50: return "only %d drops wiped" % d.stats.wiped
+	if d.stats.edged < 1: return "a blade longer than the glass is wide pushes water to its side edge"
+	if d.stats.pushed_off > 0: return "%d drops pushed off the glass, not left at its edge" % d.stats.pushed_off
+	var accounted: float = d.volume() + float(d.stats.ran_off_volume) * PI * 2.0 / 3.0
+	if absf(accounted - before) > before * 0.03: return "water lost at the edge: %.3g -> %.3g" % [before, accounted]
+	var at_edge := 0
+	for i in d.n: if d.px[i] < 0.01: at_edge += 1
+	if at_edge < 3: return "the water should gather along the left edge, %d drops there" % at_edge
+	return true
+
+## A drop running down into a side edge that leans in follows the edge down, not off the glass.
+func test_running_water_follows_a_side_edge():
+	var d := Drops.new(1.0, 1.0, 100, 4)
+	d.mask_size = Vector2i(100, 100)
+	d.mask_cell = 0.01
+	d.mask.resize(100 * 100)
+	for gy in 100:
+		for gx in 100:
+			d.mask[gy * 100 + gx] = 1 if gx * 0.01 > 0.5 - 0.3 * (gy * 0.01) else 0
+	if d.add_drop(0.225, 0.95, 0.004) < 0: return "the test drop is not on the glass"
+	for k in 45: d.step(1.0 / 30.0)
+	if d.n < 1: return "the drop ran off the side of the glass"
+	if d.py[0] > 0.85: return "the drop should run down along the edge, it is at %.2f" % d.py[0]
+	if d.px[0] < 0.25: return "the drop should follow the edge in, it is at x %.3f" % d.px[0]
 	return true
 
 func test_wiper_modes_periods_and_parking():
@@ -214,7 +398,8 @@ func test_the_wdm3a_driver_looks_past_the_glass():
 	return true
 
 ## Each wiper's blade stays on the glass from park to the far end of its sweep, parks near the
-## bottom (nearer the horizontal than the far end) and sweeps 30-115 degrees.
+## bottom (nearer the horizontal than the far end) unless the model has it resting at the other
+## end (the Vande Bharat's stand upright), and sweeps 30-115 degrees.
 func test_wiper_sweeps_stay_on_the_glass():
 	var CabWipers := preload("res://game/cab_wipers.gd")
 	for key in ["wap7", "vb_dtc", "ir_memu_dmc", "ir_wap4", "ir_wdp4d", "ir_emu_dmc"]:
@@ -224,13 +409,19 @@ func test_wiper_sweeps_stay_on_the_glass():
 		for w: Dictionary in wipers:
 			var span := absf(float(w.far) - float(w.park))
 			if span < deg_to_rad(30.0) or span > deg_to_rad(115.5): return "%s: sweep %.0f degrees" % [key, rad_to_deg(span)]
-			if absf(sin(float(w.park))) > absf(sin(float(w.far))) + 0.01: return key + ": parks nearer the top than its far end"
+			var as_modelled := absf(float(w.model_angle) - float(w.park)) < CabWipers.PARK_SNAP
+			var tandem: bool = w.get("tandem", false)
+			if absf(sin(float(w.park))) > absf(sin(float(w.far))) + 0.01 and not as_modelled and not tandem: return key + ": parks nearer the top than its far end"
 			for k in 11:
 				var a := CabWipers.angle(w, k / 10.0)
 				for f in [0.0, 0.5, 1.0]:
 					var rho: float = lerpf(float(w.r0), float(w.r1), f)
 					var at: float = a + CabWipers.blade_offset(w, rho)
 					var p: Vector2 = Vector2(w.pivot) + Vector2(cos(at), sin(at)) * rho * (0.97 if f == 1.0 else 1.0)
+					# A tandem pair's tips may run out to the edge of the curved glass (within its outline).
+					if f == 1.0 and tandem:
+						if p.x < -0.03 or p.x > g.size.x + 0.03 or p.y > g.size.y + 0.03: return "%s: tip beyond the glass at %.0f%% of its sweep" % [key, k * 10.0]
+						continue
 					if CabGlass.glass_at(g, p.x, p.y).y < 0.5: return "%s: blade off the glass at %.0f%% of its sweep" % [key, k * 10.0]
 	return true
 
@@ -281,3 +472,41 @@ func test_the_pad_steps_the_wiper_switch():
 	ok = ok and pad._seat_hold_used
 	game.free()
 	return true if ok else "the pad did not step the wipers (auto -> off -> intermittent -> back)"
+
+## The Vande Bharat's two long blades share one wide glass and each reaches past its middle (parked
+## flat at the bottom they lay across each other, 7 Dec 2026). As on the real train (the user's
+## photo): a tandem pair, parallel at every moment, resting leaning left, never meeting.
+func test_two_blades_on_one_glass_never_meet():
+	var CabWipers := preload("res://game/cab_wipers.gd")
+	var wipers := CabWipers.find(_cab("vb_dtc"))
+	if wipers.size() != 2: return "vb_dtc: %d wipers" % wipers.size()
+	if not wipers.all(func(w): return w.get("tandem", false)): return "vb_dtc: not a tandem pair"
+	if not is_equal_approx(float(wipers[0].park), float(wipers[1].park)) or not is_equal_approx(float(wipers[0].far), float(wipers[1].far)): return "vb_dtc: the two do not turn together"
+	if rad_to_deg(float(wipers[0].park)) < 100.0: return "vb_dtc: parks at %.0f degrees, not leaning left" % rad_to_deg(float(wipers[0].park))
+	if absf(float(wipers[0].far) - float(wipers[0].park)) < deg_to_rad(40.0): return "vb_dtc: sweep only %.0f degrees" % rad_to_deg(absf(float(wipers[0].far) - float(wipers[0].park)))
+	# New long blades (LONG_BLADES): the rubber sweeps most of the glass, not a band through it.
+	var g := _cab("vb_dtc")
+	var swept := 0
+	var glass := 0
+	for ix in 60:
+		for iy in 45:
+			var x: float = (ix + .5) / 60.0 * g.size.x
+			var y: float = (iy + .5) / 45.0 * g.size.y
+			if CabGlass.glass_at(g, x, y).y < .5: continue
+			glass += 1
+			for w: Dictionary in wipers:
+				var d := Vector2(x, y) - Vector2(w.pivot)
+				var a := atan2(d.y, d.x)
+				if d.length() >= float(w.r0) and d.length() <= float(w.r1) and a >= minf(w.park, w.far) - .01 and a <= maxf(w.park, w.far) + .01:
+					swept += 1
+					break
+	var share := float(swept) / maxf(glass, 1)
+	if share < .6: return "vb_dtc: the blades sweep %.0f%% of the glass" % (share * 100.0)
+	print("vb_dtc: blades sweep %.0f%% of the glass (rubber %.2f-%.2f m, lift %.3f m)" % [share * 100.0, wipers[0].r0, wipers[0].r1, wipers[0].get("lift", 0.0)])
+	for k in 101:
+		var gap := CabWipers.blade_gap(wipers[0], CabWipers.angle(wipers[0], k / 100.0), wipers[1], CabWipers.angle(wipers[1], k / 100.0))
+		if gap < CabWipers.CLEAR - 0.001: return "vb_dtc: blades %.3f m apart at %d%% of the sweep" % [gap, k]
+	# The separate panes of a locomotive keep their full sweeps.
+	for w: Dictionary in CabWipers.find(_cab("wap7")):
+		if absf(float(w.far) - float(w.park)) < deg_to_rad(100.0): return "wap7: sweep cut to %.0f degrees" % rad_to_deg(absf(float(w.far) - float(w.park)))
+	return true

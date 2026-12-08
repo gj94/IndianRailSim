@@ -1,6 +1,7 @@
 extends RefCounted
 ## Adapter for the user's Blender fleet. Simulation owns motion and occupancy.
 const Stock := preload("res://sim/stock/ported_stock.gd")
+const CabViewPrefs := preload("res://game/cab_view_preferences.gd")
 const RAIL_TOP := .5
 const CONTACT_HEIGHT := 5.6
 var train: Train
@@ -92,7 +93,7 @@ static func apply_materials(model: Node3D,model_name: String,spec: Dictionary) -
 	if model_name != "wap7" and spec.get("detailed_materials",false):
 		preload("res://game/authored_vehicle_materials.gd").apply(model,model_name,not spec.passengers.is_empty())
 	else:
-		preload("res://game/fleet_surface.gd").apply(model, model_name.begins_with("vb_") or Stock.gj94(model_name))
+		preload("res://game/fleet_surface.gd").apply(model, model_name.begins_with("vb_") or Stock.gj94(model_name), model_name not in Stock.LOCOMOTIVES and not model_name.begins_with("wag"))
 
 ## The same step on a throwaway copy, run on a worker thread ahead of assembly
 ## (train_build_queue.gd). It leaves the model's materials and compiled shaders
@@ -211,8 +212,9 @@ func build_next_car() -> bool:
 	car.add_child(proxy);shadow_proxies.append(proxy)
 	var _t6:=Time.get_ticks_usec()
 	var NightLights:=preload("res://game/train_night_lights.gd")
-	var front: SpotLight3D=NightLights.headlight(car,-entry.pitch*.5+.30,false)
-	var rear: SpotLight3D=NightLights.headlight(car,entry.pitch*.5-.30,true)
+	var sides: Dictionary=lamp_sides(entry.model,car_heads,car) if entry.model.begins_with("vb_") else {}
+	var front: SpotLight3D=NightLights.headlight(car,-entry.pitch*.5+.30,false,sides.get("front",[]))
+	var rear: SpotLight3D=NightLights.headlight(car,entry.pitch*.5-.30,true,sides.get("rear",[]))
 	front.visible=false;rear.visible=false
 	lamps.append([front, rear])
 	tail_lamps.append([null,null])
@@ -258,6 +260,42 @@ static func clear_glass(material: Material) -> Material:
 
 ## The authored material of a vehicle's white lamps: the gj94 units' and locomotives'
 ## emissive *headlamp* surfaces, the Vande Bharat cab's VB02_emissive lamp cluster.
+## The lamp clusters either side of a nose (the Vande Bharat's: the user, 7 December 2026, "VBs
+## only have lights on either side"), from the car's lamp surfaces, in the car's frame:
+## {front: [left, right], rear: [...]} for the ends that have them. The lit strip on the centre
+## line (the Vande Bharat's sign over the windscreen) is not a headlamp. Once per model.
+static var _lamp_sides := {}
+static var _lamp_sides_lock := Mutex.new()
+static func lamp_sides(model_name: String, heads: Array, car: Node3D) -> Dictionary:
+	_lamp_sides_lock.lock()
+	var known = _lamp_sides.get(model_name)
+	_lamp_sides_lock.unlock()
+	if known != null: return known
+	var groups := {}
+	for h: Dictionary in heads:
+		var mesh: MeshInstance3D = h.node
+		var xf := Transform3D.IDENTITY
+		var n: Node = mesh
+		while n != null and n != car:
+			if n is Node3D: xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var verts: PackedVector3Array = mesh.mesh.surface_get_arrays(int(h.surface))[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			var p := xf * v
+			if absf(p.x) < .4: continue
+			var key := ("front" if p.z < 0.0 else "rear") + ("L" if p.x < 0.0 else "R")
+			if not groups.has(key): groups[key] = [AABB(p, Vector3.ZERO), 0]
+			groups[key][0] = (groups[key][0] as AABB).expand(p)
+			groups[key][1] += 1
+	var out := {}
+	for end: String in ["front", "rear"]:
+		if int(groups.get(end + "L", [null, 0])[1]) >= 24 and int(groups.get(end + "R", [null, 0])[1]) >= 24:
+			out[end] = [(groups[end + "L"][0] as AABB).get_center(), (groups[end + "R"][0] as AABB).get_center()]
+	_lamp_sides_lock.lock()
+	_lamp_sides[model_name] = out
+	_lamp_sides_lock.unlock()
+	return out
+
 static func is_head_lamp(authored: Material) -> bool:
 	if authored == null: return false
 	var label := authored.resource_name.to_lower()
@@ -367,7 +405,7 @@ func _interior_setup(parent: Node3D) -> void:
 
 func update_interior_lighting() -> void:
 	if _interior_light==null:return
-	var active:=walk_car if walk_car>=0 else (passenger_coach if passenger_on else (cars.size()-1 if train.cab_end==2 else 0))
+	var active:=walk_car if walk_car>=0 else (camera_car if camera_car>=0 else (passenger_coach if passenger_on else (cars.size()-1 if train.cab_end==2 else 0)))
 	if active==_lit_car:return
 	_lit_car=active
 	_interior_light.reparent(cars[active],false)
@@ -397,7 +435,47 @@ func update_interior_lighting() -> void:
 		# Bounce source just above the desk, lighting ceiling and upper walls.
 		_cab_bounce[i].visible=key in Stock.LOCOMOTIVES
 		_cab_bounce[i].position=Vector3(0,2.35,end*8.55)
+	_light_neighbours(active,true)
 	tune_interior_lighting()
+
+## The two cars either side of the lit one keep their ceiling lamps on as well (the user,
+## 8 December 2026: "keep at least the 2 coaches before and after camera lit to not suddenly
+## light up when I move there"): four plain rigs of four lamps, no shadows, moved to those cars.
+var _near_rigs: Array[Node3D] = []
+func _light_neighbours(active: int, on: bool) -> void:
+	if _interior_light==null:return
+	var offsets:=[-1,1,-2,2]
+	for k in offsets.size():
+		var index: int=active+int(offsets[k])
+		var wanted:=on and index>=0 and index<cars.size() and is_instance_valid(cars[index])
+		if k>=_near_rigs.size():
+			if not wanted:continue
+			while _near_rigs.size()<=k:
+				var made:=Node3D.new();made.name="NeighbourFixtures%d"%_near_rigs.size();made.visible=false
+				for i in 4:
+					var lamp:=OmniLight3D.new()
+					lamp.light_color=Color("f4f0e6");lamp.light_specular=0.0;lamp.light_volumetric_fog_energy=0.0
+					lamp.shadow_enabled=false;lamp.omni_attenuation=1.0;lamp.light_cull_mask=2
+					made.add_child(lamp)
+				_interior_light.get_parent().add_child(made)
+				_near_rigs.append(made)
+		var rig:=_near_rigs[k]
+		if not wanted:
+			rig.visible=false;continue
+		if rig.get_parent()!=cars[index]:
+			rig.reparent(cars[index],false);rig.transform=Transform3D.IDENTITY
+		var key: String=formation[index].model if index<formation.size() else ""
+		var loco:=key in Stock.LOCOMOTIVES
+		rig.set_meta("cab",loco)
+		for i in rig.get_child_count():
+			var lamp:=rig.get_child(i) as OmniLight3D
+			if loco:
+				lamp.position=Vector3(0,3.28 if i in [0,3] else 3.55,[-8.3,-5.0,5.0,8.3][i])
+				lamp.omni_range=3.4 if i in [0,3] else 3.8;lamp.set_meta("base_energy",.85 if i in [0,3] else .50)
+			else:
+				lamp.position=Vector3(0,(3.15 if key.begins_with("icf_") else 3.42)-.28,[-8.1,-2.7,2.7,8.1][i])
+				lamp.omni_range=6.6;lamp.set_meta("base_energy",.95)
+		rig.visible=true
 
 ## Daylight through the windows dominates by day; the tube lights take over at
 ## dusk. Called every update while an interior is shown.
@@ -407,6 +485,11 @@ func tune_interior_lighting() -> void:
 	for fixture in _interior_fixtures:
 		# Cab lamps are barely used by day; saloon tubes stay on but faint.
 		fixture.light_energy=float(fixture.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if cab else lerpf(.4,1.15,night))
+	for rig in _near_rigs:
+		if not rig.visible:continue
+		var in_cab: bool=rig.get_meta("cab",false)
+		for lamp in rig.get_children():
+			(lamp as OmniLight3D).light_energy=float(lamp.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if in_cab else lerpf(.4,1.15,night))
 	for fill in _window_fills:
 		fill.light_energy=2.0*(1.0-night)
 	for bounce in _cab_bounce:
@@ -660,7 +743,7 @@ func update() -> void:
 	if key==_still_key and not equipment_changed:
 		if profiling:_p=_part("view_still",_p)
 		_lamps_near()
-		if cab_on or passenger_on or walk_car>=0:update_interior_lighting();tune_interior_lighting()
+		if cab_on or passenger_on or walk_car>=0 or camera_car>=0:update_interior_lighting();tune_interior_lighting()
 		return
 	var moved:=0
 	_fixed_parts()
@@ -731,7 +814,7 @@ func update() -> void:
 	if profiling:_p=_part("view_lamps",_p)
 	if gangways!=null:gangways.update()
 	if profiling:_p=_part("view_gangways",_p)
-	if cab_on or passenger_on or walk_car>=0:update_interior_lighting();tune_interior_lighting()
+	if cab_on or passenger_on or walk_car>=0 or camera_car>=0:update_interior_lighting();tune_interior_lighting()
 	if profiling:_p=_part("view_interior",_p)
 
 
@@ -822,6 +905,12 @@ func cab_transform() -> Transform3D:
 		eye = positions[cab_position]
 		if opposite: eye = Vector3(-eye.x,eye.y,-eye.z)
 		if cab_position == 3: look.z *= -1.0
+	# The player's own seat adjustment for this class of cab (game/cab_view_preferences.gd):
+	# to the driver's right, up and forward, whichever way the cab faces.
+	var own: Vector3 = CabViewPrefs.offset(str(formation[i].get("model", ""))) if i < formation.size() else Vector3.ZERO
+	if own != Vector3.ZERO and not (formation[i].model == "wap7" and cab_position == 3):
+		var facing := 1.0 if opposite else -1.0
+		eye += Vector3(-own.x * facing, own.y, own.z * facing)
 	var transform := cars[i].global_transform
 	return Transform3D(Basis.looking_at(transform.basis * look, transform.basis.y), transform * eye)
 
@@ -863,12 +952,51 @@ func set_passenger_view(on: bool) -> void:
 	_apply_glass()
 
 
+## An outside camera flown in through the wall (the user, 8 December 2026: "why is the interior of
+## trains dark when going in via external cam?"): the coach's lamps are lit only for the car you
+## sit or walk in, so a camera inside another found it dark. The car the camera is inside (-1:
+## none) gets them, and its clear glass, while it is there.
+## The same for a camera that comes near: the nearest car within CAMERA_NEAR metres is lit with
+## its two neighbours either side, so coaches do not light up as the camera reaches them.
+## Looked at every sixth frame.
+const CAMERA_NEAR := 14.0
+var camera_car := -1
+var camera_inside := false
+var _look_frame := 0
+func look_inside(eye: Vector3) -> void:
+	if _interior_light == null: return
+	_look_frame += 1
+	if _look_frame % 6 != 0: return
+	var found := -1
+	var inside := false
+	if not (cab_on or passenger_on or walk_car >= 0) and not cars.is_empty() and is_instance_valid(cars[0]) and (cars[0] as Node3D).global_position.distance_to(eye) < cars.size() * 26.0 + CAMERA_NEAR:
+		var nearest := CAMERA_NEAR
+		for i in cars.size():
+			var car = cars[i]
+			if not is_instance_valid(car): continue
+			var p: Vector3 = (car as Node3D).to_local(eye)
+			var half: float = float(formation[i].get("pitch", 23.5)) * .5 if i < formation.size() else 11.7
+			if absf(p.x) < 1.6 and p.y > .9 and p.y < 4.1 and absf(p.z) < half - .3:
+				found = i; inside = true; break
+			# Distance to the car's body, as a box.
+			var d := Vector3(maxf(absf(p.x) - 1.6, 0.0), maxf(maxf(.5 - p.y, p.y - 4.2), 0.0), maxf(absf(p.z) - half, 0.0)).length()
+			if d < nearest: nearest = d; found = i
+	if found == camera_car and inside == camera_inside: return
+	camera_car = found; camera_inside = inside
+	_apply_glass()
+
+
 func _apply_glass() -> void:
-	var active := walk_car if walk_car>=0 else (passenger_coach if passenger_on else (cars.size() - 1 if train.cab_end == 2 else 0))
+	var active := walk_car if walk_car>=0 else (camera_car if camera_car>=0 else (passenger_coach if passenger_on else (cars.size() - 1 if train.cab_end == 2 else 0)))
+	var inside := cab_on or passenger_on or walk_car>=0 or camera_car>=0
+	# (Clear glass only for the car you are in: a camera that is merely near keeps the outside glass.)
+	var see_out := cab_on or passenger_on or walk_car>=0 or (camera_car>=0 and camera_inside)
 	for i in glass.size():
 		for pane in glass[i]:
-			pane.node.set_surface_override_material(pane.surface, pane.clear if i == active and (cab_on or passenger_on or walk_car>=0) else pane.exterior)
-	_interior_light.visible = cab_on or passenger_on or walk_car>=0
+			pane.node.set_surface_override_material(pane.surface, pane.clear if i == active and see_out else pane.exterior)
+	_interior_light.visible = inside
+	if inside: _light_neighbours(active, true)
+	else: _light_neighbours(0, false)
 	if _interior_light.visible:update_interior_lighting()
 
 

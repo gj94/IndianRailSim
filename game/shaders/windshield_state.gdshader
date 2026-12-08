@@ -5,7 +5,11 @@ shader_type canvas_item;
 //   R mist (micro-droplets building up between wipes), G smear (the film a blade leaves),
 //   B sheet (running water in a downpour, carried by gravity or the air), A wipe seed.
 // The wipers clear what they sweep this frame (the swept sector, exact whatever the frame
-// rate), leave a streaky smear and push a ridge of water ahead of the blade's tip.
+// rate) and leave a streaky smear. The water they gather rides ahead of each blade as a ridge
+// along its whole length (wiper_load: the bank of beads game/glass_drops.gd has on that blade,
+// drawn with it as drops); where the stroke turns, the ridge is left behind on the
+// glass and runs down with the sheet (or up and off with the air at speed), and water pushed off
+// the tip piles up along the outer edge of the sweep.
 render_mode blend_disabled, unshaded;
 
 uniform sampler2D prev : filter_linear, repeat_disable;
@@ -24,6 +28,8 @@ uniform vec2 wiper_reach[2];
 uniform float wiper_phi[2];
 uniform float wiper_from[2];
 uniform float wiper_to[2];
+// Water riding on each blade, 0..1 (it builds over the first part of a stroke).
+uniform float wiper_load[2];
 // > 0: start from this steady state (mist, smear, sheet) instead of the last frame.
 uniform vec4 reset = vec4(-1.0);
 
@@ -67,7 +73,15 @@ void fragment() {
 		float bend = wiper_phi[w] * clamp((wiper_reach[w].y - dist) / max(wiper_reach[w].y - wiper_reach[w].x, 0.01), 0.0, 1.0);
 		float rel = mod(atan(d.y, d.x) - bend - lo + PI, TAU) - PI;
 		bool in_arc = rel >= -0.002 && rel <= span + 0.002;
-		if (in_arc && dist > wiper_reach[w].x && dist < wiper_reach[w].y) {
+		// Just ahead of the blade, the way it is going: the ridge it pushes (1.2-2 cm wide).
+		float ahead = wiper_to[w] > wiper_from[w] ? rel - span : -rel;
+		float band = (0.012 + 0.008 * vnoise(vec2(dist * 40.0, float(w) * 5.0))) / max(dist, 0.05);
+		if (ahead > 0.0 && ahead < band && dist > wiper_reach[w].x && dist < wiper_reach[w].y + 0.01 && wiper_load[w] > 0.0) {
+			// Beaded, not a ruled line: the ridge is lumpy along the rubber. A smooth rope of
+			// water (the sheet), not micro-droplets: those would show as specks along it.
+			float lump = 0.55 + 0.9 * vnoise(vec2(dist * 70.0, time * 3.0 + float(w) * 9.0));
+			sheet = max(sheet, clamp(wiper_load[w] * lump * (1.0 - ahead / band * 0.5), 0.0, 1.0));
+		} else if (in_arc && dist > wiper_reach[w].x && dist < wiper_reach[w].y) {
 			float wet = clamp(mist + sheet * 1.5, 0.0, 1.0);
 			// Concentric streaks: the rubber's wear leaves lines along its arc.
 			float lines = vnoise(vec2(dist * 60.0, float(w) * 17.0)) * 0.6 + vnoise(vec2(dist * 24.0, 3.0)) * 0.4;

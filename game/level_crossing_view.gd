@@ -786,4 +786,6 @@ static func _night(world: RailWorld) -> float:
 	if now-_night_read>1000:
 		_night_read=now
 		_night_value=clampf(float(preload("res://sim/daylight.gd").sample(world.clock_seconds()).get("night",0.0)),0.0,1.0)
+		# Under a storm dark enough for lamps (game/day_night.gd lamp_level), the crossing's lamps too.
+		_night_value=maxf(_night_value,clampf(preload("res://game/train_night_lights.gd")._night,0.0,1.0))
 	return _night_value

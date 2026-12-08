@@ -7,6 +7,8 @@ uniform float wear_amount = .8;
 uniform bool gear_part = false;
 uniform bool wheel_part = false;
 uniform mat4 vehicle_from_mesh;
+// The air past this car (world, m/s), written for trains near the camera (game/weather_train_water.gd).
+instance uniform vec4 train_air : instance_index(14);
 #include "res://game/shaders/weather_wet.gdshaderinc"
 varying vec3 rest_pos;
 varying vec3 vehicle_pos;
@@ -77,16 +79,25 @@ void fragment() {
 		// gear under the frame stays as it is.
 		float up=vehicle_normal.y;
 		float wet=weather_wetness*(up<-.5 ? .2 : 1.0);
-		float along=abs(vehicle_normal.x)>abs(vehicle_normal.z) ? vehicle_pos.z : vehicle_pos.x;
-		float threads=wet_noise(vec2(along*9.0,vehicle_pos.y*.9+TIME*.35))*.6+wet_noise(vec2(along*23.0,vehicle_pos.y*2.1+TIME*.8))*.4;
+		bool across=abs(vehicle_normal.x)>abs(vehicle_normal.z);
+		float along=across ? vehicle_pos.z : vehicle_pos.x;
+		// The air past this car slants the running water; the rain says how much of the
+		// side runs (train_wet.gdshaderinc train_water_flow, game/train_water_model.gd).
+		float gale=length(train_air.xyz);
+		vec3 air=gale>.01 ? normalize(mat3(vehicle_from_mesh)*transpose(mat3(MODEL_MATRIX))*train_air.xyz)*gale : vec3(0.0);
+		float air_along=across ? air.z : air.x;
+		float cover=clamp(.12+.88*smoothstep(.1,.85,weather_water.y),0.0,1.0);
+		float run=along+sign(air_along)*min(pow(abs(air_along)/36.0,1.7),2.5)*vehicle_pos.y;
+		float threads=wet_noise(vec2(run*9.0,vehicle_pos.y*.9+TIME*.35))*.6+wet_noise(vec2(run*23.0,vehicle_pos.y*2.1+TIME*.8))*.4;
 		float side=1.0-abs(up);
-		float film=mix(1.0,mix(.45,1.0,smoothstep(.42,.70,threads)),side);
+		float film=mix(1.0,mix(mix(.30,.62,cover),1.0,smoothstep(mix(.66,.44,cover),mix(.84,.72,cover),threads)),side);
 		float lum=dot(color,vec3(.299,.587,.114));
 		color=mix(color,mix(vec3(lum),color,1.18),wet*.8);
 		color*=mix(1.0,finish==1 ? .62 : .82,wet);
-		rough=mix(rough,mix(.22,.05,film),wet);
+		// (An even gloss: bands of sheen moving down the side read as the paint flowing.)
+		rough=mix(rough,.10,wet);
 		rough_floor=mix(.2,.04,wet);
-		if(finish==0) { CLEARCOAT=mix(CLEARCOAT,.8,wet); CLEARCOAT_ROUGHNESS=mix(CLEARCOAT_ROUGHNESS,.08,wet*film); }
+		if(finish==0) { CLEARCOAT=mix(CLEARCOAT,.8,wet); CLEARCOAT_ROUGHNESS=mix(CLEARCOAT_ROUGHNESS,.08,wet); }
 		wet_glint=wet;
 	}
 	ALBEDO=color;

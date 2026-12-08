@@ -53,6 +53,7 @@ var _timetable
 var _table_button: Button
 var _plan_button: Button
 var _turn_button: Button
+var _rain_button: Button
 var _diagram_button: Button
 var _auto_button: Button
 var _hold_button: Button
@@ -190,6 +191,11 @@ func _build_center(parent: Node) -> void:
 		turned_view=not turned_view;_map.set_turned(turned_view);_mark_view();_map.grab_focus())
 	_turn_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	_turn_button.tooltip_text="Turn the map so the line runs across the desk, or back to north up"
+	# The journey's rain over the map, moving with the clock (docs/weather.md).
+	_rain_button=UI.button(tools,"Rain",func():
+		Map.show_rain=not Map.show_rain;_map.queue_redraw();_mark_view())
+	_rain_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	_rain_button.tooltip_text="Show the rain and storms over the map, or hide them"
 	_zoom=UI.label(tools,"",12,UI.MUTED)
 	_zoom.custom_minimum_size.x=58;_zoom.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var views:=HBoxContainer.new();parent.add_child(views)
@@ -201,7 +207,7 @@ func _build_center(parent: Node) -> void:
 	UI.button(views,"Visit yard",func():
 		if _map.focus_index>=0:station_view_requested.emit(_map.focus_index))
 	_map=Map.new();_map.world=world;_map.inspected_train=inspected_train;_map.player_train=selected_train
-	_map.geographic=plan_view;_map.turned=turned_view;parent.add_child(_map)
+	_map.geographic=plan_view;_map.turned=turned_view;_map.run_weather=true;parent.add_child(_map)
 	_mark_view()
 	_map.signal_selected.connect(func(id):select_signal(id))
 	_map.destination_selected.connect(_select_destination)
@@ -435,6 +441,9 @@ func _mark_view() -> void:
 	_plan_button.visible=_map.mappable()
 	_turn_button.visible=_map.mappable() and _map.geographic and not timetable_open
 	_turn_button.text="North up" if _map.turned else "Turn"
+	if _rain_button!=null:
+		_rain_button.visible=_map.mappable() and _map.geographic and not timetable_open
+		_rain_button.text="Rain: on" if Map.show_rain else "Rain: off"
 	var shown:={_plan_button:not timetable_open and _map.geographic,_diagram_button:not timetable_open and not _map.geographic,_table_button:timetable_open}
 	for button: Button in shown:
 		if button==null:continue

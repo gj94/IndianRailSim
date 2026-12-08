@@ -18,13 +18,13 @@ func run() -> void:
 	Gen.slack_double_line = slack.get("double_line", false)
 	Gen.planner_tuning = load("res://tools/timetables/kerala_round_the_clock.gd").PLANNER.duplicate()
 	# --refuge-road=on|off: the planner's refuge road rule (path_planner.gd) either
-	# way; --planner=<setting>=on|off any boolean planner setting. For before-and-after
+	# way; --planner=<setting>=on|off|<number> any planner setting. For before-and-after
 	# reports and trials (never for the pack).
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--refuge-road="):Gen.planner_tuning.refuge_road = arg.trim_prefix("--refuge-road=") == "on"
 		if arg.begins_with("--planner="):
 			var kv := arg.trim_prefix("--planner=").split("=")
-			Gen.planner_tuning[kv[0]] = kv[1] == "on"
+			Gen.planner_tuning[kv[0]] = (kv[1] == "on") if kv[1] in ["on", "off"] else float(kv[1])
 	# The new day (docs/new-day.md): the five further lines are on by default; with
 	# them off (TRAIN_GAME_TODAYS_RAILWAY=1) the day is the R101 one.
 	var Kerala := load("res://sim/layouts/kerala_coast.gd")
@@ -58,6 +58,19 @@ func run() -> void:
 		if not "--no-legs" in OS.get_cmdline_user_args():
 			Gen.single_legs = load("res://tools/timetables/kerala_round_the_clock.gd").SINGLE_LEGS
 			Gen.legs_from_layout = true
+		# Running times from the trains' own physics (7 Dec 2026): BOOKING in the
+		# definitions; for trials (never for the pack) --physics=on|off,
+		# --allowance=<share of the minimum> and --booking-mode=replace|floor (which turn it
+		# on), and --no-booking-rules (the planner settings that go with it off).
+		Gen.booking = load("res://tools/timetables/kerala_round_the_clock.gd").BOOKING.duplicate()
+		for arg in OS.get_cmdline_user_args():
+			if arg == "--physics=on" or arg.begins_with("--allowance="):Gen.booking.physics = true
+			if arg.begins_with("--allowance="):Gen.booking.allowance = float(arg.trim_prefix("--allowance="))
+			if arg.begins_with("--booking-mode="):
+				Gen.booking.physics = true
+				Gen.booking.mode = arg.trim_prefix("--booking-mode=")
+			if arg == "--no-booking-rules":Gen.booking.erase("planner")
+			if arg == "--physics=off":Gen.booking = {}
 		Gen.free = load("res://tools/timetables/kerala_round_the_clock.gd").FREE.duplicate() + Array(trial.get("free", []))
 		Gen.cut = load("res://tools/timetables/kerala_round_the_clock.gd").CUT.duplicate() + Array(trial.get("cut", []))
 		# A trial's "uncut" list restores trains the definitions cut (for trying them back).
@@ -87,6 +100,9 @@ func run() -> void:
 	var line := []
 	for h in 24:line.append("%02d:%d" % [h, hours.get(h, 0)])
 	print("departures by hour: ", " ".join(line))
+	if Gen.booker != null:
+		print("running times from physics: allowance %.1f%%, %d runs worked out, %d not routed (timed as before)" % [Gen.booker.allowance * 100.0, Gen.booker.computed, Gen.booker.failed.size()])
+		for f in Gen.booker.failed:print("NOT ROUTED ", f)
 	for u in day.unresolved:print("UNRESOLVED ", u.train, " ", u.conflict)
 	for d in day.dropped:print("DROPPED ", d)
 	if new_day:

@@ -10,6 +10,7 @@ const Pack := preload("res://sim/service_pack.gd")
 const Clock := preload("res://sim/world_clock.gd")
 const Network := preload("res://sim/timetables/kerala_network.gd")
 const Planner := preload("res://tools/timetables/path_planner.gd")
+const PhysicsBooking := preload("res://tools/timetables/physics_booking.gd")
 const MAIL := ["ERS","SRTL","ALLP","AMPA","HAD","KYJ","KPY","QLN","PVU","VAK","KZK","TVCN","TVC","NYY","PASA","KZT","ERL","NCJ"]
 const INTERCITY := ["ERS","TUVR","SRTL","ALLP","AMPA","HAD","KYJ","KPY","STKT","QLN","PVU","VAK","KVU","KZK","TVCN","TVC"]
 const SUPERFAST := ["ERS","ALLP","KYJ","QLN","VAK","TVC","KZT","NCJ"]
@@ -319,8 +320,18 @@ static func world_stations(w) -> Array:
 		var shared := false
 		for r in usable[1]:
 			if usable[-1].has(r):shared = true
-		out.append({code=st.code, s=st.s, roads=roads, faces=faces, loops=loops, total=total, shared=shared, refuge=_refuge(w, st)})
+		out.append({code=st.code, s=st.s, roads=roads, faces=faces, loops=loops, total=total, shared=shared, refuge=_refuge(w, st), pass_loop=_dispatch_loop(w, st)})
 	return out
+
+## A station where the dispatcher sidelines a same-direction train for one behind it
+## (priority_dispatch.next_loop: not a through halt, and three platform roads or more,
+## or every road serving both directions). At a two-road double-line station the held
+## train would stand on the other line's main; the dispatcher never looks to such a
+## station when it decides whether a faster train catches a slower one before the
+## next loop (path_planner.gd dispatch_loops).
+static func _dispatch_loop(w, st: Dictionary) -> bool:
+	if st.get("through_halt", false):return false
+	return st.platform_tracks.size() >= 3 or preload("res://sim/priority_dispatch.gd")._single_both(w, st)
 
 ## A held train's refuges at a station by the dispatcher's tests (the rule
 ## refuge_road, priority_dispatch._refuge_wanted; path_planner.gd refuge_road):
@@ -419,6 +430,28 @@ static func _reachable(w, j: int, r: String, d: int, before: bool) -> bool:
 		var goal := {block=b, direction=d, s=w.graph.edges[b].length * .5}
 		if is_finite(w._stop_distance(a, d, w.graph.edges[a].length * .5, goal, [])):return true
 	return false
+## Running times from the trains' own physics (7 Dec 2026, physics_booking.gd):
+## {"physics": true, "allowance": share of the technical minimum}. Empty: every
+## train is timed by RUNNING_SHARE of the line speed, as before.
+static var booking: Dictionary = {}
+## {"planner": {setting: value}} in `booking`: path_planner.gd settings set with it;
+## {"mode": "floor"}: the booker's times only a floor under the share of line speed
+## (physics_booking.gd `mode`; "replace" when absent).
+## The booker of the last plan() with `booking` on (its failures and counts, for reports).
+static var booker = null
+
+## The sim's train for a row is booked on another family's timings (service() writes
+## `booked` then).
+static func _booked_as(row: Dictionary) -> bool:
+	return Stock.base(row.stock) != row.booked and not (units_as_built and Stock.IR_UNITS.has(row.stock))
+
+## A request timed by the booker: the Train the sim will run for the row.
+static func _with_sim(request: Dictionary, row: Dictionary) -> Dictionary:
+	var t := PhysicsBooking.sim_train(row.stock, _rake(row, row.stock), row.booked if _booked_as(row) else "", _rake(row, row.booked), SPEED_CAP[row.category])
+	request.sim = t
+	request.sim_key = PhysicsBooking.train_key(t)
+	return request
+
 static func planner_for(w) -> Planner:
 	var single := []; var speeds := []; var lines := []
 	var Layout := preload("res://sim/layouts/kerala_coast.gd")
@@ -701,6 +734,19 @@ static func plan_pinned(w) -> Dictionary:
 static func plan(w) -> Dictionary:
 	if pinned:return plan_pinned(w)
 	var planner := planner_for(w)
+	booker = null
+	if booking.get("physics", false):
+		var model: Dictionary = preload("res://tools/tt_builder/check/network.gd").model(true)
+		# The model is of the shipped railway: it must be the railway planned on.
+		if model.get("signature", "") != Pack.signature(w):
+			return {ok=false, reason="Running times from physics: the railway's model (tools/tt_builder/check/network.gd) is not of the railway planned on"}
+		booker = PhysicsBooking.new(w, model, float(booking.get("allowance", .07)))
+		booker.mode = str(booking.get("mode", "replace"))
+		planner.booker = booker
+		# The planner's settings that go with it (path_planner.gd signal_headway, hold_once,
+		# leg_margin_out), then any trial setting on top.
+		for key in booking.get("planner", {}):planner.set(key, booking.planner[key])
+		for key in planner_tuning:planner.set(key, planner_tuning[key])
 	var entries := []
 	var later := []
 	for row in definitions():
@@ -734,6 +780,7 @@ static func plan(w) -> Dictionary:
 	for e in entries:
 		if e.row.pattern == "route":
 			var rr := _route_request(e, Clock.parse_time(e.row.departure))
+			if booker != null:_with_sim(rr, e.row)
 			if fixed_departures.has(e.row.id):
 				rr.departure = Clock.parse_time(fixed_departures[e.row.id]); rr.slots = [0]
 				if free.has(e.row.id):rr.slots = PINNED_SLOTS; rr.keep = true
@@ -743,6 +790,7 @@ static func plan(w) -> Dictionary:
 		var request := {id=e.row.id, direction=e.row.direction, priority=PRIORITIES[e.row.category], pace=PACE[e.row.category], cap=SPEED_CAP[e.row.category] / 3.6, accel=.55 if e.row.category == "vb" else .28,
 			departure=Clock.parse_time(e.row.departure), fixed=e.row.id == "K1", calls=e.calls, accel_s=e.accel_s, decel_s=e.decel_s, length=e.train.length}
 		if not e.path.is_empty():request.path = e.path
+		if booker != null:_with_sim(request, e.row)
 		if e.row.get("phase", 0) == 0 and pinned_departures.has(e.row.id):
 			request.departure = Clock.parse_time(pinned_departures[e.row.id]); request.slots = PINNED_SLOTS; request.keep = true
 		if fixed_departures.has(e.row.id):
@@ -756,6 +804,7 @@ static func plan(w) -> Dictionary:
 
 static func pack(w, predictive: bool=true) -> Dictionary:
 	var planned := plan(w)
+	if not planned.get("ok", true):return planned
 	var services := []
 	other_main_stands = []
 	for e in planned.entries:
@@ -984,7 +1033,7 @@ static func service(w, e: Dictionary, p: Dictionary) -> Dictionary:
 	var data := {id=row.id, name=origin + "–" + destination + " " + category, stock=row.stock, rake=_rake(row, row.stock),
 		priority=PRIORITIES[row.category], speed_limit_kmh=SPEED_CAP[row.category], scheduled_entry=true, departure="%02d:%02d" % [hh, mm], day=1, stops=stops,
 		journey={origin=origin, destination=destination, category=row.category, representative=true}}
-	if Stock.base(row.stock) != row.booked and not (units_as_built and Stock.IR_UNITS.has(row.stock)):
+	if _booked_as(row):
 		data.booked = row.booked; data.booked_rake = _rake(row, row.booked)
 	return {ok=true, data=data}
 
@@ -1243,6 +1292,6 @@ static func route_service(w, e: Dictionary, p: Dictionary) -> Dictionary:
 	var data := {id=row.id, name=origin + "–" + destination + " " + str(row.label), stock=row.stock, rake=_rake(row, row.stock),
 		priority=PRIORITIES[row.category], speed_limit_kmh=SPEED_CAP[row.category], scheduled_entry=true, departure="%02d:%02d" % [hh, mm], day=1, stops=stops,
 		journey={origin=origin, destination=destination, category=row.category, representative=true}}
-	if Stock.base(row.stock) != row.booked and not (units_as_built and Stock.IR_UNITS.has(row.stock)):
+	if _booked_as(row):
 		data.booked = row.booked; data.booked_rake = _rake(row, row.booked)
 	return {ok=true, data=data}

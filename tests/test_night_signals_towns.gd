@@ -23,7 +23,8 @@ func test_night_aspects_keep_their_colour():
 func test_signal_lens_day_formula_unchanged():
 	# By day the lens is what it was: the night terms fade out with night_k.
 	var code: String=load("res://game/signal_lens.gdshader").code
-	return code.contains("mix(1.0, night_level, night_k)") and code.contains("mix(0.22, night_white, night_k)")
+	# (Since 8 December 2026 the lit core burns above the level by night_boost, and a little by day.)
+	return code.contains("night_level*mix(1.0,night_boost,core), night_k)") and code.contains("mix(0.22, night_white, night_k)")
 
 func test_street_lights_are_glow_points_only():
 	var root:=Node3D.new()

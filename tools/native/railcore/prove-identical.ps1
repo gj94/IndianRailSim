@@ -29,7 +29,8 @@ foreach ($clock in $Clocks) {
             $arguments = @('--headless','--path',"`"$root`"",'--script','res://tools/compare_state_hash.gd','--',
                 "--clock=$clock","--minutes=$Minutes","--label=$name",'--sync')
             if ($step -eq 'fine') { $arguments += "--hz=$FineHz" }
-            if ($flag -eq 'on') { $arguments += $nativeFlag }
+            # (The native core is the default since 7 Dec 2026: the script side asks for itself.)
+            $arguments += $(if ($flag -eq 'on') { $nativeFlag } else { '--script-core' })
             $jobs += @{ name = $name; clock = $clock; step = $step; flag = $flag; arguments = $arguments }
         }
     }

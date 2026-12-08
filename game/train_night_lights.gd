@@ -15,7 +15,12 @@ static var _night:=0.0
 static var _textures:={}
 static var _lens_material: ShaderMaterial
 
-static func headlight(car: Node3D, z: float, facing_back: bool) -> SpotLight3D:
+## `sides` (car frame): the lamp clusters either side of the nose where a train has its headlights
+## there and not on its centre line (the Vande Bharat's, game/ported_train_view.gd lamp_sides). The
+## light itself stays on the centre line (one shadowed beam: from the cab the lit track is the
+## same); the glare on each lamp and the beam's glow in the rain (weather_beams.gd, meta "glows")
+## come from the clusters.
+static func headlight(car: Node3D, z: float, facing_back: bool, sides: Array = []) -> SpotLight3D:
 	var lamp:=SpotLight3D.new()
 	lamp.name="Headlight"
 	lamp.position=Vector3(0,2.25,z)
@@ -52,15 +57,21 @@ static func headlight(car: Node3D, z: float, facing_back: bool) -> SpotLight3D:
 	lamp.distance_fade_shadow=SHADOW_REACH
 	car.add_child(lamp)
 	beams.append(lamp)
-	var lens:=MeshInstance3D.new()
-	lens.name="HeadlightGlare"
-	var quad:=QuadMesh.new();quad.size=Vector2(1,1)   # the shader sizes it
-	lens.mesh=quad
-	lens.rotation=Vector3(-BEAM_DIP,0,0)   # points along the track, as the far lamps do
-	lens.position=Vector3(0,0,-.05)
-	lens.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lens.material_override=_lens()
-	lamp.add_child(lens)
+	var glows:=[]
+	var to_lamp:=lamp.transform.affine_inverse()
+	for p: Vector3 in sides:glows.append(to_lamp*p)
+	if glows.is_empty():glows=[Vector3.ZERO]
+	else:lamp.set_meta("glows",glows)
+	for at: Vector3 in glows:
+		var lens:=MeshInstance3D.new()
+		lens.name="HeadlightGlare" if lamp.get_child_count()==0 else "HeadlightGlare%d" % (lamp.get_child_count()+1)
+		var quad:=QuadMesh.new();quad.size=Vector2(1,1)   # the shader sizes it
+		lens.mesh=quad
+		lens.rotation=Vector3(-BEAM_DIP,0,0)   # points along the track, as the far lamps do
+		lens.position=at+Vector3(0,0,-.05)
+		lens.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lens.material_override=_lens()
+		lamp.add_child(lens)
 	var flood:=SpotLight3D.new()
 	flood.name="HeadlightFlood"
 	# The spill round the beam: the track and cess just ahead, the nearest
@@ -262,6 +273,8 @@ static func _energy() -> float:
 static func set_night(night: float) -> void:
 	if is_equal_approx(night,_night):return
 	_night=night
+	# The plain-glass stock's windows (Amrit Bharat, the gj94 coaches and units) glow with it.
+	preload("res://game/fleet_surface.gd").set_night(night)
 	var alive: Array[Decal]=[]
 	for decal in spills:
 		if not is_instance_valid(decal):continue

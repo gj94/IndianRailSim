@@ -12,6 +12,15 @@ var head_out_side := -1
 var _blend_duration := BLEND_TIME
 var _close_driving_blend := false
 var _blend_reference := Transform3D()
+## Between two viewpoints aboard the train that are not the quick cab lean-out (a seat and its
+## window, a seat and the cab, walking): the blend's start rides with the train too, moved each
+## frame as the viewpoint blended to moves. (9 December 2026, the user: switching "from head out
+## to inside or vice versa, the camera lags the train before catching up if the train is moving":
+## the start stayed where it was on the ground for the 1.1 s of the blend.)
+var _carried_blend := false
+var _carried_target := Transform3D()
+var _carried_valid := false
+const ABOARD := [Mode.CAB, Mode.PASSENGER, Mode.HEAD_OUT, Mode.WALKING]
 
 const BLEND_TIME := 1.1
 const Budget := preload("res://game/railway_render_budget.gd")
@@ -73,13 +82,18 @@ func set_mode(m: Mode) -> void:
 	_blend = 0.0
 	# Moving between close driving viewpoints should feel immediate.
 	_close_driving_blend = mode in [Mode.CAB, Mode.HEAD_OUT] and m in [Mode.CAB, Mode.HEAD_OUT]
-	_blend_duration = .18 if _close_driving_blend else BLEND_TIME
+	_carried_blend = not _close_driving_blend and mode in ABOARD and m in ABOARD
+	_carried_valid = false
+	_blend_duration = .18 if _close_driving_blend else (.45 if _carried_blend else BLEND_TIME)
 	if _close_driving_blend and head_out_transform.is_valid(): _blend_reference = head_out_transform.call(head_out_side)
 	mode = m
 	_follow_anchor_valid = false
 	_look = Vector2.ZERO
 	if m == Mode.OVERVIEW:
 		follow = true
+	# Where the new viewpoint is now, so the start rides with it from the first frame.
+	if _carried_blend:
+		_carried_target = _target(); _carried_valid = true
 
 
 func toggle_mode() -> void:
@@ -91,6 +105,7 @@ func shift_origin(delta: Vector3) -> void:
 	pivot -= delta
 	_from.origin -= delta
 	_blend_reference.origin -= delta
+	_carried_target.origin -= delta
 	_follow_anchor -= delta
 	_tether_last.origin -= delta
 
@@ -222,6 +237,11 @@ func _process(delta: float) -> void:
 		if _close_driving_blend and head_out_transform.is_valid():
 			var anchor: Transform3D = head_out_transform.call(head_out_side)
 			start = anchor * _blend_reference.affine_inverse() * _from
+		elif _carried_blend:
+			# The start goes where the train has taken the viewpoint since the last frame.
+			if _carried_valid: _from = target * _carried_target.affine_inverse() * _from
+			_carried_target = target; _carried_valid = true
+			start = _from
 		global_transform = start.interpolate_with(target, t)
 		fov = lerpf(_from_fov, target_fov, t)
 	else:

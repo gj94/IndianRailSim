@@ -25,4 +25,4 @@ vec3 train_window_glow(bool from_inside) {
 // also wets those values. (Godot's preprocessor expands a macro in the whole text, so the
 // function itself cannot carry the macro's name.)
 #include "res://game/shaders/train_wet.gdshaderinc"
-#define train_ambient_visibility(v) train_wet_visibility(v, ALBEDO, ROUGHNESS, SPECULAR, NORMAL, EMISSION, author_position, author_normal, VERTEX, VIEW_MATRIX)
+#define train_ambient_visibility(v) train_wet_visibility(v, ALBEDO, ROUGHNESS, SPECULAR, NORMAL, EMISSION, author_position, author_normal, VERTEX, VIEW_MATRIX, mat3(author_from_mesh) * transpose(mat3(MODEL_MATRIX)))

@@ -45,6 +45,29 @@ static var shelter := 0.0
 ## "slow" / "fast", and phase 0..1 through the current stroke (0 and 1 at rest at the bottom).
 static var wiper_mode := "off"
 static var wiper_phase := 0.0
+## The weather over the whole map (8 Dec 2026, docs/weather.md "The weather field"): the
+## run's game/weather_field.gd (a WeatherField), or null with a fixed level (one weather
+## everywhere). The fields above are the weather AT THE CAMERA, sampled from it.
+static var field = null
+## The camera's map place the state was sampled at (the field's frame: metres, x east, z south).
+static var place := Vector2.ZERO
+## Cloud overhead, 0..1 (with a fixed level, the level's cumulus coverage).
+static var cover := 0.0
+## The rain the cloud overhead would bring, 0..1: ahead of a shower it rises before `rain`
+## does (the light fades first). Equals the level's rain with a fixed level.
+static var cloud := 0.0
+## Lightning likelihood overhead, 0..1 (the field's `storm`; 0 with a fixed level).
+static var storm := 0.0
+## A mature storm's deep cloud overhead, 0..1 (added 8 Dec 2026): it takes the light past the
+## Stormy level towards deep dusk at noon (WeatherField STORM GLOOM: darkness to .94, sun to
+## .005, ambient to .30 at 1; the writer's look already carries it). 0 with a fixed level.
+static var gloom := 0.0
+## The field's cells near the camera, published by the writer a couple of times a second
+## from a worker thread: WeatherField.cells_near(place, cells_clock, CELLS_REACH). A new
+## Array each time, never changed after; empty with a fixed level. Read it rather than
+## sampling the field again.
+static var cells: Array = []
+static var cells_clock := 0.0
 ## Grows whenever level changes, so readers can rebuild what depends on it.
 static var revision := 0
 

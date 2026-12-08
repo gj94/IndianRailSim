@@ -327,6 +327,7 @@ func _build() -> void:
 	var version:=_label(corner,preload("res://game/build_version.gd").current(),13,preload("res://game/menu_theme.gd").MUTED)
 	version.size_flags_horizontal=SIZE_SHRINK_END;version.size_flags_vertical=SIZE_SHRINK_BEGIN
 	busy_panel.hide()
+	_make_weather_prompt()
 
 static func in_period(clock: float,filter: int) -> bool:
 	var hour:=fposmod(clock,86400)/3600
@@ -517,8 +518,48 @@ func _continue() -> void:
 func start_selected(passenger: bool=false) -> void:
 	if selected.is_empty() or (page=="saves" and not selected.get("readable",true)):return
 	var choice:=selected.duplicate(true)
-	if page=="services":choice.passenger_start=passenger
-	_begin("service" if page=="services" else "save",choice)
+	if page=="services":
+		choice.passenger_start=passenger
+		_ask_weather("service",choice,passenger);return
+	_begin("save",choice)
+
+# ---- The weather for your journey (game/weather_prompt.gd) ----
+# One step between choosing a service and its start: the forecast at each call for the
+# weather chosen, a new weather map, a search for a storm, the sliders. A starts as before.
+var weather_page: PanelContainer
+var weather_prompt
+var _prompt_kind:=""
+var _prompt_row:={}
+
+func _make_weather_prompt() -> void:
+	if weather_page!=null:return
+	weather_page=PanelContainer.new();add_child(weather_page);weather_page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var page_box:=preload("res://game/menu_theme.gd").box(preload("res://game/menu_theme.gd").INK,0);page_box.set_border_width_all(0);page_box.set_corner_radius_all(0)
+	page_box.content_margin_left=48;page_box.content_margin_right=48;page_box.content_margin_top=36;page_box.content_margin_bottom=28
+	weather_page.add_theme_stylebox_override("panel",page_box)
+	weather_prompt=preload("res://game/weather_prompt.gd").new();weather_page.add_child(weather_prompt)
+	weather_prompt.start_requested.connect(func(chosen: String,chosen_seed: int,chosen_tuning: Dictionary):
+		weather_page.hide()
+		var graphics=preload("res://game/graphics_options.gd").new();graphics.restore(false)
+		preload("res://game/weather_prompt.gd").hand(chosen,chosen_seed,chosen_tuning,graphics)
+		_begin(_prompt_kind,_prompt_row))
+	weather_prompt.back_requested.connect(_close_weather)
+	weather_page.hide()
+
+## Is the weather step on screen?
+func weather_open() -> bool:
+	return weather_page!=null and weather_page.visible
+
+func _ask_weather(kind: String,row: Dictionary,passenger: bool=false) -> void:
+	if worker!=null or starting:return
+	_make_weather_prompt()
+	_prompt_kind=kind;_prompt_row=row
+	var graphics=preload("res://game/graphics_options.gd").new();graphics.restore(false)
+	weather_page.show();weather_prompt.open(row,passenger,str(graphics.values.weather))
+
+func _close_weather() -> void:
+	weather_page.hide()
+	if start_button!=null and start_button.is_visible_in_tree():start_button.grab_focus()
 
 ## The depot start of a service in the installed day's baseline ({} when its rake does
 ## not come out of a depot: a portal entry, or a start at Kottayam or Aluva).
@@ -527,7 +568,7 @@ func depot_of(row: Dictionary) -> Dictionary:
 
 func start_in_depot() -> void:
 	if page!="services" or selected.is_empty() or depot_of(selected).is_empty():return
-	_begin("depot",selected.duplicate(true))
+	_ask_weather("depot",selected.duplicate(true))
 
 func _begin(kind: String,row: Dictionary) -> void:
 	if worker!=null or starting:return
@@ -631,15 +672,23 @@ func _process(delta: float) -> void:
 	if not _focused or starting or roster==null:return
 	if picker_input.update(delta,[sort_button,timetable_picker,stock_picker]):_axes=Vector2.ZERO;_scroll_axis=0;return
 	if absf(_scroll_axis)>.25:
-		if home!=null and home.visible:home.scroll(_scroll_axis*delta*650)
+		if weather_open():weather_prompt.scroll(_scroll_axis*delta*650)
+		elif home!=null and home.visible:home.scroll(_scroll_axis*delta*650)
 		else:detail_scroll.scroll_vertical+=roundi(_scroll_axis*delta*650)
 	var direction:=Vector2i(0,signi(roundi(_axes.y))) if absf(_axes.y)>=absf(_axes.x) else Vector2i(signi(roundi(_axes.x)),0)
+	if home!=null and home.visible and home.mixer()!=null:
+		# A held direction runs a level; the D-pad counts as the stick.
+		for pad in Input.get_connected_joypads():
+			var cross:=Vector2i(int(Input.is_joy_button_pressed(pad,JOY_BUTTON_DPAD_RIGHT))-int(Input.is_joy_button_pressed(pad,JOY_BUTTON_DPAD_LEFT)),int(Input.is_joy_button_pressed(pad,JOY_BUTTON_DPAD_DOWN))-int(Input.is_joy_button_pressed(pad,JOY_BUTTON_DPAD_UP)))
+			if cross!=Vector2i.ZERO:direction=Vector2i(0,cross.y) if cross.y!=0 else Vector2i(cross.x,0)
+		home.mixer().hold(direction,delta);_direction=direction;return
 	if direction==Vector2i.ZERO:_direction=direction;_repeat=0;return
 	_repeat-=delta
 	if direction!=_direction or _repeat<=0:
 		_navigate(direction);_repeat=.35 if direction!=_direction else .13;_direction=direction
 
 func _navigate(direction: Vector2i) -> void:
+	if weather_open():weather_prompt.navigate(direction);return
 	if home!=null and home.visible:home.navigate(direction);return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus==null:roster.grab_focus();return
@@ -678,7 +727,11 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventJoypadButton or not event.pressed:return
 	accept_event()
 	if event.button_index==JOY_BUTTON_B:_back();return
+	if weather_open() and worker==null and not starting:weather_prompt.pad_button(event.button_index);return
 	if worker!=null or starting:return
+	if home!=null and home.visible and home.mixer()!=null:
+		# The mixer reads the D-pad held, with the stick (_process).
+		home.mixer().pad_button(event.button_index);return
 	if home!=null and home.visible:
 		match event.button_index:
 			JOY_BUTTON_DPAD_UP:home.navigate(Vector2i.UP)
@@ -713,6 +766,8 @@ func _input(event: InputEvent) -> void:
 
 func _back() -> void:
 	if worker!=null:_cancel()
+	elif weather_open():
+		if not weather_prompt.cancel_search():_close_weather()
 	elif home!=null and home.visible:home.back()
 	elif page=="services" and get_viewport().gui_get_focus_owner()!=roster:roster.grab_focus()
 	elif page=="saves":_toggle_saves()

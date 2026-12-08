@@ -1,0 +1,25 @@
+ride
+wait 6
+key QUOTELEFT
+wait 3
+shot journey-console
+run _set_paused(true)
+run graphics_options.action("graphics:option:weather")
+wait 3
+shot journey-weather
+key Down
+wait 2
+shot journey-weather-down
+key Escape
+wait 1
+run hud.show_modal("")
+run _set_paused(false)
+run dispatcher.set_open(true)
+wait 3
+run dispatcher._map.focus_station(-1)
+wait 3
+shot journey-desk-whole
+run dispatcher._map.zoom_at(4.0)
+wait 4
+shot journey-desk-closer
+quit

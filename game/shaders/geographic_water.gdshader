@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 global uniform float extreme_detail;
 uniform vec3 route_origin=vec3(0.0);
 #include "extreme_surface_detail.gdshaderinc"
+#include "weather_wet.gdshaderinc"
 varying vec3 position_m;
 varying vec3 extreme_local_position_m;
 varying vec3 local_m;
@@ -83,12 +84,24 @@ void fragment(){
 	slope*=mix(1.0,.35,calm); // glassy cat's-paw patches
 	// Floating water hyacinth mats drift near the margins of backwaters.
 	float mats=smoothstep(.80,.86,value_noise(cells(lp,.045))*.62+value_noise(cells(lp,.29))*.38)*smoothstep(.55,.75,value_noise(cells(lp,.007)));
+	// Rain (docs/wet-weather.md): rings near the eye, a matte grey dimpled sheet further off.
+	// Taken before any branch (it differentiates); nothing at all in dry weather.
+	vec4 rain=vec4(0.0);
+	float matte=0.0;
+	if(weather_wetness>0.0 && weather_water.y>0.0) {
+		rain=wet_rain_on_water(lp,weather_water.y,TIME);
+		matte=wet_rain_matte(weather_water.y);
+		slope+=rain.xy;
+	}
 	vec3 n_world=normalize(vec3(-slope.x,1.0,-slope.y));
 	vec3 incident=normalize(local_m-CAMERA_POSITION_WORLD);
 	vec3 r=reflect(incident,n_world);
-	float bank=1.0-smoothstep(-.010,.010,r.y-treeline(atan(r.z,r.x)));
+	// In rain the banks' image smears into the grey of the sky (the dimples scatter it).
+	float bank_soft=.010+.10*matte;
+	float bank=(1.0-smoothstep(-bank_soft,bank_soft,r.y-treeline(atan(r.z,r.x))))*(1.0-.55*matte);
 	vec3 trees=mix(vec3(.018,.034,.014),vec3(.030,.044,.020),value_noise(vec2(atan(r.z,r.x)*40.0,r.y*90.0)));
 	vec3 albedo=mix(body,trees,bank);
+	albedo=wet_rain_pale(albedo,rain.w);
 	albedo=mix(albedo,mix(vec3(.030,.065,.016),vec3(.060,.105,.026),value_noise(cells(lp,1.7))),mats);
 	ALBEDO=albedo;
 	NORMAL=normalize((VIEW_MATRIX*vec4(n_world,0.0)).xyz);
@@ -126,5 +139,15 @@ void fragment(){
 		float base_roughness=.10+patch*.025;
 		float water_rough=pow(pow(base_roughness,4.0)+spectrum.z,.25);
 		ROUGHNESS=mix(ROUGHNESS,water_rough,strength);
+	}
+	if(weather_wetness>0.0 && weather_water.y>0.0) {
+		// The rings tilt the final normal too (the detailed spectrum above rebuilt it), and
+		// the dimples beyond them roughen the water: the sky's light spread, no sharp image.
+		NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(-rain.x,0.0,-rain.y,0.0)).xyz*clamp(extreme_detail,0.0,1.0));
+		ROUGHNESS=max(ROUGHNESS,mix(rain.z,.75,mats));
+		// The roughened sheet still mirrors the grey sky strongly at a glance (GGX alone would
+		// dim it at grazing angles, which a real pond in rain does not).
+		SPECULAR=mix(SPECULAR,.75,matte*(1.0-mats));
+		EMISSION+=weather_wetness*wet_light_reflections(VERTEX,NORMAL,VIEW_MATRIX,ROUGHNESS);
 	}
 }

@@ -1,7 +1,8 @@
 shader_type fog;
 // The rain curtain (game/weather_rain.gd): in heavy rain the air itself is thick with water
 // beyond the drops you can pick out, in sheets that sweep through on the wind. A world fog
-// volume adds that to the volumetric haze (the near 160 m; the depth fog closes in beyond),
+// volume adds that to the volumetric haze (the near 160 m; the depth fog, which closes to the
+// level's visibility, does the greying with distance),
 // in tall soft sheets drifting with the wind and falling. Lit by the scene's own lights
 // through the volumetric fog, so by night a lamp or a beam shows the rain round it, and the
 // rest stays dark.
@@ -29,7 +30,8 @@ void fog() {
 	float sheets = vnoise(p * vec3(.028, .006, .028));
 	float streaks = vnoise(p * vec3(.11, .02, .11) + vec3(31.0));
 	float n = sheets * .7 + streaks * .3;
-	float near = smoothstep(3.0, 14.0, distance(WORLD_POSITION, eye));
+	// Clear close by: the sheets show from a dozen metres out and are whole beyond 45 m.
+	float near = smoothstep(12.0, 45.0, distance(WORLD_POSITION, eye));
 	DENSITY = density * near * mix(.25, 1.6, smoothstep(.25, .8, n));
 	ALBEDO = albedo;
 }

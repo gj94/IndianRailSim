@@ -38,6 +38,18 @@ const TERMINALS := {"TVC": 3, "ERS": 4}
 ## on the coast line K1's ten-minute delay at 07:30 was absorbed at Ezhupunna,
 ## so the delayed day was the normal day again from 08:58.
 const HOLDS_AS_SLACK := {"coast_line": false, "nagercoil_line": false, "double_line": false}
+## Running times (7 Dec 2026, docs/new-day.md, "Running times from physics"): each
+## run from one stop to the next booked at the train's technical minimum running
+## time (the sim's own physics and driver, as the timetable checks work it out,
+## tools/timetables/physics_booking.gd) plus `allowance`, a share of it for recovery
+## (7 %: the checks' recommendation, about a typical stop's passenger overrun on a
+## typical run between stops). With it, the planner (path_planner.gd) keeps trains
+## the same way apart at the block signals of the plain line as the checks do
+## (signal_headway), holds a train for one ahead once, at a call (hold_once), and
+## lets a train run out over a single leg two minutes after one has come in
+## (leg_margin_out). Empty: the share of line speed of kerala_overtakes.gd
+## RUNNING_SHARE, as before.
+const BOOKING := {"physics": true, "allowance": .07, "planner": {"signal_headway": true, "hold_once": true, "leg_margin_out": 120.0}}
 ## Planner settings for this day, set by name on the path planner
 ## (kerala_overtakes.gd planner_tuning), e.g. {"face_limits": true} to count
 ## every booked stop, technical ones included, against the platform faces.
@@ -258,7 +270,10 @@ const MOVES := {
 	# each taken while V001, K1, M068, V002 and S002 cross there. 30 min after the
 	# fixed time it leaves at 07:08 behind K1 and stands 11-21 min at Turavur,
 	# Vayalar, Cherthala and Tiruvizha instead, 2 min later into Kayamkulam.
-	"L005": 30,
+	# Running times from physics (7 Dec 2026): from 06:25 the planner now books it out at
+	# 06:34, ahead of K1, with 60 min at Turavur and 40 at Vayalar (the coast morning
+	# that sets off the single line's gridlock): at 07:08 it leaves behind K1 again.
+	"L005": 73,
 	# L012 (Kayamkulam-Ernakulam Jn, 19:25) was booked 172 min of stands on the coast
 	# single line (41 at Cherthala, 32 at Turavur, 22 at Ezhupunna ...), the crossings
 	# that held L089 (31.1, 41.3 min in one trial), S008 and V012 in the evening.
@@ -268,7 +283,60 @@ const MOVES := {
 	"L012": 40,
 	# S056 (Chennai Central-Mangaluru) was booked 11 min at Shoranur at 01:19; M014
 	# was held there up to 32 min at 01:00 for it and V014. 15 min later, no hold.
-	"S056": 15}
+	"S056": 15,
+	# Running times from physics (7 Dec 2026, docs/new-day.md, "Running times from
+	# physics"): the moves that clear the timetable checks' conflicts on the new timings.
+	# K1 keeps 06:50 (the delayed day holds it at its booked departure, 24600): S015
+	# (Shoranur-Tuticorin, from the Kozhikode portal) now reaches Ernakulam Jn 5 min
+	# sooner, just ahead of K1 onto the coast single line, and K1 was planned out behind
+	# it at 07:11; S014 came off the single line at 06:49:30, 30 s too late for K1.
+	"S015": 5,
+	"S014": -2,
+	# The Ernakulam Jn-D cabin single leg: trains starting at Ernakulam Jn booked out
+	# over it as one came in (the checks' single-line meets, 16 s to 2 min): out before
+	# the other reaches D cabin, or after it is in.
+	"M063": -3,
+	"M077": -3,
+	"S045": -3,
+	"S043": -3,
+	"M101": 8,
+	"S029": 10,
+	"L115": 10,
+	# S048 (Kerala Express, New Delhi-Thiruvananthapuram Central) ran 2 min ahead of
+	# S007 from Thrissur to Aluva (it caught S048, 44-50 s inside the block signals'
+	# headway); 10 min earlier it is clear of it. S049 (Thiruvananthapuram North-Chennai
+	# Central) was caught by V010 between Aluva and Thrissur after 24 min at Kottayam
+	# behind L116: 30 min earlier, and free (below), it runs ahead of both.
+	"S048": -10,
+	"S049": -30,
+	# L081 (Ernakulam Jn-Alappuzha, 07:30) was booked 48 min at Kumbalam and 25 at Aroor
+	# from 07:45, with L005 standing at Kumbalam for L080: three stopping trains for its two
+	# platform faces, and in the first trial L080 stood 65 min at Aroor for one (L081 and
+	# L005 waiting there for it in turn; V002 50 min late into Shoranur, where the day
+	# stopped at 11:30 with B cabin's leg locked). 45 min later it has 18 min at Kumbalam
+	# on its own.
+	"L081": 45,
+	# The Nilambur branch, evening: L216 (Nilambur Road-Shoranur) left at 19:25 behind L213
+	# and was booked 65 min at Angadippuram to let M144 by on the single line; M144 stood
+	# 52 min at Melattur in both trials for a road there. 70 min after its fixed time it
+	# leaves at 20:17, behind M144, still into Shoranur at 22:05.
+	"L216": 70,
+	# L180 (Shoranur-Kozhikode) and L087 (Ernakulam Jn-Alappuzha) left 13 and 26 min sooner
+	# than in R115 and were held 29-45 min at Tanur (V010, M138) and 37 min at Cherthala
+	# (M011, S019) on the trials' days: back near their R115 times (19:49, 18:47).
+	"L180": 13,
+	"L087": 26,
+	# The retime pass on these timings (7 Dec 2026, evening): L033 (Kayamkulam-Kollam,
+	# 11:58) was held 36 min at its start for M007 and M069 to overtake it (the plan books
+	# it 19 min at Ochira for them). 20 min later it leaves behind them with no hold. Of the
+	# sets tried (docs/new-day.md, "The retime pass on these timings") only this move kept
+	# the delayed day off the coast single line's afternoon stand at Tumboli.
+	"L033": 20,
+	# The overnight pass (8 Dec 2026): with the dispatcher's overtake_loss L191
+	# (Ernakulam Jn-Kottayam, 16:11) stood 36 min at its start: 3 min behind L115 on the
+	# D cabin leg, with L098 holding the leg the other way, then M053 and M079 went
+	# first. 25 min later (16:36) it leaves behind M079; nothing else re-timed.
+	"L191": 25}
 ## Single legs across a junction where opposing trains are booked apart (6 Dec
 ## 2026, docs/new-day.md): Ernakulam Jn-D cabin, which every train between
 ## Ernakulam Jn and the Kottayam line runs over. It was booked as double line.
@@ -278,7 +346,13 @@ const SINGLE_LEGS := []
 ## Trains planned around their fixed time (up to 30 min either way, a move costing
 ## two minutes of waiting a minute, no credit for being passed), where the fixed
 ## time no longer fits after the moves around it.
-const FREE := []
+const FREE := [
+	# Running times from physics (7 Dec 2026): newer trains whose fixed time no longer
+	# fits on the new timings, each behind or among a train it may not pass (S052 behind
+	# L153 from Thrissur, 55 min booked at Thrissur and Chalakudi; S050 alongside S005
+	# from Thrissur to Aluva; M126 a minute ahead of M107 over the Kottayam line; M149
+	# out of Ernakulam Town with L142), and S049 (above).
+	"S052", "S049", "S050", "M126", "M149"]
 ## Trains left out of the day where the line is overloaded (ids keep their numbers).
 const CUT := [
 	# Northbound out of Ernakulam 17:15-18:25 ran four locals among six expresses;

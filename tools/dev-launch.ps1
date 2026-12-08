@@ -146,6 +146,10 @@ if ($Shot) {
     $Wait = $true
 }
 foreach ($flag in $Extra) { $flags.Add($flag) }
+# The script simulation stutters about once a second on the full day (7 Dec 2026: dispatcher
+# steps of 130-250 ms against 8 ms). The native core is the game's default now
+# (sim/native_core.gd); a source run still says so. -Extra '--script-core' turns it off.
+if (-not $Package -and $flags -notcontains '--script-core' -and $flags -notcontains '--native-core') { $flags.Add('--native-core') }
 if (-not ($Service -or $Time -or $Save -or $View)) { Write-Warning 'No -Service, -Time, -Save or -View: the game opens on Home.' }
 
 # What to run.

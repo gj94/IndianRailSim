@@ -34,7 +34,7 @@ const FLAGS := {
 	"--dev-speed": [true, "1 | 2 | 4 | 8 | 16 | 32   fast-forward from the start"],
 	"--dev-paused": [false, "start paused, as a normal start does"],
 	"--dev-clean": [false, "hide the HUD (F4)"],
-	"--dev-weather": [true, "clear | hazy | overcast | light | medium | heavy | stormy | changing   for this run, not saved (monsoon = heavy)"],
+	"--dev-weather": [true, "clear | hazy | overcast | light | medium | heavy | stormy | <preset>[:<seed>]   for this run, not saved (monsoon = heavy; presets of the weather over the map: break, scattered, changing, coast, ghat_storms, widespread, stormy_night; the seed fixes its showers)"],
 	"--dev-graphics": [true, "Performance | Balanced | High | Epic   for this run, not saved"],
 	"--dev-shot": [true, "<file.png>   once the place has loaded, save the game's picture and quit"],
 	"--dev-shot-after": [true, "<seconds>   how long to let it run before the picture (default 5)"],
@@ -46,7 +46,16 @@ const VIEWS := ["cab", "headout", "passenger", "seat", "platform", "track", "fre
 const DRIVABLE := ["cab", "headout", "outside", "tied", "free", "desk"]
 const SPEEDS := [1, 2, 4, 8, 16, 32]
 ## game/weather.gd's levels; "monsoon" (the old single rain level) still means heavy rain.
+## The presets of the weather over the map (game/weather_field.gd) are choices too, with an
+## optional seed: --dev-weather=coast:1234.
 const WEATHER := ["clear", "hazy", "overcast", "light", "medium", "heavy", "stormy", "changing", "monsoon"]
+
+## The weather choices --dev-weather takes.
+static func weather_choices() -> Array:
+	var out := WEATHER.duplicate()
+	for id in preload("res://game/weather_field.gd").preset_ids():
+		if id not in out: out.append(id)
+	return out
 const GRAPHICS := ["Performance", "Balanced", "High", "Epic"]
 ## A place on its own, with no time or service, is the railway at 08:00.
 const DEFAULT_TIME := 8 * 3600.0
@@ -80,7 +89,7 @@ static func parse(args: Array) -> Dictionary:
 	if given.is_empty(): return {}
 	var request := {save = "", backup = false, service = "", time = -1.0, view = {kind = ""}, driver = "",
 		speed = 0, paused = given.has("--dev-paused"), clean = given.has("--dev-clean"), shot = "", shot_after = 5.0,
-		weather = "", graphics = "", args = " ".join(given.keys().map(func(k): return k + ("=" + given[k] if not given[k].is_empty() else "")))}
+		weather = "", weather_seed = -1, graphics = "", args = " ".join(given.keys().map(func(k): return k + ("=" + given[k] if not given[k].is_empty() else "")))}
 	if given.has("--dev-save"):
 		var text: String = given["--dev-save"]
 		if text.to_lower().ends_with(":backup"):
@@ -119,8 +128,14 @@ static func parse(args: Array) -> Dictionary:
 			return _error("--dev-speed=%s: choose one of 1, 2, 4, 8, 16, 32" % given["--dev-speed"])
 		request.speed = int(speed)
 	if given.has("--dev-weather"):
-		request.weather = str(given["--dev-weather"]).to_lower()
-		if request.weather not in WEATHER: return _error("--dev-weather=%s: choose clear, hazy, overcast, light, medium, heavy, stormy or changing (monsoon = heavy)" % given["--dev-weather"])
+		var text := str(given["--dev-weather"]).to_lower()
+		request.weather = text.get_slice(":", 0)
+		if request.weather not in weather_choices(): return _error("--dev-weather=%s: choose %s (monsoon = heavy)" % [given["--dev-weather"], ", ".join(weather_choices().filter(func(w): return w != "monsoon"))])
+		if ":" in text:
+			var seed_text := text.get_slice(":", 1)
+			if not preload("res://game/weather_field.gd").has_preset(request.weather): return _error("--dev-weather=%s: only a preset of the weather over the map takes a seed" % given["--dev-weather"])
+			if not seed_text.is_valid_int() or int(seed_text) < 0: return _error("--dev-weather=%s: the seed is a whole number, 0 or more" % given["--dev-weather"])
+			request.weather_seed = int(seed_text)
 	if given.has("--dev-graphics"):
 		request.graphics = graphics_preset(given["--dev-graphics"])
 		if request.graphics.is_empty(): return _error("--dev-graphics=%s: choose Performance, Balanced, High or Epic" % given["--dev-graphics"])
@@ -500,3 +515,5 @@ static func graphics(options, started: Dictionary = {}) -> void:
 	if not str(request.graphics).is_empty(): options.preset(request.graphics)
 	if not str(request.weather).is_empty() and not options.set_option("weather", preload("res://game/weather.gd").canonical(request.weather)):
 		report("the weather %s was refused" % request.weather, true)
+	# A preset's seed: the journey's field takes it instead of a new random one.
+	preload("res://game/weather_driver.gd").dev_seed = int(request.get("weather_seed", -1))

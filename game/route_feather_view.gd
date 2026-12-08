@@ -42,6 +42,9 @@ static func _prepare() -> void:
 	lit_material=ShaderMaterial.new();lit_material.shader=preload("res://game/signal_lens.gdshader")
 	lit_material.set_shader_parameter("light_color",Color(1,.96,.86));lit_material.set_shader_parameter("lit",true)
 	lit_material.set_shader_parameter("base_size",GLOW);lit_material.set_shader_parameter("min_pixels",3.5)
+	var glow:=ShaderMaterial.new();glow.shader=preload("res://game/signal_lens_halo.gdshader")
+	for key in ["light_color","lit","base_size","min_pixels"]:glow.set_shader_parameter(key,lit_material.get_shader_parameter(key))
+	lit_material.next_pass=glow
 	unlit_material=StandardMaterial3D.new()
 	unlit_material.albedo_color=Color("3d4345");unlit_material.roughness=.55
 	_dark=StandardMaterial3D.new();_dark.albedo_color=Color("15191a");_dark.roughness=.62

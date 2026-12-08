@@ -1,3 +1,38 @@
+## R119 — weather over the whole map (local, 9 December 2026)
+
+Local play folder only: `export/TrainGame-Kerala-Coast-R119-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R119-Windows`. At the user's word ("Do any testing needed and then ship a new build, commit and push").
+
+- **In it:** `docs/r119-release-notes.md`: the weather field over the whole map with eight presets and six sliders, the sky by direction, storms dark enough for lamps, the weather step before a journey with its forecast, the weather screen, rain on the dispatcher's map, the weather in the user save; rain fixes (splashes where water stands, roof runoff by the rain, wipers); night window glow on the plain-glass stock; the locomotive cab's clack ring, brake squeal in the last 5 km/h, a level for your own horn; the camera between viewpoints aboard; the development console.
+- **The day:** unchanged (R118's). Nothing under `sim/`, `tools/native/`, `data/` or the pack changed since R118, so no reseal.
+- **Suite** (native): 2,039 passed, 0 failed, with nothing being edited (an earlier run while agents were committing lost one of its twelve processes without a summary).
+- **Cost in a journey** (Kayamkulam platform, 2560x1440, `--weather-ab`): clear 6.6 ms GPU, fixed Heavy 7.65, fixed Stormy 7.4, under a severe storm's core 9.8 (the lamps are lit: a night's frame); the weather's main thread 0.07 ms clear, 0.20 fixed rain, 0.24 under the core.
+- **Packaged check:** started on a scratch profile (`-- --dev-service=S009 --dev-time=14:30 --dev-view=headout --dev-weather=severe:42`): ready in 52 s, the field's first sample 106 ms on a worker behind the loading screen, storm rain with standing water in the cess and no splashes on the track bed in the picture, no script or shader errors. One engine error at quit that R118's log does not have: `free_rid can only be called from the render thread` (rendering_device.cpp:7604), after the picture was saved; its source is not found yet. The six `p_image.is_null()` errors at startup are R118's.
+- **Not seen in the game by anyone:** the lit windows of the plain-glass stock; the crossing lamps under a storm; the camera fix; the splashes in puddles close up. The F5 designer's start has no weather step.
+- **Open on the look:** the storm wall is dark slate, not charcoal; no visible shelf; a sharp horizon under a storm; roof-edge streams hardly show by day.
+
+## R118 — the day booked from the trains' physics, two dispatcher rules (local, 8 December 2026)
+
+Local play folder only: `export/TrainGame-Kerala-Coast-R118-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R118-Windows` (pack audit: 448 service starts, 384 time states, 13,451 map tiles). At the user's word ("When other PC ships a new TT ... pull it in and ship a new build"; then the other PC's line: fetch `route/junctions-and-kinks`, re-make the day with the physics timetable and the two dispatcher rules together). Source `26b92971` plus these notes.
+
+- **In it:** `docs/r118-release-notes.md`: the other PC's branch at 825d6862 (a fast-forward: it already held R117), the physics timetable (108 departures moved, booked journey times from each train's running) and the dispatcher rules `overtake_loss` and `crossing_outsider_wait`, on by default. Everything else is R117.
+- **The day:** re-made here with checkpoints (55 min, `.local/r118-make.sh`): normal 448/448, 0 events, longest wait 29.7 min, calls over 10 / 20 / 30 min 58 / 3 / 0; delayed (K1 held 10 min at 24600) 448/448, 0 events, 27.6 min, 48 / 4 / 0: the other PC's figures exactly. R117's day: 26.2 min, 89 / 6 / 0 and 35.8 min, 79 / 9 / 2. Pack check REPRODUCED; restore check passed (384 time states, 448 departure states); installed with the delayed audit, traffic sorts, a new replay proof (64 replays), verified.
+- **Benchmark arrival re-chosen:** V008 at 16:05 is 12 km from Ernakulam Junction on this day (the one failing test of the first full run). Now V002 into Ernakulam Junction at 08:45: 3.3 km out, in without a stop in 295 s, three trains standing there (`tools/find_benchmark_arrival.gd`, `tools/follow_benchmark_arrival.gd`).
+- **Suite** (native): 1,969 passed, 0 failed. Built with `-SkipTests` straight after that run.
+- **Benchmark reports made before R118** ride another arrival, so they do not compare with new ones.
+- **BUILD.txt says "Uncommitted tracked changes included: True", wrongly:** git listed `game/elephant_works.gd` and `game/platform_acoustics.gd` as modified from stale file times (exFAT); both are byte for byte the committed files (R117's build too). `git update-index --refresh` clears it.
+
+## R117 — the Kerala monsoon: rain water on the trains, night rain fixes (local, 8 December 2026; NOT pushed)
+
+Local play folder only: `export/TrainGame-Kerala-Coast-R117-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R117-Windows` (7.7 GB; the build's own checks: 448 services, 382 time states, road surfaces current at 47,662 segments). Built overnight at the user's word ("work overnight with a fleet of Opus Agents ... ship a build only at 10AM"). Source `3ab232da` plus these notes.
+
+- **In it:** `docs/r117-release-notes.md`: the simulated rain water on train bodies for every measured family (worked out in `E:/ClaudeWS/train-water-lab`, lab master 4223024, copied byte-identical; `docs/wet-weather.md`), the night rain fixes of 7-8 December (signals through a wet windscreen, masts, plumb rain, lit neighbouring coaches), the cab eye position per train class, the native core as the default from source.
+- **The day:** unchanged (448 services). `sim/native_core.gd` changed (the default only), so the day was resealed by replay: all 64 replays match.
+- **Suite** (native): 1,941 passed, 0 failed. Built with `-SkipTests` straight after that run.
+- **Packaged check:** started on a scratch profile (V005, 11:47, stormy, outside camera): loads in 81 s, the layer on 10 cars with 2 simulations, 0.19 ms a frame steady, no frame over 2 ms after ready; the layer's slow frames (up to 0.77 s) fall during loading. No shader or script errors. The log's `p_image.is_null()` engine errors at startup (10) are in R116 too (8).
+- **Build pitfalls met:** the export fails on any `ERROR:` line, and the Godot MCP add-on logs one when a bridge server on port 6505 belongs to another copy of the project: set `GODOT_MCP_PORT` to an unused port for the build. Do not pipe the build with `2>&1` under Windows PowerShell 5.1.
+- **Wants a look:** see the playtest list in `docs/progress.md` (8-9 December).
+- **Not checked:** a crossing train's arrival frame; a MEMU with its doors open; the benchmark.
+
 ## R116 — sounds mended against recordings, the timetable builder, the V008 benchmark, the licence (local, 7 December 2026; NOT pushed)
 
 Local play folder only: `export/TrainGame-Kerala-Coast-R116-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R116-Windows` (pack audit: 448 service starts, 382 time states). At the user's word (the other PC's list: merge `route/junctions-and-kinks` at 81277df7, build, listen; keep or revert the builder's hook).

@@ -84,6 +84,10 @@ static func prepare() -> void:
 		m.set_shader_parameter("light_color",COLOURS[k]);m.set_shader_parameter("lit",true)
 		m.set_shader_parameter("night_level",NIGHT_LEVELS[k]);m.set_shader_parameter("night_white",0.0)
 		m.set_shader_parameter("base_size",LENS);lenses.append(m)
+		# Its glow, blended, after the solid disc (game/signal_lens_halo.gdshader).
+		var glow:=ShaderMaterial.new();glow.shader=preload("res://game/signal_lens_halo.gdshader")
+		for key in ["light_color","lit","night_level","night_white","base_size"]:glow.set_shader_parameter(key,m.get_shader_parameter(key))
+		m.next_pass=glow
 
 ## `lift`: the head (and its ladder) this much higher: a tall post's or a hung head's
 ## (game/signal_post_place.gd placements, game/signal_mount.gd). `ladder`: false for a head

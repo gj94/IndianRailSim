@@ -17,7 +17,21 @@ uniform float spread = 0.5;   // angular size of the lit patch (radians)
 uniform float bolt = 0.0;     // channel brightness now (0 = sheet lightning only)
 uniform float bolt_top = 0.25; // elevation of the cloud base above the strike (radians)
 uniform float seed = 0.0;
+// With weather over the map (game/weather_lightning.gd): the strike is in a cell. The glow
+// then lights only that cell's cloud (its shape from weather_sky_cells.gdshaderinc, as the sky
+// draws it), up to glow_top; the channel runs from the cloud base down to bolt_bottom (the
+// ground at that distance: below the horizon far off, behind the curve of the earth).
+uniform bool cell_on = false;
+uniform vec4 cell_g = vec4(0.0);
+uniform vec4 cell_p = vec4(0.0);
+uniform vec4 cell_q = vec4(0.0);
+uniform vec4 cell_r = vec4(0.0);
+uniform vec2 cell_anchor = vec2(0.0); // the sky's noise anchor (its texture's shared texel)
+uniform float deck_cover = 0.0; // the overcast deck over the sky now (day_night's weather), 0..1
+uniform float bolt_bottom = 0.0;
+uniform float glow_top = 0.2;
 varying vec3 dir;
+#include "res://game/shaders/weather_sky_cells.gdshaderinc"
 
 void vertex() {
 	dir = VERTEX; // the dome is centred on the camera: its local position is the view direction
@@ -60,13 +74,26 @@ void fragment() {
 		vec2 uv = d.xz / (max(d.y, 0.0) + .12);
 		float cloud = fbm(uv * 1.6 + seed);
 		float lumps = smoothstep(.25, .85, cloud);
-		float lit_patch = exp(-(az * az) / (spread * spread)) * exp(-pow(max(el - bolt_top * .8, 0.0) / (spread * .9), 2.0));
-		float above = smoothstep(-.04, .06, el);
-		float glow = lit_patch * (.35 + 1.6 * lumps) + .06 * (.5 + lumps);
-		colour += vec3(.74, .80, 1.0) * glow * above * sheet;
+		float glow;
+		if (cell_on) {
+			// The struck cell's cloud lit from inside, brightest; round it, falling off softly,
+			// whatever cloud the deck spreads over the sky (`deck_cover`): so the glow has no edge where
+			// the cell's cloud ends, and a storm in a clear sky lights only its own.
+			float a = sc_mask(d, cell_g, cell_p, cell_q, cell_r, cell_anchor);
+			float lit_patch = exp(-(az * az) / (spread * spread * 4.0)) * exp(-pow(max(el - glow_top, 0.0) / (spread * .6 + .02), 2.0));
+			float wide = exp(-(az * az) / (spread * spread * 16.0 + .3)) * smoothstep(-.04, .08, el);
+			float body = max(a, deck_cover * .55 * wide);
+			glow = body * (lit_patch * (.35 + 1.6 * lumps) + .10 * (.5 + lumps)) + deck_cover * wide * .05 * (.5 + lumps);
+			colour += vec3(.74, .80, 1.0) * glow * sheet;
+		} else {
+			float lit_patch = exp(-(az * az) / (spread * spread)) * exp(-pow(max(el - bolt_top * .8, 0.0) / (spread * .9), 2.0));
+			float above = smoothstep(-.04, .06, el);
+			glow = lit_patch * (.35 + 1.6 * lumps) + .06 * (.5 + lumps);
+			colour += vec3(.74, .80, 1.0) * glow * above * sheet;
+		}
 	}
 	if (bolt > 0.0) {
-		float t = el / max(bolt_top, .02); // 0 at the horizon, 1 at the cloud base
+		float t = (el - bolt_bottom) / max(bolt_top - bolt_bottom, .004); // 0 at the ground, 1 at the cloud base
 		float width = max(fwidth(az) * 1.3, .00035);
 		float scale = .055 * bolt_top / .25 + .012;
 		float x = channel_x(t, seed) * scale;

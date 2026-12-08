@@ -183,6 +183,70 @@ func test_lightning_flickers_in_strokes_and_fades():
 	if Lightning.envelope(pulses, -0.1) != 0.0: return "light before the strike"
 	return true
 
+## A monsoon downpour is clear close by and a pale wall a few hundred metres off: each rain
+## level has a visibility, and the depth haze starts near the eye and ends there.
+func test_rain_closes_the_view_with_distance_not_at_the_eye():
+	var want := {light = 9000.0, medium = 4000.0, heavy = 1800.0, stormy = 900.0}
+	for name in want:
+		if absf(float(Weather.PRESETS[name].visibility) - want[name]) > 1.0: return "%s visibility %s" % [name, Weather.PRESETS[name].visibility]
+	for name in ["clear", "hazy", "overcast"]:
+		if float(Weather.PRESETS[name].visibility) < 45000.0: return "%s should not cap the view" % name
+	var hills := {begin = 440.0, end = 41850.0}
+	for name in ["clear", "hazy", "overcast"]:
+		var old := Vector2(hills.begin * Weather.PRESETS[name].fog, lerpf(hills.begin * Weather.PRESETS[name].fog + 200.0, hills.end, Weather.PRESETS[name].fog))
+		if Weather.haze_range(hills, name).distance_to(old) > .01: return "%s haze range changed: %s" % [name, Weather.haze_range(hills, name)]
+	for name in want:
+		var r := Weather.haze_range(hills, name)
+		if absf(r.x - Weather.RAIN_HAZE_BEGIN) > .01 or absf(r.y - want[name]) > 1.0: return "%s haze range %s" % [name, r]
+	# Between the levels (changing weather) the range moves smoothly with the rain.
+	var last := Weather.haze_range_for(hills, Weather.blend(0.0).fog, Weather.blend(0.0).visibility, 0.0)
+	for i in range(1, 101):
+		var b := Weather.blend(i / 100.0)
+		var r := Weather.haze_range_for(hills, b.fog, b.visibility, b.rain)
+		if r.y > last.y + .01 or r.x > last.x + .01: return "the view opened as the rain grew (%d%%)" % i
+		if last.y - r.y > 3000.0: return "the view jumped at %d%%: %s -> %s" % [i, last, r]
+		last = r
+	return true
+
+## Real monsoon: the sky darkens and the wind rises a couple of minutes before the rain.
+func test_the_sky_darkens_and_the_wind_rises_before_a_shower():
+	var dry := Weather.blend(0.0)
+	var before := Weather.changing_look(0.0, .9)
+	if before.rain != 0.0 or before.fog != dry.fog or before.visibility != dry.visibility or before.wet != dry.wet: return "rain, haze or wetness came before the shower"
+	for key in Weather.LEAD_KEYS:
+		var ahead: float = Weather.blend(.9 * Weather.LEAD_SHARE)[key]
+		if absf(float(before[key]) - ahead) > .001: return "%s %f before the shower, want %f" % [key, before[key], ahead]
+	if not (before.dark > dry.dark + .3 and before.wind > dry.wind * 2.0): return "the storm's front did not darken or blow: %s" % before
+	if Weather.changing_look(.6, .2) != Weather.blend(.6): return "a shower dying away should look as the rain now"
+	# "changing" (Monsoon (changing)) is the weather over the map now: the writer takes the
+	# field's cloud ahead of a shower (tests/test_weather_field.gd); a steady level keeps its preset.
+	var game := Stand.new()
+	game.world = Clock.new()
+	Engine.get_main_loop().root.add_child(game)
+	Weather.apply(game, "changing", {begin = 300.0, end = 2200.0})
+	var driver = game.get_node("Weather")
+	var field = WeatherState.field
+	var steady := Weather.PRESETS.heavy.duplicate()
+	Weather.apply(game, "heavy", {begin = 300.0, end = 2200.0})
+	driver.snap()
+	var heavy_look: Dictionary = driver.look.duplicate()
+	var after = WeatherState.field
+	game.queue_free()
+	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
+	WeatherState.wetness = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	if field == null or field.preset != "changing": return "Monsoon (changing) did not make the weather field"
+	if after != null: return "a fixed level kept the field"
+	if heavy_look != steady: return "a steady level should keep its preset"
+	return true
+
+func test_monsoon_lightning_is_rare_and_veiled_by_the_rain():
+	var stormy: float = Weather.PRESETS.stormy.strikes
+	if stormy < 1.2 or stormy > 1.5: return "stormy %f strikes a minute; the south-west monsoon has little lightning" % stormy
+	if Lightning.through_rain(5000.0, 0.0) != 1.0: return "no rain, no veil"
+	if Lightning.through_rain(8000.0, 1.0) > .1: return "a bolt 8 km off shows through a downpour (%f)" % Lightning.through_rain(8000.0, 1.0)
+	if Lightning.through_rain(800.0, 1.0) < .6: return "a near bolt is dimmed too much (%f)" % Lightning.through_rain(800.0, 1.0)
+	return true
+
 func test_wind_blows_from_the_west_south_west_with_gusts():
 	var dir: Vector2 = Driver.WIND_TOWARDS
 	if not (dir.x > .5 and dir.y < 0.0): return "the south-west monsoon blows towards the east-north-east (+x, -z): %s" % dir

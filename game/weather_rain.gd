@@ -20,7 +20,11 @@ extends Node3D
 const WeatherState := preload("res://game/weather_state.gd")
 const NEAR := 26000
 const FAR := 22000
-const SPLASHES := 2600
+const SPLASHES := 4200
+## A splash lives SPLASH_LIFE of its slot's SPLASH_CYCLE seconds, within SPLASH_RADIUS of the eye.
+const SPLASH_LIFE := .30
+const SPLASH_CYCLE := .42
+const SPLASH_RADIUS := 13.0
 const NEAR_HALF := Vector3(13.0,10.0,13.0)
 const FAR_HALF := Vector3(34.0,20.0,34.0)
 ## The collider: 84 m square, 64 m tall; re-taken when the camera is 14 m from its middle.
@@ -94,7 +98,7 @@ func _ready() -> void:
 	splash_probe=_material(preload("res://game/shaders/weather_rain_splash.gdshader"))
 	splash_draw=_material(preload("res://game/shaders/weather_splash_draw.gdshader"))
 	splashes=_particles("RainSplashes",SPLASHES,splash_probe,splash_draw,Vector3(16,40,16))
-	splashes.lifetime=.42
+	splashes.lifetime=SPLASH_CYCLE
 	splashes.explosiveness=0.0
 	splashes.randomness=0.0
 	curtain=FogVolume.new();curtain.name="RainCurtain"
@@ -209,21 +213,86 @@ func _field(eye: Vector3,flat_v: Vector3) -> void:
 		_field_at=eye+flat_v.limit_length(40.0)*.35
 		field.global_position=_field_at+Vector3(0,FIELD_SIZE.y*.5-24.0,0)
 
+## The track centre lines within reach of the splashes, for the probe to keep the track bed dry of
+## them (rails, sleepers and ballast hold no standing water): from an index of the railway's
+## segments (game/scenery_clearance.gd, made once on a worker), looked up four times a second.
+const TRACK_SEGMENTS := 24
+var _track_at := 0.0
+var _track_buffer := PackedVector4Array()
+var _track_index
+var _track_task := -1
+var _track_graph
+func _make_track_index() -> void:
+	_track_index = preload("res://game/scenery_clearance.gd").new(_track_graph)
+
+func _exit_tree() -> void:
+	if _track_task >= 0: WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
+
+func _track_bed(centre: Vector3) -> void:
+	var now := Time.get_ticks_msec() * .001
+	if now - _track_at < .25: return
+	_track_at = now
+	var wv = game.get("wv") if game != null else null
+	var world = game.get("world") if game != null else null
+	if _track_index == null and _track_task < 0 and world != null and world.get("graph") != null:
+		_track_graph = world.graph
+		_track_task = WorkerThreadPool.add_task(_make_track_index, false, "rain splash track index")
+	if _track_task >= 0 and WorkerThreadPool.is_task_completed(_track_task):
+		WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
+	var index = _track_index if _track_task < 0 else null
+	if index == null or wv == null:
+		splash_probe.set_shader_parameter("track_count", 0); return
+	var origin: Vector3 = wv.coordinate_origin if wv.get("coordinate_origin") != null else Vector3.ZERO
+	var here := Vector2(centre.x + origin.x, centre.z + origin.z)
+	var reach := SPLASH_RADIUS + 3.0
+	if _track_buffer.size() != TRACK_SEGMENTS: _track_buffer.resize(TRACK_SEGMENTS)
+	var n := 0
+	for i: int in index.candidates(Rect2(here - Vector2(reach, reach), Vector2(reach, reach) * 2.0)):
+		var a: Vector2 = index.segments[i][0]; var b: Vector2 = index.segments[i][1]
+		var ab := b - a
+		var t := clampf((here - a).dot(ab) / maxf(ab.length_squared(), .0001), 0.0, 1.0)
+		if here.distance_to(a + ab * t) > reach: continue
+		_track_buffer[n] = Vector4(a.x - origin.x, a.y - origin.z, b.x - origin.x, b.y - origin.z)
+		n += 1
+		if n >= TRACK_SEGMENTS: break
+	splash_probe.set_shader_parameter("track", _track_buffer)
+	splash_probe.set_shader_parameter("track_count", n)
+
+## Drops the near rain lands on a square metre of ground a second at a rain rate: its drops
+## (NEAR at full rate, by the rate) falling through its box at the rate's speed.
+static func landings(rain: float) -> float:
+	var r:=clampf(rain,0.0,1.0)
+	var fall:=lerpf(5.2,9.6,r)
+	return NEAR*r*fall/(2.0*NEAR_HALF.y)/(4.0*NEAR_HALF.x*NEAR_HALF.z)
+
+## The share of the splash slots shown, so that as many splashes start on the ground round the eye
+## as drops land there (each slot gives one splash every SPLASH_CYCLE seconds).
+static func splash_share(rain: float) -> float:
+	var capacity:=SPLASHES/SPLASH_CYCLE/(PI*SPLASH_RADIUS*SPLASH_RADIUS)
+	return clampf(landings(rain)/capacity,0.0,1.0)
+
 func _splashes(cam: Camera3D,eye: Vector3,flat_v: Vector3,rain: float,taa_gain: float,ambient: float) -> void:
 	var forward:=-cam.global_basis.z;forward.y=0
 	forward=forward.normalized() if forward.length()>.01 else Vector3.FORWARD
 	var centre:=eye+forward*7.0+flat_v*.15
 	splashes.global_position=centre
 	splash_probe.set_shader_parameter("centre",centre)
-	splash_probe.set_shader_parameter("radius",13.0)
+	splash_probe.set_shader_parameter("radius",SPLASH_RADIUS)
 	splash_probe.set_shader_parameter("probe_y",field.global_position.y-FIELD_SIZE.y*.5+.3)
-	splash_probe.set_shader_parameter("density",clampf(rain*1.1,0.0,1.0))
-	splash_probe.set_shader_parameter("life",.30)
-	splash_draw.set_shader_parameter("life",.30)
+	# (7 December 2026, the user of a night head-out view: "it seems like entire ground is full
+	# of waters hence the bubbles". Every drop landing drew a crown 9-16 cm across with its
+	# droplets, on grass and ballast as on a puddle, white in the headlight. A real crown is a
+	# few centimetres and shows on hard wet surfaces: under half the size, half as many, dimmer.)
+	# (8 December 2026, the user: "the ground has very few bubbles for the amount of drops falling.
+	# They should be related": a splash for every drop the near rain lands, see splash_share.)
+	splash_probe.set_shader_parameter("density",splash_share(rain))
+	_track_bed(centre)
+	splash_probe.set_shader_parameter("life",SPLASH_LIFE)
+	splash_draw.set_shader_parameter("life",SPLASH_LIFE)
 	splash_draw.set_shader_parameter("taa_gain",taa_gain)
 	splash_draw.set_shader_parameter("ambient_gain",ambient)
-	splash_draw.set_shader_parameter("light_gain",LIGHT_GAIN*.6)
-	splash_draw.set_shader_parameter("splash_size",lerpf(.09,.16,clampf(rain,0,1)))
+	splash_draw.set_shader_parameter("light_gain",LIGHT_GAIN*.3)
+	splash_draw.set_shader_parameter("splash_size",lerpf(.035,.065,clampf(rain,0,1)))
 
 ## No rain inside the vehicle the camera is in (a cab, a coach): its outline, from the
 ## car's own meshes, is passed to the streak and splash shaders.
@@ -266,6 +335,10 @@ func _car_box(car: Node3D) -> AABB:
 	if _boxes.size()>400:_boxes.clear()
 	return box
 
+## The curtain's extinction at its thickest by day, 1/m (.011 until 8 Dec 2026: a grey veil
+## within the first hundred metres, thicker than the far distance).
+const CURTAIN_DENSITY := .006
+
 func _curtain(eye: Vector3,rain: float,wind: Vector2,fall: float) -> void:
 	var heavy:=smoothstep(.35,1.0,rain)
 	curtain.visible=parts.curtain and heavy>.01 and _volumetric()
@@ -273,7 +346,10 @@ func _curtain(eye: Vector3,rain: float,wind: Vector2,fall: float) -> void:
 	var dt:=get_process_delta_time()
 	_drift-=Vector3(wind.x,-fall*.35,wind.y)*dt
 	if _drift.length()>5000.0:_drift=Vector3.ZERO
-	curtain_material.set_shader_parameter("density",.011*heavy)
+	# Thin: the greying of a downpour belongs to the distance (the depth haze closes to the
+	# level's visibility, game/weather.gd); the curtain only gives the near air its sheets.
+	# At night a third of that, or it stands as grey domes round the lamps.
+	curtain_material.set_shader_parameter("density",CURTAIN_DENSITY*heavy*lerpf(.35,1.0,_daylight()))
 	curtain_material.set_shader_parameter("drift",_drift)
 	curtain_material.set_shader_parameter("eye",eye)
 

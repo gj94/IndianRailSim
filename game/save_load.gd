@@ -46,6 +46,14 @@ func capture_session() -> Dictionary:
 	data.followed=game.traffic_presentation.followed_service
 	data.desk={inspected=game.dispatcher.inspected_train,source=game.dispatcher.source,map=Snapshot.fields(game.dispatcher._map,MAP)}
 	data.sound=Snapshot.fields(game.audio,["track_level","clang_balance_db","squeal_amount"])
+	# The weather over the map (docs/weather.md "Saves"): its preset and seed, so a load meets
+	# the same showers at the same places and clock. Optional: older saves draw a new seed.
+	# On a fixed level the run's seed alone, for a preset chosen after the load.
+	var field=preload("res://game/weather_state.gd").field
+	if field!=null:data.weather=field.to_save()
+	elif preload("res://game/weather_driver.gd").run_seed()>=0:
+		data.weather={seed=preload("res://game/weather_driver.gd").run_seed(),version=1}
+		if not preload("res://game/weather_driver.gd").run_tuning().is_empty():data.weather.tuning=preload("res://game/weather_driver.gd").run_tuning()
 	return data
 
 func save(slot: String) -> Dictionary:
@@ -187,6 +195,8 @@ func restore_view(session: Dictionary) -> void:
 		game.traffic_presentation.followed_service=session.followed
 		game.cam.follow_point=game.train_views[session.followed].overview_position
 	Snapshot.apply(game.audio,session.sound,["track_level","clang_balance_db","squeal_amount"])
+	var weather=game.get_node_or_null("Weather")
+	if weather!=null and weather.has_method("restore"):weather.restore(session.get("weather"))
 	game.dispatcher.inspect_train(session.desk.inspected,false)
 	game.dispatcher.select_signal(session.desk.source,true)
 	Snapshot.apply(game.dispatcher._map,session.desk.map,MAP)

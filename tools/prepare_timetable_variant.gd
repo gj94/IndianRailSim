@@ -29,6 +29,7 @@ var lively:=false
 ## --stall-floor raises it where a long stand is known not to be a deadlock.
 var stall_floor:=2700.0
 var disabled_rules:=[]
+var enabled_rules:=[]
 var dispatch_interval:=-1.0
 var driver_slices:=-1
 ## --save-at=08:00,13:00,18:00: the world's state at those clocks only, in
@@ -120,6 +121,7 @@ func run() -> void:
 		elif arg=="--lively":lively=true
 		elif arg.begins_with("--stall-floor="):stall_floor=maxf(2700.0,float(arg.trim_prefix("--stall-floor=")))
 		elif arg.begins_with("--disable-rule="):disabled_rules.append_array(arg.trim_prefix("--disable-rule=").split(","))
+		elif arg.begins_with("--enable-rule="):enabled_rules.append_array(arg.trim_prefix("--enable-rule=").split(","))
 		elif arg.begins_with("--driver-slices="):driver_slices=int(arg.trim_prefix("--driver-slices="))
 		elif arg.begins_with("--dispatch-interval="):dispatch_interval=float(arg.trim_prefix("--dispatch-interval="))
 		elif arg.begins_with("--resume-from="):resume_from=arg.trim_prefix("--resume-from=")
@@ -148,9 +150,12 @@ func run() -> void:
 	for rule in disabled_rules:
 		if not w.dispatcher().rules.has(rule):printerr("Unknown rule "+rule);quit(1);return
 		w.dispatcher().rules[rule]=false
+	for rule in enabled_rules:
+		if not w.dispatcher().rules.has(rule):printerr("Unknown rule "+rule);quit(1);return
+		w.dispatcher().rules[rule]=true
 	if dispatch_interval>0:w.dispatcher().interval=dispatch_interval
 	if driver_slices>0:w.lookahead_reuse_slices=driver_slices
-	if not disabled_rules.is_empty() or dispatch_interval>0 or driver_slices>0:print("Rules: %s interval %.2f s driver slices %d" % [w.dispatcher().rules,w.dispatcher().interval,w.lookahead_reuse_slices])
+	if not disabled_rules.is_empty() or not enabled_rules.is_empty() or dispatch_interval>0 or driver_slices>0:print("Rules: %s interval %.2f s driver slices %d" % [w.dispatcher().rules,w.dispatcher().interval,w.lookahead_reuse_slices])
 	if network!=(w.scenery.get("boundary_network",false)):
 		printerr("Network preparation flag must match the actual boundary railway");quit(1);return
 	predictive=predictive or w.dispatcher().predictive.enabled

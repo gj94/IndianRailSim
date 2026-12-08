@@ -242,8 +242,9 @@ func test_brake_squeal_by_stock_in_the_last_few_kmh():
 	var lhb := _stop("lhb", .5)
 	var vb := _stop("vb8", .5)
 	var coasting := _stop("icf", 0.0, .02)
-	if float(icf.peak.get(19.0, 0.0)) <= 0.0 or float(icf.peak.get(8.0, 0.0)) < .5: return "ICF blocks squeal from about 20 km/h, loud below 10: %s" % icf.peak
-	if float(icf.peak.get(22.0, 0.0)) > 0.0: return "Not above the onset: %s" % icf.peak
+	if float(icf.peak.get(4.0, 0.0)) <= 0.0 or float(icf.peak.get(2.0, 0.0)) < .5: return "ICF blocks squeal in the last 5 km/h, loud below 2.5: %s" % icf.peak
+	for kmh in [22.0, 12.0, 8.0, 6.0]:
+		if float(icf.peak.get(kmh, 0.0)) > 0.0: return "No squeal above 5 km/h: %s" % icf.peak
 	if float(icf.peak.get("stand", 1.0)) != 0.0 or icf.playing_at_stand: return "It stops dead with the wheels"
 	var top := func(r: Dictionary) -> float:
 		var m := 0.0
@@ -251,7 +252,7 @@ func test_brake_squeal_by_stock_in_the_last_few_kmh():
 		return m
 	if not (top.call(lhb) < .4 * top.call(icf) and top.call(vb) < .4 * top.call(lhb) and top.call(vb) > 0.0): return "ICF %.3f, LHB %.3f, VB %.3f" % [top.call(icf), top.call(lhb), top.call(vb)]
 	# Above the discs' onset only the locomotive's own tread blocks squeal.
-	if float(lhb.peak.get(12.0, 0.0)) > Detail.BRAKE_LEVEL.loco + 1e-6: return "Discs only in the last few km/h: %s" % lhb.peak
+	if float(lhb.peak.get(4.5, lhb.peak.get(5.0, 0.0))) > Detail.BRAKE_LEVEL.loco + 1e-6: return "Discs only in the last few km/h: %s" % lhb.peak
 	if top.call(coasting) > 0.0: return "No squeal with the brakes off"
 	return true
 

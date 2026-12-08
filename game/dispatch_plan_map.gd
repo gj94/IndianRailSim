@@ -67,6 +67,13 @@ var _signals_counted := -1
 var _faces := {}                    # platform edge -> {gen, faces}
 var _order: Array = []              # stations, most important first
 var _order_focus := -2
+## The rain on the map (game/weather_map_rain.gd, docs/weather.md): the field drawn, or, with
+## `run_weather`, the journey's own (WeatherState.field). `show_rain` is kept for the session.
+const MapRain := preload("res://game/weather_map_rain.gd")
+static var show_rain := true
+var weather_field: Object = null
+var run_weather := false
+var rain := MapRain.new()
 var draw_ms := 0.0                  # what the last redraw cost the main thread
 var draw_parts := {}                # and where it went, in milliseconds
 var _lap := 0
@@ -603,6 +610,7 @@ func _train_world(t: Train) -> Vector2:
 	return _edge_world(edge, t.head_s / world.graph.edges[edge].length)
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE: rain.release()
 	if what == NOTIFICATION_RESIZED and geographic and _fitted and not _bounds.size.is_zero_approx():
 		span = _fit_span()
 		centre = _middle()
@@ -620,7 +628,13 @@ func _process(delta: float) -> void:
 	if follow_train and world.trains.has(inspected_train):
 		_sync()
 		centre = _train_world(world.trains[inspected_train])
+	if show_rain and world != null: rain.update(rain_field(), _seen, world.clock_seconds())
 	queue_redraw()
+
+## The weather field drawn on the map, or null for none.
+func rain_field() -> Object:
+	if weather_field != null: return weather_field
+	return preload("res://game/weather_state.gd").field if run_weather else null
 
 ## A track picked on the map with a right click (Explore by time marks it as a start
 ## beside the track): the edge and the metres along it.
@@ -706,6 +720,7 @@ func _draw() -> void:
 	for i in range(floori(ground.position.y / grid), floori(ground.end.y / grid) + 1):
 		draw_line(_view * Vector2(ground.position.x, i * grid), _view * Vector2(ground.end.x, i * grid), GRID)
 	_draw_water()
+	if show_rain: rain.draw(self, _view)
 	_mark("ground")
 	var reserved := {}
 	var preview := {}

@@ -15,6 +15,7 @@ const ENTRIES:=[
 	[
 		["controller_actions","Driving actions","Hand driving to AI, take control, coast or sound the horn."],
 		["view_controls","Cameras & walking","Choose a viewpoint, stand up or move around the train."],
+		["cabview:open","Cab eye position","Move where you sit in this class of cab: higher or lower, left or right, forward or back. Kept for the class."],
 		["passengers","Passenger coaches","Visit another carriage while keeping your assigned service."],
 		["seat:return","Return to passenger seat","Return to your remembered seat with AI driving. Hold R3 + Y during play for the same action."],
 		["seat:remember","Remember passenger seat","Save the seat you are sitting in, including its view direction. Seats are also remembered automatically when you sit."],

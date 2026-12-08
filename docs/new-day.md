@@ -927,8 +927,830 @@ M068), M032 20.3.
   (L012) different. The figures above are one run each, under five disturbances.
 - The main PC must re-make and install the day (448 services) before building.
 
+## Running times from physics (7 December 2026, `next/physbook`)
+
+The brief: the timetable builder's checks (`tools/tt_builder/check/`, `docs/tt-builder-check.md`,
+brought in from `next/ttbcheck` file by file, not merged) found the shipped day booked faster than
+its trains can run on a fifth of its runs. Book every run at the train's technical minimum plus a
+recovery allowance, keep it general (no station named), clear the single-line meets and headway
+conflicts the checks find, keep the same services and ids, departures where possible, and trial the
+day and the delayed day against the day as it is (code b126a4ba, the R115 day).
+
+### What the checks found, and why
+
+`tools/check_day_pack.gd` runs the checks' instant checks (`quick.gd`) on a service pack: each
+service's stops as calls (portal calls left out, platforms left to the dispatcher), as
+`compare_shipped_day.gd` reads the shipped day. On the day as it was:
+
+| | Day as shipped (A) | Re-authored (B) |
+|---|---:|---:|
+| Runs booked too fast (`run_too_fast`, error) | 779 | **0** |
+| Runs with less than the 7 % margin (`run_no_margin`, info) | 2,142 | 163 |
+| Single-line meets (`single_line_meet`, error) | 6 | **0** |
+| Headway (`headway`, error) / slowed by a signal (`headway_checked`, warn) | 48 / 33 | **5** / 4 |
+| Single line within a minute (`single_line_tight`, warn) | 7 | 2 |
+| Stations full at times (`station_full`, warn) | 15 | 19 |
+| Dwells 15 s or more short (`dwell_short`, warn) | 50 | 48 |
+
+The planner (`path_planner.gd`) timed a train between stations at `RUNNING_SHARE` of the line speed
+(0.927 on double line, 0.856 on single), scaled by a class factor (`PACE`: locals 0.96, mails 1.04,
+superfasts 1.095, Vande Bharats 1.035) and a fixed start and stop allowance by class. That is right
+on average (booked/minimum median 1.073) but not run by run: 579 of the 779 too-fast runs were
+locals', 170 mails'. In the made day trains run at their minimum and wait at stations (the checks'
+validation: actual/minimum median 1.000), so they lose time on those runs every day: in trial A only
+62 % of the runs between stops were run within their booking, 73 h were lost on the runs, the mean
+train ended 14.8 min late and only 31 % ended within 5 min. The six meets and most of the 48
+headway conflicts came from the same timings: the planner kept trains apart by times that were
+not the trains'.
+
+### How a run is booked now
+
+`tools/timetables/physics_booking.gd`, on when the day's `BOOKING` says so
+(`tools/timetables/kerala_round_the_clock.gd`). For each run from one stop to the next (every station
+passed on the way timed with it):
+
+- **the train** is the one the sim runs (`sim/service_pack.gd build()`): its stock and rake, a
+  booked family's mass, power, adhesion and top speed, its class speed cap;
+- **the roads** are the quickest a train stopping or passing there can take, routed over the
+  checks' road-level model of the railway (`network.gd`, `routing.gd`), read from whatever railway
+  the sim builds (a grown map is timed the same way; the model must be of the railway planned on, or
+  the authoring stops);
+- **the minimum** is the checks' (`running.gd`): the train driven as `sim/automatic_control.gd`
+  drives, from the booked departure (the two horn calls and the handle coming up) to its stand at
+  the next stop, the station approach ceiling and the sim's own stop;
+- **the booking** is the minimum times 1.07, spread over the run in proportion to it, rounded up to
+  6 s (the pack's tenths of a minute carry it exactly). A run the model cannot route is timed as
+  before and listed (none on this map); legs to and from the portals at the map's edges are timed as
+  before (the model has no portal roads).
+
+Dwells and booked holds are as before. 3,062 runs are worked out for the day; the planning took
+135 s against 126 s without it (on a loaded PC).
+
+**The allowance (7 %).** Real railways book a running time above the technical minimum: UIC leaflet
+451-1 recommends running-time supplements of a few per cent of the running time for passenger
+trains, rising with speed, and Indian Railways adds an engineering allowance per section and a
+traffic allowance on the approach to busy junctions and terminals. The checks recommend the minimum
+plus 7 %. On this day it is also about what a stop costs a train beyond its booking: the checks'
+passenger model finds booked dwells 15-21 s short at 48 calls, and small shortfalls adding up to
+30 s or more on about 240 services; 7 % of a typical run between stops (3-6 min) is 13-25 s, so a
+train that overruns one dwell is back on time at the next stop. A share keeps it general: no
+section or station gets its own allowance. The trials below show what it buys.
+
+### What the planner does with it
+
+The same planner, with settings that go with the booking (`BOOKING.planner`; all off for every
+other day, and with them off and `BOOKING` empty the shipped pack is reproduced exactly):
+
+- **Block signals** (`signal_headway`): a train following another the same way may not reach the
+  sighting point of a block signal of the plain line before the train ahead's tail has passed the
+  next signal (the checks' headway rule, from the booker's run profiles). Without it the 180 s
+  headway at stations left 56 conflicts between them on the new timings.
+- **One hold for a train ahead** (`hold_once`): a train held for one ahead the same way waits once,
+  as long as keeps it behind that train over the rest of their common way, at its last call before
+  the conflict. Before, it was held a minute at a time with a technical halt at each station: S047
+  (Kerala Express) was booked 16 such halts behind L020 (53 min); technical halts in the day
+  171 -> 110.
+- **The Ernakulam Jn-D cabin leg** (`leg_margin_out`): a train runs out over the single leg two
+  minutes after one has come in (it could leave as the other arrived; the checks count the meet
+  until the other's tail is off the single line), and where the train coming in cannot stand
+  before the leg, the one starting at Ernakulam Jn waits to start instead (`_leg_start`).
+- A train the planner gives up on (unresolved) now keeps the times of the holds it is booked; before,
+  its last hold was booked as a wait but not in its times (S047 in the first authoring: a technical
+  stop with no time to stop in, its two runs there the only too-fast ones left).
+
+### Retiming (MOVES and FREE in `kerala_round_the_clock.gd`)
+
+On the new timings the planner shifted K1 to 07:11 (S015 now reached Ernakulam Jn 5 min sooner, just
+ahead of it onto the coast single line), where the delayed day's hold at 24600 misses it; and it
+booked L005 out at 06:34, ahead of K1, with 60 min at Turavur and 40 at Vayalar, the coast morning
+that sets off the single line's gridlock. The moves:
+
+| Train | Move | Why |
+|---|---:|---|
+| S015 (Shoranur-Tuticorin) | +5 | at Ernakulam Jn 06:53 again, behind K1's 06:50 |
+| S014 | -2 | off the single line into Ernakulam Jn 06:47:30, so K1 can take it at 06:50 |
+| L005 (own) | +73 (was +30) | planned from 07:08 behind K1, as in the shipped day (it leaves 07:34) |
+| M063, M077, S045, S043 (start at Ernakulam Jn) | -3 each | out over the D cabin leg before the train coming in reaches D cabin |
+| M101, S029, L115 (start at Ernakulam Jn) | +8, +10, +10 | out over the leg after the train coming in (S030, M064) is in |
+| S048 (Kerala Express, New Delhi-TVC) | -10 | ran 2 min ahead of S007 from Thrissur to Aluva |
+| S049 (TVC North-Chennai Central) | -30, and free | caught by V010 between Aluva and Thrissur after 24 min at Kottayam behind L116 |
+| S052, S050, M126, M149 | free (planned around their fixed time, up to 30 min either way) | each behind or among a train of the day's own it may not pass |
+| L081 (own, Ernakulam Jn-Alappuzha) | +45 | after the first trial (below): booked 48 min at Kumbalam with L005 standing there for L080, three stopping trains for two platform faces |
+| L216 (Nilambur Road-Shoranur) | +70 | booked 65 min at Angadippuram to let M144 by on the branch; M144 stood 52 min at Melattur both days. Now behind M144, still into Shoranur at 22:05 |
+| L180 (Shoranur-Kozhikode), L087 (own, Ernakulam Jn-Alappuzha) | +13, +26 | left 13 and 26 min sooner than in R115 and were held 29-45 min at Tanur and 37 min at Cherthala: back near their R115 times |
+
+Trials of the move sets, authored side by side (`--trial`) and read with the checks before any day
+was run: physics alone (p07): 2 / 5 / 56 (too fast / meets / headway, the two too-fast runs the
+unresolved-times fault above); with the planner's rules (p07c): 0 / 9 / 22; with K1's two moves
+(p07e): 0 / 6 / 14; the leg starters and the two superfasts (p07f, p07g): 0 / 2 / 10 and 0 / 1 / 5;
+S049 -30 against +30 (p07h, p07i): 0 / 1 / 5 and 0 / 1 / 8; with L115 and S029 later and S048 -10
+(p07j): 0 / 0 / 3; with L005 back at 07:08, and in every later set: 0 / 0 / 5. The planner's
+unresolved conflicts: 23 in the shipped day, 12 now (S048, S049, and ten trains caught by a faster
+one with no loop to stand in, as before).
+
+The day as authored: same 448 services and ids, K1 at 06:50. 108 departures differ from R115: 55
+by 5 min or less, 32 by 6-15, 15 by 16-30 and 6 by more (L216 +77, L063 +76, L081 +72, L215 +56,
+L044 +52, L011 -35; L063 and L044 from Thiruvananthapuram Central's and L215 from Shoranur's
+platforms, as the planner moves a start where a terminal is full). Booked holds 97.1 h at 705 calls
+-> 122.7 h at 785 (the locals run their real time now, so more of them are overtaken: planned
+overtakes 563 -> 608); technical halts 171 -> 110. Mean booked journey: locals 115 -> 122 min,
+mails 265 -> 265, superfasts 272 -> 268, Vande Bharats 321 -> 330.
+
+### Trials (native core, CPU, headless, no snapshots; this PC; one run each)
+
+A is the day as it is on this branch (the R115 pack, code b126a4ba: its figures are the retime's
+final J7 runs to the decimal); B the re-authored day (5c14a4d9). Delayed: K1 held 10 min at its booked
+06:50 (`--delay=600 --delay-at=24600`; it left 10.1 min late both times). Lateness is against each
+day's own booking; "runs within their booking" counts the runs between stops (not portals).
+
+| | A normal | **B normal** | A delayed | **B delayed** |
+|---|---|---|---|---|
+| Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+| Longest wait (min) | 26.2 (V002, Kalavur) | 35.7 (L033, its start at Kayamkulam) | 35.8 (L161, Kollam) | 47.5 (L195, Angamaly) |
+| Waits over 20 / 30 min | 7 / 0 | 10 / 2 | 10 / 2 | 11 / 4 |
+| Station calls waiting over 10 / 20 / 30 min | 89 / 6 / 0 | 64 / 9 / 2 | 79 / 9 / 2 | 60 / 9 / 3 |
+| Unbooked waiting, all trains (h) | 89.2 | 86.6 | 90.6 | 87.3 |
+| Late at the last call: mean / median / 90th percentile (min) | 14.8 / 11.4 / 31.8 | 13.7 / 8.4 / 33.3 | 15.0 / 11.5 / 34.3 | 13.8 / 7.6 / 34.1 |
+| Ended within 5 / 15 min of booking | 31 % / 60 % | 40 % / 65 % | 31 % / 59 % | 41 % / 66 % |
+| Late at every call, mean (min) | 10.0 | 9.0 | 9.7 | 9.5 |
+| Runs between stops within their booking | 61.6 % | 68.2 % | 61.5 % | 68.0 % |
+| Time lost on those runs (h) | 73.1 | 63.6 | 72.8 | 65.0 |
+| Overtakes (places, overnight) / crossings (detector) | 509 (51, 116) / 3,534 | 554 (49, 145) / 3,579 | 495 (47, 102) / 3,501 | 556 (50, 132) / 3,577 |
+| Reversals made | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+| Starters over 3 min late: Ernakulam Jn / the Central | 26 / 19 | 25 / 27 | 30 / 24 | 31 / 20 |
+
+Better: trains keep their booking (the median train ends 8 min late, not 11; four in ten within
+5 min, not three), 8-10 h less is lost on the runs, the day is livelier (about 50 more overtakes),
+and fewer calls wait over 10 min. Worse: the longest waits. On the normal day 10 / 2 over 20 / 30 min
+is within the retime's targets (12 / 2) but the longest, 35.7, is not (about 33); on the delayed day
+47.5 and 4 over 30 min are not (about 40, 3). The trains still lose 64-65 h between stops: most of
+it is the dispatcher's waits at signals and slow routes, which no running time books.
+
+Every wait over 20 min, B normal: L033 35.7 (its start at Kayamkulam: M007 and M069 overtake it
+there; the plan books it 19 min at Ochira for them), L082 34.7 (Cherthala, beyond a 41-min booked
+stand: an escape section kept for L007, M070 overtaking), V005 29.1 (Ernakulam Jn, crossing M071 and
+L082, 77 min late by then), L024 24.7 (Kadakavur), L184 23.5, L195 22.4 and L188 21.1 (Angamaly,
+overtaken by the evening's expresses), M084 22.5 (Ernakulam Jn's yard), L140 21.5 (Chalakudi),
+S011 20.5 (Cherthala). B delayed: L195 47.5 (Angamaly: S006 25.6, M086 13.8), L022 38.1 (Varkala,
+booked 17 min, then M020 and M072), M011 36.0 and L087 30.6 (Turavur, the approach to Vayalar kept
+for M019, 64 late), M019 22.9, V001 22.3 and K1 22.1 (the coast single line's morning, K1 held),
+M012 21.3, L026 20.3, S015 20.2, L090 20.1.
+
+The trials of the move sets (normal / delayed; the quick checks were 0 / 0 / 5 for all):
+
+| Run | Pack | Normal | Delayed |
+|---|---|---|---|
+| B1 | before L081's move | **stopped at 11:30**: L080 65 min at Aroor for a platform at Kumbalam (L081 booked 48 min there, L005 standing for L080); V002, 50 min late, then locked Shoranur's B cabin leg with M145 and L194 | stopped by hand at 12:50: 66.7 min (L080 at Aroor) |
+| B2 | + L081 +45 | 448/448, 0; 52.2 (M144, Melattur); 17 / 5 | 448/448, 0; 52.2 (M144); 13 / 5 |
+| B3 | + L216 +70 | 448/448, 0; 35.7 (L033); 15 / 3 | 448/448, 0; 47.5 (L195); 9 / 4 |
+| **B4** | + L180 +13, L087 +26 (the pack) | **as B above** | **as B above** |
+| 4 % | B2's moves, 4 % allowance | **stopped at 11:40**: V004 45 min on the coast single line (Ezhupunna, M007) | |
+| 10 % | B2's moves, 10 % allowance | **stopped at 22:54**: S011 45 min; L143 58.5 at Aluva | |
+
+The allowance on paper (the same moves, `--allowance`): 4 % booked 131.8 h of holds with 20
+trains unresolved and K1 out at 07:04; 10 % 165.2 h with 21 unresolved and locals 11 min longer
+on the way; 7 % 122.7 h with 12. Both others stopped their normal days (their moves were tuned for
+7 %, so this is not a clean comparison, but nothing in them argued for another share).
+
+### The retime pass on these timings (7 December 2026, evening)
+
+After `route/junctions-and-kinks` (e0955442: the integrated timetable builder, its export choosing
+platform roads by the shipped day's rule; the checks themselves unchanged) was merged in: `--check`
+REPRODUCED, the quick checks as before (0 / 0 / 5), no sim change, so A and B stand. Brief: worst
+waits no worse than A's, keeping B's gains. Candidates were authored side by side (`--trial`) and
+run as normal and delayed days at once (up to 15 runs on this PC).
+
+| Set | Moves on B | Normal | Delayed |
+|---|---|---|---|
+| R1-R3 | L033 +20, L082 +40, L022 +30; with L195 +60 (R2) or L195 -10, L188 +10 (R3) | R2: L195 32 min at its start; R3: L011 36.5 at Tanur, V010 26.6 at Kumbalam (stopped by hand at 19:40) | **all stopped at 16:17**: V008 45 min at Alappuzha, no platform at Tumboli (L086 booked 20 min there, L009, M009) |
+| R4 | L033 +20, L082 +40, L022 -15 | 448/448, 0; 43.1 (L153 at its start at Thrissur, for V013); 13 / 4 | **stopped at 16:17**, as R1-R3 |
+| **S1** (the pack, 73f9240e) | L033 +20 | 448/448, 0; 35.3 (L140 at Chalakudi); 12 / 4 | 448/448, 0; **32.7** (L188 at Angamaly); **9 / 1** |
+| S5 | L033 +20, L082 +40 | as R4 to 15:50 (stopped by hand) | L149 40 min at Chalakudi by 15:40, as R1-R4 (stopped by hand) |
+| S2-S4 | L033 +20 with L195 +60, L195 alone, or L195 -10 and L188 +10 | stopped by hand early: R2 and R3 had shown these evenings worse | |
+
+The midday moves cleared their own waits (L082's and L033's in every normal run), but the
+delayed day then stood on the coast single line in the afternoon: the plan there is unchanged,
+the trains arrive at it differently. A planner rule was also tried and dropped: a train waiting to
+cross another at the first station after its origin waits at its origin instead (the locals
+booked 20-50 min at Tumboli and Kumbalam); it moved 39 departures, 17 of them by more than 30 min
+(L011 +158, L005 and M075 +121), and gave 5 single-line meets in the checks.
+
+Under the further disturbances (S1's pack, one run each; the retime after the yards had, on its
+final pack J7: M014 26.2 / 8 / 0, M012 31.9 / 10 / 1, K1 15 min 37.6 / 11 / 1, K1 20 min 26.7 / 9 / 0):
+
+| | M014 10 min at 19:15 | M012 10 min at 16:30 | K1 15 min at 06:50 | K1 20 min at 06:50 |
+|---|---|---|---|---|
+| Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+| Longest wait (min) | 35.3 (L140, Chalakudi) | 35.3 (L140) | 44.5 (L149, Chalakudi) | 47.5 (M005, Kumbalam) |
+| Waits over 20 / 30 min | 10 / 3 | 16 / 3 | 23 / 4 | 12 / 3 |
+| Station calls over 10 / 20 / 30 min | 66 / 10 / 3 | 71 / 14 / 3 | 95 / 18 / 2 | 73 / 8 / 2 |
+| Overtakes / crossings | 522 / 3,565 | 530 / 3,573 | 537 / 3,574 | 565 / 3,574 |
+
+Result, A against the previous B (B4, 5c14a4d9) and the new B (S1, 73f9240e):
+
+| | A normal | B normal | **new B normal** | A delayed | B delayed | **new B delayed** |
+|---|---|---|---|---|---|---|
+| Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+| Longest wait (min) | 26.2 (V002, Kalavur) | 35.7 (L033, Kayamkulam) | 35.3 (L140, Chalakudi) | 35.8 (L161, Kollam) | 47.5 (L195, Angamaly) | 32.7 (L188, Angamaly) |
+| Waits over 20 / 30 min | 7 / 0 | 10 / 2 | 12 / 4 | 10 / 2 | 11 / 4 | 9 / 1 |
+| Station calls over 10 / 20 / 30 min | 89 / 6 / 0 | 64 / 9 / 2 | 68 / 11 / 4 | 79 / 9 / 2 | 60 / 9 / 3 | 68 / 8 / 1 |
+| Unbooked waiting, all trains (h) | 89.2 | 86.6 | 87.9 | 90.6 | 87.3 | 88.2 |
+| Late at the last call: mean / median / 90th pct (min) | 14.8 / 11.4 / 31.8 | 13.7 / 8.4 / 33.3 | 13.5 / 8.9 / 32.9 | 15.0 / 11.5 / 34.3 | 13.8 / 7.6 / 34.1 | 13.7 / 7.8 / 35.2 |
+| Ended within 5 / 15 min of booking | 31 % / 60 % | 40 % / 65 % | 40 % / 65 % | 31 % / 59 % | 41 % / 66 % | 40 % / 65 % |
+| Runs between stops within their booking | 61.6 % | 68.2 % | 68.5 % | 61.5 % | 68.0 % | 67.8 % |
+| Overtakes / crossings (detector) | 509 / 3,534 | 554 / 3,579 | 527 / 3,584 | 495 / 3,501 | 556 / 3,577 | 559 / 3,566 |
+| Reversals made | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+
+The delayed day now meets A's (32.7 min, 9 / 1 against 35.8, 10 / 2); the normal day does not
+(35.3, 12 / 4 against 26.2, 7 / 0), nor do the further disturbances (K1 15 and 20 min: 44.5 and
+47.5). B's gains are kept: four in ten trains end within 5 min of their booking (three in A), the
+too-fast runs stay at 0, the checks' meets at 0 and headways at 5, overtakes 527-559 (495-509 in A).
+
+Every wait over 20 min, new B normal: L140 35.3 (Chalakudi, an on-time local overtaken by the
+evening's expresses), L082 34.7 (Cherthala), L026 31.2 (Kadakavur), L225 31.0 (Angamaly), V005
+29.1 (Ernakulam Jn), S010 27.4 (Mararikulam), L024 25.3 (Kadakavur), M007 24.1 (Kayamkulam),
+L195 23.8 and L184 23.6 (Angamaly), M084 22.5 (Ernakulam Jn's yard), L057 20.8 (Kollam). Delayed:
+L188 32.7 (Angamaly), L026 27.8, M101 26.6 (Kayamkulam), L011 23.0, V001 22.3, M010 22.2, L057 22.2,
+K1 22.1, S015 20.2.
+
+What the pass showed: on these timings the long waits are almost all locals held for expresses at
+stations the plan does not book them at (Angamaly, Chalakudi, Kadakavur, Kayamkulam's starters),
+or the coast single line standing when a train arrives late. A move clears its own wait and, as
+often as not, sets off another (L082's and L022's moves cleared the normal day's midday but stood
+the delayed day on the coast at 16:17 in every run with them). A move set can only be judged over
+several disturbances, and near-identical packs still differ by about 10 min in their longest wait.
+
+### The floor mode (7 December 2026, night)
+
+The replace booking changes every run (runs the old planner booked slower than minimum + 7 % got
+faster too), so the whole day moved under the moves A was tuned on. The least invasive form:
+`BOOKING.mode = "floor"` (`physics_booking.gd mode`, `path_planner.gd _floor_times`) books each
+station at the later of the planner's own time (the share of line speed) and the technical minimum
+plus 7 %, so only runs booked faster than the train can run them are lengthened; everything after a
+lengthened run moves by as much, everything else is as R115 booked it. Too-fast runs are 0 by
+construction. It starts from R115's MOVES and FREE (the replace pass's moves dropped).
+
+On paper (authored side by side; quick checks too fast / meets / headway; departures against R115;
+M060's departure crosses midnight and counts as one of the changed):
+
+| Variant | Planner rules | Moves on R115's | Unresolved | Booked holds | Quick checks | Departures changed (over 30 min) |
+|---|---|---|---:|---:|---|---|
+| A (R115) | | | 23 | 97.1 h | 779 / 6 / 48 | |
+| replace, S1 (the pack) | all three | the replace pass's | 12 | 122.3 h | 0 / 0 / 5 | 108 (6) |
+| F0 | none | none | 50 | 139.8 h | 0 / 13 / 82 | 85 (9) |
+| F1 | all three | none | 15 | 154.7 h | 0 / 5 / 22 | 93 (13) |
+| F2 | all three | L005 07:08 | 16 | 156.6 h | 0 / 8 / 22 | 92 (11) |
+| F3 | all three | L005 07:08, L223 09:15 | 15 | 154.8 h | | 91 (11) |
+| F4 | block signals, D cabin | as F3 | 48 | 132.7 h | 0 / 14 / 84 | 98 (8) |
+| F5 | D cabin only | as F3 | 48 | 127.1 h | 0 / 12 / 77 | 103 (8) |
+
+The floor is not less invasive in the plan: the start shifts and holds of every later train change
+as soon as some earlier runs are longer, so 85-103 departures move against R115 (108 with replace),
+and the locals end up slower than with either timing (mean booked journey 128-130 min against 115
+in R115 and 122 with replace), because each run takes the slower of the two. With the planner's
+rules the plan books single holds of up to 107 min (L186 at Karukutty, F3); without the one-hold rule
+(F0, F4, F5) about 50 trains are given up on (the station headway rule then holds a train arriving
+too close at that same station, which does not part them).
+
+The trials (one run each):
+
+| Variant | Normal | Delayed |
+|---|---|---|
+| F0 | 40.5 min by 09:20 (L134 at Angamaly, S014 25.5 at Cherthala): stopped by hand | 34.1 by 09:10 (S014 25.5): stopped by hand |
+| F1 | 46.4 by 13:00: L186 43 at Angamaly (booked 106 min there) with V004, L136, L148, M123 queued behind it at Koratti and Karukutty, L066 34.6, V003 32.4: stopped by hand | 60.1 by 13:00 (L186 58): stopped by hand |
+| F2 | **stopped at 09:40**: S002 45 min; the coast single line stood (M005 48 at Kumbalam, L004 41 at Aroor) | **stopped at 09:40**, the same |
+| F4 | 37.5 by 08:50 (V001 33.6 at Kumbalam): stopped by hand | 37.8 by 08:50: stopped by hand |
+| F5 | 49.1 by 12:30 (M027 43.6 at Kuzhithurai, S018 37.9 at Eraniel: the Nagercoil single line): stopped by hand | 61.1 by 09:50 (L134 55 at Angamaly): stopped by hand |
+
+The further disturbances (M014, M012, K1 15 and 20 min) were started for F0, F1 and F2 and stopped
+with their normal and delayed days. No floor variant came near A; each stood or nearly stood a single
+line or the Angamaly stretch before noon. The floor stays in the code as a setting (`BOOKING.mode`); the day keeps the
+replace booking (S1).
+
+### What remains
+
+- **The floor mode** (above) did not help: every variant stood or nearly stood a single line or the
+  Angamaly stretch before noon.
+- **Not ready to re-make** (after the retime pass, S1, 73f9240e): the delayed day is as good as A's,
+  the normal day is not (35.3 min, 4 waits over 30 against 26.2, 0), and K1 held 15 or 20 min gives
+  44.5 and 47.5 min. What is left is the Angamaly and Chalakudi evening (L140, L225, L195, L184, L188:
+  on-time locals held 20-35 min for expresses), L082's long stand at Cherthala, Kadakavur (L026,
+  L024), and the coast single line when K1 is held longer.
+- The dispatcher holds an on-time local for an express well behind it (L195 for S006 and M086,
+  L180 for V010 and M138 in B2): the plan books those overtakes elsewhere or not at all. A
+  dispatcher question, not a timetable one.
+- The checks' 5 headway conflicts left (10-60 s: S048 and S049, which the planner gives up on, and
+  V013 behind L226) and 163 runs a little inside the 7 % margin (the checks' routing of a call
+  differs from the booker's by a road, or a train booked on another family's timings).
+- Six departures move more than 30 min from R115 (above); L063 and L044 now leave the Central an
+  hour later, for its three platforms (`TERMINALS`).
+- Dwells are as before: the checks' passenger model finds 48 calls 15-21 s short. The allowance
+  absorbs them; booking them from the model is the next step of the same kind.
+
+### Where the planner books overtakes (8 December 2026, night, `next/overtakes`)
+
+The brief: find what in the planner's placement of overtakes gives long or badly placed holds on
+the physics timings, and fix it generically (a setting of `BOOKING.planner` each, off by default;
+no station, train or line named). Paper figures are against the physics day as authored (S1's pack,
+`b0` below: 122.3 h of booked holds at 783 calls, 12 unresolved, quick checks 0 / 0 / 5).
+
+**What was found.**
+
+- **Every departure of this day is fixed** (`round_the_clock_fixed_departures.json` plus MOVES, slots
+  `[0]`), so the slot cost in `_choose` (the pass bonus, the budget, `LONG_STAND`) decides nothing
+  except for the five FREE trains: each train has one attempt, and its holds are whatever the
+  conflict-by-conflict resolution in `_attempt` books. A tighter `LONG_STAND` changes nothing here.
+- **The planner and the dispatcher do not agree on what a loop is.** The planner passes a train at
+  any station with a second road and a face (`_holdable`), which at a two-road double-line station
+  is the other line's main. The dispatcher, deciding at a station whether a faster train catches a
+  slower one before the next loop (`priority_dispatch.next_loop`), only counts stations with three
+  platform roads or more (or every road serving both ways). 60 of the plan's 604 overtakes were at
+  such stations: Karukutty 12, Ollur 6, Wadakkanchery 5, Feroke 5, Vallikunnu, Kalamassery,
+  Pudukad, Parappanangadi 4 each... In the trials the dispatcher held those locals, unbooked, at the
+  station before (Angamaly for Karukutty, Chalakudi for Ollur): L225, L195 and L184 were booked
+  12-14 min at Karukutty and waited 23-31 min at Angamaly; L140 was booked 11 min at Ollur and waited
+  35 min at Chalakudi, where the dispatcher's next loop is Thrissur.
+- **Holds only grow.** A hold booked for a later conflict stays when an earlier hold, booked after
+  it, makes it pointless: L045 was booked 15 min at Murukkampuzha for M041 and V001, then 12 min on
+  the main at the halt before (Perunguzhi) because Murukkampuzha's loop was full, then 53 min at
+  Kadakavur for the same trains and four more, keeping all three (80 min).
+- **The hold for a train that catches this one can be booked where their ways have not yet met.**
+  M149 was booked 59 min at Kayamkulam for V010, which catches it beyond Ernakulam after the two have
+  run there by different lines.
+- **Running on between the trains of a flight is already what the planner does**, and the station
+  it picks is already the cheapest for one conflict: for a train that catches this one, `_hold_node`
+  takes the latest loop before the catch that both pass, and the stand needed there (the faster train's
+  departure plus the clearance, less this train's) only shrinks from one loop to the next, since the
+  faster train gains on the way. A train stands for a whole flight only where the next train of the
+  flight would catch it before the next loop.
+- **Unresolved "caught" trains** (L218, L220, L222, L226, L064, L070, L053...): mostly a branch or
+  terminal train joining the main line just ahead of an express with no loop before the catch. The
+  planner gave up and booked them as they were (V013 behind L226 is one of the 5 headway conflicts).
+
+**The settings** (`path_planner.gd`; `kerala_overtakes.world_stations` now carries each station's
+`pass_loop`, read only by the first):
+
+| Setting | Rule |
+|---|---|
+| `dispatch_loops` | a train is passed only at a station the dispatcher treats as a loop; where there is none between its start and the conflict, as before (and the attempt remembers that it fell back there) |
+| `caught_start` | a train caught before any station where it could be passed, by a train that does not pass its start, starts later, behind it (up to 20 min) |
+| `shared_run_holds` | the hold for a train that catches this one only on the way both run together up to the conflict |
+| `fresh_holds` (a priority) | for trains ranked below it, a hold for a train that catches it drops the holds booked further on; planned both ways and the cheaper kept if it starts at the same time |
+| `ahead_margin` (s) | a slower train keeps this much more ahead of a higher-ranked one |
+
+On paper (quick checks too fast / meets / headway; departures against S1's pack):
+
+| Variant | Booked holds | Holds over 30 / 45 min | Unresolved | Quick checks | Services with other times |
+|---|---:|---|---:|---|---:|
+| b0 (S1's pack) | 122.3 h | 16 / 6 | 12 | 0 / 0 / 5 | |
+| `ahead_margin` 120 s | 227.7 h | 105 / 65 | 45 | 0 / 20 / 31 | |
+| `shared_run_holds` | 122.0 h | 15 / 5 | 12 | 0 / 0 / 4 | |
+| `dispatch_loops` | 128.9 h | 22 / 10 | 13 | 0 / 2 / 5 | 97 |
+| `caught_start` | 124.5 h | 18 / 7 | **4** | 0 / 0 / **4** | 22 |
+| `fresh_holds` (every train) | 116.2 h | 18 / 8 | 9 | 0 / 1 / 7 | K1 to 07:11 |
+| `fresh_holds` 50 (locals) | 119.1 h | 17 / 5 | 11 | 0 / 0 / 9 | 26 |
+| `fresh_holds` 50 + `caught_start` | 120.2 h | 18 / 6 | 4 | 0 / 0 / 9 | 39 |
+
+`ahead_margin` at 120 s keeps every local further from every express on every line, the single lines
+included: it is far too blunt and was dropped. `fresh_holds` does what it says for the train in hand
+(L045 80 -> 32 min) but the changed plans move the trains planned after it: with every train, the
+expresses' new plans pushed K1 to 07:11; with locals only, L047 starts 27 min later at the Central and
+takes the platform S047 (Kerala Express, planned after the locals) needs, which is then given up on
+with a start 69 min late and 4 headway conflicts. It stays off.
+
+**Trials** (native core, one run each; on the dispatcher as it was at 9fa2e0b9, before the rules
+`overtake_loss` and `crossing_outsider_wait`):
+
+| | B normal (S1) | **dispatch_loops normal** | B delayed (S1) | **dispatch_loops delayed** |
+|---|---|---|---|---|
+| Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+| Longest wait (min) | 35.3 (L140, Chalakudi) | **26.3** (M119, Karakkad) | 32.7 (L188, Angamaly) | 37.0 (L022, Varkala) |
+| Waits over 20 / 30 min | 12 / 4 | 15 / **0** | 9 / 1 | 17 / 1 |
+| Station calls over 10 / 20 / 30 min | 68 / 11 / 4 | 61 / 10 / 0 | 68 / 8 / 1 | 60 / 12 / 1 |
+| Unbooked waiting (h) | 87.9 | 86.1 | 88.2 | 87.0 |
+| Ended within 5 / 15 min | 40 % / 65 % | 43 % / 64 % | 40 % / 65 % | 38 % / 62 % |
+| Overtakes / crossings | 527 / 3,584 | 521 / 3,591 | 559 / 3,566 | 558 / 3,574 |
+
+With the plan booking its overtakes where the dispatcher makes them, the Angamaly and Chalakudi
+evening is gone on both days (no wait over 20 min there but L223, 21.8 min at Angamaly on the delayed
+day), and the normal day has no wait over 30 min; but there are more waits of 20-30 min elsewhere (the
+coast single line, Kazhakuttam, Mayyanad, Varkala), and the delayed day is worse (L022 37 min at
+Varkala for S006, the coast at Kalavur and Alappuzha). caught_start alone (`cs`) was stopped at 15:50:
+L149 40 min at Chalakudi for M121, the same next-loop pattern, 43.7 and 40.2 min.
+
+The dispatcher agent found the same cause from the other side (its notes of 00:15-01:30): the
+dispatcher's next loop has three roads or more, so seen from Chalakudi the next loop is Thrissur, and a
+local held there is held for every faster train due within its whole wait budget. Its rule
+`overtake_loss` (cb40bc23) holds a local only as long as the follower would lose before the next place
+it could pass, a booked stand of 3 min or more at a two-road station counting. The two are
+alternatives: with `overtake_loss` the plan's overtakes at two-road stations are kept to, and
+`dispatch_loops` (which moves them away, re-times 97 services and costs 6.6 h more of booked holds and
+2 meets on the D cabin leg) is not needed for this.
+
+On the merged code (`next/physbook` 7d2f2b48: `overtake_loss` and `crossing_outsider_wait` on), one run
+each, against the lead's O1 (S1's pack on the same code) where it had got to:
+
+| Pack | Normal | Delayed | K1 held 15 min |
+|---|---|---|---|
+| `dispatch_loops` (dlx) | stopped at 16:40: 33.2 (S017 32 min at the Central's depot access; K1 22 on the Nagercoil line) | stopped at 13:10: 37.5 (L006 32.5 at Aroor, L019 28 at Kayamkulam, M005 27 at Kalavur) | |
+| `caught_start` + `shared_run_holds` (cssr: 124.2 h, 5 unresolved, quick checks 0 / 0 / 4, 23 services re-timed) | 448/448, 0; 31.1 (L006, Aroor); over 20 / 30: 6 / 1; calls over 10 / 20 / 30: 62 / 4 / 1; 81.6 h unbooked; 40 % within 5 min; 539 overtakes | 448/448, 0; 40.2 (L027, Kayamkulam, behind M132); 8 / 2; 70 / 6 / 2; 86.4 h; 38 %; 538 overtakes | stopped at 12:30: 30.2 (S015 and K1 20.5) |
+| S1's pack (the lead's O1) | 36.0 by 18:20 (18.9 by 12:50) | 27.6 by 18:20 | 448/448: 33.8 |
+
+**Result: no planner setting is trial-proven; all stay off and the pack is unchanged** (`--check`
+REPRODUCED on the merged code). The settings that tidy the plan (`caught_start`, `shared_run_holds`) do
+what they should on paper, but the 23 services they re-time move the coast single line's morning
+(L006 31 min at Aroor by 11:50 on the normal day, where O1 had nothing over 19 min by 12:50, though O1 then reached 36.0 by 18:20) and the
+evening behind M132 (L027 40 min at Kayamkulam on the delayed day): a re-timing anywhere moves the day,
+and single runs swing by ten minutes for small changes, so a paper gain of this size cannot be shown
+by trial in one night (cssr's counts of long waits are the lowest of the night, 6 / 1 and 8 / 2 against
+A's 7 / 0 and 10 / 2, but its longest waits, 31.1 and 40.2, are not A's). `dispatch_loops` removes what it was meant to (the Angamaly and Chalakudi
+evening) on the old dispatcher, but `overtake_loss` does that in the dispatcher without moving 97
+services, and on the merged code dispatch_loops was worse on both days.
+
+What remains, for the planner:
+- The plan's longest stands are of the phase-1 trains planned after the day's own locals, which may not
+  pass a train planned before them (`overtake_earlier`): M132 (Palaruvi Express) is booked 75 min at
+  Kadakavur and 101 min in all behind L027, L057 and L159; M143 54 min at Kazhakuttam behind L162. In
+  the delayed trial L027 then waited 40 min at Kayamkulam for M132. Planning those mails among the
+  day's own (by precedence, not by phase) would let them pass the locals.
+- `fresh_holds` is right for the train in hand (stale holds dropped: L045 80 -> 32 min) but its changed
+  plans move the trains planned after it; tried only on paper.
+- S048 and S049, which the planner gives up on, are the 4-5 headway conflicts left.
+
+### The dispatcher's holds for an express behind (8 December 2026, `next/dispatchplan`)
+
+The brief: on the physics day the dispatcher held on-time locals 20-35 min (47.5 in one delayed run)
+for expresses well behind them, where the timetable books those overtakes elsewhere. Find the
+decision, explain the cases, reproduce them small, fix it generally, and prove it on both days.
+
+**Where it is decided.** All in GDScript; the native core only speeds up the arrival estimates.
+`sim/priority_dispatch.gd`: `conflict` decides whether a train at a station (from `scan`) or
+approaching one (from the route setter's platform choice) is held for a follower, `maintain`
+keeps or drops a hold. With Predictive V2 on, `conflict` first asks V2's plan for the train
+(`sim/overtake_solver.gd`, made by the workers every 5 s): "pass here" holds it, "follow" or a pass
+at a later station does not. When V2 has no plan for the train, Classic's test decides, and that
+is common: V2 drops a train's plan whenever one of the followers within 30 km cannot be paired
+with it, a newcomer appears, or the plan expires (15 s). Classic holds the train for a
+higher-priority follower due within 4 min, or, when the follower "would catch it before the next
+loop", for as long as the train's whole hold budget at one station (`precedence.gd`: 60 min for a
+local, 40 for a mail, 20 for a superfast). The next loop is the next station with three roads or
+more. The estimates are each train's top speed times 0.85 plus its booked dwells
+(`dispatch_prediction.gd`), not the booked times.
+
+**Why the plan and the dispatcher disagree.** The planner counts a two-road station of the double
+line as a passing place: its crossovers let a local stand on the other line's road while the
+express runs through on its own (`kerala_overtakes.world_stations`, roads usable both ways). It
+books the overtake there as a stand of the local: L140 12 min at Ollur, on road 1 (the northbound
+road), for M086 and M010; L184, L195, L225 at Karukutty. The dispatcher knows only loops of three
+roads, so from Chalakudi southbound the next loop is Thrissur (30 km, 40 min for the local with
+its stops), from Angamaly it is Chalakudi, from Kazhakuttam northbound Murukkampuzha (50 min).
+Every express within the hour "catches" the local before that loop, so the local is held for it
+with the 60-min window; when it has passed, the next express is held for in the same way. The
+physics timings are not the cause: the dispatcher does not look at them, nor at where the plan
+books an overtake; the new day simply books more locals to be overtaken at two-road stations.
+
+A diagnostic run of the physics day (S1's pack, the dispatcher's hold decisions logged; the run
+identical to S1) gave the cause of every long wait the brief lists:
+
+| Wait (S1) | Held at | For (distance behind when the hold was made) | Decided by | The plan books the overtake at |
+|---|---|---|---|---|
+| L140 35.3 | Chalakudi | M086 13 km (on time), M010 11 km (16 late), S006 | Classic, 60-min window, next loop Thrissur | Ollur (12 min stand) for M086 and M010, Vadakkancheri for S006 |
+| L225 31.0 | Angamaly | M020 13 km (31 late; first V2's plan, a 14-min stand), S049 14 km, V010 23 km | V2 once, then Classic 60 min, next loop Chalakudi | Karukutty for S049, Chalakudi for V010 |
+| L195 23.8 | Angamaly | M086 10 km, M010 9 km | Classic 60 min, next loop Chalakudi | Karukutty for both |
+| L184 23.6 | Angamaly | M127 9 km, S018 9 km | Classic 60 min | Kalamassery for M127, Karukutty for S018 |
+| L188 32.7 (delayed) | Angamaly | V010 23 km, S049 6 km, M020 9 km | Classic 60 min | Kalamassery for S049, Karukutty for V010 |
+| L026 31.2 | Kazhakuttam | V012 11 km, S008, M054 (normal); five in turn (delayed) | Classic 60 min, next loop Murukkampuzha (50 min away) | Kazhakuttam for V012 and S008 (16 min), Murukkampuzha for M054 |
+| L024 25.3 | Kadakavur | S030 15 km, M012 18 km | Classic 60 min, next loop Varkala | Kadakavur for both (15 min) |
+| L082 34.7 | Cherthala | S004 18 km, M070 24 km (after 15 min for an escape section kept for L007) | Classic 60 min, next loop Vayalar | its booked 41-min stand there, for others |
+| K1 22.1 (delayed) | Ezhupunna | V001 6 km | Classic 60 min | |
+
+So on the double line north of Ernakulam the dispatcher held locals one or two stations before the
+two-road station the plan books, and on the others (Kazhakuttam, Kadakavur) where the plan books it
+but for longer and for more expresses than booked, one after another.
+
+To the morning of the normal day the run had made 238 local holds with the 60-min window, 71 mail
+holds with the 40-min and 190 superfast holds with the 20-min (most remade each scan while they
+lasted), against 250 V2 "pass" holds.
+
+**Reproduced small** (`tests/test_overtake_booked_stand.gd`): Chalakudi to Thrissur with L140's and
+M086's booked times from the day. Without the rule, in Classic, the local is held 14 min at
+Chalakudi and then stands its 12 min at Ollur; the express reaches Thrissur at the same time
+either way (18:22:35): the hold bought it nothing.
+
+**The rule (`overtake_loss`, dispatch_engine rules, on).** In Classic's test (and so in V2's
+fallback):
+
+- the place the train could next be passed (`passing_place`) is the next loop or, before it, a
+  call of the train's own with a booked stand of 3 min or more at a station with a second road its
+  direction can run through: where the timetable books the overtake;
+- the time to it is the estimate or the train's booking from its departure here, whichever is
+  longer (the runs are booked from the trains' own physics);
+- what the follower would lose behind the train before that place is the train's time to it plus
+  its clearance into it, less the follower's time to it (0 if the train is clear first);
+- the train is held for the follower at most as long as that loss times the priorities' weight
+  (the forecast comparison's, `(10 + follower) / (10 + train)`: 1.6 for a mail over a local, 2.1 a
+  superfast, 2.6 a Vande Bharat), between the 4 min look-ahead and the hold budget. A hold the
+  follower can no longer make in that time is dropped (`maintain`, as before for the 4 min window).
+
+No station, train or line is named; nothing changes in the interlocking, the crossing rules or V2's
+own plans. The second test keeps the case it must not lose: with no booked stand before Thrissur and
+the express four minutes behind at Chalakudi, the local is still held there.
+
+**Also fixed**: the forecast's departure-horn allowance (`dispatch_forecast_input.gd`) subtracted the
+world's running time from a clock-time cue, so a journey not begun at 00:00 saw a train sounding its
+horns as leaving hours later, and V2 made absurd gains (60,557 s saved for an express in the test
+world started at 17:00). The trials start at 00:00 and are unchanged; games started later are not.
+
+### Trials of the rule
+
+Native core, CPU, headless, no saved states; one run each (single runs of the same pack differ
+by about 10 min in their longest wait). B is the physics day (S1's pack), A the R115 day. Controls:
+the S1 runs (the diagnostic run of this branch reproduced S1 exactly until stopped at 19:10) and,
+for A, A0: this branch with the rule off (`--disable-rule=overtake_loss`), identical to the lead's
+A to the decimal. Commit cb40bc23.
+
+B (the physics day):
+
+| | S1 normal | **rule** | S1 delayed | **rule** | S1 M014 | **rule** |
+|---|---|---|---|---|---|---|
+| Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+| Longest wait (min) | 35.3 (L140, Chalakudi) | 36.0 (L191, its start at Ernakulam Jn) | 32.7 (L188, Angamaly) | 27.6 (S018, Eraniel) | 35.3 (L140) | 36.0 (L191) |
+| Waits over 20 / 30 min | 12 / 4 | **7 / 1** | 9 / 1 | **9 / 0** | 10 / 3 | **6 / 1** |
+| Station calls over 10 / 20 / 30 min | 68 / 11 / 4 | 69 / 5 / 1 | 68 / 8 / 1 | 71 / 7 / 0 | 66 / 10 / 3 | 59 / 4 / 1 |
+| Unbooked waiting (h) | 87.9 | 89.0 | 88.2 | 81.1 | 85.2 | 85.1 |
+| Late at the last call: mean / median / 90th (min) | 13.5 / 8.9 / 32.9 | 14.4 / 8.4 / 35.5 | 13.7 / 7.8 / 35.2 | 13.0 / 7.0 / 31.4 | 13.2 / 8.3 / 32.4 | 13.6 / 7.9 / 33.1 |
+| Ended within 5 / 15 min | 40 % / 65 % | 39 % / 64 % | 40 % / 65 % | 43 % / 67 % | 40 % / 67 % | 41 % / 66 % |
+| Time lost on the runs (h) | 63.9 | 69.8 | 62.2 | 62.9 | 62.2 | 66.1 |
+| Overtakes / crossings | 527 / 3,584 | 570 / 3,590 | 559 / 3,566 | 542 / 3,548 | 522 / 3,565 | 538 / 3,568 |
+
+The evening at Angamaly and Chalakudi and the long stands at Kadakavur and Kazhakuttam are gone in
+all three. L191's 36 min is a start at Ernakulam Jn behind the D cabin leg and the depot routes, not
+an overtake. The trains lose a few more hours on the runs (expresses now follow locals to the booked
+place), and the normal day's mean lateness is 0.9 min worse; its median and the delayed day's
+figures are better. The lead's runs with this rule and crossing_outsider_wait (O1, 7d2f2b48): K1
+held 15 min 33.8 / 7 / 1 (S1 44.5 / 23 / 4), K1 held 20 min 29.2 / 11 / 0 (S1 47.5 / 12 / 3).
+
+A (the R115 day):
+
+| | A0 normal (rule off) | **rule** | A delayed | **rule** |
+|---|---|---|---|---|
+| Longest wait (min) | 26.2 (V002, Kalavur) | 35.9 (L002, Kollam) | 35.8 (L161, Kollam) | 30.5 (M027, Parassala) |
+| Waits over 20 / 30 min | 7 / 0 | 14 / 2 | 10 / 2 | **5 / 2** |
+| Station calls over 10 / 20 / 30 min | 89 / 6 / 0 | 77 / 13 / 1 | 79 / 9 / 2 | 59 / 4 / 1 |
+| Unbooked waiting (h) | 89.2 | 88.3 | 90.6 | 80.9 |
+| Late at the last call: mean / median / 90th (min) | 14.8 / 11.4 / 31.8 | 15.2 / 10.7 / 36.8 | 15.0 / 11.5 / 34.3 | 13.6 / 10.0 / 32.2 |
+| Ended within 5 / 15 min | 31 % / 60 % | 33 % / 62 % | 31 % / 59 % | 31 % / 62 % |
+| Overtakes / crossings | 509 / 3,534 | 472 / 3,504 | 495 / 3,501 | 470 / 3,489 |
+
+The delayed A day is better throughout; the normal A day is worse in its long waits. There the rule
+changes the coast's order before 06:50 (K1 leaves on time, not 5.9 min late) and V001 then stands
+30 min at Mararikulam for the single line (S002), a knock-on; and several locals stand 20-30 min
+for expresses one after another, each hold within its own window (L225 29 min at Chalakudi for M149,
+V010 and M020; L012 25 min at Haripad for V012, 29 km behind, window 18 min), and L002 28 min at
+Kollam on a 4-min hold kept while V012 stood (a hold the rule does not touch). Overtakes fall by
+30-40 on A (B: up). Not ready to call A "not worse": the brief's condition holds on the delayed day
+only.
+
+Tried and set aside (not committed):
+- the window counting the stand already made at the station (`overtake_loss_total`), so that a
+  second and third follower must justify the whole stand: its first runs did not separate it from
+  the rule within one run's noise (A: the same morning; B normal: L019 28 min at Paravur on a route
+  conflict with K1); patch kept in the worktree's `.local/scratch`;
+- on V2's side, its "follow" alternative ending at the next place the express could pass
+  (`overtake_solver.compare_orders`): V2 made few of the long holds (L225's first), so it was not
+  trialled to the end.
+
+What remains: on A the per-follower window allows chains of holds; a cap on the whole stand at a
+station (as tried above) or weight 1 for a follower well behind are the next things to trial, over
+several runs each. `test_lively_dispatch` prints a script error from `line_frames.tracks_beyond` on
+its synthetic world (no `scenery.route`), older than tonight; the test passes.
+
+### Single lines and crossings (8 December 2026, night, lead)
+
+The lead's part of the overnight pass: single lines, crossings and robustness to delay, then the
+integration of the three branches. Trials with two new tools (d4d24b7b): `tools/day_trials.sh`
+(author a pack with the checks' instant checks; run the normal, delayed and disturbance days in the
+background, each in its own user folder; `TRIAL_ARGS` passes extra arguments such as
+`--enable-rule=` or `--disable-rule=` to every run) and `tools/day_trial_report.py` (the A-against-B
+table, every long wait with the dispatcher's reasons, long waits so far in running trials). The
+days: normal; delayed (K1 held 10 min at its 06:50 departure); M014 held 10 min at 19:15; M012 held
+10 min at 16:30; K1 held 15 and 20 min at 06:50.
+
+**Planner settings (6131c0b2, all off; the pack reproduces with them off).** In `path_planner.gd`:
+`crossing_margin` (how long a single-line block stays protected for the opposing train; 60 s as
+before), `single_face_limits` (count stopping trains against the faces at single-line stations, as
+`face_limits` does on the double line), `single_stand_cap` (a crossing wait longer than the cap is
+taken at the train's last call before the single line, or as a later start; never a fixed
+departure). On paper against S1 (0 too fast / 0 meets / 5 headway, 12 unresolved, 122 h booked
+holds): margin 180 s gave 23 meets and moved K1 to 07:10; margin 90 s 4 meets and 146 h; face limits
+alone moved K1 to 07:18; the cap at 15 min 25 meets. Only the cap at 30 min was mild (2 meets, 126 h,
+16 departures moved). Its trial (V5) was stopped at 14:30-14:50 on every day, negative: the cap moved
+a long crossing stand to another single-line station (L082 then 30 min at Kumbalam; M071 34-38 min
+before Kumbalam on the delayed and K1 15 days); K1 20 unchanged (M005 47.5 min at Kumbalam). None is
+taken: margins and face limits cut the single line's capacity, the cap moves the stands.
+
+**Rule `crossing_outsider_wait` (0ea42f5e, sim, on).** A planned crossing (`sim/future_clearance.gd`:
+an incoming train, its opponent and the train vacating the incoming train's road; on the coast's own
+single lines only) reserves the incoming train's approach section and the vacating train's escape
+section. A plan is made when its three trains are close; when one is then late, the reservation kept
+the section closed to every other train: "Escape section protected for ..." and "Approach reserved
+for ..." held trains 10-15 min at a time (S1 normal: L082 at Cherthala 15 min, S010 at Mararikulam
+15; K1 15: M005 at Cherthala 15, L011 at Alappuzha 14, S007 at Vayalar 12). The rule: when a train
+outside the plan has waited more than `MAX_OUTSIDER_WAIT` (600 s, from its first refusal or from when
+it began to wait, whichever is earlier) and the plan still refuses it, the plan is withdrawn, unless
+its incoming train is already on, or routed into, the approach section (that train entered the single
+line on the plan's promise, not through the ordinary admission checks, so its plan is kept). Ordinary
+admission takes over: the interlocking and the escape-capacity and station-full checks are unchanged,
+and the plans were always an optional layer above them. No new plan over those sections is made while
+that train still waits. Refusals are kept in the plan itself (`refused`: train -> first and last
+time), so a saved game loads as before; a route preview from the panel does not count as a refusal.
+Functions touched: `future_clearance.gd` `update`, `propose`, `section_reason`, new `_outsider_held`,
+`_outsider_waiting`, `_refusal`; `dispatch_engine.gd` the rules and `route_preview`. Tests:
+`tests/test_crossing_outsider_wait.gd` (six, on the real railway's Kumbalam crossing, no saved
+states).
+
+What it did, one run each against the same code without it: on B's normal day it acts in the evening
+(waits over 20 / 30 min 7 / 1 -> 6 / 1, station calls over 10 min 69 -> 59, unbooked waiting 89.0 ->
+84.3 h; the dispatcher agent's L1 against O1); on B's delayed day and on both A days it does not act
+(identical runs). On the K1 days it acts in the morning and evening: with it off (Z1, same code) K1 20 gives 32.2 (M075
+22 min at Alappuzha behind "Approach reserved for S010") / 11 / 1 against 29.2 / 11 / 0 with it, and
+K1 15 38.8 (M147 at Kollam) / 7 / 4 against 33.8 / 7 / 1 with it; without it, L006 also stood 28.6 min at Cherthala.
+
+**Rule `crossing_late_opponent` (9ce2edd4, off; not effective).** A's longest wait (V002, 26.2 min
+before Kalavur) is one crossing plan: V002 the incoming train, already at Kalavur's home signal; M068
+vacating its road, to escape north to Mararikulam; K1 the opponent, coming south, 19 min late. The
+vacater waits until the opponent has arrived ("until K1 clears the escape approach"): M068 stood 24
+min, V002 26, the reservations held S002 11 min at Tumboli, and on the dispatcher's rule V001 30 min
+at Mararikulam. `crossing_outsider_wait` leaves this plan alone (its incoming train is on the
+approach). The rule made for it (a plan records when its opponent is due; once the opponent is more
+than 10 min past that and not on or routed into the escape section, the vacater goes first) passes its
+five scenario tests (`tests/test_crossing_late_opponent.gd`) but did not fire in the A trial (QA,
+stopped at 08:40: the same Kalavur morning to the minute). Why not is not found tonight (K1 is
+probably already routed towards the escape section, or its forecast was already late when the plan
+was made); the research state `C:\w\shared\research\gridlock\mararikulam-0850.bin` is that moment.
+It stays off and unproven.
+
+**Not done.** The three stand-offs listed in the earlier passes (three stopping trains for a
+single-line station's two faces; the Tumboli/Alappuzha stand; the Shoranur B cabin leg's circular
+wait, where a local held for a Vande Bharat's precedence through the single line while the Vande
+Bharat waited behind a train that waited for that local's platform) do not occur on any of the S1
+pack's days, before or after the rules (all 448 finish every time); the timetable moves removed them
+(dbd4e69c, 5c14a4d9). The Kumbalam stand-off of S1's K1 20 day (M005 47.5 min: M005 at Kumbalam and
+L004 at Aroor holding each other off in the ordinary admission, `_preserve_arrival_exits`, "Preserve
+the onward crossing route for L004 at Aroor") is the escape-capacity protection against a gridlock;
+it is left as it is, and it does not form on the candidate day.
+
+### The combined day and the verdict (8 December 2026, morning)
+
+**The candidate** (as of 04:00): S1's pack (unchanged; `--check` REPRODUCED on the merged code) with the dispatcher
+rules `overtake_loss` (next/dispatchplan) and `crossing_outsider_wait` (lead). No planner setting of
+the overtakes pass is trial-proven; all stay off. next/overtakes 4a84771a and next/dispatchplan
+1352e7c8 merged (a8dc2681); the full suite there: 1878 passed, 0 failed. The day's own commit after it
+(f1f2c868, L191 below) changes only the definitions and the pack: `--check` REPRODUCED, the
+operating-day and planner tests pass (28).
+
+The runs (one each; native core, CPU, headless, no saved states): O1 normal, delayed, K1 15, K1 20 on
+7d2f2b48 (the same sim as a8dc2681: since then only the off rule, tests and docs; FS normal, the
+second normal, on cdea72b0, reproduces O1 normal to the decimal); FS M014, M012 on cdea72b0. A is
+the R115 pack on the main PC's code (A normal, delayed) and, for the disturbances, on this branch's
+code before tonight (identical to the J7 figures).
+
+| | A normal | B normal (S1) | **Candidate normal** | A delayed | B delayed (S1) | **Candidate delayed** |
+|---|---|---|---|---|---|---|
+| Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+| Longest wait (min) | 26.2 (V002, KAVR) | 35.3 (L140, CKI) | 36.0 (L191, ERS) | 35.8 (L161, QLN) | 32.7 (L188, AFK) | 27.6 (S018, ERL) |
+| Waits over 20 / 30 min | 7 / 0 | 12 / 4 | 6 / 1 | 10 / 2 | 9 / 1 | 9 / 0 |
+| Station calls waiting over 10 / 20 / 30 min | 89 / 6 / 0 | 68 / 11 / 4 | 59 / 5 / 1 | 79 / 9 / 2 | 68 / 8 / 1 | 71 / 7 / 0 |
+| Unbooked waiting, all trains (h) | 89.2 | 87.9 | 84.3 | 90.6 | 88.2 | 81.1 |
+| Late at the last call: mean / median / 90th pct (min) | 14.8 / 11.4 / 31.8 | 13.5 / 8.9 / 32.9 | 13.7 / 8.6 / 33.5 | 15.0 / 11.5 / 34.3 | 13.7 / 7.8 / 35.2 | 13.0 / 7.0 / 31.4 |
+| Ended within 5 / 15 min of booking | 31 % / 60 % | 40 % / 65 % | 39 % / 66 % | 31 % / 59 % | 40 % / 65 % | 43 % / 67 % |
+| Late at every call, mean (min) | 10.0 | 9.1 | 8.8 | 9.7 | 9.3 | 8.5 |
+| Runs between stops within their booking | 61.6 % | 68.5 % | 67.9 % | 61.5 % | 67.8 % | 68.7 % |
+| Time lost on those runs (h) | 73.1 | 63.9 | 65.6 | 72.8 | 62.2 | 62.9 |
+| Reversals made | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+| Starters over 3 min late: Ernakulam Jn / the Central | 26 / 19 | 27 / 25 | 35 / 24 | 30 / 24 | 28 / 24 | 30 / 21 |
+| K1 left (min late) | 5.9 | 0.1 | 0.1 | 10.1 | 10.1 | 10.1 |
+
+Overtakes (the service browser's detector): A 509 / 495, B 527 / 559, candidate 567 / 542 (normal / delayed); K1 15 555, K1 20 562.
+
+The disturbances (longest wait, waits over 20 / 30 min, share of trains ending within 5 min of booking):
+
+| Day | A | B (S1) | Candidate |
+|---|---|---|---|
+| M014 held 10 min at 19:15 | 26.2 (V002, KAVR) / 8 / 0 / 30 % | 35.3 (L140, CKI) / 10 / 3 / 40 % | 36.0 (L191, ERS) / 6 / 1 / 41 % |
+| M012 held 10 min at 16:30 | 31.9 (L159, VAK) / 10 / 1 / 31 % | 35.3 (L140, CKI) / 16 / 3 / 40 % | 36.0 (L191, ERS) / 6 / 1 / 40 % |
+| K1 held 15 min | 37.6 (L006, TUVR) / 11 / 1 / 30 % | 44.5 (L149, CKI) / 23 / 4 / 38 % | 33.8 (S015, ERS) / 7 / 1 / 40 % |
+| K1 held 20 min | 26.7 (L012, TMPY) / 9 / 0 / 31 % | 47.5 (M005, KUMM) / 12 / 3 / 39 % | 29.2 (L054, MQU) / 11 / 0 / 40 % |
+
+**L191's start, and the move that takes it away.** The one wait over 30 min left on the candidate's
+normal, M014 and M012 days is the same: L191 (Ernakulam Jn-Kottayam, booked 16:11 from Ernakulam Jn)
+left 36 min late. It was booked 3 min behind L115 and 9 min before M053 on the D cabin leg (Ernakulam
+Jn-D cabin, single); with `overtake_loss` L115 left 5 min late, L098 then held the leg the other way,
+and M053 and M079 (mails) went first, then the depot's routes for M073. Not an overtake hold: a start
+squeezed between trains on a single leg. MOVES `L191: 25` (16:36, behind M079) re-times L191 alone
+(the checks' instant checks unchanged, 0 / 0 / 5); its normal and delayed days, one run each:
+
+| | Candidate normal | **L191 +25 normal** | Candidate delayed | **L191 +25 delayed** |
+|---|---|---|---|---|
+| Finished, events | 448/448, 0 | 448/448, 0 | 448/448, 0 | 448/448, 0 |
+| Longest wait (min) | 36.0 (L191, ERS) | 29.7 (M101, MYY) | 27.6 (S018, ERL) | 27.6 (S018, ERL) |
+| Waits over 20 / 30 min | 6 / 1 | 6 / 0 | 9 / 0 | 6 / 0 |
+| Station calls waiting over 10 / 20 / 30 min | 59 / 5 / 1 | 58 / 3 / 0 | 71 / 7 / 0 | 48 / 4 / 0 |
+| Unbooked waiting, all trains (h) | 84.3 | 83.2 | 81.1 | 77.6 |
+| Late at the last call: mean / median / 90th pct (min) | 13.7 / 8.6 / 33.5 | 13.6 / 8.1 / 32.0 | 13.0 / 7.0 / 31.4 | 12.4 / 6.9 / 30.8 |
+| Ended within 5 / 15 min of booking | 39 % / 66 % | 41 % / 65 % | 43 % / 67 % | 43 % / 68 % |
+| Late at every call, mean (min) | 8.8 | 8.8 | 8.5 | 8.2 |
+| Runs between stops within their booking | 67.9 % | 67.7 % | 68.7 % | 68.7 % |
+| Time lost on those runs (h) | 65.6 | 65.3 | 62.9 | 61.7 |
+| Reversals made | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+| Starters over 3 min late: Ernakulam Jn / the Central | 35 / 24 | 34 / 26 | 30 / 21 | 33 / 22 |
+| K1 left (min late) | 0.1 | 0.1 | 10.1 | 10.1 |
+
+Better on both days (normal 36.0 / 6 / 1 -> 29.7 / 6 / 0; delayed 27.6 / 9 / 0 -> 27.6 / 6 / 0), so it
+replaces the candidate (the coordinator's condition): **the day is S1's pack with L191 25 min later**
+(the definitions, re-authored, `--check` REPRODUCED). Its longest normal wait is now M101 29.7 min
+before Mayyanad at 23:40, behind a late-night queue on the Kollam line (M129, L157, M147). Its four
+disturbance days were started at 05:44 and are reported below as far as they got by the verdict.
+
+By the verdict (06:38) they had reached 21:20-21:30: longest waits so far M014 20.8, M012 20.8 (the
+L191 wait gone on both), K1 15 33.8 (S015 at Ernakulam Jn in the morning, as before), K1 20 28.8 (M077,
+a depot rake waiting for a platform at Ernakulam Jn at 07:30). Their logs are `.local/runs/logs/V191a-*.log`;
+the audits appear in `.local/runs/V191a-*` when they end, a few minutes after the verdict.
+
+**Against the target** (worst waits no worse than A; B's gains kept):
+
+| Case | A (target) | S1's pack with the rules | **The day (L191 +25)** | |
+|---|---|---|---|---|
+| Normal | 26.2 / 7 / 0 | 36.0 / 6 / 1 | **29.7 / 6 / 0** | longest missed by 3.5 min (M101, 23:40); counts met |
+| Delayed | 35.8 / 10 / 2 | 27.6 / 9 / 0 | **27.6 / 6 / 0** | met |
+| M014 | 26.2 / 8 / 0 | 36.0 / 6 / 1 (L191) | 20.8 by 21:20 (running) | on course: the L191 wait is gone; A's 26.2 not reached by then |
+| M012 | 31.9 / 10 / 1 | 36.0 / 6 / 1 (L191) | 20.8 by 21:20 (running) | on course: the L191 wait is gone |
+| K1 15 | 37.6 / 11 / 1 | 33.8 / 7 / 1 | 33.8 by 21:20 (running) | met so far (as S1's pack with the rules until 16:11) |
+| K1 20 | 26.7 / 9 / 0 | 29.2 / 11 / 0 | 28.8 by 21:30 (running) | missed so far by 2.1 min (M077, a depot rake at 07:30) |
+| Within 5 min of booking | 31 % | 39-43 % | 41 % / 43 % | kept (B 40 %) |
+| Overtakes | 509 / 495 | 542-567 | 544 / 532 | kept (over 500) |
+| Too fast / meets / headway (checks) | 779 / 6 / 48 | 0 / 0 / 5 | 0 / 0 / 5 | kept |
+
+(Longest wait in minutes / waits over 20 / over 30 min.) The two normal runs of S1's pack with the
+rules (O1 on 7d2f2b48, FS on cdea72b0) are identical to the decimal: on the same code the day is
+deterministic, so the swing between two runs is 0; a small change anywhere swings a single run's
+longest wait by about 10 min, which is why the verdict reads the pattern over the six days.
+
+**A on the new sim** (OA, the R115 pack with both rules): normal 35.9 / 14 / 2 against A's 26.2 / 7 /
+0 (worse), delayed 30.5 / 5 / 2 against 35.8 / 10 / 2 (better); identical to the dispatcher agent's
+LA runs, so `crossing_outsider_wait` does not act on A. With `overtake_loss` K1 leaves on time
+instead of 5.9 min late and the coast morning plays out differently (V001 30 min at Mararikulam),
+and several locals stand 20-30 min for expresses one after another, each hold within its own window.
+**So the rules and the physics day ship together, as a re-made day; never the rules on R115's day.**
+
+**Verdict: READY, with noted exceptions (the lead's recommendation).** On the pattern over the days the target is met: the delayed day and
+K1 held 15 min are clearly better than A, every day run but K1 held 20 min has as few or fewer waits over 20 and over 30 min
+than A, the share of trains ending within 5 min of their booking stays at B's 41-43 % (A 31 %), there
+are more than 500 overtakes, and the checks stay 0 / 0 / 5. The exceptions, stated plainly: the normal
+day's longest wait is 29.7 min against A's 26.2 (one late-night wait, M101 at Mayyanad); K1 held 20 min
+gives 29.2 against 26.7 on S1's pack with the rules (two more waits over 20); and the day's own M014,
+M012 and K1 runs (the L191 move only changes things after 16:11) were still running at the verdict
+(at 21:20 of the day: M014 and M012 20.8, K1 15 33.8, K1 20 28.8 so far). The rules and the new day go together; R115's day must not get the rules.
+
+The day's six runs, A's and S1's: `.local/runs/` on this PC (`V191a-*` the day; `O1-*`, `FS-*` S1's pack
+with the rules; `Z1-*` the rule `crossing_outsider_wait` off; `OA-*` R115's pack with the rules;
+`A-*`, `S1-*` the references). Status lines of the night: `C:\w\shared\plan-night`.
+
+**For the main PC, if the day is taken** (merge `next/physbook` at f1f2c868 or later):
+1. Merge. The sim changes are two dispatcher rules, both on by default in `DispatchEngine.rules`:
+   `overtake_loss` (a local stands for a train behind it only as long as that train would lose before
+   the next place it could pass it: the next loop, or the local's own booked stand of 3 min or more
+   at a two-road station) and `crossing_outsider_wait` (a planned crossing on the coast single line
+   is withdrawn once it has held a train outside it more than 10 min, unless its incoming train is
+   already on its approach). `crossing_late_opponent` is in the code, off. The forecast's
+   departure-horn allowance is fixed (6e2fae6d). They go with the new day only: on R115's day
+   `overtake_loss` makes the normal day worse (35.9 / 14 / 2 against 26.2 / 7 / 0).
+2. Re-make the day with checkpoints (native): normal, and delayed with K1 held 10 min at 24600.
+   Expect normal 29.7 / 6 / 0, delayed 27.6 / 6 / 0, 448/448, 0 events, 12/12 reversals.
+3. Register 448 (unchanged), install with the delayed audit (`tools/install_overtake_day.mjs`, hold at
+   24600), reseal (`tools/reseal-day.mjs --bootstrap --force`).
+4. Full suite (`tools/run-tests-parallel.ps1 -Jobs 8`, `TRAIN_GAME_NATIVE_CORE=1`); build.
+
+**What remains.**
+- The day's longest normal wait, M101 29.7 min before Mayyanad at 23:40, in a late-night queue on the
+  Kollam line (M129, L157, M147); K1 held 20 min gives 29.2 (L054 at Mayyanad for M014) against A's 26.7.
+- A's Kalavur crossing plan with a late opponent: `crossing_late_opponent` did not fire there; the
+  research state `C:\w\shared\research\gridlock\mararikulam-0850.bin` is that moment.
+- The planner: the phase-1 mails planned after the day's own locals (M132 75 min at Kadakavur) want
+  planning by precedence, not by phase; stale holds are never dropped (`fresh_holds`, paper only).
+- The dispatcher: on R115's day the per-follower window lets holds chain (L225 29 min at Chalakudi for
+  three trains in turn); a cap on the whole stand, judged over several runs.
+- The three single-line stand-offs of the earlier passes do not occur on this day; no sim rule was
+  made for them.
+
 ## Known issues
 
+- **Running times from physics** (7-8 December 2026, `next/physbook`, not yet re-made): after the
+  overnight pass the day (S1's pack with L191 25 min later, and the dispatcher rules `overtake_loss`
+  and `crossing_outsider_wait`) gives longest waits 29.7 min normal (M101 before Mayyanad, 23:40),
+  27.6 delayed (S018 at Eraniel); waits over 20 / 30 min 6 / 0 both days; recommended READY with
+  noted exceptions; see "The combined day and the verdict". The rules must not be shipped on R115's
+  day (its normal day gets worse with them).
 - **Longest waits** since the retime after the yards (448 services, 1446a52c's code): 26.2 min
   normal (V002 before Kalavur), 35.8 delayed (L161 at Kollam); waits over 20 / 30 min 7 / 0 and
   10 / 2; see "The retime after the yards". Before it, after the retiming pass (446 services,

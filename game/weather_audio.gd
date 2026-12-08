@@ -165,7 +165,16 @@ static func thunder_voice(distance: float, brightness: float=1.0) -> Dictionary:
 	gain += 6.0 * log(clampf(brightness, .2, 1.5)) / log(10.0)
 	# The air's absorption past the bank's own distance: the near bank's crack dulls fast.
 	var cutoff := 20000.0 if not near else clampf(20000.0 * pow(900.0 / maxf(distance, 900.0), 1.6), 2500.0, 20000.0)
+	# Beyond about 15 km thunder fades out and is not heard past THUNDER_HEARD (the air bends
+	# it up and away): a storm on the horizon is silent flicker. Only the map's storms are that
+	# far; a fixed level's strikes are all within 10 km. Far thunder is a low roll: the top goes.
+	if distance > 12000.0:
+		gain -= 18.0 * smoothstep(12000.0, THUNDER_HEARD, distance)
+		cutoff = minf(cutoff, lerpf(20000.0, 1400.0, smoothstep(10000.0, THUNDER_HEARD, distance)))
 	return {near = near, gain_db = minf(gain, 0.0), cutoff = cutoff}
+
+## The farthest thunder is heard, metres.
+const THUNDER_HEARD := 22000.0
 
 func _ready() -> void:
 	_random.seed = 7820
@@ -412,8 +421,22 @@ func _drive(layer: Dictionary, target: float, delta: float, tau: float=.08) -> v
 		var stream: AudioStream = player.stream
 		player.play(_random.randf() * stream.get_length() if stream != null else 0.0)
 
+## The mixer's level for each rain layer (audio_preferences.gd RAIN_LAYERS), over the group's bus.
+const MIX := {"hiss":"rain_hiss","drops":"rain_drops","drops2":"rain_drops","pelt":"rain_drops","puddles":"rain_puddles",
+	"drips":"rain_drips","canopy":"shed_drum","canopy_drops":"shed_drum","runoff":"shed_runoff","eave":"shed_runoff",
+	"cab_roof":"cab_roof","cab_glass":"windscreen","cab_glass2":"windscreen","cab_spatter":"windscreen",
+	"coach_roof":"coach_roof","coach_glass":"coach_roof"}
+
+func _mix(name: String) -> float:
+	var key = MIX.get(name)
+	if key == null or game == null: return 1.0
+	var options = game.get("audio_options")
+	# The approved reference preset bypasses the gameplay layer controls.
+	if options == null or not options.has_method("gain") or options.reference: return 1.0
+	return options.gain(key)
+
 func _level(name: String, target: float, delta: float, tau: float=.08) -> void:
-	_drive(_layers[name], target, delta, tau)
+	_drive(_layers[name], target * _mix(name), delta, tau)
 	gains[name] = float(_layers[name].gain)
 
 static func db(value: float) -> float:
@@ -649,6 +672,7 @@ func _thunders(space: Dictionary, delta: float) -> void:
 		var since: float = (now - at) * .001
 		var arrive: float = distance / SOUND_SPEED - since
 		if arrive < -2.0: continue                   # long past (a jump, a load): not heard
+		if distance >= THUNDER_HEARD: continue       # too far: the flash only
 		_pending.append({at = _clock + maxf(arrive, 0.0), distance = distance, direction = flash.get("direction", Vector2.RIGHT), brightness = float(flash.get("brightness", 1.0))})
 	var i := 0
 	while i < _pending.size():

@@ -73,7 +73,10 @@ void fragment() {
 		// Brightest along the beam's axis, soft to its edge; fading out before the cone ends.
 		vec3 mid = dir * mix(t0, t1, .5) - apex;
 		float c = dot(normalize(mid), axis);
-		light *= smoothstep(cos_half_angle, mix(cos_half_angle, 1.0, .6), c);
+		// (A wide, squared fall from the axis: with a soft edge only over the outer part, the cone's
+		// outline showed on the ground ahead as a grey disc, 7 December 2026.)
+		float edge = smoothstep(cos_half_angle, 1.0, c);
+		light *= edge * edge;
 		light *= 1.0 - smoothstep(length_m * .15, length_m * .7, length(mid));
 		// Towards the lamp (an oncoming train) much brighter than from behind it.
 		float into = max(-rd, 0.0);

@@ -383,9 +383,12 @@ func _make_materials() -> void:
 	materials.insulator.roughness=.22
 	materials.insulator.metallic_specular=.6
 	materials.ohe_steel=StandardMaterial3D.new()
-	materials.ohe_steel.albedo_color=Color(.60,.62,.61)
-	materials.ohe_steel.metallic=.55
-	materials.ohe_steel.roughness=.55
+	# (Weathered galvanising is a dull grey that scatters light: as a half-metal at .55 roughness,
+	# and glossier still in the wet, a row of masts in the train's own headlight was a white
+	# block brighter than the signal beside it, 8 December 2026.)
+	materials.ohe_steel.albedo_color=Color(.47,.49,.48)
+	materials.ohe_steel.metallic=.15
+	materials.ohe_steel.roughness=.78
 	materials.ohe_steel.vertex_color_use_as_albedo=true
 	materials.wire=mat(Color(.11,.12,.11))
 	materials.water=ShaderMaterial.new()

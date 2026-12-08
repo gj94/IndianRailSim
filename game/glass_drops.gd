@@ -2,15 +2,20 @@ extends RefCounted
 ## Raindrops on a windscreen: a small particle simulation in the glass frame (presentation only).
 ##
 ## Metres and seconds; x across the glass as the driver sees it, y up the glass. Each drop has
-## a radius and a velocity. Rain lands at a rate set by the rain, the speed and the wind; a
-## drop stays pinned to the glass (contact-line adhesion, proportional to its radius) until the
+## a radius and a velocity. The water reaching the glass is the rain's own fall on its slope plus
+## what the train drives into (wetting(): at 130 km/h four or five times a standing train's, and
+## on an upright loco front far more); it lands as new drops and feeds those already there, which
+## grow until they run. A drop stays pinned to the glass (contact-line adhesion, proportional to its radius) until the
 ## pull on it beats that: gravity along the glass (with its volume, r^3) at a stand, the air
 ## pushed up and out over the cab front at speed (drag on its face, r^2, weaker for small drops
 ## sitting low in the boundary layer). Moving drops leave a trail of tiny residue, meander
-## over the dirt on the glass, merge with what they meet and grow, run off the edges; at high
-## speed small drops are torn off. Wiper blades clear what they sweep and dump the water they
-## carry at the ends of each stroke. game/windshield_view.gd runs a step on a worker thread and
-## draws the drops (game/shaders/glass_drop.gdshader); docs/windshield-rain.md explains the model.
+## over the dirt on the glass, take the wet tracks earlier drops left (so the water runs in
+## rivulets), merge with what they meet and grow, run off the edges; at high
+## speed small drops are torn off. Wiper blades push the water: what they sweep (the drops, and
+## the rain the film holds between them) rides ahead of the rubber as a growing bank of beads,
+## and is left on the glass where the stroke turns, to run down from there. game/windshield_view.gd
+## runs a step on a worker thread and draws the drops (game/shaders/glass_drop.gdshader);
+## docs/windshield-rain.md explains the model.
 
 ## Adhesion per metre of contact radius (the unit of force here).
 const K_PIN := 1.0
@@ -19,8 +24,9 @@ const K_PIN := 1.0
 const K_G := K_PIN / (0.0018 * 0.0018)
 ## Air drag on a drop: K_D r^2 U^2 (U the air speed at the glass, m/s).
 const K_D := 10.0
-## Sliding speed per unit of net force over r^2, metres a second.
-const K_V := 1.5e-4
+## Sliding speed per unit of net force over r (the viscous drag at the contact line grows with
+## its length), metres a second: a 3 mm drop runs down raked glass at 15 cm/s, a 5 mm one at 50.
+const K_V := 0.13
 const MAX_SPEED := 1.6
 ## Static adhesion is this much stronger than sliding friction (contact-angle hysteresis).
 const KINETIC := 0.6
@@ -29,9 +35,54 @@ const R_MIN := 0.00025
 ## Merge-grid cell, metres.
 const CELL := 0.010
 ## Drops are drawn this much larger than they are: at a driver's distance a real 2 mm bead
-## covers two or three pixels of the screen, yet the eye, focused on the line ahead, sees each
-## as a soft blob. They merge when the drawn drops touch, so none overlap.
-const VISUAL := 2.4
+## covers a pixel or two of the screen, yet the eye, focused on the line ahead, sees each as a
+## soft blob. They merge when the drawn drops touch, so none overlap. (2.4 until 8 Dec 2026:
+## the running drops, 5 mm across, were drawn as big as a thumbnail.)
+const VISUAL := 1.4
+## The rain's water on the glass between the drops simulated (the film), radius-cubed units per
+## square metre per second in a downpour (rain 1): what a blade gathers besides the drops.
+const FILM_RATE := 6.0e-6
+## Rain landing on a drop and draining into it from the film round it: its radius grows this
+## fast, metres a second, at wetting 1 (a downpour on level glass).
+const ACCRETE := 2.5e-4
+## New drops stop multiplying past this catch: more water than that lands on what is there.
+const CATCH_BEADS := 2.5
+## Wet tracks: cell (metres), how long a track stays wet (seconds) and how much less a drop
+## is held on one.
+const WET_CELL := 0.005
+const WET_HOLD := 5.0
+const WET_PIN := 0.5
+## A raindrop landing splashes out into a blotch a few times its size, and draws back into a
+## bead in this long, seconds.
+const SPLASH := 0.32
+## Raindrops striking water already on the glass: each a blotch that spreads and is gone
+## (nothing new to simulate: the water joins what is there). A monsoon downpour hammers the
+## screen with them. How many at once, and how many land per square metre per second at
+## wetting 1.
+const STRIKES := 900
+const STRIKE_RATE := 420.0
+## Trail splats handed to the film a step (game/windshield_view.gd draws up to 512).
+const TRAIL_MAX := 480
+## The film stops thickening after this long unwiped (it runs off by itself), seconds.
+const FILM_HOLD := 4.0
+## Beads the gathered film joins the bank as, metres.
+const BEAD_R := 0.0018
+const FILM_BINS := 12
+const ANGLE_BINS := 96
+## Half the rubber's width, metres: riding water sits just beyond it.
+const RUBBER := 0.009
+## The bank's beads are never bigger than this: more water runs along the rubber and out past
+## its tip, where it is left in a line beyond the outer edge of the sweep.
+const RIDE_MAX := 0.0026
+## Riding water per metre of rubber that counts as a full bank (the film's ridge, 0..1).
+const LOAD_REF := 1.0e-6
+## A bank left on the glass breaks up into drops this far apart along it, metres.
+const BANK_SPACING := 0.05
+## Drops of what runs out past a blade's tip, metres.
+const TIP_R := 0.0021
+## Where a bank is left, its beads gather into drops no bigger than this: just big enough to
+## run. (Unlimited, a stroke's end was a row of drops the size of a thumbnail.)
+const BANK_MAX := 0.0024
 
 var width := 2.4
 var height := 0.9
@@ -64,13 +115,26 @@ var vx := PackedFloat32Array()
 var vy := PackedFloat32Array()
 var trail := PackedFloat32Array()
 var seed := PackedFloat32Array()
+## When rain last landed on the drop (its own landing, or a raindrop falling into it).
+var born := PackedFloat32Array()
+## Strikes (STRIKES): where, how big (metres), when, a seed; a ring, the oldest overwritten.
+var strike_x := PackedFloat32Array()
+var strike_y := PackedFloat32Array()
+var strike_r := PackedFloat32Array()
+var strike_at := PackedFloat32Array()
+var strike_seed := PackedFloat32Array()
+var _strike_next := 0
 var moving := PackedByteArray()
+## The blade a drop rides ahead of (-1: none) and the way that blade is turning (+1/-1).
+var ride := PackedInt32Array()
+var ride_dir := PackedFloat32Array()
 
-## Outputs of the last step: trail splats (x, y, radius, strength), the water each wiper
-## carries, and counters for tests.
+## Outputs of the last step: trail splats (x, y, radius, strength), the water riding on each
+## blade (radius cubed) and counters for tests.
 var trails_out := PackedFloat32Array()
 var carried := PackedFloat32Array()
-var stats := {spawned = 0, merged = 0, wiped = 0, flung = 0, ran_off = 0, deposited = 0}
+var stats := {spawned = 0, merged = 0, wiped = 0, flung = 0, ran_off = 0, deposited = 0, gathered = 0, pushed_off = 0, edged = 0,
+	spilled = 0.0, pushed_off_volume = 0.0, ran_off_volume = 0.0}
 var rng := RandomNumberGenerator.new()
 var time := 0.0
 
@@ -79,21 +143,45 @@ var _next := PackedInt32Array()
 var _gw := 0
 var _gh := 0
 var _last_dir := PackedFloat32Array()
+## Per blade: the film gathered towards the next bead, by stretch of rubber, and when the blade
+## last passed each angle (how long the film there has had to build).
+var _film_acc: Array[PackedFloat32Array] = []
+var _last_pass: Array[PackedFloat32Array] = []
+## Per blade: water run out past the tip, towards the next bead left there.
+var _tip_acc := PackedFloat32Array()
+## When running water last crossed each WET_CELL of the glass.
+var _wet := PackedFloat32Array()
+var _ww := 0
+var _wh := 0
+## Drops that left a trail this step, and the share of them the film is given next step.
+var _running := 0
+var _trail_share := 1.0
 
 func _init(w: float = 2.4, h: float = 0.9, cap: int = 1500, seed_value: int = 1) -> void:
 	width = w; height = h; capacity = cap
 	rng.seed = seed_value
-	for a in [px, py, pr, vx, vy, trail, seed]: a.resize(cap)
+	for a in [px, py, pr, vx, vy, trail, seed, ride_dir, born]: a.resize(cap)
+	for a in [strike_x, strike_y, strike_r, strike_at, strike_seed]: a.resize(STRIKES)
+	strike_at.fill(-100.0)
 	moving.resize(cap)
+	ride.resize(cap)
 	_gw = maxi(1, ceili(width / CELL)); _gh = maxi(1, ceili(height / CELL))
 	_head.resize(_gw * _gh)
 	_next.resize(cap)
+	_ww = maxi(1, ceili(width / WET_CELL)); _wh = maxi(1, ceili(height / WET_CELL))
+	_wet.resize(_ww * _wh); _wet.fill(-1000.0)
 
 func set_wipers(list: Array) -> void:
 	wipers = list
 	carried.resize(list.size()); carried.fill(0.0)
 	_last_dir.resize(list.size()); _last_dir.fill(0.0)
 	wiper_from.resize(list.size()); wiper_to.resize(list.size())
+	_film_acc.clear(); _last_pass.clear()
+	_tip_acc.resize(list.size()); _tip_acc.fill(0.0)
+	for w in list.size():
+		var acc := PackedFloat32Array(); acc.resize(FILM_BINS); acc.fill(0.0)
+		var last := PackedFloat32Array(); last.resize(ANGLE_BINS); last.fill(time - FILM_HOLD)
+		_film_acc.append(acc); _last_pass.append(last)
 
 func on_glass(x: float, y: float) -> bool:
 	if x < 0.0 or y < 0.0 or x >= width or y >= height: return false
@@ -124,13 +212,31 @@ func air_at(x: float, y: float) -> Vector3:
 	var u := d.normalized() * through * share - Vector2(crosswind * 0.6, 0.0)
 	return Vector3(u.x, u.y, u.length())
 
-## Drops landing per square metre per second.
+## How fast the rain's drops fall, m/s: a drizzle's small drops 4, a downpour's big ones 8.
+func fall_speed() -> float:
+	return 4.0 + 4.0 * clampf(rain, 0.0, 1.0)
+
+## The rain this glass catches, against level ground in the same rain: its own slope under the
+## falling rain (never quite nothing: rain does not fall straight), and the rain the train drives
+## into, which is the train's speed over the drops' fall speed on glass facing forward. An
+## upright loco front at a stand catches a fifth of the rain; at 130 km/h five times it.
+func catch() -> float:
+	var lean := sin(maxf(rake, 0.0))
+	var toward := maxf(0.0, speed + headwind)
+	return 0.15 + 0.85 * lean + (toward * cos(rake) + 0.3 * absf(crosswind)) / fall_speed()
+
+## Water reaching the glass, 1 = a downpour on level glass. Everything wet follows it: the
+## drops landing, their growth, the film between them and what a blade gathers.
+func wetting() -> float:
+	if rain <= 0.0: return 0.0
+	return pow(rain, 1.5) * catch()
+
+## Drops landing per square metre per second. (More water than CATCH_BEADS brings no more new
+## drops: it lands on the ones there.)
 func impact_rate() -> float:
 	if rain <= 0.0: return 0.0
 	# Light rain stays light; a monsoon downpour beads a screen again within a wipe or two.
-	var fall := 900.0 * pow(rain, 1.6) * (0.15 + 0.85 * sin(maxf(rake, 0.0)))
-	var driven := rain * maxf(0.0, speed + headwind) * 12.0 + rain * absf(crosswind) * 8.0
-	return fall + driven
+	return 900.0 * pow(rain, 1.6) * minf(catch(), CATCH_BEADS)
 
 func area() -> float:
 	if mask.is_empty(): return width * height
@@ -142,8 +248,36 @@ func add_drop(x: float, y: float, r: float) -> int:
 	if n >= capacity or not on_glass(x, y): return -1
 	px[n] = x; py[n] = y; pr[n] = r; vx[n] = 0.0; vy[n] = 0.0
 	trail[n] = 0.0; seed[n] = rng.randf(); moving[n] = 0
+	ride[n] = -1; ride_dir[n] = 0.0
+	born[n] = -100.0
 	n += 1
 	return n - 1
+
+## How far a drop is still splashed out from the rain landing on it: 1 at the moment, 0 a bead.
+func splash(i: int) -> float:
+	if moving[i] != 0: return 0.0
+	return clampf(1.0 - (time - born[i]) / SPLASH, 0.0, 1.0)
+
+## The rain's water between the drops (FILM_RATE): radius cubed per square metre per second.
+func film_rate() -> float:
+	if rain <= 0.0: return 0.0
+	return FILM_RATE * wetting()
+
+## How lately running water crossed (x, y): 1 just now .. 0 dry of it.
+func wet_at(x: float, y: float) -> float:
+	if x < 0.0 or y < 0.0 or x >= width or y >= height: return 0.0
+	return clampf(1.0 - (time - _wet[int(y / WET_CELL) * _ww + int(x / WET_CELL)]) / WET_HOLD, 0.0, 1.0)
+
+## How far ahead of a blade's centre line a riding bead of radius r sits, radians at `along`
+## metres from the pivot: clear of the rubber, the drawn bead just touching it.
+static func ride_gap(r: float, along: float) -> float:
+	return (RUBBER + r * VISUAL * 0.8) / maxf(along, 0.05)
+
+## A blade's bank as the film's ridge sees it, 0..1.
+func ride_load(w: int) -> float:
+	if w >= wipers.size(): return 0.0
+	var length: float = float(wipers[w].r1) - float(wipers[w].r0)
+	return clampf(carried[w] / maxf(length * LOAD_REF, 1e-12), 0.0, 1.0)
 
 func step(dt: float) -> void:
 	time += dt
@@ -153,30 +287,76 @@ func step(dt: float) -> void:
 	_wipe()
 	_merge()
 	_compact()
+	_tally()
+
+## Strikes per square metre per second: few in ordinary rain, a great many in a downpour
+## (with the rain's weight, and with what the train drives into).
+func strike_rate() -> float:
+	if rain <= 0.0: return 0.0
+	return STRIKE_RATE * pow(rain, 2.5) * minf(catch(), CATCH_BEADS)
+
+func _strike(dt: float) -> void:
+	var expected := strike_rate() * area() * dt
+	var count := int(expected)
+	if rng.randf() < expected - count: count += 1
+	for i in mini(count, 120):
+		var x := rng.randf() * width
+		var y := rng.randf() * height
+		if not on_glass(x, y): continue
+		strike_x[_strike_next] = x; strike_y[_strike_next] = y
+		strike_r[_strike_next] = rng.randf_range(0.0010, 0.0014 + 0.0016 * rain)
+		strike_at[_strike_next] = time
+		strike_seed[_strike_next] = rng.randf()
+		_strike_next = (_strike_next + 1) % STRIKES
 
 func _spawn(dt: float) -> void:
+	_strike(dt)
 	var rate := impact_rate() * area()
 	if rate <= 0.0: return
-	# A full glass takes fewer new drops: the rest only wets the film (windshield_view).
+	# A full glass takes fewer new drops: the rest lands on those there (_move grows them).
 	var room := 1.0 - float(n) / capacity
-	var expected := rate * dt * room * room
+	var expected := rate * dt * room
 	var count := int(expected)
 	if rng.randf() < expected - count: count += 1
 	var travel := clampf(maxf(0.0, speed + headwind) / 30.0, 0.0, 1.0)
 	var r_max := (0.0012 + 0.0012 * rain) * (1.0 - 0.45 * travel)
 	for i in count:
-		var r := 0.0004 + (r_max - 0.0004) * pow(rng.randf(), 1.5)
-		if add_drop(rng.randf() * width, rng.randf() * height, r) >= 0: stats.spawned += 1
+		# (Mostly small drops in light rain; a downpour's are big.)
+		var r := 0.0004 + (r_max - 0.0004) * pow(rng.randf(), 1.5 - 0.7 * clampf(rain, 0.0, 1.0))
+		# (Somewhere on the glass: the rate already counts only the glass's own area, so a
+		# place off its outline is drawn again, not lost.)
+		var x := rng.randf() * width
+		var y := rng.randf() * height
+		for attempt in 6:
+			if on_glass(x, y): break
+			x = rng.randf() * width
+			y = rng.randf() * height
+		var landed := add_drop(x, y, r)
+		if landed >= 0:
+			born[landed] = time
+			stats.spawned += 1
 
 func _move(dt: float) -> void:
 	var g_along := cos(rake)
 	var relax := 1.0 - exp(-dt * 12.0)
+	var grow := ACCRETE * wetting() * dt
+	_trail_share = minf(1.0, float(TRAIL_MAX) / maxf(_running, 1.0))
+	_running = 0
 	for i in n:
 		var r := pr[i]
 		if r <= 0.0: continue
 		var x := px[i]
 		var y := py[i]
 		var air := air_at(x, y)
+		if ride[i] >= 0:
+			# The blade holds its bank; the air at speed takes some of it off over the rubber.
+			if air.z > 12.0 and rng.randf() < dt * (air.z - 12.0) / 8.0:
+				ride[i] = -1
+			else:
+				continue
+		# The rain that lands on it, and the film draining into it.
+		r += grow
+		pr[i] = r
 		var fx := 0.0
 		var fy := -K_G * r * r * r * g_along
 		if air.z > 0.0:
@@ -191,15 +371,38 @@ func _move(dt: float) -> void:
 		var hold := pin * KINETIC if moving[i] != 0 else pin
 		var tx := 0.0
 		var ty := 0.0
+		var dx := 0.0
+		var dy := 0.0
+		var steer := 0.0
+		if f > hold * WET_PIN:
+			# Glass still wet from water that ran here holds a drop less: the next one takes
+			# the same track, and a rivulet keeps its channel.
+			dx = fx / f
+			dy = fy / f
+			# (Three cells ahead: straight on, to its left and to its right; read in place, this
+			# runs for every drop near letting go.)
+			var ax := x + dx * 0.008
+			var ay := y + dy * 0.008
+			var wl := 0.0
+			var wr := 0.0
+			var wc := 0.0
+			if ax > 0.006 and ay > 0.006 and ax < width - 0.006 and ay < height - 0.006:
+				var since := time - WET_HOLD
+				wc = _wet[int(ay / WET_CELL) * _ww + int(ax / WET_CELL)] - since
+				wl = _wet[int((ay + dx * 0.006) / WET_CELL) * _ww + int((ax - dy * 0.006) / WET_CELL)] - since
+				wr = _wet[int((ay - dx * 0.006) / WET_CELL) * _ww + int((ax + dy * 0.006) / WET_CELL)] - since
+				wc = maxf(wc, 0.0) / WET_HOLD; wl = maxf(wl, 0.0) / WET_HOLD; wr = maxf(wr, 0.0) / WET_HOLD
+			var ease := 1.0 - (1.0 - WET_PIN) * maxf(wc, maxf(wl, wr))
+			pin *= ease
+			hold *= ease
+			steer = clampf((wl - wr) * 0.6, -0.5, 0.5)
 		if f > hold:
 			moving[i] = 1
-			var s := minf(MAX_SPEED, K_V * (f - pin * KINETIC) / (r * r))
+			var s := minf(MAX_SPEED, K_V * (f - pin * KINETIC) / r)
 			# Meander: running water picks its way over the dirt, more so when it is slow.
-			var wobble := (dirt(x * 1.7 + 0.3, y * 1.7) - 1.0) * 2.2 * (1.0 - minf(1.0, s / 0.6))
+			var wobble := (dirt(x * 1.7 + 0.3, y * 1.7) - 1.0) * 2.2 * (1.0 - minf(1.0, s / 0.6)) + steer
 			var c := cos(wobble)
 			var sn := sin(wobble)
-			var dx := fx / f
-			var dy := fy / f
 			tx = (dx * c - dy * sn) * s
 			ty = (dx * sn + dy * c) * s
 		else:
@@ -213,81 +416,230 @@ func _move(dt: float) -> void:
 		var step_y := vy[i] * dt
 		x += step_x; y += step_y
 		if not on_glass(x, y):
-			pr[i] = 0.0; stats.ran_off += 1
-			continue
+			# The seal round the glass turns water running down into it down along the edge;
+			# off the bottom (or blown off the top at speed) it goes.
+			var slid := false
+			if step_y < 0.0:
+				# (Up to a cell of the coverage grid sideways: a leaning edge steps by cells.)
+				for k: float in [0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0, 1.3, -1.3]:
+					var off := k * mask_cell
+					if on_glass(px[i] + off, y):
+						x = px[i] + off
+						step_x = off
+						vx[i] = 0.0
+						slid = true
+						break
+			if not slid:
+				stats.ran_off += 1
+				stats.ran_off_volume += r * r * r
+				pr[i] = 0.0
+				continue
+		# Its track stays wet.
+		var run := sqrt(step_x * step_x + step_y * step_y)
+		var marks := int(run / WET_CELL) + 1
+		for k in marks:
+			var t := float(k + 1) / marks
+			var wx := px[i] + (x - px[i]) * t
+			var wy := py[i] + (y - py[i]) * t
+			if wx >= 0.0 and wy >= 0.0 and wx < width and wy < height:
+				_wet[int(wy / WET_CELL) * _ww + int(wx / WET_CELL)] = time
 		px[i] = x; py[i] = y
-		# Residue left behind: a splat for the film, now and then a tiny real drop.
-		trail[i] += sqrt(step_x * step_x + step_y * step_y)
+		# Residue left behind: a splat for the film, now and then a tiny real drop (in the
+		# air at speed the track is a film: droplets left in it are blown along with it).
+		trail[i] += run
 		var every := maxf(0.002, 1.6 * r)
-		while trail[i] >= every and pr[i] > R_MIN:
-			trail[i] -= every
-			trails_out.append_array([x, y, r * 0.55, minf(1.0, r / 0.002)])
+		var passed := int(trail[i] / every) if r > R_MIN else 0
+		if passed > 0:
+			trail[i] -= passed * every
+			_running += 1
+			# The film draws TRAIL_MAX splats a step: of more water running than that, a share.
+			if trails_out.size() < TRAIL_MAX * 4 and rng.randf() < _trail_share:
+				trails_out.append_array([x, y, r * 0.55, minf(1.0, r / 0.002)])
 			var left := r * 0.3
-			if left >= R_MIN and rng.randf() < 0.12 and n < capacity:
+			var residue := clampf(1.0 - air.z / 20.0, 0.0, 1.0) * 0.12 * minf(passed, 3.0)
+			if residue > 0.0 and left >= R_MIN and rng.randf() < residue and n < capacity:
 				add_drop(x - step_x * 0.5, y - step_y * 0.5, left)
 				r = pow(maxf(r * r * r - left * left * left, R_MIN * R_MIN * R_MIN), 1.0 / 3.0)
 			else:
-				r *= 0.995
+				r *= maxf(0.9, 1.0 - 0.005 * passed)
 			pr[i] = r
 		# Torn off by the air at speed.
 		if air.z > 24.0 and r < 0.0012 and rng.randf() < dt * 0.6 * (air.z - 24.0) / 10.0:
 			trails_out.append_array([x, y, r * 0.8, 0.6])
 			pr[i] = 0.0; stats.flung += 1
 
-## Drops in the sector each blade swept this step go; the water rides on the blade and is
-## left at the end of the stroke, just outside the swept arc.
+## The blades push the water. A drop in the sector a blade swept this step is picked up and rides
+## just ahead of the rubber, where it meets and merges with the next, so each blade drives a
+## growing bank of beads; the film's water it gathers on the way (film_rate) joins the bank as
+## beads too. Where the stroke turns, or the blade parks, the bank is left on the glass just
+## beyond the end of the sweep, and its big beads run down from there. Water pushed past the
+## glass's edge goes.
 func _wipe() -> void:
 	for w in wipers.size():
 		var a0 := wiper_from[w]
 		var a1 := wiper_to[w]
 		var moved := a1 - a0
+		var dir := signf(moved) if absf(moved) > 1e-5 else 0.0
+		if dir != _last_dir[w]: _release(w)
+		_last_dir[w] = dir
+		if dir == 0.0: continue
 		var wiper: Dictionary = wipers[w]
 		var pivot: Vector2 = wiper.pivot
 		var r0: float = wiper.r0
 		var r1: float = wiper.r1
 		var phi: float = wiper.get("phi", 0.0)
-		if absf(moved) > 1e-5:
-			var lo := minf(a0, a1)
-			var span := absf(moved)
-			for i in n:
-				var r := pr[i]
-				if r <= 0.0: continue
-				var dx := px[i] - pivot.x
-				var dy := py[i] - pivot.y
-				var dist := sqrt(dx * dx + dy * dy)
-				if dist < r0 - r or dist > r1 + r: continue
-				var bend := phi * clampf((r1 - dist) / maxf(r1 - r0, 0.01), 0.0, 1.0)
-				var rel := wrapf(atan2(dy, dx) - bend - lo, -PI, PI)
-				var pad := r / maxf(dist, 0.01) + 0.004
-				if rel < -pad or rel > span + pad: continue
-				carried[w] += r * r * r
-				pr[i] = 0.0
-				stats.wiped += 1
-		# Stroke ends (direction reversed, or parked): leave what the blade carried just
-		# beyond where it turned, in the way it was going.
-		var dir := signf(moved)
-		if carried[w] > 0.0 and _last_dir[w] != 0.0 and dir != _last_dir[w]:
-			_deposit(w, a0 if dir != 0.0 else a1, _last_dir[w])
-		if dir != 0.0: _last_dir[w] = dir
+		var lo := minf(a0, a1)
+		var span := absf(moved)
+		for i in n:
+			var r := pr[i]
+			if r <= 0.0 or ride[i] >= 0: continue
+			var dx := px[i] - pivot.x
+			var dy := py[i] - pivot.y
+			var dist := sqrt(dx * dx + dy * dy)
+			if dist < r0 - r or dist > r1 + r: continue
+			var bend := phi * clampf((r1 - dist) / maxf(r1 - r0, 0.01), 0.0, 1.0)
+			var rel := wrapf(atan2(dy, dx) - bend - lo, -PI, PI)
+			var pad := r / maxf(dist, 0.01) + 0.004
+			if rel < -pad or rel > span + pad: continue
+			ride[i] = w
+			moving[i] = 0
+			vx[i] = 0.0; vy[i] = 0.0
+			stats.wiped += 1
+		_gather(w, a0, a1, dir)
+		# The bank goes on just ahead of the rubber where the blade is now.
+		for i in n:
+			if ride[i] != w or pr[i] <= 0.0: continue
+			ride_dir[i] = dir
+			var dx := px[i] - pivot.x
+			var dy := py[i] - pivot.y
+			var along := clampf(sqrt(dx * dx + dy * dy), r0, r1)
+			var bend := phi * clampf((r1 - along) / maxf(r1 - r0, 0.01), 0.0, 1.0)
+			var a := a1 + bend + dir * ride_gap(pr[i], along)
+			var x := pivot.x + cos(a) * along
+			var y := pivot.y + sin(a) * along
+			if not on_glass(x, y):
+				# Pushed to the glass's edge: the seal stops it there, and the blade (reaching on
+				# past the glass) leaves it. Water gathers along the edge and runs down it.
+				var at := _edge_toward(px[i], py[i], x, y)
+				if not on_glass(at.x, at.y):
+					stats.pushed_off += 1
+					stats.pushed_off_volume += pr[i] * pr[i] * pr[i]
+					pr[i] = 0.0
+					continue
+				x = at.x; y = at.y
+				ride[i] = -1
+				stats.edged += 1
+			px[i] = x; py[i] = y
+		# What ran out past the tip stays beyond the outer edge of the sweep.
+		var tip_bead := TIP_R * TIP_R * TIP_R
+		while _tip_acc[w] >= tip_bead:
+			_tip_acc[w] -= tip_bead
+			var along := r1 + RUBBER + rng.randf() * 0.012
+			var a := lerpf(a0, a1, rng.randf())
+			var x := pivot.x + cos(a) * along
+			var y := pivot.y + sin(a) * along
+			if not on_glass(x, y):
+				# The tip is past the glass: what runs off it stays at the edge.
+				var at := _edge_toward(pivot.x + cos(a) * r0, pivot.y + sin(a) * r0, x, y)
+				x = at.x; y = at.y
+			if add_drop(x, y, TIP_R * rng.randf_range(0.8, 1.15)) < 0:
+				stats.pushed_off += 1
+				stats.pushed_off_volume += tip_bead
 
-func _deposit(w: int, angle: float, motion: float) -> void:
+## The film's water a blade gathered this step, by stretch of rubber: the rain that fell on the
+## glass it swept since it last passed there (up to FILM_HOLD), joining the bank as beads.
+func _gather(w: int, a0: float, a1: float, dir: float) -> void:
 	var wiper: Dictionary = wipers[w]
 	var pivot: Vector2 = wiper.pivot
 	var r0: float = wiper.r0
 	var r1: float = wiper.r1
-	var phi: float = wiper.get("phi", 0.0)
-	# Most of it runs down or is flung off; a line of drops stays along the blade's edge.
-	var volume := carried[w] * 0.45
-	carried[w] = 0.0
-	var count := clampi(int(volume / pow(0.0016, 3.0)), 1, 14)
-	var each := pow(volume / count, 1.0 / 3.0)
-	for k in count:
-		var along := lerpf(r0, r1, (k + rng.randf()) / count)
-		var off := (0.010 + rng.randf() * 0.006) / maxf(along, 0.05)
-		var a := angle + motion * off + phi * clampf((r1 - along) / maxf(r1 - r0, 0.01), 0.0, 1.0)
-		var x := pivot.x + cos(a) * along
-		var y := pivot.y + sin(a) * along
-		if add_drop(x, y, clampf(each * lerpf(0.7, 1.3, rng.randf()), R_MIN, 0.0035)) >= 0: stats.deposited += 1
+	var lo := minf(a0, a1)
+	var hi := maxf(a0, a1)
+	var last: PackedFloat32Array = _last_pass[w]
+	var step_a := TAU / ANGLE_BINS
+	var b0 := int(floor((lo + PI) / step_a))
+	var b1 := int(floor((hi + PI) / step_a))
+	var waited := 0.0
+	for b in range(b0, b1 + 1):
+		var k := posmod(b, ANGLE_BINS)
+		waited += minf(time - last[k], FILM_HOLD)
+		last[k] = time
+	_last_pass[w] = last
+	waited /= float(b1 - b0 + 1)
+	var depth := film_rate() * waited
+	if depth <= 0.0: return
+	var acc: PackedFloat32Array = _film_acc[w]
+	var bead := BEAD_R * BEAD_R * BEAD_R
+	for k in FILM_BINS:
+		var ra := lerpf(r0, r1, float(k) / FILM_BINS)
+		var rb := lerpf(r0, r1, float(k + 1) / FILM_BINS)
+		var mid := (ra + rb) * 0.5
+		if not on_glass(pivot.x + cos(a1) * mid, pivot.y + sin(a1) * mid): continue
+		acc[k] += depth * 0.5 * (rb * rb - ra * ra) * (hi - lo)
+		while acc[k] >= bead:
+			acc[k] -= bead
+			var along := rng.randf_range(ra, rb)
+			var i := add_drop(pivot.x + cos(a1) * along, pivot.y + sin(a1) * along, BEAD_R * rng.randf_range(0.85, 1.15))
+			if i < 0:
+				acc[k] = 0.0
+				break
+			ride[i] = w
+			ride_dir[i] = dir
+			stats.gathered += 1
+	_film_acc[w] = acc
+
+## The last point on the glass going from (x0, y0) (on it) towards (x1, y1), to a millimetre.
+func _edge_toward(x0: float, y0: float, x1: float, y1: float) -> Vector2:
+	if not on_glass(x0, y0): return Vector2(x0, y0)
+	var t0 := 0.0
+	var t1 := 1.0
+	for k in 8:
+		var t := (t0 + t1) * 0.5
+		if on_glass(lerpf(x0, x1, t), lerpf(y0, y1, t)): t0 = t
+		else: t1 = t
+	return Vector2(lerpf(x0, x1, t0), lerpf(y0, y1, t0))
+
+## A blade turned or stopped: its bank stays where it is, on the glass beyond the end of the
+## stroke. Left alone, the rope of water along the rubber breaks up into drops a few centimetres
+## apart (BANK_SPACING), big enough to run down where the beads it was pushed as would hang.
+func _release(w: int) -> void:
+	var wiper: Dictionary = wipers[w]
+	var pivot: Vector2 = wiper.pivot
+	var r0: float = wiper.r0
+	# (Nothing regular about it: the stretches that gather into one drop are 2 to 9 cm long,
+	# some beads stay as they were, and each is left a little to one side of the line.)
+	var edges := PackedFloat32Array()
+	var edge := r0 - rng.randf() * BANK_SPACING
+	while edge < float(wiper.r1) + BANK_SPACING:
+		edge += BANK_SPACING * rng.randf_range(0.4, 1.8)
+		edges.append(edge)
+	var keep := PackedInt32Array(); keep.resize(edges.size()); keep.fill(-1)
+	for i in n:
+		if ride[i] != w or pr[i] <= 0.0: continue
+		ride[i] = -1
+		moving[i] = 0
+		vx[i] = 0.0; vy[i] = 0.0
+		stats.deposited += 1
+		var from := Vector2(px[i] - pivot.x, py[i] - pivot.y)
+		var along := from.length()
+		var out := from / maxf(along, 0.001)
+		# (To the side the blade was going: it must not sweep them up again as it turns back.)
+		var aside := rng.randf_range(0.0, 0.014) * _last_dir[w]
+		var x := px[i] + out.x * rng.randf_range(-0.012, 0.012) - out.y * aside
+		var y := py[i] + out.y * rng.randf_range(-0.012, 0.012) + out.x * aside
+		if on_glass(x, y):
+			px[i] = x; py[i] = y
+		if rng.randf() < 0.3: continue
+		var b := 0
+		while b < edges.size() - 1 and along > edges[b]: b += 1
+		if keep[b] < 0 or pow(pr[keep[b]], 3.0) + pow(pr[i], 3.0) > BANK_MAX * BANK_MAX * BANK_MAX: keep[b] = i
+		else: _join(keep[b], i)
+
+## The water riding on each blade now.
+func _tally() -> void:
+	carried.fill(0.0)
+	for i in n:
+		if ride[i] >= 0 and ride[i] < carried.size(): carried[ride[i]] += pr[i] * pr[i] * pr[i]
 
 func _merge() -> void:
 	_head.fill(-1)
@@ -326,7 +678,21 @@ func _join(i: int, j: int) -> void:
 	vx[i] = vx[i] * wi + vx[j] * (1.0 - wi)
 	vy[i] = vy[i] * wi + vy[j] * (1.0 - wi)
 	if moving[j] != 0: moving[i] = 1
-	pr[i] = pow(total, 1.0 / 3.0)
+	# (A raindrop falling into water already there does not splash it out: only a drop's own
+	# landing makes a blotch. Passed on, a big running drop was drawn as a blotch five times
+	# its size, tail and all.)
+	if vj > vi: born[i] = born[j]
+	# Water a blade is pushing stays on that blade (the bigger share decides between two).
+	if ride[j] >= 0 and (ride[i] < 0 or vj > vi):
+		ride[i] = ride[j]; ride_dir[i] = ride_dir[j]
+	var r := pow(total, 1.0 / 3.0)
+	if ride[i] >= 0 and r > RIDE_MAX:
+		# A full bank: the rest runs along the rubber and out past the tip.
+		var extra := total - RIDE_MAX * RIDE_MAX * RIDE_MAX
+		stats.spilled += extra
+		if ride[i] < _tip_acc.size(): _tip_acc[ride[i]] += extra
+		r = RIDE_MAX
+	pr[i] = r
 	pr[j] = 0.0
 	stats.merged += 1
 
@@ -337,6 +703,7 @@ func _compact() -> void:
 		if k != i:
 			px[k] = px[i]; py[k] = py[i]; pr[k] = pr[i]; vx[k] = vx[i]; vy[k] = vy[i]
 			trail[k] = trail[i]; seed[k] = seed[i]; moving[k] = moving[i]
+			ride[k] = ride[i]; ride_dir[k] = ride_dir[i]; born[k] = born[i]
 		k += 1
 	n = k
 

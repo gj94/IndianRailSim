@@ -219,6 +219,9 @@ func _input(event: InputEvent) -> void:
 				game.dispatcher.focus_zone(-1 if event.button_index==JOY_BUTTON_LEFT_SHOULDER else 1);return
 			elif event.button_index in [JOY_BUTTON_X,JOY_BUTTON_LEFT_STICK]: game.dispatcher.locate_player();return
 			elif event.button_index==JOY_BUTTON_Y: game.dispatcher.toggle_follow();return
+		if game.hud.modal=="sound_mix" and game.hud.sound_mix.pad_button(event.button_index):return
+		# The journey's weather (game/weather_prompt.gd): Y another map, X find, LB / RB weather or sliders.
+		if game.hud.modal=="graphics:weather" and game.hud.weather_prompt.visible and event.button_index in [JOY_BUTTON_X,JOY_BUTTON_Y,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:game.hud.weather_prompt.pad_button(event.button_index);return
 		match event.button_index:
 			JOY_BUTTON_A: _ui_pulse("ui_accept")
 			JOY_BUTTON_B: _back()
@@ -382,6 +385,7 @@ func _back() -> void:
 		"help": game._close_help()
 		"progress": game._close_progress()
 		"pause": game._ui_action("resume")
+		"sound_mix": preload("res://game/audio_menu.gd").back(game)
 		"":
 			game.dispatcher.set_open(false)
 			neutralize()
@@ -426,6 +430,9 @@ func _process(delta: float) -> void:
 		if desk_active:
 			game.dispatcher.pad_navigation(left,right,_axes[5]-_axes[4],delta)
 			if game.dispatcher._map.has_focus():nav=Vector2(int(_buttons.has(JOY_BUTTON_DPAD_RIGHT))-int(_buttons.has(JOY_BUTTON_DPAD_LEFT)),int(_buttons.has(JOY_BUTTON_DPAD_DOWN))-int(_buttons.has(JOY_BUTTON_DPAD_UP)))
+		# The mixer takes the held direction itself: a held level runs (game/sound_mix_panel.gd).
+		if game.hud.modal=="sound_mix":
+			game.hud.sound_mix.hold(Shape.cardinal(nav),delta);return
 		_repeat(Shape.cardinal(nav),delta,func(d):
 			if desk_active and game.dispatcher._map.has_focus():game.dispatcher._map.navigate_target(Vector2(d))
 			else:_ui_pulse("ui_right" if d.x > 0 else ("ui_left" if d.x < 0 else ("ui_down" if d.y > 0 else "ui_up"))))
@@ -433,6 +440,8 @@ func _process(delta: float) -> void:
 			_scroll_tree(game.service_editor.panel,right*650*delta)
 		elif game.hud.modal=="controller_guide":
 			game.hud.control_guide.scroll.scroll_vertical+=roundi(right.y*650*delta)
+		elif game.hud.modal=="graphics:weather" and game.hud.weather_prompt.visible:
+			game.hud.weather_prompt.scroll(right.y*650*delta)
 		elif not game.hud.modal.is_empty():
 			game.hud._body.get_v_scroll_bar().value += right.y*650*delta
 		elif game.dispatcher.timetable_open:

@@ -133,6 +133,21 @@ Frogs & crickets (`night`, WeatherNight).
 The Quiet / night preset sets thunder -4 dB and roofs -2 dB. In the Approved track reference
 none of them plays; paused or loading, all hold.
 
+Under each rain group, each of its layers has its own level and mute too (the user, 7 December
+2026; `audio_preferences.gd RAIN_LAYERS`, listed right after their group): under Rain the hiss
+(`rain_hiss`), drops & pelting (`rain_drops`: the drops beds and the pelt head out), puddle
+splashes (`rain_puddles`) and drips from trees (`rain_drips`); under Rain on roofs & glass the
+shed drumming (`shed_drum`: canopy drum and drops), water off shed edges (`shed_runoff`: the
+runoff and eave drips, placed where they fall), the cab roof (`cab_roof`), the windscreen
+(`windscreen`: both glass beds and the spatter) and a coach's roof and windows (`coach_roof`).
+They have no bus of their own: `weather_audio.gd` multiplies each layer by its level as it sets
+it (`MIX`), so the group's bus level and filter still apply over them; the Approved track
+reference ignores them.
+
+Also in the mixer: **Your train's automatic horn** (on by default). Off, the horn the AI sounds on
+your own train when it drives (departure calls, `engine_audio.gd`; whistle-board and crossing
+blasts, `traffic_presentation.gd`) stays silent; other trains keep theirs and H always sounds.
+
 ## The sounds (assets/sounds/weather/)
 
 All synthesised by `tools/audio-source/weather_bank.mjs` (Node, no dependencies, seeded;

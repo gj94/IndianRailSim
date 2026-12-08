@@ -19,6 +19,13 @@ const SHADERS := [
 	"res://game/shaders/fleet_surface.gdshader",
 	"res://game/shaders/road_vehicle.gdshader",
 	"res://game/shaders/weather_drip.gdshader",
+	"res://game/shaders/geographic_water.gdshader",
+	"res://game/shaders/paddy_water.gdshader",
+	"res://game/shaders/kerala_paddy.gdshader",
+	"res://game/shaders/windshield_film.gdshader",
+	"res://game/shaders/weather_beam.gdshader",
+	"res://game/signal_lens.gdshader",
+	"res://game/signal_lens_halo.gdshader",
 ]
 
 func _initialize() -> void:

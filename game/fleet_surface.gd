@@ -8,6 +8,25 @@ const SURFACE := preload("res://game/shaders/fleet_surface.gdshader")
 ## the model to be in the scene, so a model can be prepared on a worker thread
 ## (ported_train_view.gd prepare_materials).
 static var _finished := {}
+## Passenger windows of this stock glow at night as the authored coaches' do (the user, 8 December
+## 2026: a train that crossed "was fully dark when seen from outside": the Amrit Bharat cars, the
+## gj94 coaches and the EMU, MEMU and DEMU had plain dark glass, so only ICF, LHB and Vande Bharat
+## trains showed lit windows). Their glass materials are kept here and take a warm emission with
+## the night (game/train_night_lights.gd set_night); cab glass stays dark.
+const WINDOW_GLOW := Color(1.0, .95, .84)
+const WINDOW_GLOW_ENERGY := 0.9
+static var _lit_glass: Array[StandardMaterial3D] = []
+static var _lit_lock := Mutex.new()
+static var _night := 0.0
+static func set_night(night: float) -> void:
+	_lit_lock.lock()
+	_night = night
+	for glass in _lit_glass: glass.emission_energy_multiplier = WINDOW_GLOW_ENERGY * night
+	_lit_lock.unlock()
+
+## Is this glass a passenger window (lit at night)? Not a cab's.
+static func lit_window(material_name: String) -> bool:
+	return not "cab" in material_name and not "windscreen" in material_name and not "windshield" in material_name
 
 static func _within(model: Node3D, mesh: Node3D) -> String:
 	var names := PackedStringArray()
@@ -25,7 +44,7 @@ static func _from_model(model: Node3D, mesh: Node3D) -> Transform3D:
 		at = at.get_parent()
 	return t
 
-static func apply(model: Node3D, modern: bool = false) -> Dictionary:
+static func apply(model: Node3D, modern: bool = false, lit: bool = false) -> Dictionary:
 	if model.find_child("CABV02_1_Rear_door_hinge", true, false) != null:
 		return preload("res://game/wap7_detail.gd").apply(model)
 	var stats := {paint=0, metal=0, glass=0}
@@ -39,7 +58,7 @@ static func apply(model: Node3D, modern: bool = false) -> Dictionary:
 			var name := source.resource_name.to_lower()
 			if source.emission_enabled or source.albedo_texture!=null: continue
 			var made: Dictionary = _finished.get(source, {})
-			var key := "%s|%d|%s" % [node_path, surface, modern]
+			var key := "%s|%d|%s|%s" % [node_path, surface, modern, lit]
 			if made.has(key):
 				var kept: Material = made[key]
 				mesh.set_surface_override_material(surface, kept)
@@ -60,6 +79,13 @@ static func apply(model: Node3D, modern: bool = false) -> Dictionary:
 				glass.metallic = .28
 				glass.roughness = .10
 				glass.metallic_specular = .8
+				if lit and lit_window(name):
+					glass.emission_enabled = true
+					glass.emission = WINDOW_GLOW
+					_lit_lock.lock()
+					glass.emission_energy_multiplier = WINDOW_GLOW_ENERGY * _night
+					_lit_glass.append(glass)
+					_lit_lock.unlock()
 				mesh.set_surface_override_material(surface,glass)
 				made[key] = glass; _finished[source] = made
 				stats.glass += 1

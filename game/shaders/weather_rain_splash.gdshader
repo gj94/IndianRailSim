@@ -12,12 +12,51 @@ uniform float radius = 12.0;
 uniform float probe_y = -100.0; // world height just above the collider's bottom
 uniform float density = 1.0;
 uniform float life = .3;
+// Where a splash shows (8 December 2026, the user: splashes "were showing in places with no
+// standing water like rails. So we should be selective"): not on the track bed (rails, sleepers
+// and ballast drain: no water stands there), and elsewhere only where water stands, by the same
+// pattern the wet surfaces draw their puddles with (game/shaders/weather_wet.gdshaderinc
+// wet_puddle, at a level spot of average readiness), so the crowns land in the puddles.
+// Track centre lines near the eye, xz of each end (this scene's coordinates); track_half metres
+// either side of one is track bed.
+uniform vec4 track[24];
+uniform int track_count = 0;
+uniform float track_half = 2.3;
+global uniform vec4 weather_water; // x standing water 0..1, zw the floating origin's x and z
 
 uint mixu(uint x) {
 	x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu; x ^= x >> 16u;
 	return x;
 }
 float rnd(uint x) { return float(mixu(x)) * (1.0 / 4294967295.0); }
+
+float cells_hash(vec2 cell) {
+	vec3 p = fract(vec3(mod(cell, vec2(4096.0)).xyx) * .1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+float cells_noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(cells_hash(i), cells_hash(i + vec2(1, 0)), f.x), mix(cells_hash(i + vec2(0, 1)), cells_hash(i + vec2(1)), f.x), f.y);
+}
+vec2 cells_at(vec2 xz, float per_metre) { return xz * per_metre + mod(weather_water.zw * per_metre, vec2(4096.0)); }
+// Standing water where a drop lands, 0 none .. 1 (as wet_puddle, with its soaked shore).
+float standing(vec2 xz) {
+	float amount = weather_water.x;
+	if (amount <= .002) return 0.0;
+	float n = cells_noise(cells_at(xz, .25)) * .52 + cells_noise(cells_at(xz, 1.0)) * .32 + cells_noise(cells_at(xz, 4.0)) * .16;
+	float line = mix(1.12, .50, sqrt(amount));
+	return smoothstep(line - .10, line, n + .10);
+}
+bool on_track(vec2 xz) {
+	for (int i = 0; i < track_count; i++) {
+		vec2 a = track[i].xy, ab = track[i].zw - a;
+		float t = clamp(dot(xz - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+		vec2 d = xz - (a + ab * t);
+		if (dot(d, d) < track_half * track_half) return true;
+	}
+	return false;
+}
 
 void start() {
 	uint s = uint(INDEX) * 2654435761u + floatBitsToUint(TIME) + RANDOM_SEED;
@@ -40,6 +79,9 @@ void process() {
 			CUSTOM.y = 0.0;
 			// Only on surfaces that face up (not the side of a wall or a coach).
 			if (abs(COLLISION_NORMAL.y) < .55) CUSTOM.w = 0.0;
+			// Only where water stands, and never on the track bed.
+			vec2 xz = TRANSFORM[3].xz;
+			if (on_track(xz) || CUSTOM.z > standing(xz)) CUSTOM.w = 0.0;
 		} else if (CUSTOM.y > .12) {
 			CUSTOM.w = 0.0; // nothing under it (outside the collider): no splash
 		}

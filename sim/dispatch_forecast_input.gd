@@ -88,7 +88,7 @@ static func train_item(w: RailWorld,t: Train,calls: Array,tail: Array,current: D
 		speed=t.speed,length=t.length,max_speed=t.max_speed,accel=t.max_accel,power=t.max_power,mass=t.mass,decel=t.service_decel,drag=t.drag_factor,
 		calls=calls,tail_limits=tail,priority=t.dispatch_priority,at_stop=tt.at_stop,release=tt.release_time() if tt.at_stop else w.clock_seconds(),
 		current_call={code=str(current.block).get_slice("_P",0),road=current.block,dwell=current.dwell_minutes*60,departure=tt.planned_departure(tt.index),final=tt.index==tt.stops.size()-1},
-		departure_allowance=maxf(0,t.horn_ready_at-w.time) if t.horn_ready_at>=0 else 5.0,
+		departure_allowance=maxf(0,t.horn_ready_at-w.clock_seconds()) if t.horn_ready_at>=0 else 5.0,
 		manual=not t.automatic,emergency=t.emergency,call_index=tt.index,missed=tt.missed_stop}
 
 ## `known_claims`: claims(w) already worked out at this instant (fast path), or null.
