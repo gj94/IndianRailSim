@@ -1,6 +1,8 @@
 # IndianRailSim
 A Railway Simulator for the Indian Railways built from scratch.
 
+![An express of LHB coaches on the coast line among the coconut palms](docs/readme/outside.jpg)
+
 A 3D train simulation of the railways of Kerala and their neighbours, built with Godot 4: drive any
 train from its cab, ride as a passenger, or run the dispatcher's desk. The map follows the real
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
@@ -9,6 +11,15 @@ the Clock**, 475 services from midnight to midnight with long-distance mails, su
 Bharats, MEMUs and locals, all running on signals, interlocking and a predictive dispatcher.
 
 Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is recommended).
+
+## Pictures
+
+| | |
+|---|---|
+| ![The driver's cab with its instruments, running into Aroor](docs/readme/cab.jpg) **Drive from the cab.** Working instruments, the speed, the next signal and the line ahead. | ![Inside a Vande Bharat chair car](docs/readme/passenger.jpg) **Ride as a passenger.** Take a seat, walk the train, lean out of the door. |
+| ![An Antyodaya Express standing at a platform with passengers waiting](docs/readme/platform.jpg) **Stand on any platform.** Watch the day's trains come and go, and board one. | ![The dispatcher's desk with the map at Cherthala](docs/readme/desk.jpg) **Run the railway.** The dispatcher's desk: every train, route and reason on the map. |
+| ![Head out of the door in a thunderstorm, water running down a rock cutting](docs/readme/storm.jpg) **Weather over the whole map.** Storms you drive into and out of; cuttings that run with water. | ![Rain on the cab's windscreen at a station in a storm](docs/readme/windscreen-rain.jpg) **Rain on the glass.** Drops, streaks and wipers on the windscreen. |
+| ![A station at night in heavy rain, lamps on the wet platform](docs/readme/night-rain.jpg) **Day and night.** Kottayam at half past eight on a wet night. | ![A double-decker passing a level crossing at dusk with a car waiting at the barrier](docs/readme/level-crossing-dusk.jpg) **A living lineside.** Road traffic waits at the barriers as a train goes by at dusk. |
 
 ## What is in the game
 
