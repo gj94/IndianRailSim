@@ -10,6 +10,89 @@ Bharats, MEMUs and locals, all running on signals, interlocking and a predictive
 
 Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is recommended).
 
+## What is in the game
+
+### Ways to play
+- **Drive** any train of the day from its cab: a combined power and brake handle, emergency brake,
+  horn, headlights, wipers, cab lamps, doors at stations. Hand your train to the AI driver and take
+  it back at any time.
+- **Ride as a passenger:** take a seat, look out of the window or lean out of the door, walk
+  through the gangways from coach to coach, stand in the cab behind the driver.
+- **On foot:** start on any platform or beside the track, watch trains come and go, read the
+  station boards, and board any standing train at a door.
+- **Dispatch:** a desk with the whole railway on a map drawn on the surveyed alignment (or as a
+  straightened diagram): set routes and points, hold trains, follow any service, jump into any cab
+  and back. Auto dispatch runs everything you leave alone.
+- **Explore by time:** open the railway at any five-minute state of the day, pick a station or a
+  train and start there. Services can also start from their depot, coming out on signals.
+- **Save and load** a journey at any moment; fast-forward up to 32x, or skip ahead to your next
+  stop, signal or other event while the whole railway runs on.
+
+### The railway
+- **The real map:** the coast line from Kozhikode through Ernakulam, Alappuzha and
+  Thiruvananthapuram to beyond Nagercoil, the Kottayam line, the Palakkad line through the Walayar
+  ghat to Coimbatore, the Nilambur and Guruvayur branches and the chords at Shoranur and Ernakulam.
+  Track, curves, gradients, bridges, tunnels and station layouts follow OpenStreetMap and SRTM
+  terrain.
+- **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
+  with route indicators, speed restrictions and speed boards, level crossings whose barriers come
+  down for trains, overhead wires, rail joints you hear and can show.
+- **A whole day of trains:** 448 services round the clock, booked from each train's own running
+  performance, with overtakes, crossings on single line, reversals at Shoranur and Ernakulam and
+  rakes that come from and return to depots. A predictive dispatcher keeps them moving; a late
+  train stays late until it recovers the time.
+- **Your own timetable:** a service designer in the game and a separate timetable builder
+  (`tools\tt-builder.cmd`) that checks a day against the trains' physics and the dispatcher.
+
+### Trains
+- **Locomotives:** WAP-7, WAP-5, WAP-4, WAG-9, WAG-12B, WDP-4, WDP-4B, WDP-4D, WDM-3A, WDM-3D.
+- **Stock:** LHB and ICF rakes in several classes, Vande Bharat (8 and 16 cars), Amrit Bharat
+  push-pull, Tejas, Humsafar, Garib Rath, Antyodaya, Double Decker, Vistadome, MEMU, DEMU and
+  suburban EMU sets, each running to its own performance.
+- **Inside:** modelled cabs with working instruments, coach interiors with seats you can sit in,
+  doors that open at stations, vestibules, passengers boarding and alighting at stations.
+- **Ride:** train physics with gradients, curves and braking distances; sway, buffer slack and
+  brake behaviour by type of stock.
+
+### The world
+- **Kerala as it looks:** stations with their buildings, sheds, footbridges, boards and crowds;
+  paddy, coconut groves and tree canopy, backwaters and rivers, hills and the ghat; towns, roads and bridges
+  from the map; the drier Tamil Nadu side beyond the gap.
+- **Road traffic** on the map's own roads: cars, autos, two-wheelers, buses and lorries that keep
+  left and queue at level crossings.
+- **Day and night** by the railway's clock: sun, moon and stars, station and street lamps, lit
+  coach windows, headlights with a shaped beam, signals that glow through the dark.
+- **Weather over the whole map:** showers, steady rain and thunderstorms of real size drift across
+  the map, different each journey and the same after a save and load. Choose the weather before a
+  journey from its forecast. Storm walls and rain veils in the distance, lightning and thunder that
+  arrives at the speed of sound, rain on the windscreen with working wipers, water running off
+  roofs and train bodies, ground that wets, pools and dries place by place, paddy that floods,
+  rivers that turn brown, umbrellas on the platforms.
+
+### Sound
+- Traction motors and cooling fans, the clack of every axle over every rail joint and through
+  points, rolling roar, curve and flange squeal, brake squeal and hiss, buffers, wheel flats, wind,
+  horns of your own and other trains, all placed where they happen and heard differently from the
+  cab, a coach, an open door or the platform.
+- Rain on sheds, cab roofs, windscreens and coach roofs, thunder, gusts, wipers, wet wheels, frogs
+  and crickets at night.
+- **A mixer** with a level and mute for every sound, live while the train runs, with presets for
+  speakers, headphones and quiet listening; train and track levels are kept for each kind of
+  locomotive.
+
+### Cameras and controls
+- Cab, head out of either window, passenger seats, walking, chase and tail cameras, a free camera
+  and a camera you can leave anywhere tied to your train; photo-friendly HUD-off view.
+- **Keyboard and mouse or a controller** for everything, menus included; an in-game controls guide
+  (F1) and a line-ahead card showing the stations, platform roads, next stop and lateness.
+
+### Settings and tools
+- Graphics presets from Performance to Epic with every option adjustable, a benchmark with a
+  results page, and Direct3D 12 or Vulkan.
+- A development launcher (`-- --dev-service=K1 --dev-time=07:20 --dev-view=headout`) that starts
+  straight in a journey, tools to look at any place on the map, and about two thousand headless
+  tests of the simulation, signalling and game.
+
 ## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE): play it, change it and share your changes for free;
