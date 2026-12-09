@@ -135,6 +135,8 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 	preload("res://game/trackside_dressing.gd").add(self)
 	# Culverts, the railway's boundary walls and fences, material on the cess.
 	preload("res://game/trackside_details.gd").add(self)
+	preload("res://game/pway_scenery.gd").add(self) # gang huts, ballast stacks, boundary pillars (docs/pway-scenery.md)
+	preload("res://game/village_scenery.gd").add(self) # backyards, lanes, hoardings (docs/village-scenery.md)
 	batch.finish(root,materials,"Geography")
 	root.set_meta("homesteads",{infill=infill.size(),garden_trees=Homesteads.gardens(self)})
 	_planting()

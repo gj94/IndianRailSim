@@ -44,27 +44,35 @@ operating standard. The older fictional layouts without platform metadata do
 not yet offer boarding exchanges; Kerala is the supported operating route.
 
 `game/passenger_crowd.gd` renders at most 140 seated and 80 moving people within
-100 m of the camera using eight shared GPU instance batches. Everyone's journey
+100 m of the camera as GPU instances of the MPFB figures ([people.md](people.md)): three
+levels of detail by distance, one draw per figure and level in use. Everyone's journey
 continues in simulation outside that visual budget. Seat poses and boarding
 paths are cached. Departed passengers use railway coordinates so origin rebases
 and train departures do not drag them along with the train. Dynamic people do
 not have physical collision with the player; occupied seats cannot be selected
 for sitting. The existing static platform furniture remains solid.
 
-People are original procedural characters with male/female clothing variants,
-seated poses, breathing and a shader-driven walking cycle. They are not scanned
-or motion-captured humans. Source-model coach walk grids provide the aisle paths;
+Since 9 December 2026 people walk with knees, elbows and planted feet, stand in
+different ways and sit with small movements, all in the vertex shader from a
+per-person seed and simulation time (no skeletons; people.md explains how). A
+walker's stride follows the distance covered on the boarding path, so feet do not
+slide; people waiting their turn face the door; people who have got off walk away
+at their own speeds, each on their own line across the platform, and fall in behind
+someone in front instead of walking through them. They are not scanned or
+motion-captured humans. Source-model coach walk grids provide the aisle paths;
 platform navigation avoids the existing furniture. Queues and departures are
 local platform activity, not a complete town/station pedestrian network. Crowd
 speech and announcements are not included; existing train audio is unchanged.
+The waiting crowd on the platforms (`game/platform_crowd_plan.gd`, drawn by
+`game/platform_crowd_view.gd`) uses the same figures.
 
 Door openings adapt the original closed geometry with a platform-side shader
 aperture and animated replacement leaves (hinged ICF/LHB, sliding VB). Only the
 two passenger end doors are used; VB driving-cab doors and the LHB GS middle
 door are excluded. This is runtime animation, not an authored source rig.
 
-Rebuild seated characters in background Blender with
-`tools/blender/build_seated_passengers.py`. Rebuild all seat-to-door paths with
+Rebuild the figures in background Blender with
+`tools/blender/build_mpfb_passengers.py` (people.md "Rebuilding"). Rebuild all seat-to-door paths with
 `tools/bake_passenger_paths.gd` after changing coach walking grids. The generated
 JSON records the input hashes and must report zero unreachable seat/door paths.
 

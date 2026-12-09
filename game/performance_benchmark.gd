@@ -27,16 +27,18 @@ const KEPT:=12
 ## trains in it already ... the camera changes from cab view to outside head out view
 ## and then the camera is rotated to look at the back of the train. All while train is
 ## under AI control"), then fast-forward.
-## Chosen on the 475-service day (R121, 9 Dec 2026) with tools/find_benchmark_arrival.gd and
+## Chosen on the 479-service day (R122, 10 Dec 2026) with tools/find_benchmark_arrival.gd and
 ## followed in under AI (tools/follow_benchmark_arrival.gd, tests/test_benchmark_arrival.gd): the
-## Vande Bharat V006 2.9 km out of Shoranur Junction, in without a stop and standing at its
-## platform after about 4 min, three trains standing there. (V002 into Ernakulam Junction at 08:45
+## Kayamkulam-Ernakulam train L114 4.1 km out of Ernakulam Junction at 103 km/h, in without a stop
+## and standing at its platform after about 7 min, four trains standing there. (M044 at 14:00 also
+## runs straight in but finds two; M068 at 09:30 is held 40 s outside. V006 into Shoranur Junction
+## at 15:20 on R121's day: its next call is elsewhere on this one. V002 into Ernakulam Junction at 08:45
 ## on R118-R120's day: its next call is elsewhere on this one. V008 at 16:05 on R115-R117's day: it
 ## is 12 km out at that time on this one; S028 at 16:05 found one train standing; M092 at 13:45 and
 ## L190 at 14:40 are held on the way in. M108 at 09:55 was held 1.2 km out and found one; V001 into Ernakulam
 ## Junction at 07:20 on the 446-service day, R109-R114; S023 into Thiruvananthapuram Central at
 ## 08:50 until R108's day.)
-const ARRIVAL:={clock="15:20",service="V006",station="Shoranur Junction"}
+const ARRIVAL:={clock="13:40",service="L114",station="Ernakulam Junction"}
 const VIEWS:={arrival_cab="Cab view, running in to the station",arrival_head_out="Head out, entering the platforms",
 	arrival_looking_back="Looking back along the train, coming to a stand",
 	day_fast_forward_x8="Fast-forward ×8",day_fast_forward_x16="Fast-forward ×16"}

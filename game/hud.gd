@@ -443,6 +443,9 @@ func show_modal(kind: String, labels_on: bool = false, description: String = "")
 			_body.text = description
 			_button(_buttons, "Cancel  ·  Esc", "cancel")
 			_button(_buttons, "Save recovery & continue", "confirm")
+			# Leave at once, with nothing written (the user, 9 Dec 2026): the last recovery or manual
+			# save is what Continue journey then offers.
+			_button(_buttons, "Leave without saving", "confirm_discard")
 	# A list is wired top to bottom; the seat map's rows are found by place instead.
 	var choices: Array = _buttons.get_children() if kind != "seats" else []
 	for i in choices.size():

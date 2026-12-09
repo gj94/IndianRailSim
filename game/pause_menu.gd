@@ -44,7 +44,7 @@ const ENTRIES:=[
 		["fleet","Traffic & solo drives","Choose another scenario or explore a train on its own."],
 		["routes","Route selection","Choose the Kerala coast or the Southern corridor."],
 		["restart","Restart this run","Start the current services again. Confirmation is required."],
-		["quit","Quit to desktop","Save a verified recovery checkpoint before leaving the game."]
+		["quit","Quit to desktop","Leave the game, with a verified recovery checkpoint first or without saving."]
 	]
 ]
 var hud

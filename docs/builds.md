@@ -1,3 +1,15 @@
+## R122 — announcements, people who walk, a busier lineside; the 479-service day (local, 10 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R122-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R122-Windows` (pack audit: 479 service starts, 382 time states, 13,451 map tiles). At the user's word ("Ship a new build with this", then "Push"). Source `b1ba49acf`, no uncommitted changes.
+
+- **In it:** `docs/r122-release-notes.md`: station announcements (placeholder English voice) and the screens' platform plate; the passenger overhaul; the three agents' trackside scenery; the wiper, save-index and leave-without-saving changes; the other PC's `route/junctions-and-kinks` d82a34c4 (dispatcher rule `follow_main`, 479 services with four full-length Kozhikode-Nagercoil trains).
+- **The day:** re-made here with checkpoints (56 min, `.local/r122-make.sh`): normal 479/479, 0 events, longest wait 21.6 min, calls over 10 / 20 / 30 min 55 / 4 / 0; delayed (K1 held 10 min at 25620) 479/479, 0 events, 24.3 min, 55 / 3 / 0: the other PC's figures exactly. Installed, traffic, resealed (64 replays), verified.
+- **Benchmark arrival re-chosen:** L114 into Ernakulam Junction at 13:40 (4.1 km out, in without a stop in 407 s, four trains standing). Reports made before R122 do not compare.
+- **Suite** (native): 2,132 passed, 1 failed (the benchmark arrival, then re-chosen: its 8 tests pass). Built with `-SkipTests` after that.
+- **Cost of the new scenery and people, on against off** (quiet PC, 1600x900, GPU ms): EZP-TUVR cab 6.14 / 6.43, low 5.07 / 5.36; KTYM cab 4.37 / 4.24, low 4.18 / 4.32; ERS cab 4.06 / 4.23, low 3.84 / 4.01.
+- **Packaged check:** started twice on a scratch profile: `--dev-service=M151 --dev-time=14:30 --dev-view=headout --dev-weather=severe:42` (a new full-length mail) and `--dev-time=09:22 --dev-view=platform:ERS`: both loaded, saved their picture, exit 0, no script errors; the platform picture shows the new waiting crowd and seated passengers.
+- **Not proven:** nobody has heard the announcements (none came due in the 60 s platform check); people's motion in real time; cost while driving; rain on the new scenery.
+
 ## R121 — a crash at stations in rain fixed; the 475-service day (local, 9 December 2026)
 
 Local play folder only: `export/TrainGame-Kerala-Coast-R121-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R121-Windows`. At the user's word ("Yes, build commit and push"). Source `4ffa16d93`, no uncommitted changes.

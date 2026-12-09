@@ -181,3 +181,6 @@ seated passengers on the open-platform benches. The renderer and the walker's
 you cannot walk through (previously navigation blocked different, random spots).
 Route total over 600 people; GPU cost unchanged within noise.
 Tests: `tests/test_platform_crowd.gd`.
+Since 9 December 2026 these people are the MPFB figures of [people.md](people.md), drawn by
+`game/platform_crowd_view.gd` at three levels of detail with idle movement and different
+ways of standing; the plan and its places are unchanged.

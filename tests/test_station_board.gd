@@ -81,3 +81,19 @@ func test_screens_hang_between_shelter_columns_on_every_sheltered_platform():
 			var first:=ceilf(mid-(48.0 if st.get("through_halt",false) else 180.0))
 			if absf(fposmod(s-first,12.0)-6.0)>1.0:return "%s screen at %.1f m is on a shelter column" % [st.code,s]
 	return true
+
+## Each screen names the platforms of the surface it hangs over (an island: both).
+func test_each_screen_knows_its_own_platforms():
+	var w=world()
+	var Screens:=preload("res://game/station_board_screens.gd")
+	for st in w.stations:
+		var groups: Array=Screens.groups(st)
+		# (A road with a face on each side and one number is on two surfaces: Kozhikode's 4.)
+		for group in groups:
+			var g: Array=group.numbers
+			if g.is_empty() or g.size()>2:return "%s: a platform surface serves %s" % [st.code,str(g)]
+			if group.rows.is_empty():return "%s: no board rows for platforms %s" % [st.code,str(g)]
+		for site in Screens.sites(w.graph,st,Vector3.ZERO):
+			if site.group<0 or site.group>=groups.size():return "%s: a screen has no platform group" % st.code
+			if Board.platform_number(st,site.road) not in groups[site.group].rows:return "%s: the screen over %s is given platforms %s" % [st.code,site.road,str(groups[site.group])]
+	return true

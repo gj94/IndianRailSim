@@ -1,3 +1,60 @@
+## 10 December 2026, 00:00-03:30 - main PC: the other PC's d82a34c4 merged, the 479-service day re-made, R122 built (local) and pushed
+
+- **Merged** `backup/route/junctions-and-kinks` d82a34c4 (`follow_main`, 479 services). Day re-made with checkpoints: normal 21.6 min, 55 / 4 / 0; delayed 24.3 min, 55 / 3 / 0, as the other PC expected. Installed, resealed, verified.
+- **Benchmark arrival:** L114 into Ernakulam Junction at 13:40. The late-rake list needed no change.
+- **R122** (`docs/builds.md`, `docs/r122-release-notes.md`): suite 2,132 passed and the one failure fixed; packaged checks on M151 and on Ernakulam's platform clean.
+- **Playtest (R122):** the list under 9 December evening, plus M151 or L255 (the new full-length trains), and a non-stopping train following another past a loop (`follow_main`).
+- **Next:** the announcement voice (Malayalam, Hindi, Indian English) when the user wants the model downloaded; the people's open defects (`docs/people.md`).
+
+## 9 December 2026, 17:40-23:30 - main PC: wiper drops, save index, leave without saving; station boards and announcements; trackside scenery and passengers by agents. No build, not pushed
+
+- **After R121 (local commits):** a wiper blade turning back no longer drags drops in from beyond its stroke (`game/glass_drops.gd`); the Save and Load pages list from a small index beside each save (`persistence/save_store.gd`, first open still reads old saves once); **Leave without saving** beside Save recovery & continue.
+- **Station boards:** each screen names the platform it hangs over in an amber plate (an island's both) and marks that platform's trains (`docs/station-boards.md`). Seen in a picture at Ernakulam with the first, white plate; not re-pictured since it became amber.
+- **Station announcements** (`docs/station-announcements.md`): arriving, arrived, ready to leave, running late, through the three platform speakers nearest you; mixer level "Station announcements". The voice is a **placeholder** (English, Windows' own voice; the user, 9 Dec: "Placeholder voice for now"). Malayalam, Hindi and Indian English need a TTS model downloaded (Indic Parler-TTS is the pick; gated, needs the user's Hugging Face login). Ran in the game without errors; nobody has listened to it yet.
+- **Trackside scenery, three Opus agents** (rules in `.local/scenery-agents/RULES.md`; reference frames from the user's video `E:\ClaudeWS\Kerala Vlog Diesel.mp4` in `.local/scenery-agents/reference/`, private): `docs/pway-scenery.md` (gang huts, ballast heaps, cabinet rows, boundary pillars), `docs/village-scenery.md` (backyards, lane shops, shrines, painted walls, hoardings, verge litter), `docs/land-scenery.md` (hyacinth, areca, rubber, Chinese nets, paddy props). Switches: `TRAIN_GAME_NO_PWAY`, `TRAIN_GAME_NO_VILLAGE`, `TRAIN_GAME_LAND_OFF`.
+- **Passengers** (`docs/people.md`): a walk with knees, elbows and planted feet (phase from distance), idle life, six stances, palettes, natural skin, three new platform figures, the platform crowd on the MPFB figures with three LODs (`TRAIN_GAME_OLD_CROWD=1` is the old crowd). Open: the schoolboy's box backpack, a faint kurta hip seam, dim faces at night with the lamp behind, umbrellas at one height in rain, motion judged from stills only.
+- **Cost, everything on against everything off** (quiet PC, 1600x900, `look.gd --gpu --aa`, GPU ms): EZP-TUVR cab 6.14 / 6.43, low 5.07 / 5.36; KTYM cab 4.37 / 4.24, low 4.18 / 4.32; ERS cab 4.06 / 4.23, low 3.84 / 4.01. Primitives equal or lower. Not measured: V011 driving, streaming stutter, rain.
+- **Tests:** feature tests only (boards 6, announcements 6, mixer 13, pway 6, village 6, land 16, neighbouring scenery 12, people 10, platform crowd 2, passenger 17, on foot 9). **No full suite since R121**; one is due before a build. Nothing under `sim/` changed, so no reseal.
+- **Playtest:** stand on a platform at Ernakulam Junction (the screens' amber plate, the announcements' level and sound, the waiting crowd up close and down the platform); watch a booked stop from the platform (the walk); ride a coach (V) for the seated people; a cab ride Ezhupunna-Thuravur and on the Kottayam line for the lineside; night and rain at a station.
+## 9 December 2026, 18:00-23:30 - other PC: the density pass (479 services: full-length locals where the expresses pass them, two full-length mails, one of each overnight); rule stopper_own_side tried and held back
+
+Detail: `docs/new-day.md`, "Full-length trains where the expresses pass them: the density pass".
+
+- **The user's wish**: the two full-length locals to meet more overtakes, two full-length mails, one of each overnight.
+- **The day** (`z22`): L255 Kozhikode 10:20 - Nagercoil Jn 21:01 (passed by 10 trains in the normal trial; 3 before),
+  L256 Nagercoil Jn 19:00 - Kozhikode 05:11 (10; 2 before), M151 Kozhikode 13:55 - Nagercoil Jn 22:08, M152 Nagercoil Jn
+  23:40 - Kozhikode 07:34; they replace L228 and L229. 479 services, planned overtakes 480 (459), 47 holds over the caps (44).
+- **Planner**: an added long local's departure is chosen where the expresses pass it (`seek_passes`, `long_budget_per`,
+  `long_cap_tolerance`, five-minute departures); an added train with a clean departure is no longer left out.
+- **Trials, six days** (with follow_main): normal 21.6 / 4 / 0, delayed 24.3 / 3 / 0, M014 21.6 / 5 / 0, M012 21.6 / 5 / 0,
+  K1 15 = K1 20 44.5 / 4 / 1 (L156 held for three expresses in a row at Varkala at midnight); 479/479, 0 events.
+- **For the main PC**: 479 registered; K1 still 07:07 (delayed audit 25620); re-make normal + delayed, install, reseal; the
+  day-specific tests and the packaged check that used L228 need their trains refreshed (L228, L229 are gone; the
+  full-length trains are L255, L256, M151, M152). Expect normal 21.6 min / calls over 10, 20, 30 min 55 / 4 / 0; delayed
+  24.3 min / 55 / 3 / 0.
+- **Rule `stopper_own_side`** (the user's L027 at Ochira, sent across to the far loop for a train that came five minutes
+  after it had left; traced from the shipped 20:00 state): mends that case, but its six days had waits of 30-51 min at
+  Kayamkulam's starts and Paravur; on branch `next/stopper`, not merged. M146 "slow through Kayamkulam" is its empty rake
+  running into Kayamkulam's depot (15 km/h depot road): as designed.
+
+## 9 December 2026, 11:30-17:30 - other PC: a following train sent through the loop, rule follow_main (on); the planner's refuge setting checked again on paper (stays off)
+
+Detail: `docs/new-day.md`, "A following train sent through the loop: rule follow_main".
+
+- **The user's report**: M129 crawls through Murukkampuzha's loop for nothing (R118's day). Traced: a station entrance
+  is prepared about three running minutes ahead, which can first be done as the train in front runs into the station;
+  its main then reads occupied and the first road to be had, the loop, was taken (95 times a day on the 475-service day).
+- **Rule `follow_main`** (`dispatch_engine._main_clearing`, on by default): for a train not calling there, the entrance
+  is not set while a faster road is refused only for trains running on the same way; taken as before within braking
+  distance and 20 s of the home. `tests/test_follow_main.gd`.
+- **Trials, six days**: normal 25.7 / 4 / 0, delayed 24.5 / 5 / 0, M014 25.7 / 3 / 0, M012 25.7 / 4 / 0, K1 15
+  24.5 / 5 / 0, K1 20 30.1 / 8 / 1 (shipped: 25.4 / 2 / 0, 32.1 / 4 / 1, 25.4 / 4 / 0, 35.5 / 3 / 1, 27.8 / 3 / 0 twice);
+  475/475, 0 events; time lost on runs down 3-7 h on five days; slow passes without a call 136 -> 84.
+- **For the main PC**: the dispatcher changes the day, so the day is to be re-made (normal, delayed with K1 at 25620)
+  and installed; expect normal 25.7 min / calls over 10, 20, 30 min 58 / 4 / 0 and delayed 24.5 min / 65 / 5 / 0.
+- **Not done**: the planner's `refuge_road` (no overtake where the held train stands on the other line's main) fails
+  the halts' limits on paper (longest hold 65 min, 52 over the caps); stays off.
+
 ## 9 December 2026, 12:35-15:30 - main PC: R120's crash found and fixed; the other PC's 475-service day merged, re-made and installed; no build yet
 
 - **R120 crashed** 35 min into a journey (M129 standing at Varkala, Severe thunderstorms): a null dictionary read on a pool worker. The eave water pick (`game/weather_drips.gd` `_sheet_segments`) took `WeatherGround._published` while the main thread replaced it. Fixed with a lock on both published maps (`game/weather_ground.gd` `_pub_lock`, `published()`; 15cc3848c), `tests/test_weather_ground_threads.gd`. The bare pattern segfaults the engine in seconds. Dump and stack: `.local/crash-r120-73116.*`. One 7 min soak from the autosave ran clean. Not audited: every other overnight worker.

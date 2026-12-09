@@ -10,7 +10,9 @@ const LEGACY := {"horn":"traction","brake_air":"ambience"}
 ## Detail sounds (7 December 2026, the user: "train sway physics, screech etc."): each its
 ## own level and mute in the mixer, below the seven. No bus of their own: the train's sound
 ## nodes read gain() as they play (they share the clack, squeal and stopping buses).
-const DETAILS := ["brake_squeal","flange","points","flats","buffers","own_horn"]
+const DETAILS := ["brake_squeal","flange","points","flats","buffers","own_horn","announcements"]
+## "announcements" (9 December 2026): the station public address (game/station_announcer.gd), one
+## level for every train.
 ## "own_horn" (9 December 2026, the user: "a way to reduce horn sound for my train alone"): the
 ## horn of the train you are aboard, on top of the Horn level; other trains keep theirs
 ## (game/engine_audio.gd reads gain("own_horn")).

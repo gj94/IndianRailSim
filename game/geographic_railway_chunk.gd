@@ -208,6 +208,8 @@ func build_station(index: int) -> Dictionary:
 	# Waiting crowd, luggage and bench sitters from the shared plan (the walker's
 	# platform navigation blocks exactly these positions).
 	var crowd: Dictionary=preload("res://game/platform_crowd_plan.gd").plan(graph,station)
+	var waiting=null if OS.get_environment("TRAIN_GAME_OLD_CROWD")=="1" else preload("res://game/platform_crowd_view.gd").new()
+	if waiting!=null:root.add_child(waiting)
 	for eid in crowd:
 		var detail: Dictionary=preload("res://game/station_platform_bands.gd").face(station,eid)
 		var side: float=detail.platform_side
@@ -217,7 +219,9 @@ func build_station(index: int) -> Dictionary:
 			var out:=across_dir*side
 			var at: Vector3=graph.position_relative(eid,item.s,origin)+out*(2.02+detail.platform_width*.5+item.across)+Vector3.UP*1.27
 			var d: Vector3=(-out if item.get("facing_track",false) else -across_dir) if item.get("seated",false) else forward*cos(item.angle)+out*sin(item.angle)
-			props.place(item.kind,at+(Vector3.UP*.0 if not item.get("seated",false) else Vector3.UP*-.02),atan2(d.x,d.z)+PI)
+			# The MPFB figures, sorted by distance into levels of detail (platform_crowd_view.gd).
+			if waiting!=null:waiting.add(Transform3D(Basis.looking_at(Vector3(d.x,0,d.z).normalized()),at),hash(station.code+eid)+waiting.people.size()*7919,item.get("seated",false))
+			else:props.place(item.kind,at+(Vector3.UP*.0 if not item.get("seated",false) else Vector3.UP*-.02),atan2(d.x,d.z)+PI)
 			for bag in item.bags:
 				var bf:=graph.tangent(eid,bag.s,1)
 				var bp: Vector3=graph.position_relative(eid,bag.s,origin)+bf.cross(Vector3.UP)*side*(2.02+detail.platform_width*.5+bag.across)+Vector3.UP*(1.27+bag.size.y*.5)

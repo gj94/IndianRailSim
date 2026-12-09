@@ -4,15 +4,18 @@ const MAX_SEATED:=140
 const MAX_MOVING:=80
 const RANGE:=100.0
 ## MPFB people (tools/blender/build_mpfb_passengers.py): standing kinds, then seated.
+## Meshes, materials, levels of detail and the walking rules: game/passenger_figures.gd.
+const Figures:=preload("res://game/passenger_figures.gd")
 const PEOPLE:=["man_mundu","man_trousers","man_phone","woman_sari","woman_churidar","elder_mundu"]
 ## Passenger id -> person; an even mix of men and women.
-const STYLE:=[0,3,1,4,2,3,5,4]
+const STYLE:=Figures.STYLE
 const KINDS:=["pax_man_mundu","pax_man_trousers","pax_man_phone","pax_woman_sari","pax_woman_churidar","pax_elder_mundu","pax_seated_man_mundu","pax_seated_man_trousers","pax_seated_man_phone","pax_seated_woman_sari","pax_seated_woman_churidar","pax_seated_elder_mundu"]
 var game
 var batches:=[]
 var _paths:={}
 var _events:={}
 var _seat_poses:={}
+var _levels:={} # person -> level of detail last drawn (hysteresis)
 var _left_seen:={} # boarders left on the platform by closed manual doors, already sent walking
 var render_budget:=1.0
 var visible_count:=0
@@ -25,37 +28,24 @@ var platforms:=preload("res://game/passenger_platform.gd").new()
 func setup(owner) -> void:
 	game=owner
 	_paths=JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/passenger_paths.json"))
-	var manifest: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/people/manifest.json"))
+	# The platform-only figures too, so the first station does not load them mid-frame.
+	for person in Figures.PEOPLE:Figures.figure(Figures.kind(person,false))
 	for i in KINDS.size():
-		var source: Node3D=(load("res://assets/models/people/"+KINDS[i]+".glb") as PackedScene).instantiate()
-		var part: Dictionary=_asset(source,Transform3D.IDENTITY)
-		source.free()
-		var instance:=MultiMeshInstance3D.new()
-		var mesh: Mesh=part.mesh.duplicate()
-		var imported: Material=mesh.surface_get_material(0)
-		var material:=ShaderMaterial.new();material.shader=load("res://game/shaders/passenger_real.gdshader")
-		if imported is BaseMaterial3D:material.set_shader_parameter("albedo_tex",(imported as BaseMaterial3D).albedo_texture)
-		material.set_shader_parameter("seated",i>=PEOPLE.size())
-		var pivots: Dictionary=manifest.get(KINDS[i],{}).get("pivots",{})
-		for key in ["hip_L","hip_R","shoulder_L","shoulder_R"]:
-			if pivots.has(key):
-				var v: Array=pivots[key]
-				material.set_shader_parameter(key.to_lower(),part.transform.affine_inverse()*Vector3(v[0],v[1],v[2]))
-		for surface in mesh.get_surface_count():mesh.surface_set_material(surface,material)
-		var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true
-		mm.mesh=mesh;mm.instance_count=MAX_SEATED+MAX_MOVING;mm.visible_instance_count=0
-		instance.multimesh=mm;instance.name=KINDS[i];instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		instance.layers |= 2 # Occupied-car ceiling lamps also illuminate its passengers.
-		add_child(instance)
-		batches.append({node=instance,mm=mm,material=material,asset_pose=part.transform,count=0})
-
-func _asset(node: Node, parent: Transform3D) -> Dictionary:
-	var pose: Transform3D=parent*node.transform if node is Node3D else parent
-	if node is MeshInstance3D:return {mesh=node.mesh,transform=pose}
-	for child in node.get_children():
-		var found:=_asset(child,pose)
-		if not found.is_empty():return found
-	return {}
+		var figure: Dictionary=Figures.figure(KINDS[i])
+		var standing: bool=i<PEOPLE.size()
+		var levels:=[]
+		# Full mesh, mid, low, and (standing people only) the low mesh once more as the
+		# shadow of everyone within the mid distance: a shadow needs no fingers.
+		for level in 4 if standing else 3:
+			var instance:=MultiMeshInstance3D.new()
+			var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true
+			mm.mesh=figure.meshes[2 if level==3 else level];mm.instance_count=MAX_SEATED+MAX_MOVING;mm.visible_instance_count=0
+			instance.multimesh=mm;instance.name=KINDS[i]+["","_mid","_low","_shadow"][level]
+			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level==3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			instance.layers |= 2 # Occupied-car ceiling lamps also illuminate its passengers.
+			add_child(instance)
+			levels.append({node=instance,mm=mm,count=0})
+		batches.append({levels=levels,material=figure.material,asset_pose=figure.pose,skirt=Figures.wears_skirt(PEOPLE[i%PEOPLE.size()])})
 
 func update() -> void:
 	if game==null or game.cam==null:return
@@ -111,7 +101,9 @@ func update() -> void:
 	moving.append_array(platforms.actors(_clock,origin,game.cam.global_position))
 	seated.sort_custom(func(a,b):return a.distance<b.distance)
 	moving.sort_custom(func(a,b):return a.distance<b.distance)
-	for b in batches:b.count=0;b.material.set_shader_parameter("simulation_time",_clock)
+	for b in batches:
+		for level in b.levels:level.count=0
+	Figures.game_clock=true;Figures.detail=clampf(render_budget,.5,1.5);Figures.set_time(_clock)
 	seated_count=mini(floori(MAX_SEATED*render_budget),seated.size())
 	moving_count=mini(floori(MAX_MOVING*render_budget),moving.size())
 	for i in seated_count:_draw(seated[i])
@@ -120,8 +112,11 @@ func update() -> void:
 	var walking:=[]
 	for i in moving_count:walking.append([moving[i].pose,moving[i].id])
 	preload("res://game/weather_umbrellas.gd").walkers=walking
-	visible_count=0
-	for b in batches:b.mm.visible_instance_count=b.count;visible_count+=b.count
+	visible_count=seated_count+moving_count
+	for b in batches:
+		for level in b.levels:
+			if level.mm.visible_instance_count!=level.count:level.mm.visible_instance_count=level.count
+	if _levels.size()>4000:_levels.clear()
 
 func _seats(model: String, seats: Array) -> Array:
 	if not _seat_poses.has(model):
@@ -135,10 +130,19 @@ func _draw(actor: Dictionary) -> void:
 	var style: int=STYLE[posmod(actor.id,STYLE.size())]
 	var kind: int=PEOPLE.size()+style if actor.seated else style
 	var b: Dictionary=batches[kind]
-	if b.count>=b.mm.instance_count:return
-	b.mm.set_instance_transform(b.count,actor.pose*b.asset_pose)
-	b.mm.set_instance_custom_data(b.count,Color(fposmod(actor.id*.618,1),actor.walk,fposmod(actor.id*.317,1),actor.get("fade",1.0)))
-	b.count+=1
+	var key: int=actor.id*2+(1 if actor.seated else 0)
+	var lod:=Figures.lod_for(sqrt(actor.distance),_levels.get(key,-1))
+	_levels[key]=lod
+	if lod>2:return
+	var person_seed:=Figures.seed_of(actor.id)
+	var data:=Figures.custom(person_seed,actor.get("step",0.0),actor.walk,actor.get("cycles",0.0),actor.get("fade",1.0),actor.get("attends",false))
+	var pose: Transform3D=actor.pose*b.asset_pose
+	for index in ([lod,3] if lod<=1 and not actor.seated else [lod]):
+		var level: Dictionary=b.levels[index]
+		if level.count>=level.mm.instance_count:continue
+		level.mm.set_instance_transform(level.count,pose)
+		level.mm.set_instance_custom_data(level.count,data)
+		level.count+=1
 
 ## Boarders the player's doors closed on (sim/passenger_service.gd close_doors):
 ## they turn from where they queued and walk off along the platform, as people
@@ -198,7 +202,30 @@ func _sample_event(t: Train, e: Dictionary, route: Dictionary) -> Dictionary:
 	var direction: Vector3=sample.direction
 	var origin: Vector3=game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
 	var pose:=Transform3D(Basis.looking_at(direction if direction.length_squared()>.001 else route.forward),sample.point+route.origin-origin)
-	return {pose=pose,id=e.id,walk=1.0 if e.state==1 else 0.0,seated=false}
+	var style: int=STYLE[posmod(e.id,STYLE.size())]
+	var gait:=walk_gait(route.points,route.inside_count,ratio,e.kind=="board",e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
+	# Eased in and out over a third of a second, so nobody snaps into or out of a stride.
+	var walk:=smoothstep(0.0,.35,p.elapsed-e.begin)*smoothstep(0.0,.35,e.end-p.elapsed) if e.state==1 else 0.0
+	# Someone waiting their turn at the door watches the door, not the scenery.
+	return {pose=pose,id=e.id,walk=walk,step=gait.step,cycles=gait.cycles,attends=e.state==0,seated=false}
+
+## Step length and gait cycles walked so far on a boarding or alighting path. Each of the
+## three legs of the path (coach, doorway, platform) is walked at its own steady speed, so
+## the cycles are summed leg by leg: the phase follows distance, never the clock.
+static func walk_gait(points: Array[Vector3], inside_count: int, ratio: float, boarding: bool, duration: float, person_seed: float, skirt: bool) -> Dictionary:
+	var segments:=[points.slice(0,inside_count),points.slice(inside_count-1,inside_count+2),points.slice(inside_count+1)]
+	var weights:=[.25,.1,.65] if boarding else [.65,.1,.25]
+	if boarding:segments.reverse()
+	var cycles:=0.0;var step:=.5
+	for i in 3:
+		var length:=0.0
+		for k in range(1,segments[i].size()):length+=segments[i][k-1].distance_to(segments[i][k])
+		step=Figures.step_length(length/maxf(.1,weights[i]*duration),person_seed,skirt)
+		var part:=clampf(ratio/weights[i],0,1)
+		cycles+=Figures.gait_cycles(length*part,step)
+		if ratio<=weights[i]:break
+		ratio-=weights[i]
+	return {step=step,cycles=cycles}
 
 func _door_indices(data: Dictionary, model: String, side: int) -> Array:
 	var result:=[]

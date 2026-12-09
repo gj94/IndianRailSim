@@ -62,7 +62,7 @@ func test_round_the_clock_day_is_available_and_every_vande_bharat_runs_the_whole
 	if day.id!="round_the_clock" or day.dispatcher!="predictive":return "Round the Clock day missing"
 	if not Days.available("round_the_clock"):return "Prepared Round the Clock data not loadable"
 	var pack: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://art/timetables/kerala-round-the-clock.json"))
-	# The new day (docs/new-day.md, 475 services since the capacity pass) is authored here and made and
+	# The new day (docs/new-day.md, 479 services since the density pass, 475 since the capacity pass) is authored here and made and
 	# installed on the main PC: until then the installed day (and the registered
 	# count) is the R101 one, made on another railway.
 	var installed: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(day.starts.path_join("catalogue.json")))

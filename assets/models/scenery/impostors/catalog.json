@@ -88,5 +88,32 @@
     "columns": 4,
     "rows": 2,
     "tile_pixels": 256
+  },
+  "land_rubber_tree": {
+    "width": 14.304612636566164,
+    "height": 14.304612636566164,
+    "centre_y": 6.502096652984619,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
+  },
+  "land_areca_palm": {
+    "width": 17.349617862701418,
+    "height": 17.349617862701418,
+    "centre_y": 7.886189937591553,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
+  },
+  "land_areca_pepper_palm": {
+    "width": 17.383616256713868,
+    "height": 17.383616256713868,
+    "centre_y": 7.901643753051758,
+    "views": 8,
+    "columns": 4,
+    "rows": 2,
+    "tile_pixels": 256
   }
 }

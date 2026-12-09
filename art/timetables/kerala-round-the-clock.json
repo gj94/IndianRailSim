@@ -8,7 +8,7 @@
 	"name": "Kerala Round the Clock · Predictive V2",
 	"provenance": {
 		"kind": "authored representative operating day",
-		"notice": "Not a published Indian Railways timetable. A new authored day of 475 services, busier through the night, over the Palakkad line to Coimbatore, the Nilambur and Guruvayur branches and the Shoranur and Ernakulam chords; portal times are corridor entry or exit times and distant journey names are off-map continuations. Booked waits come from an offline path plan in precedence order.",
+		"notice": "Not a published Indian Railways timetable. A new authored day of 479 services, busier through the night, over the Palakkad line to Coimbatore, the Nilambur and Guruvayur branches and the Shoranur and Ernakulam chords; portal times are corridor entry or exit times and distant journey names are off-map continuations. Booked waits come from an offline path plan in precedence order.",
 		"reference": "Calling patterns informed by Southern Zone timetable 2018 tables 12-13; times are newly authored."
 	},
 	"services": [
@@ -872,36 +872,36 @@
 				},
 				{
 					"block": "VAY_P1",
-					"booked_wait_minutes": 10.0,
+					"booked_wait_minutes": 2.0,
 					"direction": -1,
-					"dwell_minutes": 11.0,
+					"dwell_minutes": 3.0,
 					"minutes_from_origin": 369.9,
 					"name": "Vayalar",
 					"position_m": 286.591125488281
 				},
 				{
-					"block": "TUVR_P3",
-					"booked_wait_minutes": 2.0,
-					"direction": -1,
-					"dwell_minutes": 3.0,
-					"minutes_from_origin": 385.4,
-					"name": "Turavur",
-					"position_m": 287.144592285156
-				},
-				{
-					"block": "EZP_P2",
+					"block": "TUVR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 393.7,
+					"minutes_from_origin": 377.4,
+					"name": "Turavur",
+					"position_m": 286.291870117187
+				},
+				{
+					"block": "EZP_P1",
+					"booked_wait_minutes": 11.0,
+					"direction": -1,
+					"dwell_minutes": 12.0,
+					"minutes_from_origin": 383.7,
 					"name": "Ezhupunna",
-					"position_m": 287.063537597656
+					"position_m": 286.525085449219
 				},
 				{
 					"block": "AROR_P1",
-					"booked_wait_minutes": 4.0,
+					"booked_wait_minutes": 3.0,
 					"direction": -1,
-					"dwell_minutes": 5.0,
-					"minutes_from_origin": 400.5,
+					"dwell_minutes": 4.0,
+					"minutes_from_origin": 401.5,
 					"name": "Aroor",
 					"position_m": 286.710144042969
 				},
@@ -2554,9 +2554,9 @@
 				},
 				{
 					"block": "ALLP_P3",
-					"booked_wait_minutes": 1.0,
+					"booked_wait_minutes": 21.0,
 					"direction": -1,
-					"dwell_minutes": 3.0,
+					"dwell_minutes": 23.0,
 					"minutes_from_origin": 48.5,
 					"name": "Alappuzha",
 					"position_m": 287.553405761719
@@ -2565,68 +2565,68 @@
 					"block": "TMPY_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 55.9,
+					"minutes_from_origin": 75.9,
 					"name": "Tumboli",
 					"position_m": 285.991577148437
 				},
 				{
 					"block": "KAVR_P1",
-					"booked_wait_minutes": 16.0,
+					"booked_wait_minutes": 4.0,
 					"direction": -1,
-					"dwell_minutes": 17.0,
-					"minutes_from_origin": 62.1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 82.1,
 					"name": "Kalavur",
 					"position_m": 286.73388671875
 				},
 				{
 					"block": "MAKM_P3",
-					"booked_wait_minutes": 8.0,
+					"booked_wait_minutes": 11.0,
 					"direction": -1,
-					"dwell_minutes": 9.0,
-					"minutes_from_origin": 83.4,
+					"dwell_minutes": 12.0,
+					"minutes_from_origin": 91.4,
 					"name": "Mararikulam",
 					"position_m": 286.75537109375
 				},
 				{
 					"block": "TRVZ_P1",
-					"booked_wait_minutes": 6.0,
+					"booked_wait_minutes": 12.0,
 					"direction": -1,
-					"dwell_minutes": 7.0,
-					"minutes_from_origin": 97.6,
+					"dwell_minutes": 13.0,
+					"minutes_from_origin": 108.6,
 					"name": "Tiruvizha",
 					"position_m": 286.747436523437
 				},
 				{
 					"block": "SRTL_P1",
-					"booked_wait_minutes": 6.0,
+					"booked_wait_minutes": 12.0,
 					"direction": -1,
-					"dwell_minutes": 7.0,
-					"minutes_from_origin": 110.3,
+					"dwell_minutes": 13.0,
+					"minutes_from_origin": 127.3,
 					"name": "Cherthala",
 					"position_m": 286.615844726562
 				},
 				{
-					"block": "VAY_P1",
-					"booked_wait_minutes": 3.0,
-					"direction": -1,
-					"dwell_minutes": 4.0,
-					"minutes_from_origin": 126.4,
-					"name": "Vayalar",
-					"position_m": 286.591125488281
-				},
-				{
-					"block": "TUVR_P2",
+					"block": "VAY_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 134.9,
+					"minutes_from_origin": 149.4,
+					"name": "Vayalar",
+					"position_m": 286.177490234375
+				},
+				{
+					"block": "TUVR_P3",
+					"booked_wait_minutes": 11.0,
+					"direction": -1,
+					"dwell_minutes": 12.0,
+					"minutes_from_origin": 154.9,
 					"name": "Turavur",
-					"position_m": 286.291870117187
+					"position_m": 287.144592285156
 				},
 				{
 					"block": "EZP_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 141.2,
+					"minutes_from_origin": 172.2,
 					"name": "Ezhupunna",
 					"position_m": 287.063537597656
 				},
@@ -2634,7 +2634,7 @@
 					"block": "AROR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 148.0,
+					"minutes_from_origin": 179.0,
 					"name": "Aroor",
 					"position_m": 286.404296875
 				},
@@ -2642,7 +2642,7 @@
 					"block": "KUMM_P3",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 155.3,
+					"minutes_from_origin": 186.3,
 					"name": "Kumbalam",
 					"position_m": 286.863403320312
 				},
@@ -2650,7 +2650,7 @@
 					"block": "ERS_P2",
 					"direction": -1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 164.5,
+					"minutes_from_origin": 195.5,
 					"name": "Ernakulam Junction",
 					"position_m": 421.181274414062
 				}
@@ -13779,7 +13779,7 @@
 		},
 		{
 			"day": 1,
-			"departure": "22:41",
+			"departure": "22:30",
 			"id": "L090",
 			"journey": {
 				"category": "local",
@@ -13803,52 +13803,53 @@
 					"position_m": 287.553405761719
 				},
 				{
-					"block": "TMPY_P1",
-					"booked_wait_minutes": 8.0,
+					"block": "TMPY_P2",
 					"direction": -1,
-					"dwell_minutes": 9.0,
+					"dwell_minutes": 1.0,
 					"minutes_from_origin": 4.4,
 					"name": "Tumboli",
-					"position_m": 286.583312988281
+					"position_m": 285.991577148437
 				},
 				{
 					"block": "KAVR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 18.6,
+					"minutes_from_origin": 10.6,
 					"name": "Kalavur",
 					"position_m": 286.690002441406
 				},
 				{
 					"block": "MAKM_P3",
-					"booked_wait_minutes": 10.0,
+					"booked_wait_minutes": 3.0,
 					"direction": -1,
-					"dwell_minutes": 11.0,
-					"minutes_from_origin": 23.9,
+					"dwell_minutes": 4.0,
+					"minutes_from_origin": 15.9,
 					"name": "Mararikulam",
 					"position_m": 286.75537109375
 				},
 				{
-					"block": "TRVZ_P2",
+					"block": "TRVZ_P1",
+					"booked_wait_minutes": 10.0,
 					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 40.1,
+					"dwell_minutes": 11.0,
+					"minutes_from_origin": 25.1,
 					"name": "Tiruvizha",
-					"position_m": 286.738891601562
+					"position_m": 286.747436523437
 				},
 				{
-					"block": "SRTL_P2",
+					"block": "SRTL_P1",
+					"booked_wait_minutes": 10.0,
 					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 46.8,
+					"dwell_minutes": 11.0,
+					"minutes_from_origin": 41.8,
 					"name": "Cherthala",
-					"position_m": 287.083129882812
+					"position_m": 286.615844726562
 				},
 				{
 					"block": "VAY_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 56.8,
+					"minutes_from_origin": 61.8,
 					"name": "Vayalar",
 					"position_m": 286.177490234375
 				},
@@ -13856,33 +13857,32 @@
 					"block": "TUVR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 62.3,
+					"minutes_from_origin": 67.3,
 					"name": "Turavur",
 					"position_m": 286.291870117187
 				},
 				{
-					"block": "EZP_P1",
-					"booked_wait_minutes": 6.0,
+					"block": "EZP_P2",
 					"direction": -1,
-					"dwell_minutes": 7.0,
-					"minutes_from_origin": 68.6,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 73.6,
 					"name": "Ezhupunna",
-					"position_m": 286.525085449219
+					"position_m": 287.063537597656
 				},
 				{
 					"block": "AROR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 81.4,
+					"minutes_from_origin": 80.4,
 					"name": "Aroor",
 					"position_m": 286.404296875
 				},
 				{
 					"block": "KUMM_P3",
-					"booked_wait_minutes": 7.0,
+					"booked_wait_minutes": 9.0,
 					"direction": -1,
-					"dwell_minutes": 8.0,
-					"minutes_from_origin": 88.7,
+					"dwell_minutes": 10.0,
+					"minutes_from_origin": 87.7,
 					"name": "Kumbalam",
 					"position_m": 286.863403320312
 				},
@@ -13890,7 +13890,7 @@
 					"block": "ERS_P2",
 					"direction": -1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 104.9,
+					"minutes_from_origin": 105.9,
 					"name": "Ernakulam Junction",
 					"position_m": 421.181274414062
 				}
@@ -23912,18 +23912,19 @@
 					"position_m": 732.882385253906
 				},
 				{
-					"block": "MQU_P1",
+					"block": "MQU_P2",
+					"booked_wait_minutes": 5.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
+					"dwell_minutes": 6.0,
 					"minutes_from_origin": 64.2,
 					"name": "Murukkampuzha",
-					"position_m": 752.716125488281
+					"position_m": 753.215881347656
 				},
 				{
 					"block": "KXP_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 69.5,
+					"minutes_from_origin": 74.5,
 					"name": "Kaniyapuram",
 					"position_m": 733.26953125
 				},
@@ -23931,7 +23932,7 @@
 					"block": "KZK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 74.9,
+					"minutes_from_origin": 79.9,
 					"name": "Kazhakuttam",
 					"position_m": 753.217346191406
 				},
@@ -23939,24 +23940,23 @@
 					"block": "VELI_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 80.2,
+					"minutes_from_origin": 85.2,
 					"name": "Veli",
 					"position_m": 731.217224121094
 				},
 				{
-					"block": "TVCN_P4",
-					"booked_wait_minutes": 7.0,
+					"block": "TVCN_P1",
 					"direction": 1,
-					"dwell_minutes": 9.0,
-					"minutes_from_origin": 84.4,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 89.4,
 					"name": "Thiruvananthapuram North",
-					"position_m": 755.89501953125
+					"position_m": 916.158752441406
 				},
 				{
 					"block": "TVP_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 98.2,
+					"minutes_from_origin": 96.2,
 					"name": "Thiruvananthapuram Pettah",
 					"position_m": 734.062438964844
 				},
@@ -23964,7 +23964,7 @@
 					"block": "TVC_P1",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 102.6,
+					"minutes_from_origin": 100.6,
 					"name": "Thiruvananthapuram Central",
 					"position_m": 1025.54638671875
 				}
@@ -24584,18 +24584,19 @@
 					"position_m": 736.676239013672
 				},
 				{
-					"block": "KVU_P1",
+					"block": "KVU_P4",
+					"booked_wait_minutes": 6.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
+					"dwell_minutes": 7.0,
 					"minutes_from_origin": 114.5,
 					"name": "Kadakavur",
-					"position_m": 751.678833007813
+					"position_m": 751.341491699219
 				},
 				{
 					"block": "CRY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 119.4,
+					"minutes_from_origin": 125.4,
 					"name": "Chirayinkeezh",
 					"position_m": 732.537567138672
 				},
@@ -24603,24 +24604,23 @@
 					"block": "PGZ_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 124.9,
+					"minutes_from_origin": 130.9,
 					"name": "Perunguzhi",
 					"position_m": 732.882385253906
 				},
 				{
-					"block": "MQU_P2",
-					"booked_wait_minutes": 5.0,
+					"block": "MQU_P1",
 					"direction": 1,
-					"dwell_minutes": 6.0,
-					"minutes_from_origin": 130.0,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 136.0,
 					"name": "Murukkampuzha",
-					"position_m": 753.215881347656
+					"position_m": 752.716125488281
 				},
 				{
 					"block": "KXP_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 140.3,
+					"minutes_from_origin": 141.3,
 					"name": "Kaniyapuram",
 					"position_m": 733.26953125
 				},
@@ -24628,7 +24628,7 @@
 					"block": "KZK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 145.7,
+					"minutes_from_origin": 146.7,
 					"name": "Kazhakuttam",
 					"position_m": 753.217346191406
 				},
@@ -24636,23 +24636,24 @@
 					"block": "VELI_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 151.0,
+					"minutes_from_origin": 152.0,
 					"name": "Veli",
 					"position_m": 731.217224121094
 				},
 				{
-					"block": "TVCN_P1",
+					"block": "TVCN_P4",
+					"booked_wait_minutes": 18.0,
 					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 155.2,
+					"dwell_minutes": 20.0,
+					"minutes_from_origin": 156.2,
 					"name": "Thiruvananthapuram North",
-					"position_m": 916.158752441406
+					"position_m": 755.89501953125
 				},
 				{
 					"block": "TVP_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 162.0,
+					"minutes_from_origin": 181.0,
 					"name": "Thiruvananthapuram Pettah",
 					"position_m": 734.062438964844
 				},
@@ -24660,7 +24661,7 @@
 					"block": "TVC_P1",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 166.4,
+					"minutes_from_origin": 185.4,
 					"name": "Thiruvananthapuram Central",
 					"position_m": 1025.54638671875
 				}
@@ -25710,7 +25711,7 @@
 		},
 		{
 			"day": 1,
-			"departure": "23:25",
+			"departure": "23:20",
 			"id": "L167",
 			"journey": {
 				"category": "local",
@@ -25751,9 +25752,8 @@
 				},
 				{
 					"block": "STKT_P3",
-					"booked_wait_minutes": 10.0,
 					"direction": 1,
-					"dwell_minutes": 11.0,
+					"dwell_minutes": 1.0,
 					"minutes_from_origin": 23.2,
 					"name": "Sasthankotta",
 					"position_m": 753.602844238281
@@ -25762,25 +25762,25 @@
 					"block": "MQO_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 39.7,
+					"minutes_from_origin": 29.7,
 					"name": "Munroturuttu",
 					"position_m": 734.816192626953
 				},
 				{
 					"block": "PRND_P4",
-					"booked_wait_minutes": 14.0,
+					"booked_wait_minutes": 8.0,
 					"direction": 1,
-					"dwell_minutes": 15.0,
-					"minutes_from_origin": 47.4,
+					"dwell_minutes": 9.0,
+					"minutes_from_origin": 37.4,
 					"name": "Perinad",
 					"position_m": 752.492309570313
 				},
 				{
 					"block": "QLN_P3",
-					"booked_wait_minutes": 18.0,
+					"booked_wait_minutes": 17.0,
 					"direction": 1,
-					"dwell_minutes": 20.0,
-					"minutes_from_origin": 71.7,
+					"dwell_minutes": 19.0,
+					"minutes_from_origin": 55.7,
 					"name": "Kollam Junction",
 					"position_m": 1686.52185058594
 				},
@@ -25788,7 +25788,7 @@
 					"block": "IRP_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 97.4,
+					"minutes_from_origin": 80.4,
 					"name": "Iravipuram",
 					"position_m": 733.224273681641
 				},
@@ -25796,23 +25796,24 @@
 					"block": "MYY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 102.8,
+					"minutes_from_origin": 85.8,
 					"name": "Mayyanad",
 					"position_m": 733.222839355469
 				},
 				{
-					"block": "PVU_P1",
+					"block": "PVU_P4",
+					"booked_wait_minutes": 15.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 107.9,
+					"dwell_minutes": 16.0,
+					"minutes_from_origin": 90.9,
 					"name": "Paravur",
-					"position_m": 752.599060058594
+					"position_m": 752.633972167969
 				},
 				{
 					"block": "KFI_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 114.1,
+					"minutes_from_origin": 112.1,
 					"name": "Kappil",
 					"position_m": 731.051208496094
 				},
@@ -25820,7 +25821,7 @@
 					"block": "EVA_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 118.9,
+					"minutes_from_origin": 116.9,
 					"name": "Edavai",
 					"position_m": 732.659118652344
 				},
@@ -25828,7 +25829,7 @@
 					"block": "VAK_P4",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 127.3,
+					"minutes_from_origin": 125.3,
 					"name": "Varkala Sivagiri",
 					"position_m": 758.199157714844
 				},
@@ -25836,7 +25837,7 @@
 					"block": "AMY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 135.8,
+					"minutes_from_origin": 133.8,
 					"name": "Akathumuri",
 					"position_m": 736.676239013672
 				},
@@ -25844,7 +25845,7 @@
 					"block": "KVU_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 140.4,
+					"minutes_from_origin": 138.4,
 					"name": "Kadakavur",
 					"position_m": 751.678833007813
 				},
@@ -25852,7 +25853,7 @@
 					"block": "CRY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 145.3,
+					"minutes_from_origin": 143.3,
 					"name": "Chirayinkeezh",
 					"position_m": 732.537567138672
 				},
@@ -25860,23 +25861,24 @@
 					"block": "PGZ_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 150.8,
+					"minutes_from_origin": 148.8,
 					"name": "Perunguzhi",
 					"position_m": 732.882385253906
 				},
 				{
-					"block": "MQU_P1",
+					"block": "MQU_P2",
+					"booked_wait_minutes": 6.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 155.9,
+					"dwell_minutes": 7.0,
+					"minutes_from_origin": 153.9,
 					"name": "Murukkampuzha",
-					"position_m": 752.716125488281
+					"position_m": 753.215881347656
 				},
 				{
 					"block": "KXP_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 161.2,
+					"minutes_from_origin": 165.2,
 					"name": "Kaniyapuram",
 					"position_m": 733.26953125
 				},
@@ -25884,7 +25886,7 @@
 					"block": "KZK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 166.6,
+					"minutes_from_origin": 170.6,
 					"name": "Kazhakuttam",
 					"position_m": 753.217346191406
 				},
@@ -25892,7 +25894,7 @@
 					"block": "VELI_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 171.9,
+					"minutes_from_origin": 175.9,
 					"name": "Veli",
 					"position_m": 731.217224121094
 				},
@@ -25900,7 +25902,7 @@
 					"block": "TVCN_P1",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 176.1,
+					"minutes_from_origin": 180.1,
 					"name": "Thiruvananthapuram North",
 					"position_m": 916.158752441406
 				},
@@ -25908,7 +25910,7 @@
 					"block": "TVP_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 182.9,
+					"minutes_from_origin": 186.9,
 					"name": "Thiruvananthapuram Pettah",
 					"position_m": 734.062438964844
 				},
@@ -25916,7 +25918,7 @@
 					"block": "TVC_P1",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 187.3,
+					"minutes_from_origin": 191.3,
 					"name": "Thiruvananthapuram Central",
 					"position_m": 1025.54638671875
 				}
@@ -33030,7 +33032,7 @@
 		},
 		{
 			"day": 1,
-			"departure": "22:11",
+			"departure": "22:10",
 			"id": "L215",
 			"journey": {
 				"category": "local",
@@ -33209,19 +33211,18 @@
 					"position_m": 410.816974365234
 				},
 				{
-					"block": "AAM_P1",
-					"booked_wait_minutes": 1.0,
+					"block": "AAM_P2",
 					"direction": -1,
-					"dwell_minutes": 2.0,
+					"dwell_minutes": 1.0,
 					"minutes_from_origin": 56.5,
 					"name": "Angadippuram",
-					"position_m": 430.825854980469
+					"position_m": 430.200732910156
 				},
 				{
 					"block": "CQA_P1",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 66.6,
+					"minutes_from_origin": 65.6,
 					"name": "Cherukara",
 					"position_m": 410.818500244141
 				},
@@ -33229,7 +33230,7 @@
 					"block": "KZC_P1",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 75.2,
+					"minutes_from_origin": 74.2,
 					"name": "Kulukkallur",
 					"position_m": 410.817401611328
 				},
@@ -33237,7 +33238,7 @@
 					"block": "VPZ_P1",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 80.8,
+					"minutes_from_origin": 79.8,
 					"name": "Vallapuzha",
 					"position_m": 410.832385742188
 				},
@@ -33245,7 +33246,7 @@
 					"block": "VDKS_P1",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 88.9,
+					"minutes_from_origin": 87.9,
 					"name": "Vadanamkurissi",
 					"position_m": 410.812152587891
 				},
@@ -33253,7 +33254,7 @@
 					"block": "SRR_P8",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 96.1,
+					"minutes_from_origin": 95.1,
 					"name": "Shoranur Junction",
 					"position_m": 375.793529785156
 				}
@@ -34255,998 +34256,8 @@
 		},
 		{
 			"day": 1,
-			"departure": "06:30",
-			"id": "L228",
-			"journey": {
-				"category": "local",
-				"destination": "Kozhikode",
-				"origin": "Nagercoil Junction",
-				"representative": true
-			},
-			"name": "Nagercoil Junction–Kozhikode Passenger",
-			"priority": 30,
-			"rake": "passenger",
-			"scheduled_entry": true,
-			"speed_limit_kmh": 110.0,
-			"stock": "icf",
-			"stops": [
-				{
-					"block": "NCJ_P4",
-					"direction": -1,
-					"dwell_minutes": 0.0,
-					"minutes_from_origin": 0.0,
-					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
-				},
-				{
-					"block": "ERL_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 14.7,
-					"name": "Eraniel",
-					"position_m": 285.714172363281
-				},
-				{
-					"block": "KZT_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 26.8,
-					"name": "Kulitturai",
-					"position_m": 285.539184570312
-				},
-				{
-					"block": "PASA_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 35.0,
-					"name": "Parassala",
-					"position_m": 284.72021484375
-				},
-				{
-					"block": "DAVM_P1",
-					"booked_wait_minutes": 4.0,
-					"direction": -1,
-					"dwell_minutes": 5.0,
-					"minutes_from_origin": 41.8,
-					"name": "Dhanuvachapuram",
-					"position_m": 286.598449707031
-				},
-				{
-					"block": "NYY_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 52.7,
-					"name": "Neyyattinkara",
-					"position_m": 286.845886230469
-				},
-				{
-					"block": "BRAM_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 58.1,
-					"name": "Balaramapuram",
-					"position_m": 285.53662109375
-				},
-				{
-					"block": "NEM_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 64.6,
-					"name": "Thiruvananthapuram South",
-					"position_m": 287.280090332031
-				},
-				{
-					"block": "TVC_P2",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 74.1,
-					"name": "Thiruvananthapuram Central",
-					"position_m": 559.489501953125
-				},
-				{
-					"block": "TVCN_P2",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 82.5,
-					"name": "Thiruvananthapuram North",
-					"position_m": 447.708129882812
-				},
-				{
-					"block": "KZK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 92.3,
-					"name": "Kazhakuttam",
-					"position_m": 286.748168945312
-				},
-				{
-					"block": "MQU_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 100.0,
-					"name": "Murukkampuzha",
-					"position_m": 286.715881347656
-				},
-				{
-					"block": "KVU_P3",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 110.6,
-					"name": "Kadakavur",
-					"position_m": 287.374267578125
-				},
-				{
-					"block": "VAK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 121.1,
-					"name": "Varkala Sivagiri",
-					"position_m": 286.660705566406
-				},
-				{
-					"block": "PVU_P3",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 133.7,
-					"name": "Paravur",
-					"position_m": 287.080383300781
-				},
-				{
-					"block": "QLN_P2",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 145.9,
-					"name": "Kollam Junction",
-					"position_m": 1387.01281738281
-				},
-				{
-					"block": "PRND_P3",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 157.2,
-					"name": "Perinad",
-					"position_m": 286.990051269531
-				},
-				{
-					"block": "STKT_P4",
-					"booked_wait_minutes": 15.0,
-					"direction": -1,
-					"dwell_minutes": 16.0,
-					"minutes_from_origin": 168.5,
-					"name": "Sasthankotta",
-					"position_m": 285.313171386719
-				},
-				{
-					"block": "KPY_P3",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 194.1,
-					"name": "Karunagapalli",
-					"position_m": 287.320007324219
-				},
-				{
-					"block": "OCR_P3",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 203.4,
-					"name": "Ochira",
-					"position_m": 286.935668945312
-				},
-				{
-					"block": "KYJ_P1",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 213.8,
-					"name": "Kayamkulam Junction",
-					"position_m": 405.88996887207
-				},
-				{
-					"block": "MVLK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 222.7,
-					"name": "Mavelikara",
-					"position_m": 286.755981445312
-				},
-				{
-					"block": "CNGR_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 233.5,
-					"name": "Chengannur",
-					"position_m": 286.765930175781
-				},
-				{
-					"block": "TRVL_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 242.9,
-					"name": "Tiruvalla",
-					"position_m": 286.778991699219
-				},
-				{
-					"block": "CGY_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 250.5,
-					"name": "Changanassery",
-					"position_m": 286.765197753906
-				},
-				{
-					"block": "CGV_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 259.3,
-					"name": "Chingavanam",
-					"position_m": 286.7666015625
-				},
-				{
-					"block": "KTYM_P2",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 268.2,
-					"name": "Kottayam",
-					"position_m": 449.272094726562
-				},
-				{
-					"block": "ETM_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 279.3,
-					"name": "Ettumanur",
-					"position_m": 286.765930175781
-				},
-				{
-					"block": "KRPP_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 287.5,
-					"name": "Kuruppanthara",
-					"position_m": 286.769592285156
-				},
-				{
-					"block": "VARD_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 294.7,
-					"name": "Vaikom Road",
-					"position_m": 286.752319335937
-				},
-				{
-					"block": "PVRD_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 301.6,
-					"name": "Piravom Road",
-					"position_m": 286.765625
-				},
-				{
-					"block": "MNTT_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 312.5,
-					"name": "Mulanturutti",
-					"position_m": 286.767639160156
-				},
-				{
-					"block": "TRTR_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 321.0,
-					"name": "Thrippunithura",
-					"position_m": 286.750793457031
-				},
-				{
-					"block": "ERN_P2",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 333.2,
-					"name": "Ernakulam Town",
-					"position_m": 264.675903320312
-				},
-				{
-					"block": "KLMR_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 344.7,
-					"name": "Kalamassery",
-					"position_m": 286.755249023437
-				},
-				{
-					"block": "AWY_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 352.1,
-					"name": "Aluva",
-					"position_m": 286.771240234375
-				},
-				{
-					"block": "AFK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 360.7,
-					"name": "Angamali for Kaladi",
-					"position_m": 286.7607421875
-				},
-				{
-					"block": "KUC_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 366.6,
-					"name": "Karukutty",
-					"position_m": 286.771240234375
-				},
-				{
-					"block": "CKI_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 377.0,
-					"name": "Chalakudi",
-					"position_m": 286.751098632812
-				},
-				{
-					"block": "IJK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 384.2,
-					"name": "Irinjalakuda",
-					"position_m": 286.759887695312
-				},
-				{
-					"block": "PUK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 394.5,
-					"name": "Pudukad",
-					"position_m": 286.754455566406
-				},
-				{
-					"block": "OLR_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 402.4,
-					"name": "Ollur",
-					"position_m": 286.764587402344
-				},
-				{
-					"block": "TCR_P2",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 410.0,
-					"name": "Thrissur",
-					"position_m": 448.978149414062
-				},
-				{
-					"block": "MGK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 419.8,
-					"name": "Mulankunnathukavu",
-					"position_m": 286.754272460937
-				},
-				{
-					"block": "WKI_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 428.1,
-					"name": "Wadakkanchery",
-					"position_m": 286.764221191406
-				},
-				{
-					"block": "VTK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 440.0,
-					"name": "Vallathol Nagar",
-					"position_m": 286.754272460937
-				},
-				{
-					"block": "SRR_P2",
-					"direction": -1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 445.9,
-					"name": "Shoranur Junction",
-					"position_m": 378.001953125
-				},
-				{
-					"block": "KRKD_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 453.0,
-					"name": "Karakad",
-					"position_m": 286.767578125
-				},
-				{
-					"block": "PTB_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 459.6,
-					"name": "Pattambi",
-					"position_m": 286.760925292969
-				},
-				{
-					"block": "PUM_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 467.9,
-					"name": "Pallippuram",
-					"position_m": 286.755981445312
-				},
-				{
-					"block": "KTU_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 477.0,
-					"name": "Kuttippuram",
-					"position_m": 286.761108398437
-				},
-				{
-					"block": "TUA_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 483.8,
-					"name": "Tirunavaya",
-					"position_m": 286.752380371094
-				},
-				{
-					"block": "TIR_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 491.9,
-					"name": "Tirur",
-					"position_m": 286.758728027344
-				},
-				{
-					"block": "TA_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 499.6,
-					"name": "Tanur",
-					"position_m": 286.75
-				},
-				{
-					"block": "PGI_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 507.4,
-					"name": "Parappanangadi",
-					"position_m": 286.752563476562
-				},
-				{
-					"block": "VLI_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 513.4,
-					"name": "Vallikunnu",
-					"position_m": 286.753784179687
-				},
-				{
-					"block": "KN_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 519.5,
-					"name": "Kadalundi",
-					"position_m": 286.770263671875
-				},
-				{
-					"block": "FK_P2",
-					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 525.3,
-					"name": "Feroke",
-					"position_m": 286.768127441406
-				},
-				{
-					"block": "CLT_P2",
-					"direction": -1,
-					"dwell_minutes": 0.0,
-					"minutes_from_origin": 534.4,
-					"name": "Kozhikode",
-					"position_m": 286.758422851562
-				}
-			]
-		},
-		{
-			"day": 1,
-			"departure": "08:07",
-			"id": "L229",
-			"journey": {
-				"category": "local",
-				"destination": "Nagercoil Junction",
-				"origin": "Kozhikode",
-				"representative": true
-			},
-			"name": "Kozhikode–Nagercoil Junction Passenger",
-			"priority": 30,
-			"rake": "passenger",
-			"scheduled_entry": true,
-			"speed_limit_kmh": 110.0,
-			"stock": "icf_wdm3d",
-			"stops": [
-				{
-					"block": "CLT_P4",
-					"direction": 1,
-					"dwell_minutes": 0.0,
-					"minutes_from_origin": 0.0,
-					"name": "Kozhikode",
-					"position_m": 747.270385742188
-				},
-				{
-					"block": "FK_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 8.0,
-					"name": "Feroke",
-					"position_m": 754.069763183594
-				},
-				{
-					"block": "KN_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 13.8,
-					"name": "Kadalundi",
-					"position_m": 752.08251953125
-				},
-				{
-					"block": "VLI_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 19.9,
-					"name": "Vallikunnu",
-					"position_m": 753.527709960938
-				},
-				{
-					"block": "PGI_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 25.9,
-					"name": "Parappanangadi",
-					"position_m": 753.167724609375
-				},
-				{
-					"block": "TA_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 33.7,
-					"name": "Tanur",
-					"position_m": 752.781677246094
-				},
-				{
-					"block": "TIR_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 41.4,
-					"name": "Tirur",
-					"position_m": 753.231567382813
-				},
-				{
-					"block": "TUA_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 49.5,
-					"name": "Tirunavaya",
-					"position_m": 753.195922851563
-				},
-				{
-					"block": "KTU_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 56.3,
-					"name": "Kuttippuram",
-					"position_m": 748.494873046875
-				},
-				{
-					"block": "PUM_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 65.4,
-					"name": "Pallippuram",
-					"position_m": 754.775024414063
-				},
-				{
-					"block": "PTB_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 73.7,
-					"name": "Pattambi",
-					"position_m": 754.946228027344
-				},
-				{
-					"block": "KRKD_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 80.3,
-					"name": "Karakad",
-					"position_m": 753.45556640625
-				},
-				{
-					"block": "SRR_P1",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 86.4,
-					"name": "Shoranur Junction",
-					"position_m": 843.27734375
-				},
-				{
-					"block": "VTK_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 94.8,
-					"name": "Vallathol Nagar",
-					"position_m": 756.172973632813
-				},
-				{
-					"block": "WKI_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 106.7,
-					"name": "Wadakkanchery",
-					"position_m": 750.758544921875
-				},
-				{
-					"block": "MGK_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 115.0,
-					"name": "Mulankunnathukavu",
-					"position_m": 753.484558105469
-				},
-				{
-					"block": "TCR_P1",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 123.8,
-					"name": "Thrissur",
-					"position_m": 916.402893066406
-				},
-				{
-					"block": "OLR_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 132.5,
-					"name": "Ollur",
-					"position_m": 752.332458496094
-				},
-				{
-					"block": "PUK_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 140.3,
-					"name": "Pudukad",
-					"position_m": 754.706481933594
-				},
-				{
-					"block": "IJK_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 150.6,
-					"name": "Irinjalakuda",
-					"position_m": 752.898620605469
-				},
-				{
-					"block": "CKI_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 157.9,
-					"name": "Chalakudi",
-					"position_m": 753.261169433594
-				},
-				{
-					"block": "KUC_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 168.3,
-					"name": "Karukutty",
-					"position_m": 753.254821777344
-				},
-				{
-					"block": "AFK_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 174.2,
-					"name": "Angamali for Kaladi",
-					"position_m": 753.361938476563
-				},
-				{
-					"block": "AWY_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 182.8,
-					"name": "Aluva",
-					"position_m": 754.066955566406
-				},
-				{
-					"block": "KLMR_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 190.1,
-					"name": "Kalamassery",
-					"position_m": 753.854919433594
-				},
-				{
-					"block": "ERN_P1",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 200.5,
-					"name": "Ernakulam Town",
-					"position_m": 732.113677978516
-				},
-				{
-					"block": "TRTR_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 212.4,
-					"name": "Thrippunithura",
-					"position_m": 752.64306640625
-				},
-				{
-					"block": "MNTT_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 220.7,
-					"name": "Mulanturutti",
-					"position_m": 753.082153320313
-				},
-				{
-					"block": "PVRD_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 231.7,
-					"name": "Piravom Road",
-					"position_m": 755.177490234375
-				},
-				{
-					"block": "VARD_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 238.7,
-					"name": "Vaikom Road",
-					"position_m": 753.412902832031
-				},
-				{
-					"block": "KRPP_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 245.8,
-					"name": "Kuruppanthara",
-					"position_m": 752.372009277344
-				},
-				{
-					"block": "ETM_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 254.1,
-					"name": "Ettumanur",
-					"position_m": 753.97802734375
-				},
-				{
-					"block": "KTYM_P1",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 264.3,
-					"name": "Kottayam",
-					"position_m": 917.3583984375
-				},
-				{
-					"block": "CGV_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 274.1,
-					"name": "Chingavanam",
-					"position_m": 752.966857910156
-				},
-				{
-					"block": "CGY_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 283.0,
-					"name": "Changanassery",
-					"position_m": 753.850708007813
-				},
-				{
-					"block": "TRVL_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 290.6,
-					"name": "Tiruvalla",
-					"position_m": 753.752502441406
-				},
-				{
-					"block": "CNGR_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 300.0,
-					"name": "Chengannur",
-					"position_m": 754.224731445313
-				},
-				{
-					"block": "MVLK_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 310.9,
-					"name": "Mavelikara",
-					"position_m": 753.84521484375
-				},
-				{
-					"block": "KYJ_P3",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 318.8,
-					"name": "Kayamkulam Junction",
-					"position_m": 796.448448181152
-				},
-				{
-					"block": "OCR_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 326.5,
-					"name": "Ochira",
-					"position_m": 753.241455078125
-				},
-				{
-					"block": "KPY_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 334.0,
-					"name": "Karunagapalli",
-					"position_m": 753.214294433594
-				},
-				{
-					"block": "STKT_P3",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 344.0,
-					"name": "Sasthankotta",
-					"position_m": 753.602844238281
-				},
-				{
-					"block": "PRND_P4",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 355.3,
-					"name": "Perinad",
-					"position_m": 752.492309570313
-				},
-				{
-					"block": "QLN_P1",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 365.6,
-					"name": "Kollam Junction",
-					"position_m": 1844.08203125
-				},
-				{
-					"block": "PVU_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 377.9,
-					"name": "Paravur",
-					"position_m": 752.599060058594
-				},
-				{
-					"block": "VAK_P4",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 392.6,
-					"name": "Varkala Sivagiri",
-					"position_m": 758.199157714844
-				},
-				{
-					"block": "KVU_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 403.2,
-					"name": "Kadakavur",
-					"position_m": 751.678833007813
-				},
-				{
-					"block": "MQU_P2",
-					"booked_wait_minutes": 11.0,
-					"direction": 1,
-					"dwell_minutes": 12.0,
-					"minutes_from_origin": 412.9,
-					"name": "Murukkampuzha",
-					"position_m": 753.215881347656
-				},
-				{
-					"block": "KZK_P3",
-					"booked_wait_minutes": 11.0,
-					"direction": 1,
-					"dwell_minutes": 12.0,
-					"minutes_from_origin": 431.6,
-					"name": "Kazhakuttam",
-					"position_m": 753.393981933594
-				},
-				{
-					"block": "TVCN_P1",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 449.4,
-					"name": "Thiruvananthapuram North",
-					"position_m": 916.158752441406
-				},
-				{
-					"block": "TVC_P1",
-					"direction": 1,
-					"dwell_minutes": 2.0,
-					"minutes_from_origin": 457.9,
-					"name": "Thiruvananthapuram Central",
-					"position_m": 1025.54638671875
-				},
-				{
-					"block": "NEM_P2",
-					"booked_wait_minutes": 4.0,
-					"direction": 1,
-					"dwell_minutes": 5.0,
-					"minutes_from_origin": 468.3,
-					"name": "Thiruvananthapuram South",
-					"position_m": 753.780090332031
-				},
-				{
-					"block": "BRAM_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 478.8,
-					"name": "Balaramapuram",
-					"position_m": 752.604736328125
-				},
-				{
-					"block": "NYY_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 484.2,
-					"name": "Neyyattinkara",
-					"position_m": 753.252807617188
-				},
-				{
-					"block": "DAVM_P2",
-					"booked_wait_minutes": 6.0,
-					"direction": 1,
-					"dwell_minutes": 7.0,
-					"minutes_from_origin": 491.0,
-					"name": "Dhanuvachapuram",
-					"position_m": 752.962524414063
-				},
-				{
-					"block": "PASA_P2",
-					"booked_wait_minutes": 11.0,
-					"direction": 1,
-					"dwell_minutes": 12.0,
-					"minutes_from_origin": 503.7,
-					"name": "Parassala",
-					"position_m": 751.22021484375
-				},
-				{
-					"block": "KZT_P2",
-					"booked_wait_minutes": 3.0,
-					"direction": 1,
-					"dwell_minutes": 4.0,
-					"minutes_from_origin": 523.0,
-					"name": "Kulitturai",
-					"position_m": 752.039184570313
-				},
-				{
-					"block": "ERL_P1",
-					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 538.2,
-					"name": "Eraniel",
-					"position_m": 753.090942382813
-				},
-				{
-					"block": "NCJ_P1",
-					"direction": 1,
-					"dwell_minutes": 0.0,
-					"minutes_from_origin": 555.6,
-					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
-				}
-			]
-		},
-		{
-			"day": 1,
 			"departure": "11:35",
-			"id": "L231",
+			"id": "L227",
 			"journey": {
 				"category": "local",
 				"destination": "Thrissur",
@@ -35394,7 +34405,7 @@
 		{
 			"day": 1,
 			"departure": "13:00",
-			"id": "L232",
+			"id": "L228",
 			"journey": {
 				"category": "local",
 				"destination": "Ernakulam Junction",
@@ -35542,7 +34553,7 @@
 		{
 			"day": 1,
 			"departure": "13:20",
-			"id": "L233",
+			"id": "L229",
 			"journey": {
 				"category": "local",
 				"destination": "Thrissur",
@@ -35691,7 +34702,7 @@
 		{
 			"day": 1,
 			"departure": "14:38",
-			"id": "L234",
+			"id": "L230",
 			"journey": {
 				"category": "local",
 				"destination": "Ernakulam Junction",
@@ -35839,7 +34850,7 @@
 		{
 			"day": 1,
 			"departure": "14:53",
-			"id": "L235",
+			"id": "L231",
 			"journey": {
 				"category": "local",
 				"destination": "Thrissur",
@@ -35988,7 +34999,7 @@
 		{
 			"day": 1,
 			"departure": "16:15",
-			"id": "L236",
+			"id": "L232",
 			"journey": {
 				"category": "local",
 				"destination": "Ernakulam Junction",
@@ -36135,7 +35146,7 @@
 		{
 			"day": 1,
 			"departure": "09:40",
-			"id": "L237",
+			"id": "L233",
 			"journey": {
 				"category": "local",
 				"destination": "Shoranur Junction",
@@ -36265,8 +35276,139 @@
 		},
 		{
 			"day": 1,
-			"departure": "13:40",
-			"id": "L239",
+			"departure": "11:30",
+			"id": "L234",
+			"journey": {
+				"category": "local",
+				"destination": "Kozhikode",
+				"origin": "Shoranur Junction",
+				"representative": true
+			},
+			"name": "Shoranur Junction–Kozhikode MEMU",
+			"priority": 30,
+			"rake": "fixed",
+			"scheduled_entry": true,
+			"speed_limit_kmh": 110.0,
+			"stock": "memu3",
+			"stops": [
+				{
+					"block": "SRR_P5",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 0.0,
+					"name": "Shoranur Junction",
+					"position_m": 526.62108203125
+				},
+				{
+					"block": "KRKD_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 4.6,
+					"name": "Karakad",
+					"position_m": 430.829578125
+				},
+				{
+					"block": "PTB_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 10.6,
+					"name": "Pattambi",
+					"position_m": 430.822925292969
+				},
+				{
+					"block": "PUM_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 18.4,
+					"name": "Pallippuram",
+					"position_m": 430.817981445313
+				},
+				{
+					"block": "KTU_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 26.9,
+					"name": "Kuttippuram",
+					"position_m": 430.823108398438
+				},
+				{
+					"block": "TUA_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 33.2,
+					"name": "Tirunavaya",
+					"position_m": 430.814380371094
+				},
+				{
+					"block": "TIR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 40.8,
+					"name": "Tirur",
+					"position_m": 430.820728027344
+				},
+				{
+					"block": "TA_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 48.0,
+					"name": "Tanur",
+					"position_m": 430.812
+				},
+				{
+					"block": "PGI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 55.3,
+					"name": "Parappanangadi",
+					"position_m": 430.814563476563
+				},
+				{
+					"block": "VLI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 60.8,
+					"name": "Vallikunnu",
+					"position_m": 430.815784179688
+				},
+				{
+					"block": "KN_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 66.4,
+					"name": "Kadalundi",
+					"position_m": 430.832263671875
+				},
+				{
+					"block": "FK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 71.7,
+					"name": "Feroke",
+					"position_m": 430.830127441406
+				},
+				{
+					"block": "KUL_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 79.0,
+					"name": "Kallayi",
+					"position_m": 410.827625
+				},
+				{
+					"block": "CLT_P2",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 82.5,
+					"name": "Kozhikode",
+					"position_m": 430.820422851563
+				}
+			]
+		},
+		{
+			"day": 1,
+			"departure": "13:45",
+			"id": "L235",
 			"journey": {
 				"category": "local",
 				"destination": "Shoranur Junction",
@@ -36329,18 +35471,19 @@
 					"position_m": 609.105724609375
 				},
 				{
-					"block": "TA_P1",
+					"block": "TA_P2",
+					"booked_wait_minutes": 6.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
+					"dwell_minutes": 7.0,
 					"minutes_from_origin": 33.3,
 					"name": "Tanur",
-					"position_m": 608.719677246094
+					"position_m": 609.188
 				},
 				{
 					"block": "TIR_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 40.5,
+					"minutes_from_origin": 46.5,
 					"name": "Tirur",
 					"position_m": 609.169567382812
 				},
@@ -36348,7 +35491,7 @@
 					"block": "TUA_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 48.1,
+					"minutes_from_origin": 54.1,
 					"name": "Tirunavaya",
 					"position_m": 609.133922851562
 				},
@@ -36356,7 +35499,7 @@
 					"block": "KTU_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 54.4,
+					"minutes_from_origin": 60.4,
 					"name": "Kuttippuram",
 					"position_m": 604.432873046875
 				},
@@ -36364,7 +35507,7 @@
 					"block": "PUM_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 62.9,
+					"minutes_from_origin": 68.9,
 					"name": "Pallippuram",
 					"position_m": 610.713024414062
 				},
@@ -36372,7 +35515,7 @@
 					"block": "PTB_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 70.7,
+					"minutes_from_origin": 76.7,
 					"name": "Pattambi",
 					"position_m": 610.884228027344
 				},
@@ -36380,7 +35523,7 @@
 					"block": "KRKD_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 76.8,
+					"minutes_from_origin": 82.8,
 					"name": "Karakad",
 					"position_m": 609.39356640625
 				},
@@ -36388,7 +35531,7 @@
 					"block": "SRR_P1",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 82.4,
+					"minutes_from_origin": 88.4,
 					"name": "Shoranur Junction",
 					"position_m": 699.21534375
 				}
@@ -36397,7 +35540,7 @@
 		{
 			"day": 1,
 			"departure": "15:55",
-			"id": "L240",
+			"id": "L236",
 			"journey": {
 				"category": "local",
 				"destination": "Kozhikode",
@@ -36529,7 +35672,7 @@
 		{
 			"day": 1,
 			"departure": "08:35",
-			"id": "L241",
+			"id": "L237",
 			"journey": {
 				"category": "local",
 				"destination": "Palakkad Junction",
@@ -36605,7 +35748,7 @@
 		{
 			"day": 1,
 			"departure": "09:30",
-			"id": "L242",
+			"id": "L238",
 			"journey": {
 				"category": "local",
 				"destination": "Shoranur Junction",
@@ -36680,7 +35823,7 @@
 		{
 			"day": 1,
 			"departure": "16:10",
-			"id": "L243",
+			"id": "L239",
 			"journey": {
 				"category": "local",
 				"destination": "Palakkad Junction",
@@ -36756,7 +35899,7 @@
 		{
 			"day": 1,
 			"departure": "17:35",
-			"id": "L244",
+			"id": "L240",
 			"journey": {
 				"category": "local",
 				"destination": "Shoranur Junction",
@@ -36831,7 +35974,7 @@
 		{
 			"day": 1,
 			"departure": "10:35",
-			"id": "L245",
+			"id": "L241",
 			"journey": {
 				"category": "local",
 				"destination": "Guruvayur",
@@ -36843,7 +35986,7 @@
 			"rake": "passenger",
 			"scheduled_entry": true,
 			"speed_limit_kmh": 110.0,
-			"stock": "icf_wdm3d",
+			"stock": "icf",
 			"stops": [
 				{
 					"block": "TCR_P3",
@@ -36882,7 +36025,7 @@
 		{
 			"day": 1,
 			"departure": "11:53",
-			"id": "L246",
+			"id": "L242",
 			"journey": {
 				"category": "local",
 				"destination": "Thrissur",
@@ -36894,7 +36037,7 @@
 			"rake": "passenger",
 			"scheduled_entry": true,
 			"speed_limit_kmh": 110.0,
-			"stock": "icf",
+			"stock": "icf_wdm3a",
 			"stops": [
 				{
 					"block": "GUV_P2",
@@ -36933,7 +36076,7 @@
 		{
 			"day": 1,
 			"departure": "15:31",
-			"id": "L247",
+			"id": "L243",
 			"journey": {
 				"category": "local",
 				"destination": "Guruvayur",
@@ -36945,7 +36088,7 @@
 			"rake": "passenger",
 			"scheduled_entry": true,
 			"speed_limit_kmh": 110.0,
-			"stock": "icf_wdm3a",
+			"stock": "icf",
 			"stops": [
 				{
 					"block": "TCR_P3",
@@ -36984,7 +36127,7 @@
 		{
 			"day": 1,
 			"departure": "16:30",
-			"id": "L248",
+			"id": "L244",
 			"journey": {
 				"category": "local",
 				"destination": "Thrissur",
@@ -37035,7 +36178,7 @@
 		{
 			"day": 1,
 			"departure": "11:45",
-			"id": "L249",
+			"id": "L245",
 			"journey": {
 				"category": "local",
 				"destination": "Nilambur Road",
@@ -37151,7 +36294,7 @@
 		{
 			"day": 1,
 			"departure": "13:45",
-			"id": "L250",
+			"id": "L246",
 			"journey": {
 				"category": "local",
 				"destination": "Shoranur Junction",
@@ -37267,7 +36410,7 @@
 		{
 			"day": 1,
 			"departure": "07:38",
-			"id": "L251",
+			"id": "L247",
 			"journey": {
 				"category": "local",
 				"destination": "Shoranur Junction",
@@ -37399,7 +36542,7 @@
 		{
 			"day": 1,
 			"departure": "08:25",
-			"id": "L252",
+			"id": "L248",
 			"journey": {
 				"category": "local",
 				"destination": "Kozhikode",
@@ -37531,7 +36674,7 @@
 		{
 			"day": 1,
 			"departure": "18:15",
-			"id": "L253",
+			"id": "L249",
 			"journey": {
 				"category": "local",
 				"destination": "Shoranur Junction",
@@ -37663,7 +36806,7 @@
 		{
 			"day": 1,
 			"departure": "19:40",
-			"id": "L254",
+			"id": "L250",
 			"journey": {
 				"category": "local",
 				"destination": "Kozhikode",
@@ -37795,7 +36938,7 @@
 		{
 			"day": 1,
 			"departure": "11:05",
-			"id": "L255",
+			"id": "L251",
 			"journey": {
 				"category": "local",
 				"destination": "Coimbatore Junction",
@@ -37871,7 +37014,7 @@
 		{
 			"day": 1,
 			"departure": "12:30",
-			"id": "L256",
+			"id": "L252",
 			"journey": {
 				"category": "local",
 				"destination": "Palakkad Junction",
@@ -37946,7 +37089,7 @@
 		{
 			"day": 1,
 			"departure": "13:00",
-			"id": "L257",
+			"id": "L253",
 			"journey": {
 				"category": "local",
 				"destination": "Kollam Junction",
@@ -38016,6 +37159,1103 @@
 					"minutes_from_origin": 48.0,
 					"name": "Kollam Junction",
 					"position_m": 1700.02003125
+				}
+			]
+		},
+		{
+			"day": 1,
+			"departure": "14:27",
+			"id": "L254",
+			"journey": {
+				"category": "local",
+				"destination": "Kayamkulam Junction",
+				"origin": "Kollam Junction",
+				"representative": true
+			},
+			"name": "Kollam Junction–Kayamkulam Junction MEMU",
+			"priority": 30,
+			"rake": "fixed",
+			"scheduled_entry": true,
+			"speed_limit_kmh": 110.0,
+			"stock": "memu3",
+			"stops": [
+				{
+					"block": "QLN_P4",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 0.0,
+					"name": "Kollam Junction",
+					"position_m": 1305.23997851562
+				},
+				{
+					"block": "PRND_P3",
+					"booked_wait_minutes": 14.0,
+					"direction": -1,
+					"dwell_minutes": 15.0,
+					"minutes_from_origin": 8.6,
+					"name": "Perinad",
+					"position_m": 431.052051269531
+				},
+				{
+					"block": "MQO_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 29.6,
+					"name": "Munroturuttu",
+					"position_m": 410.562030517578
+				},
+				{
+					"block": "STKT_P4",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 35.6,
+					"name": "Sasthankotta",
+					"position_m": 429.375171386719
+				},
+				{
+					"block": "KPY_P3",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 46.0,
+					"name": "Karunagapalli",
+					"position_m": 431.382007324219
+				},
+				{
+					"block": "OCR_P3",
+					"booked_wait_minutes": 5.0,
+					"direction": -1,
+					"dwell_minutes": 6.0,
+					"minutes_from_origin": 54.5,
+					"name": "Ochira",
+					"position_m": 430.997668945313
+				},
+				{
+					"block": "KYJ_P5",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 68.7,
+					"name": "Kayamkulam Junction",
+					"position_m": 342.787547790527
+				}
+			]
+		},
+		{
+			"day": 1,
+			"departure": "10:20",
+			"id": "L255",
+			"journey": {
+				"category": "local",
+				"destination": "Nagercoil Junction",
+				"origin": "Kozhikode",
+				"representative": true
+			},
+			"name": "Kozhikode–Nagercoil Junction Passenger",
+			"priority": 30,
+			"rake": "passenger",
+			"scheduled_entry": true,
+			"speed_limit_kmh": 110.0,
+			"stock": "icf_wdm3a",
+			"stops": [
+				{
+					"block": "CLT_P4",
+					"direction": 1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 0.0,
+					"name": "Kozhikode",
+					"position_m": 747.270385742188
+				},
+				{
+					"block": "FK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 8.0,
+					"name": "Feroke",
+					"position_m": 754.069763183594
+				},
+				{
+					"block": "KN_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 13.8,
+					"name": "Kadalundi",
+					"position_m": 752.08251953125
+				},
+				{
+					"block": "VLI_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 19.9,
+					"name": "Vallikunnu",
+					"position_m": 753.527709960938
+				},
+				{
+					"block": "PGI_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 25.9,
+					"name": "Parappanangadi",
+					"position_m": 753.167724609375
+				},
+				{
+					"block": "TA_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 33.7,
+					"name": "Tanur",
+					"position_m": 752.781677246094
+				},
+				{
+					"block": "TIR_P2",
+					"booked_wait_minutes": 10.0,
+					"direction": 1,
+					"dwell_minutes": 11.0,
+					"minutes_from_origin": 41.4,
+					"name": "Tirur",
+					"position_m": 753.258728027344
+				},
+				{
+					"block": "TUA_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 59.5,
+					"name": "Tirunavaya",
+					"position_m": 753.195922851563
+				},
+				{
+					"block": "KTU_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 66.3,
+					"name": "Kuttippuram",
+					"position_m": 748.494873046875
+				},
+				{
+					"block": "PUM_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 75.4,
+					"name": "Pallippuram",
+					"position_m": 754.775024414063
+				},
+				{
+					"block": "PTB_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 83.7,
+					"name": "Pattambi",
+					"position_m": 754.946228027344
+				},
+				{
+					"block": "KRKD_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 90.3,
+					"name": "Karakad",
+					"position_m": 753.45556640625
+				},
+				{
+					"block": "SRR_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 96.4,
+					"name": "Shoranur Junction",
+					"position_m": 843.27734375
+				},
+				{
+					"block": "VTK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 104.8,
+					"name": "Vallathol Nagar",
+					"position_m": 756.172973632813
+				},
+				{
+					"block": "WKI_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 116.7,
+					"name": "Wadakkanchery",
+					"position_m": 750.758544921875
+				},
+				{
+					"block": "MGK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 125.0,
+					"name": "Mulankunnathukavu",
+					"position_m": 753.484558105469
+				},
+				{
+					"block": "TCR_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 133.8,
+					"name": "Thrissur",
+					"position_m": 916.402893066406
+				},
+				{
+					"block": "OLR_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 142.5,
+					"name": "Ollur",
+					"position_m": 752.332458496094
+				},
+				{
+					"block": "PUK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 150.3,
+					"name": "Pudukad",
+					"position_m": 754.706481933594
+				},
+				{
+					"block": "IJK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 160.6,
+					"name": "Irinjalakuda",
+					"position_m": 752.898620605469
+				},
+				{
+					"block": "CKI_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 167.9,
+					"name": "Chalakudi",
+					"position_m": 753.261169433594
+				},
+				{
+					"block": "KUC_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 178.3,
+					"name": "Karukutty",
+					"position_m": 753.254821777344
+				},
+				{
+					"block": "AFK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 184.2,
+					"name": "Angamali for Kaladi",
+					"position_m": 753.361938476563
+				},
+				{
+					"block": "AWY_P2",
+					"booked_wait_minutes": 9.0,
+					"direction": 1,
+					"dwell_minutes": 10.0,
+					"minutes_from_origin": 192.8,
+					"name": "Aluva",
+					"position_m": 753.271240234375
+				},
+				{
+					"block": "KLMR_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 209.1,
+					"name": "Kalamassery",
+					"position_m": 753.854919433594
+				},
+				{
+					"block": "ERN_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 219.5,
+					"name": "Ernakulam Town",
+					"position_m": 732.113677978516
+				},
+				{
+					"block": "TRTR_P2",
+					"booked_wait_minutes": 6.0,
+					"direction": 1,
+					"dwell_minutes": 7.0,
+					"minutes_from_origin": 231.4,
+					"name": "Thrippunithura",
+					"position_m": 753.250793457031
+				},
+				{
+					"block": "MNTT_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 245.7,
+					"name": "Mulanturutti",
+					"position_m": 753.082153320313
+				},
+				{
+					"block": "PVRD_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 256.7,
+					"name": "Piravom Road",
+					"position_m": 755.177490234375
+				},
+				{
+					"block": "VARD_P2",
+					"booked_wait_minutes": 3.0,
+					"direction": 1,
+					"dwell_minutes": 4.0,
+					"minutes_from_origin": 263.7,
+					"name": "Vaikom Road",
+					"position_m": 753.252319335938
+				},
+				{
+					"block": "KRPP_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 273.8,
+					"name": "Kuruppanthara",
+					"position_m": 752.372009277344
+				},
+				{
+					"block": "ETM_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 282.1,
+					"name": "Ettumanur",
+					"position_m": 753.97802734375
+				},
+				{
+					"block": "KTYM_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 292.3,
+					"name": "Kottayam",
+					"position_m": 917.3583984375
+				},
+				{
+					"block": "CGV_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 302.1,
+					"name": "Chingavanam",
+					"position_m": 752.966857910156
+				},
+				{
+					"block": "CGY_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 311.0,
+					"name": "Changanassery",
+					"position_m": 753.850708007813
+				},
+				{
+					"block": "TRVL_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 318.6,
+					"name": "Tiruvalla",
+					"position_m": 753.752502441406
+				},
+				{
+					"block": "CNGR_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 328.0,
+					"name": "Chengannur",
+					"position_m": 754.224731445313
+				},
+				{
+					"block": "MVLK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 338.9,
+					"name": "Mavelikara",
+					"position_m": 753.84521484375
+				},
+				{
+					"block": "KYJ_P3",
+					"booked_wait_minutes": 7.0,
+					"direction": 1,
+					"dwell_minutes": 9.0,
+					"minutes_from_origin": 346.8,
+					"name": "Kayamkulam Junction",
+					"position_m": 796.448448181152
+				},
+				{
+					"block": "OCR_P3",
+					"booked_wait_minutes": 4.0,
+					"direction": 1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 361.5,
+					"name": "Ochira",
+					"position_m": 753.435668945313
+				},
+				{
+					"block": "KPY_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 373.0,
+					"name": "Karunagapalli",
+					"position_m": 753.214294433594
+				},
+				{
+					"block": "STKT_P3",
+					"booked_wait_minutes": 1.0,
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 383.0,
+					"name": "Sasthankotta",
+					"position_m": 753.602844238281
+				},
+				{
+					"block": "PRND_P4",
+					"booked_wait_minutes": 10.0,
+					"direction": 1,
+					"dwell_minutes": 11.0,
+					"minutes_from_origin": 395.3,
+					"name": "Perinad",
+					"position_m": 752.492309570313
+				},
+				{
+					"block": "QLN_P3",
+					"booked_wait_minutes": 12.0,
+					"direction": 1,
+					"dwell_minutes": 14.0,
+					"minutes_from_origin": 415.6,
+					"name": "Kollam Junction",
+					"position_m": 1686.52185058594
+				},
+				{
+					"block": "PVU_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 439.9,
+					"name": "Paravur",
+					"position_m": 752.599060058594
+				},
+				{
+					"block": "VAK_P4",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 454.6,
+					"name": "Varkala Sivagiri",
+					"position_m": 758.199157714844
+				},
+				{
+					"block": "KVU_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 465.2,
+					"name": "Kadakavur",
+					"position_m": 751.678833007813
+				},
+				{
+					"block": "MQU_P2",
+					"booked_wait_minutes": 2.0,
+					"direction": 1,
+					"dwell_minutes": 3.0,
+					"minutes_from_origin": 474.9,
+					"name": "Murukkampuzha",
+					"position_m": 753.215881347656
+				},
+				{
+					"block": "KZK_P3",
+					"booked_wait_minutes": 15.0,
+					"direction": 1,
+					"dwell_minutes": 16.0,
+					"minutes_from_origin": 484.6,
+					"name": "Kazhakuttam",
+					"position_m": 753.393981933594
+				},
+				{
+					"block": "TVCN_P4",
+					"booked_wait_minutes": 19.0,
+					"direction": 1,
+					"dwell_minutes": 21.0,
+					"minutes_from_origin": 506.4,
+					"name": "Thiruvananthapuram North",
+					"position_m": 755.89501953125
+				},
+				{
+					"block": "TVC_P2",
+					"booked_wait_minutes": 9.0,
+					"direction": 1,
+					"dwell_minutes": 11.0,
+					"minutes_from_origin": 533.9,
+					"name": "Thiruvananthapuram Central",
+					"position_m": 1025.98950195313
+				},
+				{
+					"block": "NEM_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 553.3,
+					"name": "Thiruvananthapuram South",
+					"position_m": 753.173706054688
+				},
+				{
+					"block": "BRAM_P2",
+					"booked_wait_minutes": 7.0,
+					"direction": 1,
+					"dwell_minutes": 8.0,
+					"minutes_from_origin": 559.8,
+					"name": "Balaramapuram",
+					"position_m": 752.03662109375
+				},
+				{
+					"block": "NYY_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 572.2,
+					"name": "Neyyattinkara",
+					"position_m": 753.252807617188
+				},
+				{
+					"block": "DAVM_P2",
+					"booked_wait_minutes": 4.0,
+					"direction": 1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 579.0,
+					"name": "Dhanuvachapuram",
+					"position_m": 752.962524414063
+				},
+				{
+					"block": "PASA_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 589.7,
+					"name": "Parassala",
+					"position_m": 752.99072265625
+				},
+				{
+					"block": "KZT_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 598.0,
+					"name": "Kulitturai",
+					"position_m": 753.095153808594
+				},
+				{
+					"block": "PYD_P2",
+					"booked_wait_minutes": 12.0,
+					"direction": 1,
+					"dwell_minutes": 12.0,
+					"minutes_from_origin": 605.0,
+					"name": "Palliyadi",
+					"position_m": 753.297302246094,
+					"technical": true
+				},
+				{
+					"block": "ERL_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 624.1,
+					"name": "Eraniel",
+					"position_m": 753.090942382813
+				},
+				{
+					"block": "NCJ_P1",
+					"direction": 1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 641.5,
+					"name": "Nagercoil Junction",
+					"position_m": 862.1396484375
+				}
+			]
+		},
+		{
+			"day": 1,
+			"departure": "19:00",
+			"id": "L256",
+			"journey": {
+				"category": "local",
+				"destination": "Kozhikode",
+				"origin": "Nagercoil Junction",
+				"representative": true
+			},
+			"name": "Nagercoil Junction–Kozhikode Passenger",
+			"priority": 30,
+			"rake": "passenger",
+			"scheduled_entry": true,
+			"speed_limit_kmh": 110.0,
+			"stock": "icf",
+			"stops": [
+				{
+					"block": "NCJ_P4",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 0.0,
+					"name": "Nagercoil Junction",
+					"position_m": 286.826232910156
+				},
+				{
+					"block": "ERL_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 14.7,
+					"name": "Eraniel",
+					"position_m": 285.714172363281
+				},
+				{
+					"block": "KZT_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 26.8,
+					"name": "Kulitturai",
+					"position_m": 285.539184570312
+				},
+				{
+					"block": "PASA_P1",
+					"booked_wait_minutes": 1.0,
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 35.0,
+					"name": "Parassala",
+					"position_m": 286.49072265625
+				},
+				{
+					"block": "DAVM_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 42.8,
+					"name": "Dhanuvachapuram",
+					"position_m": 286.462524414062
+				},
+				{
+					"block": "NYY_P1",
+					"booked_wait_minutes": 3.0,
+					"direction": -1,
+					"dwell_minutes": 4.0,
+					"minutes_from_origin": 49.7,
+					"name": "Neyyattinkara",
+					"position_m": 286.752807617187
+				},
+				{
+					"block": "BRAM_P1",
+					"booked_wait_minutes": 2.0,
+					"direction": -1,
+					"dwell_minutes": 3.0,
+					"minutes_from_origin": 58.1,
+					"name": "Balaramapuram",
+					"position_m": 286.104736328125
+				},
+				{
+					"block": "NEM_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 66.6,
+					"name": "Thiruvananthapuram South",
+					"position_m": 287.280090332031
+				},
+				{
+					"block": "TVC_P3",
+					"booked_wait_minutes": 11.0,
+					"direction": -1,
+					"dwell_minutes": 13.0,
+					"minutes_from_origin": 76.1,
+					"name": "Thiruvananthapuram Central",
+					"position_m": 388.32568359375
+				},
+				{
+					"block": "TVCN_P3",
+					"booked_wait_minutes": 3.0,
+					"direction": -1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 95.5,
+					"name": "Thiruvananthapuram North",
+					"position_m": 336.817199707031
+				},
+				{
+					"block": "KZK_P1",
+					"booked_wait_minutes": 3.0,
+					"direction": -1,
+					"dwell_minutes": 4.0,
+					"minutes_from_origin": 108.3,
+					"name": "Kazhakuttam",
+					"position_m": 286.717346191406
+				},
+				{
+					"block": "MQU_P1",
+					"booked_wait_minutes": 8.0,
+					"direction": -1,
+					"dwell_minutes": 9.0,
+					"minutes_from_origin": 119.0,
+					"name": "Murukkampuzha",
+					"position_m": 286.216125488281
+				},
+				{
+					"block": "KVU_P3",
+					"booked_wait_minutes": 9.0,
+					"direction": -1,
+					"dwell_minutes": 10.0,
+					"minutes_from_origin": 137.6,
+					"name": "Kadakavur",
+					"position_m": 287.374267578125
+				},
+				{
+					"block": "VAK_P3",
+					"booked_wait_minutes": 13.0,
+					"direction": -1,
+					"dwell_minutes": 14.0,
+					"minutes_from_origin": 157.1,
+					"name": "Varkala Sivagiri",
+					"position_m": 285.86181640625
+				},
+				{
+					"block": "PVU_P3",
+					"booked_wait_minutes": 18.0,
+					"direction": -1,
+					"dwell_minutes": 19.0,
+					"minutes_from_origin": 182.7,
+					"name": "Paravur",
+					"position_m": 287.080383300781
+				},
+				{
+					"block": "QLN_P4",
+					"booked_wait_minutes": 6.0,
+					"direction": -1,
+					"dwell_minutes": 8.0,
+					"minutes_from_origin": 212.9,
+					"name": "Kollam Junction",
+					"position_m": 1161.17797851563
+				},
+				{
+					"block": "PRND_P3",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 230.2,
+					"name": "Perinad",
+					"position_m": 286.990051269531
+				},
+				{
+					"block": "STKT_P4",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 241.5,
+					"name": "Sasthankotta",
+					"position_m": 285.313171386719
+				},
+				{
+					"block": "KPY_P3",
+					"booked_wait_minutes": 4.0,
+					"direction": -1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 252.1,
+					"name": "Karunagapalli",
+					"position_m": 287.320007324219
+				},
+				{
+					"block": "OCR_P3",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 265.4,
+					"name": "Ochira",
+					"position_m": 286.935668945312
+				},
+				{
+					"block": "KYJ_P1",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 275.8,
+					"name": "Kayamkulam Junction",
+					"position_m": 405.88996887207
+				},
+				{
+					"block": "MVLK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 284.7,
+					"name": "Mavelikara",
+					"position_m": 286.755981445312
+				},
+				{
+					"block": "CNGR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 295.5,
+					"name": "Chengannur",
+					"position_m": 286.765930175781
+				},
+				{
+					"block": "TRVL_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 304.9,
+					"name": "Tiruvalla",
+					"position_m": 286.778991699219
+				},
+				{
+					"block": "CGY_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 312.5,
+					"name": "Changanassery",
+					"position_m": 286.765197753906
+				},
+				{
+					"block": "CGV_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 321.3,
+					"name": "Chingavanam",
+					"position_m": 286.7666015625
+				},
+				{
+					"block": "KTYM_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 330.2,
+					"name": "Kottayam",
+					"position_m": 449.272094726562
+				},
+				{
+					"block": "ETM_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 341.3,
+					"name": "Ettumanur",
+					"position_m": 286.765930175781
+				},
+				{
+					"block": "KRPP_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 349.5,
+					"name": "Kuruppanthara",
+					"position_m": 286.769592285156
+				},
+				{
+					"block": "VARD_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 356.7,
+					"name": "Vaikom Road",
+					"position_m": 286.752319335937
+				},
+				{
+					"block": "PVRD_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 363.6,
+					"name": "Piravom Road",
+					"position_m": 286.765625
+				},
+				{
+					"block": "MNTT_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 374.5,
+					"name": "Mulanturutti",
+					"position_m": 286.767639160156
+				},
+				{
+					"block": "TRTR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 383.0,
+					"name": "Thrippunithura",
+					"position_m": 286.750793457031
+				},
+				{
+					"block": "ERN_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 395.2,
+					"name": "Ernakulam Town",
+					"position_m": 264.675903320312
+				},
+				{
+					"block": "KLMR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 406.7,
+					"name": "Kalamassery",
+					"position_m": 286.755249023437
+				},
+				{
+					"block": "AWY_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 414.1,
+					"name": "Aluva",
+					"position_m": 286.771240234375
+				},
+				{
+					"block": "AFK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 422.7,
+					"name": "Angamali for Kaladi",
+					"position_m": 286.7607421875
+				},
+				{
+					"block": "KUC_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 428.6,
+					"name": "Karukutty",
+					"position_m": 286.771240234375
+				},
+				{
+					"block": "CKI_P3",
+					"booked_wait_minutes": 15.0,
+					"direction": -1,
+					"dwell_minutes": 16.0,
+					"minutes_from_origin": 439.0,
+					"name": "Chalakudi",
+					"position_m": 287.208801269531
+				},
+				{
+					"block": "IJK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 461.2,
+					"name": "Irinjalakuda",
+					"position_m": 286.759887695312
+				},
+				{
+					"block": "PUK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 471.5,
+					"name": "Pudukad",
+					"position_m": 286.754455566406
+				},
+				{
+					"block": "OLR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 479.4,
+					"name": "Ollur",
+					"position_m": 286.764587402344
+				},
+				{
+					"block": "TCR_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 487.0,
+					"name": "Thrissur",
+					"position_m": 448.978149414062
+				},
+				{
+					"block": "MGK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 496.8,
+					"name": "Mulankunnathukavu",
+					"position_m": 286.754272460937
+				},
+				{
+					"block": "WKI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 505.1,
+					"name": "Wadakkanchery",
+					"position_m": 286.764221191406
+				},
+				{
+					"block": "VTK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 517.0,
+					"name": "Vallathol Nagar",
+					"position_m": 286.754272460937
+				},
+				{
+					"block": "SRR_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 522.9,
+					"name": "Shoranur Junction",
+					"position_m": 378.001953125
+				},
+				{
+					"block": "KRKD_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 530.0,
+					"name": "Karakad",
+					"position_m": 286.767578125
+				},
+				{
+					"block": "PTB_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 536.6,
+					"name": "Pattambi",
+					"position_m": 286.760925292969
+				},
+				{
+					"block": "PUM_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 544.9,
+					"name": "Pallippuram",
+					"position_m": 286.755981445312
+				},
+				{
+					"block": "KTU_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 554.0,
+					"name": "Kuttippuram",
+					"position_m": 286.761108398437
+				},
+				{
+					"block": "TUA_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 560.8,
+					"name": "Tirunavaya",
+					"position_m": 286.752380371094
+				},
+				{
+					"block": "TIR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 568.9,
+					"name": "Tirur",
+					"position_m": 286.758728027344
+				},
+				{
+					"block": "TA_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 576.6,
+					"name": "Tanur",
+					"position_m": 286.75
+				},
+				{
+					"block": "PGI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 584.4,
+					"name": "Parappanangadi",
+					"position_m": 286.752563476562
+				},
+				{
+					"block": "VLI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 590.4,
+					"name": "Vallikunnu",
+					"position_m": 286.753784179687
+				},
+				{
+					"block": "KN_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 596.5,
+					"name": "Kadalundi",
+					"position_m": 286.770263671875
+				},
+				{
+					"block": "FK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 602.3,
+					"name": "Feroke",
+					"position_m": 286.768127441406
+				},
+				{
+					"block": "CLT_P2",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 611.4,
+					"name": "Kozhikode",
+					"position_m": 286.758422851562
 				}
 			]
 		},
@@ -41401,29 +41641,19 @@
 				},
 				{
 					"block": "EZP_P2",
-					"booked_wait_minutes": 10.0,
+					"booked_wait_minutes": 9.0,
 					"direction": 1,
-					"dwell_minutes": 10.0,
+					"dwell_minutes": 9.0,
 					"minutes_from_origin": 226.0,
 					"name": "Ezhupunna",
 					"position_m": 775.860537597656,
 					"technical": true
 				},
 				{
-					"block": "TUVR_P3",
-					"booked_wait_minutes": 4.0,
-					"direction": 1,
-					"dwell_minutes": 4.0,
-					"minutes_from_origin": 241.5,
-					"name": "Turavur",
-					"position_m": 775.941592285156,
-					"technical": true
-				},
-				{
 					"block": "SRTL_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 257.4,
+					"minutes_from_origin": 249.6,
 					"name": "Cherthala",
 					"position_m": 775.412844726563
 				},
@@ -41431,7 +41661,7 @@
 					"block": "ALLP_P1",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 275.0,
+					"minutes_from_origin": 267.2,
 					"name": "Alappuzha",
 					"position_m": 775.528079101563
 				},
@@ -41439,7 +41669,7 @@
 					"block": "AMPA_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 286.4,
+					"minutes_from_origin": 278.6,
 					"name": "Ambalappuzha",
 					"position_m": 773.566775390625
 				},
@@ -41447,7 +41677,7 @@
 					"block": "HAD_P4",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 303.2,
+					"minutes_from_origin": 295.4,
 					"name": "Haripad",
 					"position_m": 775.63049609375
 				},
@@ -41455,7 +41685,7 @@
 					"block": "KYJ_P2",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 315.2,
+					"minutes_from_origin": 307.4,
 					"name": "Kayamkulam Junction",
 					"position_m": 772.367960998535
 				},
@@ -41463,7 +41693,7 @@
 					"block": "KPY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 327.5,
+					"minutes_from_origin": 319.7,
 					"name": "Karunagapalli",
 					"position_m": 775.511294433594
 				},
@@ -41471,7 +41701,7 @@
 					"block": "QLN_P1",
 					"direction": 1,
 					"dwell_minutes": 5.0,
-					"minutes_from_origin": 351.1,
+					"minutes_from_origin": 343.3,
 					"name": "Kollam Junction",
 					"position_m": 1866.37903125
 				},
@@ -41479,7 +41709,7 @@
 					"block": "PVU_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 366.4,
+					"minutes_from_origin": 358.6,
 					"name": "Paravur",
 					"position_m": 774.896060058594
 				},
@@ -41487,7 +41717,7 @@
 					"block": "VAK_P4",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 381.2,
+					"minutes_from_origin": 373.4,
 					"name": "Varkala Sivagiri",
 					"position_m": 780.496157714844
 				},
@@ -41495,7 +41725,7 @@
 					"block": "KZK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 403.7,
+					"minutes_from_origin": 395.9,
 					"name": "Kazhakuttam",
 					"position_m": 775.514346191406
 				},
@@ -41503,7 +41733,7 @@
 					"block": "TVCN_P1",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 410.6,
+					"minutes_from_origin": 402.8,
 					"name": "Thiruvananthapuram North",
 					"position_m": 938.455752441406
 				},
@@ -41511,7 +41741,7 @@
 					"block": "TVC_P1",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 419.2,
+					"minutes_from_origin": 411.4,
 					"name": "Thiruvananthapuram Central",
 					"position_m": 1047.84338671875
 				}
@@ -41634,29 +41864,29 @@
 					"position_m": 245.846403808594
 				},
 				{
-					"block": "TRVZ_P1",
-					"booked_wait_minutes": 9.0,
+					"block": "MAKM_P3",
+					"booked_wait_minutes": 7.0,
 					"direction": -1,
-					"dwell_minutes": 9.0,
-					"minutes_from_origin": 171.3,
-					"name": "Tiruvizha",
-					"position_m": 245.717436523437,
+					"dwell_minutes": 7.0,
+					"minutes_from_origin": 168.7,
+					"name": "Mararikulam",
+					"position_m": 245.72537109375,
 					"technical": true
 				},
 				{
 					"block": "SRTL_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 186.3,
+					"minutes_from_origin": 184.9,
 					"name": "Cherthala",
 					"position_m": 246.053129882812
 				},
 				{
 					"block": "VAY_P1",
-					"booked_wait_minutes": 4.0,
+					"booked_wait_minutes": 5.0,
 					"direction": -1,
-					"dwell_minutes": 4.0,
-					"minutes_from_origin": 196.8,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 195.4,
 					"name": "Vayalar",
 					"position_m": 245.561125488281,
 					"technical": true
@@ -41666,7 +41896,7 @@
 					"booked_wait_minutes": 8.0,
 					"direction": -1,
 					"dwell_minutes": 8.0,
-					"minutes_from_origin": 208.3,
+					"minutes_from_origin": 207.9,
 					"name": "Ezhupunna",
 					"position_m": 245.495085449219,
 					"technical": true
@@ -41675,7 +41905,7 @@
 					"block": "ERS_P2",
 					"direction": -1,
 					"dwell_minutes": 5.0,
-					"minutes_from_origin": 232.2,
+					"minutes_from_origin": 231.8,
 					"name": "Ernakulam Junction",
 					"position_m": 380.151274414062
 				},
@@ -41683,7 +41913,7 @@
 					"block": "ERN_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 240.9,
+					"minutes_from_origin": 240.5,
 					"name": "Ernakulam Town",
 					"position_m": 223.645903320312
 				},
@@ -41691,7 +41921,7 @@
 					"block": "AWY_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 256.6,
+					"minutes_from_origin": 256.2,
 					"name": "Aluva",
 					"position_m": 245.741240234375
 				},
@@ -41699,7 +41929,7 @@
 					"block": "AFK_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 265.5,
+					"minutes_from_origin": 265.1,
 					"name": "Angamali for Kaladi",
 					"position_m": 245.7307421875
 				},
@@ -41707,7 +41937,7 @@
 					"block": "CKI_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 279.2,
+					"minutes_from_origin": 278.8,
 					"name": "Chalakudi",
 					"position_m": 245.721098632812
 				},
@@ -41715,7 +41945,7 @@
 					"block": "IJK_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 286.7,
+					"minutes_from_origin": 286.3,
 					"name": "Irinjalakuda",
 					"position_m": 245.729887695312
 				},
@@ -41723,7 +41953,7 @@
 					"block": "TCR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 307.9,
+					"minutes_from_origin": 307.5,
 					"name": "Thrissur",
 					"position_m": 407.948149414062
 				},
@@ -41731,7 +41961,7 @@
 					"block": "WKI_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 322.6,
+					"minutes_from_origin": 322.2,
 					"name": "Wadakkanchery",
 					"position_m": 245.734221191406
 				},
@@ -41739,7 +41969,7 @@
 					"block": "SRR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 338.2,
+					"minutes_from_origin": 337.8,
 					"name": "Shoranur Junction",
 					"position_m": 336.971953125
 				},
@@ -41747,16 +41977,16 @@
 					"block": "PTB_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 348.2,
+					"minutes_from_origin": 347.8,
 					"name": "Pattambi",
 					"position_m": 245.730925292969
 				},
 				{
 					"block": "KTU_P1",
-					"booked_wait_minutes": 10.0,
+					"booked_wait_minutes": 11.0,
 					"direction": -1,
-					"dwell_minutes": 11.0,
-					"minutes_from_origin": 363.2,
+					"dwell_minutes": 12.0,
+					"minutes_from_origin": 362.8,
 					"name": "Kuttippuram",
 					"position_m": 240.964873046875
 				},
@@ -41764,7 +41994,7 @@
 					"block": "TIR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 385.4,
+					"minutes_from_origin": 386.0,
 					"name": "Tirur",
 					"position_m": 245.728728027344
 				},
@@ -41772,7 +42002,7 @@
 					"block": "PGI_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 398.2,
+					"minutes_from_origin": 398.8,
 					"name": "Parappanangadi",
 					"position_m": 245.722563476562
 				},
@@ -41780,7 +42010,7 @@
 					"block": "FK_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 410.7,
+					"minutes_from_origin": 411.3,
 					"name": "Feroke",
 					"position_m": 245.738127441406
 				},
@@ -41788,7 +42018,7 @@
 					"block": "CLT_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 420.1,
+					"minutes_from_origin": 420.7,
 					"name": "Kozhikode",
 					"position_m": 245.728422851562
 				},
@@ -41797,7 +42027,7 @@
 					"boundary": "exit",
 					"direction": -1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 426.6,
+					"minutes_from_origin": 427.2,
 					"name": "Continues north beyond CLT",
 					"position_m": 325.724455566406
 				}
@@ -41805,7 +42035,7 @@
 		},
 		{
 			"day": 1,
-			"departure": "20:50",
+			"departure": "21:05",
 			"id": "M015",
 			"journey": {
 				"category": "mail",
@@ -41878,18 +42108,19 @@
 					"position_m": 795.976228027344
 				},
 				{
-					"block": "SRR_P1",
+					"block": "SRR_P2",
+					"booked_wait_minutes": 7.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
+					"dwell_minutes": 8.0,
 					"minutes_from_origin": 75.4,
 					"name": "Shoranur Junction",
-					"position_m": 884.30734375
+					"position_m": 885.531953125
 				},
 				{
 					"block": "WKI_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 92.7,
+					"minutes_from_origin": 99.7,
 					"name": "Wadakkanchery",
 					"position_m": 791.788544921875
 				},
@@ -41897,7 +42128,7 @@
 					"block": "TCR_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 107.3,
+					"minutes_from_origin": 114.3,
 					"name": "Thrissur",
 					"position_m": 957.432893066406
 				},
@@ -41905,7 +42136,7 @@
 					"block": "IJK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 128.5,
+					"minutes_from_origin": 135.5,
 					"name": "Irinjalakuda",
 					"position_m": 793.928620605469
 				},
@@ -41913,7 +42144,7 @@
 					"block": "CKI_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 136.1,
+					"minutes_from_origin": 143.1,
 					"name": "Chalakudi",
 					"position_m": 794.291169433594
 				},
@@ -41921,7 +42152,7 @@
 					"block": "AFK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 149.8,
+					"minutes_from_origin": 156.8,
 					"name": "Angamali for Kaladi",
 					"position_m": 794.391938476562
 				},
@@ -41929,7 +42160,7 @@
 					"block": "AWY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 158.6,
+					"minutes_from_origin": 165.6,
 					"name": "Aluva",
 					"position_m": 795.096955566406
 				},
@@ -41937,24 +42168,33 @@
 					"block": "ERN_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 174.0,
+					"minutes_from_origin": 181.0,
 					"name": "Ernakulam Town",
 					"position_m": 773.143677978516
 				},
 				{
-					"block": "ERS_P2",
-					"booked_wait_minutes": 14.0,
+					"block": "ERS_P1",
 					"direction": 1,
-					"dwell_minutes": 19.0,
-					"minutes_from_origin": 180.0,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 187.0,
 					"name": "Ernakulam Junction",
-					"position_m": 928.711274414062
+					"position_m": 840.733247070312
+				},
+				{
+					"block": "EZP_P2",
+					"booked_wait_minutes": 9.0,
+					"direction": 1,
+					"dwell_minutes": 9.0,
+					"minutes_from_origin": 207.9,
+					"name": "Ezhupunna",
+					"position_m": 794.593537597656,
+					"technical": true
 				},
 				{
 					"block": "SRTL_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 227.7,
+					"minutes_from_origin": 231.9,
 					"name": "Cherthala",
 					"position_m": 794.145844726562
 				},
@@ -41962,7 +42202,7 @@
 					"block": "ALLP_P1",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 245.5,
+					"minutes_from_origin": 249.7,
 					"name": "Alappuzha",
 					"position_m": 794.261079101562
 				},
@@ -41970,7 +42210,7 @@
 					"block": "AMPA_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 257.1,
+					"minutes_from_origin": 261.3,
 					"name": "Ambalappuzha",
 					"position_m": 792.299775390625
 				},
@@ -41978,7 +42218,7 @@
 					"block": "HAD_P4",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 274.2,
+					"minutes_from_origin": 278.4,
 					"name": "Haripad",
 					"position_m": 794.36349609375
 				},
@@ -41986,7 +42226,7 @@
 					"block": "KYJ_P2",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 286.4,
+					"minutes_from_origin": 290.6,
 					"name": "Kayamkulam Junction",
 					"position_m": 791.100960998535
 				},
@@ -41994,7 +42234,7 @@
 					"block": "KPY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 298.9,
+					"minutes_from_origin": 303.1,
 					"name": "Karunagapalli",
 					"position_m": 794.244294433594
 				},
@@ -42002,23 +42242,24 @@
 					"block": "QLN_P1",
 					"direction": 1,
 					"dwell_minutes": 5.0,
-					"minutes_from_origin": 322.9,
+					"minutes_from_origin": 327.1,
 					"name": "Kollam Junction",
 					"position_m": 1885.11203125
 				},
 				{
-					"block": "PVU_P1",
+					"block": "PVU_P4",
+					"booked_wait_minutes": 2.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 338.4,
+					"dwell_minutes": 3.0,
+					"minutes_from_origin": 342.6,
 					"name": "Paravur",
-					"position_m": 793.629060058594
+					"position_m": 793.663972167969
 				},
 				{
 					"block": "VAK_P4",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 353.5,
+					"minutes_from_origin": 359.7,
 					"name": "Varkala Sivagiri",
 					"position_m": 799.229157714844
 				},
@@ -42026,7 +42267,7 @@
 					"block": "KZK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 376.2,
+					"minutes_from_origin": 382.4,
 					"name": "Kazhakuttam",
 					"position_m": 794.247346191406
 				},
@@ -42034,7 +42275,7 @@
 					"block": "TVCN_P1",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 383.3,
+					"minutes_from_origin": 389.5,
 					"name": "Thiruvananthapuram North",
 					"position_m": 957.188752441406
 				},
@@ -42042,7 +42283,7 @@
 					"block": "TVC_P1",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 392.1,
+					"minutes_from_origin": 398.3,
 					"name": "Thiruvananthapuram Central",
 					"position_m": 1066.57638671875
 				}
@@ -42146,47 +42387,36 @@
 					"position_m": 264.378415039062
 				},
 				{
-					"block": "ALLP_P3",
-					"booked_wait_minutes": 10.0,
+					"block": "ALLP_P2",
 					"direction": -1,
-					"dwell_minutes": 12.0,
+					"dwell_minutes": 2.0,
 					"minutes_from_origin": 144.5,
 					"name": "Alappuzha",
-					"position_m": 265.256405761719
+					"position_m": 264.579403808594
 				},
 				{
-					"block": "TMPY_P1",
-					"booked_wait_minutes": 3.0,
+					"block": "TRVZ_P1",
+					"booked_wait_minutes": 6.0,
 					"direction": -1,
-					"dwell_minutes": 3.0,
-					"minutes_from_origin": 161.0,
-					"name": "Tumboli",
-					"position_m": 264.286312988281,
+					"dwell_minutes": 6.0,
+					"minutes_from_origin": 159.4,
+					"name": "Tiruvizha",
+					"position_m": 264.450436523437,
 					"technical": true
 				},
 				{
 					"block": "SRTL_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 178.0,
+					"minutes_from_origin": 171.2,
 					"name": "Cherthala",
 					"position_m": 264.786129882812
-				},
-				{
-					"block": "KUMM_P3",
-					"booked_wait_minutes": 11.0,
-					"direction": -1,
-					"dwell_minutes": 11.0,
-					"minutes_from_origin": 202.5,
-					"name": "Kumbalam",
-					"position_m": 264.566403320312,
-					"technical": true
 				},
 				{
 					"block": "ERS_P2",
 					"direction": -1,
 					"dwell_minutes": 5.0,
-					"minutes_from_origin": 221.8,
+					"minutes_from_origin": 200.7,
 					"name": "Ernakulam Junction",
 					"position_m": 398.884274414062
 				},
@@ -42194,7 +42424,7 @@
 					"block": "ERN_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 230.3,
+					"minutes_from_origin": 209.2,
 					"name": "Ernakulam Town",
 					"position_m": 242.378903320312
 				},
@@ -42202,7 +42432,7 @@
 					"block": "AWY_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 245.7,
+					"minutes_from_origin": 224.6,
 					"name": "Aluva",
 					"position_m": 264.474240234375
 				},
@@ -42210,23 +42440,24 @@
 					"block": "AFK_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 254.4,
+					"minutes_from_origin": 233.3,
 					"name": "Angamali for Kaladi",
 					"position_m": 264.4637421875
 				},
 				{
-					"block": "CKI_P2",
+					"block": "CKI_P3",
+					"booked_wait_minutes": 4.0,
 					"direction": -1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 267.9,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 246.8,
 					"name": "Chalakudi",
-					"position_m": 264.454098632812
+					"position_m": 264.911801269531
 				},
 				{
 					"block": "IJK_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 275.2,
+					"minutes_from_origin": 258.1,
 					"name": "Irinjalakuda",
 					"position_m": 264.462887695312
 				},
@@ -42234,7 +42465,7 @@
 					"block": "TCR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 296.2,
+					"minutes_from_origin": 279.1,
 					"name": "Thrissur",
 					"position_m": 426.681149414062
 				},
@@ -42242,7 +42473,7 @@
 					"block": "WKI_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 310.7,
+					"minutes_from_origin": 293.6,
 					"name": "Wadakkanchery",
 					"position_m": 264.467221191406
 				},
@@ -42250,7 +42481,7 @@
 					"block": "SRR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 326.1,
+					"minutes_from_origin": 309.0,
 					"name": "Shoranur Junction",
 					"position_m": 355.704953125
 				},
@@ -42258,7 +42489,7 @@
 					"block": "PTB_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 335.9,
+					"minutes_from_origin": 318.8,
 					"name": "Pattambi",
 					"position_m": 264.463925292969
 				},
@@ -42266,7 +42497,7 @@
 					"block": "KTU_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 350.6,
+					"minutes_from_origin": 333.5,
 					"name": "Kuttippuram",
 					"position_m": 264.464108398437
 				},
@@ -42274,7 +42505,7 @@
 					"block": "TIR_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 362.6,
+					"minutes_from_origin": 345.5,
 					"name": "Tirur",
 					"position_m": 264.461728027344
 				},
@@ -42282,7 +42513,7 @@
 					"block": "PGI_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 375.2,
+					"minutes_from_origin": 358.1,
 					"name": "Parappanangadi",
 					"position_m": 264.455563476562
 				},
@@ -42290,7 +42521,7 @@
 					"block": "FK_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 387.5,
+					"minutes_from_origin": 370.4,
 					"name": "Feroke",
 					"position_m": 264.471127441406
 				},
@@ -42298,7 +42529,7 @@
 					"block": "CLT_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 396.7,
+					"minutes_from_origin": 379.6,
 					"name": "Kozhikode",
 					"position_m": 264.461422851562
 				},
@@ -42307,7 +42538,7 @@
 					"boundary": "exit",
 					"direction": -1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 402.8,
+					"minutes_from_origin": 385.7,
 					"name": "Continues north beyond CLT",
 					"position_m": 344.457455566406
 				}
@@ -51887,7 +52118,7 @@
 		},
 		{
 			"day": 1,
-			"departure": "21:34",
+			"departure": "21:32",
 			"id": "M075",
 			"journey": {
 				"category": "mail",
@@ -51912,63 +52143,92 @@
 				},
 				{
 					"block": "KUMM_P3",
-					"booked_wait_minutes": 10.0,
+					"booked_wait_minutes": 12.0,
 					"direction": 1,
-					"dwell_minutes": 10.0,
+					"dwell_minutes": 12.0,
 					"minutes_from_origin": 8.6,
 					"name": "Kumbalam",
 					"position_m": 794.393403320312,
 					"technical": true
 				},
 				{
-					"block": "TUVR_P3",
+					"block": "AROR_P2",
+					"booked_wait_minutes": 9.0,
 					"direction": 1,
-					"dwell_minutes": 1.0,
-					"minutes_from_origin": 32.8,
+					"dwell_minutes": 9.0,
+					"minutes_from_origin": 27.1,
+					"name": "Aroor",
+					"position_m": 793.934296875,
+					"technical": true
+				},
+				{
+					"block": "EZP_P2",
+					"booked_wait_minutes": 7.0,
+					"direction": 1,
+					"dwell_minutes": 7.0,
+					"minutes_from_origin": 42.1,
+					"name": "Ezhupunna",
+					"position_m": 794.593537597656,
+					"technical": true
+				},
+				{
+					"block": "TUVR_P3",
+					"booked_wait_minutes": 13.0,
+					"direction": 1,
+					"dwell_minutes": 14.0,
+					"minutes_from_origin": 54.8,
 					"name": "Turavur",
 					"position_m": 794.674592285156
 				},
 				{
-					"block": "SRTL_P3",
-					"booked_wait_minutes": 2.0,
+					"block": "SRTL_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 81.0,
+					"name": "Cherthala",
+					"position_m": 794.145844726562
+				},
+				{
+					"block": "KAVR_P2",
+					"booked_wait_minutes": 28.0,
+					"direction": 1,
+					"dwell_minutes": 28.0,
+					"minutes_from_origin": 92.8,
+					"name": "Kalavur",
+					"position_m": 794.220002441406,
+					"technical": true
+				},
+				{
+					"block": "TMPY_P2",
+					"booked_wait_minutes": 3.0,
 					"direction": 1,
 					"dwell_minutes": 3.0,
-					"minutes_from_origin": 46.0,
-					"name": "Cherthala",
-					"position_m": 794.271577148437
+					"minutes_from_origin": 126.3,
+					"name": "Tumboli",
+					"position_m": 793.521577148437,
+					"technical": true
 				},
 				{
 					"block": "ALLP_P1",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 65.8,
+					"minutes_from_origin": 134.0,
 					"name": "Alappuzha",
 					"position_m": 794.261079101562
-				},
-				{
-					"block": "PUPR_P2",
-					"booked_wait_minutes": 9.0,
-					"direction": 1,
-					"dwell_minutes": 9.0,
-					"minutes_from_origin": 74.3,
-					"name": "Punnapra",
-					"position_m": 794.280549316406,
-					"technical": true
 				},
 				{
 					"block": "AMPA_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 88.7,
+					"minutes_from_origin": 145.6,
 					"name": "Ambalappuzha",
 					"position_m": 792.299775390625
 				},
 				{
 					"block": "HAD_P4",
-					"booked_wait_minutes": 6.0,
 					"direction": 1,
-					"dwell_minutes": 7.0,
-					"minutes_from_origin": 105.8,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 162.7,
 					"name": "Haripad",
 					"position_m": 794.36349609375
 				},
@@ -51976,7 +52236,7 @@
 					"block": "KYJ_P2",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 124.0,
+					"minutes_from_origin": 174.9,
 					"name": "Kayamkulam Junction",
 					"position_m": 791.100960998535
 				},
@@ -51984,16 +52244,15 @@
 					"block": "KPY_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 136.5,
+					"minutes_from_origin": 187.4,
 					"name": "Karunagapalli",
 					"position_m": 794.244294433594
 				},
 				{
 					"block": "STKT_P3",
-					"booked_wait_minutes": 13.0,
 					"direction": 1,
-					"dwell_minutes": 14.0,
-					"minutes_from_origin": 146.8,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 197.7,
 					"name": "Sasthankotta",
 					"position_m": 794.632844238281
 				},
@@ -52001,7 +52260,7 @@
 					"block": "QLN_P1",
 					"direction": 1,
 					"dwell_minutes": 5.0,
-					"minutes_from_origin": 177.3,
+					"minutes_from_origin": 215.2,
 					"name": "Kollam Junction",
 					"position_m": 1885.11203125
 				},
@@ -52009,7 +52268,7 @@
 					"block": "PVU_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 192.8,
+					"minutes_from_origin": 230.7,
 					"name": "Paravur",
 					"position_m": 793.629060058594
 				},
@@ -52017,7 +52276,7 @@
 					"block": "VAK_P4",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 207.9,
+					"minutes_from_origin": 245.8,
 					"name": "Varkala Sivagiri",
 					"position_m": 799.229157714844
 				},
@@ -52025,7 +52284,7 @@
 					"block": "KVU_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 218.7,
+					"minutes_from_origin": 256.6,
 					"name": "Kadakavur",
 					"position_m": 792.708833007812
 				},
@@ -52033,7 +52292,7 @@
 					"block": "KZK_P1",
 					"direction": 1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 233.6,
+					"minutes_from_origin": 271.5,
 					"name": "Kazhakuttam",
 					"position_m": 794.247346191406
 				},
@@ -52041,7 +52300,7 @@
 					"block": "TVCN_P1",
 					"direction": 1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 240.7,
+					"minutes_from_origin": 278.6,
 					"name": "Thiruvananthapuram North",
 					"position_m": 957.188752441406
 				},
@@ -52049,7 +52308,7 @@
 					"block": "TVC_P1",
 					"direction": 1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 249.5,
+					"minutes_from_origin": 287.4,
 					"name": "Thiruvananthapuram Central",
 					"position_m": 1066.57638671875
 				}
@@ -52170,10 +52429,20 @@
 					"position_m": 264.378415039062
 				},
 				{
+					"block": "PUPR_P1",
+					"booked_wait_minutes": 10.0,
+					"direction": -1,
+					"dwell_minutes": 10.0,
+					"minutes_from_origin": 160.8,
+					"name": "Punnapra",
+					"position_m": 264.452694824219,
+					"technical": true
+				},
+				{
 					"block": "ALLP_P2",
 					"direction": -1,
 					"dwell_minutes": 2.0,
-					"minutes_from_origin": 165.0,
+					"minutes_from_origin": 177.1,
 					"name": "Alappuzha",
 					"position_m": 264.579403808594
 				},
@@ -52181,24 +52450,23 @@
 					"block": "SRTL_P2",
 					"direction": -1,
 					"dwell_minutes": 1.0,
-					"minutes_from_origin": 183.6,
+					"minutes_from_origin": 195.7,
 					"name": "Cherthala",
 					"position_m": 264.786129882812
 				},
 				{
-					"block": "TUVR_P3",
-					"booked_wait_minutes": 6.0,
+					"block": "TUVR_P2",
 					"direction": -1,
-					"dwell_minutes": 7.0,
-					"minutes_from_origin": 196.6,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 208.7,
 					"name": "Turavur",
-					"position_m": 264.847592285156
+					"position_m": 263.994870117187
 				},
 				{
 					"block": "ERS_P2",
 					"direction": -1,
 					"dwell_minutes": 0.0,
-					"minutes_from_origin": 222.8,
+					"minutes_from_origin": 228.9,
 					"name": "Ernakulam Junction",
 					"position_m": 398.884274414062
 				}
@@ -65159,6 +65427,666 @@
 					"minutes_from_origin": 298.8,
 					"name": "Thiruvananthapuram North",
 					"position_m": 938.455752441406
+				}
+			]
+		},
+		{
+			"day": 1,
+			"departure": "13:55",
+			"id": "M151",
+			"journey": {
+				"category": "mail",
+				"destination": "Nagercoil Junction",
+				"origin": "Kozhikode",
+				"representative": true
+			},
+			"name": "Kozhikode–Nagercoil Junction Express",
+			"priority": 55,
+			"rake": "express",
+			"scheduled_entry": true,
+			"speed_limit_kmh": 110.0,
+			"stock": "icf_wdm3a",
+			"stops": [
+				{
+					"block": "CLT_P4",
+					"direction": 1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 0.0,
+					"name": "Kozhikode",
+					"position_m": 769.567385742188
+				},
+				{
+					"block": "FK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 8.0,
+					"name": "Feroke",
+					"position_m": 776.366763183594
+				},
+				{
+					"block": "PGI_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 20.2,
+					"name": "Parappanangadi",
+					"position_m": 775.464724609375
+				},
+				{
+					"block": "TIR_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 32.8,
+					"name": "Tirur",
+					"position_m": 775.528567382813
+				},
+				{
+					"block": "KTU_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 44.8,
+					"name": "Kuttippuram",
+					"position_m": 770.791873046875
+				},
+				{
+					"block": "PTB_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 59.4,
+					"name": "Pattambi",
+					"position_m": 777.243228027344
+				},
+				{
+					"block": "SRR_P1",
+					"direction": 1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 69.2,
+					"name": "Shoranur Junction",
+					"position_m": 865.57434375
+				},
+				{
+					"block": "WKI_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 90.2,
+					"name": "Wadakkanchery",
+					"position_m": 773.055544921875
+				},
+				{
+					"block": "PNQ_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 103.3,
+					"name": "Punkunnam",
+					"position_m": 756.191073486328
+				},
+				{
+					"block": "TCR_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 107.5,
+					"name": "Thrissur",
+					"position_m": 938.699893066406
+				},
+				{
+					"block": "IJK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 129.5,
+					"name": "Irinjalakuda",
+					"position_m": 775.195620605469
+				},
+				{
+					"block": "CKI_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 136.9,
+					"name": "Chalakudi",
+					"position_m": 775.558169433594
+				},
+				{
+					"block": "AFK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 150.4,
+					"name": "Angamali for Kaladi",
+					"position_m": 775.658938476563
+				},
+				{
+					"block": "AWY_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 159.1,
+					"name": "Aluva",
+					"position_m": 776.363955566406
+				},
+				{
+					"block": "ERN_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 174.3,
+					"name": "Ernakulam Town",
+					"position_m": 754.410677978516
+				},
+				{
+					"block": "TRTR_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 186.3,
+					"name": "Thrippunithura",
+					"position_m": 774.94006640625
+				},
+				{
+					"block": "PVRD_P2",
+					"booked_wait_minutes": 4.0,
+					"direction": 1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 202.7,
+					"name": "Piravom Road",
+					"position_m": 775.562625
+				},
+				{
+					"block": "ETM_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 223.7,
+					"name": "Ettumanur",
+					"position_m": 776.27502734375
+				},
+				{
+					"block": "KTYM_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 234.0,
+					"name": "Kottayam",
+					"position_m": 939.6553984375
+				},
+				{
+					"block": "CGY_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 249.8,
+					"name": "Changanassery",
+					"position_m": 776.147708007813
+				},
+				{
+					"block": "TRVL_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 257.4,
+					"name": "Tiruvalla",
+					"position_m": 776.049502441406
+				},
+				{
+					"block": "CNGR_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 266.9,
+					"name": "Chengannur",
+					"position_m": 776.521731445313
+				},
+				{
+					"block": "MVLK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 277.9,
+					"name": "Mavelikara",
+					"position_m": 776.14221484375
+				},
+				{
+					"block": "KYJ_P3",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 285.9,
+					"name": "Kayamkulam Junction",
+					"position_m": 818.745448181152
+				},
+				{
+					"block": "KPY_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 298.2,
+					"name": "Karunagapalli",
+					"position_m": 775.511294433594
+				},
+				{
+					"block": "STKT_P3",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 308.3,
+					"name": "Sasthankotta",
+					"position_m": 775.899844238281
+				},
+				{
+					"block": "QLN_P1",
+					"direction": 1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 325.5,
+					"name": "Kollam Junction",
+					"position_m": 1866.37903125
+				},
+				{
+					"block": "PVU_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 340.8,
+					"name": "Paravur",
+					"position_m": 774.896060058594
+				},
+				{
+					"block": "VAK_P4",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 355.6,
+					"name": "Varkala Sivagiri",
+					"position_m": 780.496157714844
+				},
+				{
+					"block": "KVU_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 366.2,
+					"name": "Kadakavur",
+					"position_m": 773.975833007813
+				},
+				{
+					"block": "KZK_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 380.9,
+					"name": "Kazhakuttam",
+					"position_m": 775.514346191406
+				},
+				{
+					"block": "TVCN_P1",
+					"direction": 1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 387.8,
+					"name": "Thiruvananthapuram North",
+					"position_m": 938.455752441406
+				},
+				{
+					"block": "TVC_P2",
+					"booked_wait_minutes": 13.0,
+					"direction": 1,
+					"dwell_minutes": 18.0,
+					"minutes_from_origin": 396.4,
+					"name": "Thiruvananthapuram Central",
+					"position_m": 1048.28650195313
+				},
+				{
+					"block": "NEM_P2",
+					"booked_wait_minutes": 8.0,
+					"direction": 1,
+					"dwell_minutes": 8.0,
+					"minutes_from_origin": 422.9,
+					"name": "Thiruvananthapuram South",
+					"position_m": 776.077090332031,
+					"technical": true
+				},
+				{
+					"block": "NYY_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 439.3,
+					"name": "Neyyattinkara",
+					"position_m": 775.549807617188
+				},
+				{
+					"block": "PASA_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 450.0,
+					"name": "Parassala",
+					"position_m": 775.28772265625
+				},
+				{
+					"block": "KZT_P2",
+					"booked_wait_minutes": 5.0,
+					"direction": 1,
+					"dwell_minutes": 6.0,
+					"minutes_from_origin": 458.4,
+					"name": "Kulitturai",
+					"position_m": 774.336184570313
+				},
+				{
+					"block": "ERL_P1",
+					"direction": 1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 475.7,
+					"name": "Eraniel",
+					"position_m": 775.387942382813
+				},
+				{
+					"block": "NCJ_P1",
+					"direction": 1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 493.4,
+					"name": "Nagercoil Junction",
+					"position_m": 884.4366484375
+				}
+			]
+		},
+		{
+			"day": 1,
+			"departure": "23:40",
+			"id": "M152",
+			"journey": {
+				"category": "mail",
+				"destination": "Kozhikode",
+				"origin": "Nagercoil Junction",
+				"representative": true
+			},
+			"name": "Nagercoil Junction–Kozhikode Express",
+			"priority": 55,
+			"rake": "express",
+			"scheduled_entry": true,
+			"speed_limit_kmh": 110.0,
+			"stock": "icf",
+			"stops": [
+				{
+					"block": "NCJ_P4",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 0.0,
+					"name": "Nagercoil Junction",
+					"position_m": 264.529232910156
+				},
+				{
+					"block": "ERL_P1",
+					"booked_wait_minutes": 8.0,
+					"direction": -1,
+					"dwell_minutes": 9.0,
+					"minutes_from_origin": 14.8,
+					"name": "Eraniel",
+					"position_m": 264.293942382812
+				},
+				{
+					"block": "KZT_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 35.0,
+					"name": "Kulitturai",
+					"position_m": 263.242184570312
+				},
+				{
+					"block": "PASA_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 43.3,
+					"name": "Parassala",
+					"position_m": 262.42321484375
+				},
+				{
+					"block": "NYY_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 54.1,
+					"name": "Neyyattinkara",
+					"position_m": 264.548886230469
+				},
+				{
+					"block": "TVC_P2",
+					"direction": -1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 70.3,
+					"name": "Thiruvananthapuram Central",
+					"position_m": 537.192501953125
+				},
+				{
+					"block": "TVCN_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 81.8,
+					"name": "Thiruvananthapuram North",
+					"position_m": 425.411129882812
+				},
+				{
+					"block": "KZK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 91.7,
+					"name": "Kazhakuttam",
+					"position_m": 264.451168945312
+				},
+				{
+					"block": "KVU_P3",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 107.3,
+					"name": "Kadakavur",
+					"position_m": 265.077267578125
+				},
+				{
+					"block": "VAK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 117.9,
+					"name": "Varkala Sivagiri",
+					"position_m": 264.363705566406
+				},
+				{
+					"block": "PVU_P3",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 130.7,
+					"name": "Paravur",
+					"position_m": 264.783383300781
+				},
+				{
+					"block": "QLN_P2",
+					"direction": -1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 143.0,
+					"name": "Kollam Junction",
+					"position_m": 1364.71581738281
+				},
+				{
+					"block": "STKT_P4",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 164.3,
+					"name": "Sasthankotta",
+					"position_m": 263.016171386719
+				},
+				{
+					"block": "KPY_P3",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 175.1,
+					"name": "Karunagapalli",
+					"position_m": 265.023007324219
+				},
+				{
+					"block": "KYJ_P1",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 190.4,
+					"name": "Kayamkulam Junction",
+					"position_m": 383.59296887207
+				},
+				{
+					"block": "MVLK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 199.4,
+					"name": "Mavelikara",
+					"position_m": 264.458981445312
+				},
+				{
+					"block": "CNGR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 210.3,
+					"name": "Chengannur",
+					"position_m": 264.468930175781
+				},
+				{
+					"block": "TRVL_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 219.8,
+					"name": "Tiruvalla",
+					"position_m": 264.481991699219
+				},
+				{
+					"block": "CGY_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 227.5,
+					"name": "Changanassery",
+					"position_m": 264.468197753906
+				},
+				{
+					"block": "KTYM_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 242.4,
+					"name": "Kottayam",
+					"position_m": 426.975094726562
+				},
+				{
+					"block": "ETM_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 253.5,
+					"name": "Ettumanur",
+					"position_m": 264.468930175781
+				},
+				{
+					"block": "PVRD_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 270.5,
+					"name": "Piravom Road",
+					"position_m": 264.468625
+				},
+				{
+					"block": "TRTR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 287.0,
+					"name": "Thrippunithura",
+					"position_m": 264.453793457031
+				},
+				{
+					"block": "ERN_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 299.4,
+					"name": "Ernakulam Town",
+					"position_m": 242.378903320312
+				},
+				{
+					"block": "AWY_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 315.8,
+					"name": "Aluva",
+					"position_m": 264.474240234375
+				},
+				{
+					"block": "AFK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 324.5,
+					"name": "Angamali for Kaladi",
+					"position_m": 264.4637421875
+				},
+				{
+					"block": "CKI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 338.0,
+					"name": "Chalakudi",
+					"position_m": 264.454098632812
+				},
+				{
+					"block": "IJK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 345.3,
+					"name": "Irinjalakuda",
+					"position_m": 264.462887695312
+				},
+				{
+					"block": "TCR_P2",
+					"direction": -1,
+					"dwell_minutes": 2.0,
+					"minutes_from_origin": 366.3,
+					"name": "Thrissur",
+					"position_m": 426.681149414062
+				},
+				{
+					"block": "PNQ_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 371.5,
+					"name": "Punkunnam",
+					"position_m": 244.463528564453
+				},
+				{
+					"block": "WKI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 384.7,
+					"name": "Wadakkanchery",
+					"position_m": 264.467221191406
+				},
+				{
+					"block": "SRR_P2",
+					"direction": -1,
+					"dwell_minutes": 5.0,
+					"minutes_from_origin": 400.1,
+					"name": "Shoranur Junction",
+					"position_m": 355.704953125
+				},
+				{
+					"block": "PTB_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 413.9,
+					"name": "Pattambi",
+					"position_m": 264.463925292969
+				},
+				{
+					"block": "KTU_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 428.6,
+					"name": "Kuttippuram",
+					"position_m": 264.464108398437
+				},
+				{
+					"block": "TIR_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 440.6,
+					"name": "Tirur",
+					"position_m": 264.461728027344
+				},
+				{
+					"block": "PGI_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 453.2,
+					"name": "Parappanangadi",
+					"position_m": 264.455563476562
+				},
+				{
+					"block": "FK_P2",
+					"direction": -1,
+					"dwell_minutes": 1.0,
+					"minutes_from_origin": 465.5,
+					"name": "Feroke",
+					"position_m": 264.471127441406
+				},
+				{
+					"block": "CLT_P2",
+					"direction": -1,
+					"dwell_minutes": 0.0,
+					"minutes_from_origin": 474.7,
+					"name": "Kozhikode",
+					"position_m": 264.461422851562
 				}
 			]
 		},

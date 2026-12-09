@@ -107,7 +107,7 @@ const QUIET_MORE := [
 	["local","MEMU","memu3",["PGT","CBE"],"all",["11:00"],["12:30"],"",""],
 	["local","MEMU","memu3",["KYJ","QLN"],"all",["13:10"],["14:20"],"",""]]
 ## The variant the day is authored with ("": none, the day as above).
-const DAY_CAPACITY := "z16"
+const DAY_CAPACITY := "z22"
 ## z10's full-length locals by Kottayam with the northbound one moved off the morning at
 ## the south end (z6/z10's delayed days: from Nagercoil at 06:20 it met the morning's
 ## starters at the Central and Kollam, and the expresses it delayed there held L015 30 min
@@ -124,6 +124,25 @@ const QUIET_MORE_B := [
 	["local","MEMU","memu3",["CLT","SRR"],"all",["07:30","18:30"],["08:20","19:40"],"",""],
 	["local","MEMU","memu3",["PGT","CBE"],"all",["11:00"],["12:30"],"",""],
 	["local","MEMU","memu3",["KYJ","QLN"],"all",["13:10"],["14:20"],"",""]]
+## The density pass (9 Dec 2026, evening; the user: the full-length locals to meet more
+## overtakes, two full-length mails, one of each overnight). Candidates to read from the
+## plan (z20x: every one that fits the caps is kept, on top of z16's day unchanged).
+const MAIL_TRY := [
+	["mail","Express","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"mail",["06:10","13:10","20:10","22:40"],["05:40","12:40","19:40","22:10"],"",""],
+	["mail","Express","icf",["CLT","SRR","TCR","ERS","ALLP","KYJ","TVC","NCJ"],"mail",["08:40","15:40","21:20"],["08:10","15:10","20:50"],"",""]]
+const LOCAL_TRY := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["11:30","14:30","17:30","19:30","21:30","23:00"],["10:30","13:30","16:30","18:30","20:30","22:30"],"",""]]
+## The picks from z20x (e1): the day mail south at 13:10 and the night mail north at 22:10 (the
+## daytime northbound mails all came out over the caps); the locals offered by day south and by
+## night north, planned last, with a budget of waiting for their length (long_budget_per).
+const MAIL_PICK := [
+	["mail","Express","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"mail",["13:10"],["22:10"],"",""]]
+const LOCAL_PICK := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["09:20","11:30"],["18:30","20:30"],"",""]]
+## The full-length locals where the expresses pass them (e3's slot table): by day south from
+## Kozhikode about 10:20, overnight north from Nagercoil Jn about 18:30; planned last.
+const LOCAL_FINAL := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["10:20"],["18:30"],"",""]]
 const CAPACITY := {
 	"z1": {"routes": FULL_LENGTH, "planner": {"cap_journey_per": 10800.0}},
 	"z2": {"routes": FULL_LENGTH + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0}},
@@ -142,6 +161,9 @@ const CAPACITY := {
 	"z16": {"routes": FULL_LENGTH_B + QUIET_GAPS + QUIET_MORE_B, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
 	"z17": {"routes": FULL_LENGTH_A + QUIET_GAPS + QUIET_MORE_B, "booking": {"optional_slots": true}, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
 	"z18": {"routes": FULL_LENGTH_B + QUIET_GAPS + QUIET_MORE_B, "booking": {"optional_slots": true}, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z20x": {"routes": FULL_LENGTH_B + QUIET_GAPS + QUIET_MORE_B + MAIL_TRY + LOCAL_TRY, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z21x": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_PICK, "planner": {"cap_journey_per": 7200.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 14400.0}},
+	"z22": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_FINAL, "planner": {"cap_journey_per": 7200.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 10800.0, "seek_passes": 1800.0, "long_cap_tolerance": 420.0}},
 	"z5": {"routes": FULL_LENGTH + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
 }
 ## Planner settings for this day, set by name on the path planner

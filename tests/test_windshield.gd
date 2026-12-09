@@ -510,3 +510,26 @@ func test_two_blades_on_one_glass_never_meet():
 	for w: Dictionary in CabWipers.find(_cab("wap7")):
 		if absf(float(w.far) - float(w.park)) < deg_to_rad(100.0): return "wap7: sweep cut to %.0f degrees" % rad_to_deg(absf(float(w.far) - float(w.park)))
 	return true
+
+## Drops lying just beyond the end of a stroke stay there when the blade turns back: it is
+## moving away from them (the user, 9 Dec 2026: drops outside the wipers moved towards the centre
+## and back out).
+func test_a_turning_blade_leaves_the_drops_beyond_the_end_of_its_stroke():
+	var d := _wiped_glass(0.0, 0)
+	var pivot := Vector2(0.8, 0.0)
+	var end := 2.2
+	_stroke(d, 1.0, end)
+	var placed := []
+	for k in 12:
+		var a := end + 0.0005 + 0.0003 * k   # inside the drop's own width of the turning point
+		var at := pivot + Vector2(cos(a), sin(a)) * (0.3 + 0.03 * k)
+		var i := d.add_drop(at.x, at.y, 0.0006)   # small enough to stay where it is
+		if i >= 0: placed.append([i, at])
+	_stroke(d, end, 1.0)
+	var moved := 0
+	for row in placed:
+		var best := INF
+		for i in d.n:
+			if d.pr[i] > 0.0: best = minf(best, Vector2(d.px[i], d.py[i]).distance_to(row[1]))
+		if best > 0.005: moved += 1
+	return true if moved == 0 else "%d of %d drops beyond the stroke's end were carried back by the returning blade" % [moved, placed.size()]

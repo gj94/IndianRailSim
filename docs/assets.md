@@ -572,3 +572,20 @@ No imagery, map tiles or third-party artwork were added. See `docs/rest-of-map.m
   rock shader (`game/shaders/ghat_rock.gdshader`), reusing the existing CC0 Poly Haven
   `stone_block_wall`, `red_laterite_soil_stones` and `brushed_concrete` textures. No downloads.
   See `docs/ghat-works.md`.
+
+## Permanent-way lineside things (agent pway, 2026-12-09)
+- `assets/models/scenery/pway_gang_hut.glb`, `pway_rest_shelter.glb` (masters in `art/scenery/`):
+  original geometry from `tools/blender/scenery_pway.py` (background Blender, through
+  `tools/blender/build_scenery.py`). No textures, no downloads.
+- `assets/textures/pway/pway_letters.png`: made here. Letters, digits and two Malayalam lines
+  painted by `tools/make_pway_atlas.gd` with Godot's text server in the Windows system fonts
+  (Arial, Nirmala UI; no font file shipped). See `docs/pway-scenery.md`.
+
+## Village and roadside life (agent village, 2026-12-09)
+- `assets/models/scenery/village_*.glb` (17 models; masters in `art/scenery/`): original geometry
+  from `tools/blender/scenery_village.py` (background Blender; also through
+  `tools/blender/build_scenery.py`). No textures, no downloads.
+- `assets/textures/village_signs.png`: made here. Invented hoardings, shop boards and wall adverts in
+  Malayalam and English, drawn by `tools/make_village_sign_atlas.gd` with Godot's text server in the
+  Windows system fonts (Nirmala UI, Arial; no font file shipped). No brands, logos or parties.
+  See `docs/village-scenery.md`.

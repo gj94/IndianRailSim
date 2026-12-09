@@ -43,7 +43,12 @@ vec2 drop_offset(vec4 c, out float alive) {
 		float lo = min(wiper_from[w], wiper_now[w]);
 		float span = abs(wiper_now[w] - wiper_from[w]);
 		float rel = mod(atan(d.y, d.x) - drop_bend(w, dist) - lo + PI, TAU) - PI;
-		if (span > 0.0005 && dist > wiper_reach[w].x && dist < wiper_reach[w].y && rel > -0.006 && rel < span + 0.006) {
+		// Only ahead of where the blade was at the step: a drop just beyond the start of the stroke
+		// is one the blade is leaving (game/glass_drops.gd `_wipe`).
+		bool rising = wiper_now[w] > wiper_from[w];
+		float behind = rising ? 0.0 : 0.006;
+		float ahead = rising ? 0.006 : 0.0;
+		if (span > 0.0005 && dist > wiper_reach[w].x && dist < wiper_reach[w].y && rel > -behind && rel < span + ahead) {
 			alive = 0.0;
 		}
 	}

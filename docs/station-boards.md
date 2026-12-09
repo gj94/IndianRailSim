@@ -9,6 +9,11 @@ and status (On time, Late N min, Approaching, At platform, Boarding,
 Departed, Arrived, Not stopping). Screens at other stations, and screens
 more than about 100 m away, show an idle board pattern.
 
+Each screen names the platform it hangs over in an amber plate beside the station name
+(an island's screen names both, "PLATFORMS 2 · 3"), and the trains for that platform
+stand out: a blue row with an amber edge and the platform number in an amber box
+(9 December 2026). The full-screen board opened from a screen marks the same trains.
+
 ## Using a board
 
 Step off your train at a stop (cab side door or coach doorway, see
@@ -39,7 +44,9 @@ while the board is open; walking is held until you close it.
 - `game/station_board_screens.gd`: screen sites (mid-bay, island platforms
   once) and the housing/rods/screen faces built with each station chunk.
 - `game/station_boards.gd`: picks the nearest station within 450 m every 2
-  s, renders its two pages into one 1280x1440 SubViewport, finds the screen
+  s, renders a departures and an arrivals page (1024x576 each) for every platform surface
+  (`Screens.groups`) into one SubViewport; each screen picks its own row of pages by the
+  instance uniform `board_group`; it, finds the screen
   the walker faces (8 m reach) and runs the interactive panel.
 - `game/station_board_display.gd`: the LCD-style board drawing shared by
   the TVs and the panel. `game/shaders/station_board_screen.gdshader` box-filters

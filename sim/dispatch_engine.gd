@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false}
+var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false
@@ -402,6 +402,79 @@ func _prepare_run_through(w, t: Train) -> void:
 	var prepared:=_decide_ahead(w,t,{id=beyond,distance=distance})
 	if prepared.status=="cleared":_record(w,"run_through",t.id,"Cleared "+beyond+" ahead of "+ns.id+" for a run through")
 
+## Rule `follow_main` (9 December 2026). A station entrance is prepared about three
+## running minutes ahead (_prepare_approach), which can first be done when the signals
+## up to the home are clear: just as the train in front has run into the station. Its
+## road, the fast one, is then occupied, and the first road to be had at that moment
+## was taken: a train following another through a station within those three minutes
+## was sent through the loop at 30 km/h, the main clear again long before it arrived
+## (M129 behind M076 at Murukkumpuzha, 21:42 on R118's day: route set to the loop 20
+## seconds before the Intercity left the main, the Amritha 3.4 km away at 109 km/h).
+## So, for a train not calling at the station: while a road with a higher lowest
+## speed than the one on offer is refused only for trains running the same way, on
+## the move, not calling here and not facing a red, the route is not set yet. It is
+## asked again every cycle, and once the train is within its braking distance and 20
+## seconds' running (500 m at least) of the home it takes what there is, as before.
+## Not when the slower road is the one meant for it: a planned hold or overtake, a
+## forecast road, a planned crossing's platform. The id of the train in front, or "".
+const FOLLOW_MARGIN_SECONDS := 20.0
+const FOLLOW_MARGIN_M := 500.0
+const FOLLOW_FASTER := 1.25
+func _main_clearing(w, t: Train, ns: Dictionary, options: Array, best: Dictionary) -> String:
+	if t.timetable==null or not best.hold.is_empty() or not best.stop.is_empty():return ""
+	if float(ns.get("distance",0.0))<=t.braking_distance()+maxf(FOLLOW_MARGIN_M,t.speed*FOLLOW_MARGIN_SECONDS):return ""
+	var last: Dictionary=best.option.edges[-1]
+	var st: Dictionary=Policy.station(w,last.edge)
+	if st.is_empty():return ""
+	var call: Dictionary=t.timetable.stop_ahead()
+	if not call.is_empty() and Policy.station(w,call.block).get("code","")==st.code:return ""
+	if w.dispatch_holds.has(t.id) or not future_clearances.assigned(t,st.code).is_empty():return ""
+	if predictive.enabled and predictive.road(w,t,st.code)==last.edge:return ""
+	var offered:=_slowest(w,best.option)
+	var leader:=""
+	for o in options:
+		if o.available or not o.eligible or is_same(o,best):continue
+		if Policy.station(w,o.option.edges[-1].edge).get("code","")!=st.code:continue
+		if _slowest(w,o.option)<offered*FOLLOW_FASTER:continue
+		# Refused by the interlocking alone (occupied or conflicting), not by a rule.
+		var physical: String=w.route_reason(ns.id,o.destination)
+		if physical.is_empty() or o.reason!=physical:continue
+		var unused: bool=w._blockers_unused
+		w._blockers_unused=false
+		var blockers: Array=Resources.blockers(w,ns.id,o.option)
+		w._blockers_unused=unused
+		var ahead:=""
+		for b in blockers:
+			var other: Train=w.trains.get(str(b.get("train","")))
+			if other==null or other==t or not _running_on(w,t,other,st):
+				ahead="";break
+			ahead=other.id
+		if not ahead.is_empty():
+			leader=ahead
+			break
+	if leader.is_empty():return ""
+	# The train is to give way here after all (an overtake or crossing about to be planned).
+	if not Policy.conflict(w,t,st).is_empty():return ""
+	return leader
+
+## A train in front of `t` that will be gone: running the same way, on the move, not
+## calling at `st` and with its own signal off.
+func _running_on(w, t: Train, other: Train, st: Dictionary) -> bool:
+	if other.lifecycle!="active" or other.path.is_empty() or other.path[0].dir!=t.path[0].dir:return false
+	if other.speed<5.0 or other.emergency:return false
+	if other.timetable!=null:
+		if other.timetable.at_stop:return false
+		var call: Dictionary=other.timetable.stop_ahead()
+		if not call.is_empty() and Policy.station(w,call.block).get("code","")==st.code:return false
+	var ahead: Dictionary=w.next_signal(other)
+	return ahead.is_empty() or not w.is_red(ahead.id)
+
+## The lowest speed limit along a route option (m/s).
+func _slowest(w, option: Dictionary) -> float:
+	var lowest:=INF
+	for entry in option.edges:lowest=minf(lowest,float(w.graph.edges[entry.edge].speed_limit))
+	return lowest
+
 ## _evaluate(w, t, true, approach) for a signal ahead, by the two callers above,
 ## which read only the status of the state (and drop it): no blocker list in it
 ## is read, so none is made (RailWorld._blockers_unused; perf, the same decision:
@@ -538,6 +611,13 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 	for option in options:
 		if option.available: best=option; break
 	if not best.is_empty():
+		# Rule follow_main: an entrance prepared ahead does not settle for a slower road
+		# while the faster one is only held by the train running on ahead (_main_clearing).
+		if not approach.is_empty() and route_trains and rules.get("follow_main",false):
+			var leader: String=_main_clearing(w,t,ns,options,best)
+			if not leader.is_empty():
+				state.status="ready"; state.reason="Route not set yet: the faster road clears behind "+leader
+				return state
 		state.destination=best.destination
 		state.status="ready"; state.reason="Route available to " + best.destination
 		if not route_trains or (not t.automatic and t.id != manual_service): return state

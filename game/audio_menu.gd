@@ -6,6 +6,7 @@ extends RefCounted
 ## (docs/sound-mixer.md): this file says what is in each group and changes the levels.
 const NAMES:={"master":"Master volume","traction":"Traction (motors & cooling fans)","rolling":"Rolling roar",
 	"impacts":"Clacks (rail joints)","squeal":"Curve screech","wind":"Wind","brake_air":"Brake hiss","horn":"Horn","own_horn":"Horn: your own train",
+	"announcements":"Station announcements",
 	"brake_squeal":"Brake squeal","flange":"Flange squeal at points","points":"Points clatter","flats":"Wheel flats","buffers":"Buffer clank",
 	"rain":"Rain","rain_roof":"Rain on roofs & glass","thunder":"Thunder","gusts":"Wind gusts","wipers":"Wipers","spray":"Wet wheels & spray","night":"Frogs & crickets",
 	"rain_hiss":"Rain: hiss","rain_drops":"Rain: drops & pelting","rain_puddles":"Rain: puddle splashes","rain_drips":"Rain: drips from trees",
@@ -13,7 +14,7 @@ const NAMES:={"master":"Master volume","traction":"Traction (motors & cooling fa
 ## The order on the mixer page.
 const ORDER := ["traction","rolling","impacts","squeal","wind","brake_air","horn"]
 ## The detail sounds, listed after the seven.
-const DETAIL_ORDER := ["brake_squeal","flange","points","flats","buffers","own_horn"]
+const DETAIL_ORDER := ["brake_squeal","flange","points","flats","buffers","own_horn","announcements"]
 ## The weather sounds, listed after the details.
 ## Each rain group is followed by its layers (audio_preferences.gd RAIN_LAYERS).
 const WEATHER_ORDER := ["rain","rain_hiss","rain_drops","rain_puddles","rain_drips",
@@ -25,6 +26,7 @@ const DETAILS := {
 	"points":"The second hit as each wheel drops from the wing rail onto the crossing nose, and the check rail's rub on the diverging road. The clacks control sets the points' other hits.",
 	"flats":"A thump once a wheel turn from the few coaches running with a flat on a wheel; it grows with speed.",
 	"buffers":"Buffers and screw couplings knocking as the slack runs in under braking and out when starting, on ICF rakes; a softer knock on LHB couplers.",
+	"announcements":"The station's public address announcing trains arriving, standing and leaving, and late running, from the speakers on the platform you are near. Quieter from inside a train.",
 	"master":"Overall output. The other controls adjust the sounds of the game independently.",
 	"traction":"The locomotive's or motor coach's electric motors under power or braking, with their cooling fans.",
 	"rolling":"The continuous roar and hiss of the wheels on the rails. Does not change the clacks or the curve screech.",
@@ -53,7 +55,7 @@ const DETAILS := {
 
 ## The groups of the mixer screen, in tab order. `all` names the row that moves a group together.
 const GROUPS := [
-	{id="overall",name="Overall",all="",keys=["master"]},
+	{id="overall",name="Overall",all="",keys=["master","announcements"]},
 	{id="train",name="Train",all="All train sounds",keys=["traction","horn","own_horn","brake_air","brake_squeal","buffers","wind"]},
 	{id="track",name="Track",all="All track sounds",keys=["rolling","impacts","squeal","flange","points","flats"]},
 	{id="weather",name="Weather",all="All weather sounds",keys=["rain","rain_roof","thunder","gusts","wipers","spray","night"]}]

@@ -501,6 +501,12 @@ func _wipe() -> void:
 			var rel := wrapf(atan2(dy, dx) - bend - lo, -PI, PI)
 			var pad := r / maxf(dist, 0.01) + 0.004
 			if rel < -pad or rel > span + pad: continue
+			# Beyond where this stroke began, the blade is moving away from the drop: water left at the
+			# end of the stroke before (and whatever lies in the margin there) stays. With the drop's
+			# width counted on that side too, a turning blade picked the margin's drops up and carried
+			# them back across the glass (the user, 9 Dec 2026: "the water drops on the area outside the
+			# wipers is moving towards centre and back out").
+			if (dir > 0.0 and rel < 0.0) or (dir < 0.0 and rel > span): continue
 			ride[i] = w
 			moving[i] = 0
 			vx[i] = 0.0; vy[i] = 0.0
@@ -624,7 +630,7 @@ func _release(w: int) -> void:
 		var along := from.length()
 		var out := from / maxf(along, 0.001)
 		# (To the side the blade was going: it must not sweep them up again as it turns back.)
-		var aside := rng.randf_range(0.0, 0.014) * _last_dir[w]
+		var aside := rng.randf_range(0.003, 0.014) * _last_dir[w]
 		var x := px[i] + out.x * rng.randf_range(-0.012, 0.012) - out.y * aside
 		var y := py[i] + out.y * rng.randf_range(-0.012, 0.012) + out.x * aside
 		if on_glass(x, y):

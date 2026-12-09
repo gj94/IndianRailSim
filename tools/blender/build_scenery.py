@@ -364,6 +364,12 @@ def main():
     from scenery_life import FACTORIES as LIFE
     for factory in LIFE:
         if only is None or factory.__name__ in only: save(factory())
+    from scenery_pway import FACTORIES as PWAY  # agent pway: gang hut, rest shelter (docs/pway-scenery.md)
+    for factory in PWAY:
+        if only is None or factory.__name__ in only: save(factory())
+    from scenery_village import FACTORIES as VILLAGE  # agent village (docs/village-scenery.md)
+    for factory in VILLAGE:
+        if only is None or factory.__name__ in only: save(factory())
     path=OUT/'manifest.json'
     prior=json.loads(path.read_text()) if path.exists() else {}
     prior.update(MANIFEST)

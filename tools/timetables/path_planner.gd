@@ -241,6 +241,22 @@ var cap_retime_passes := 0.0
 ## Seconds of journey per hold over 10 min it may book (cap_journey; at least two). 0:
 ## two in every journey.
 var cap_journey_per := 0.0
+## An added (optional) train's budget of booked waiting grows with its journey: the budget of
+## its class for every long_budget_per seconds it runs (9 Dec 2026: a local over the whole
+## map had the 60 min of any local, so its departure was chosen to dodge the expresses, 2-4
+## overtakes in nine hours). 0: every train has its class's budget.
+var long_budget_per := 0.0
+## A long added local (optional, a local's precedence, six hours and more) is the train the
+## expresses pass: each planned pass earns seek_passes seconds in the choice of its departure
+## (0: the 900 of any train), every 5 minutes of the hour and a half either way is tried
+## (SLOTS_FINE), and it may stand long_cap_tolerance seconds in all beyond the caps (9 Dec
+## 2026: departures where ten trains pass a Kozhikode-Nagercoil passenger exist, at 4-6 min
+## over the caps in one or two of fourteen stands; they were thrown out for the departure
+## that dodges the expresses, 4-6 passes).
+var seek_passes := 0.0
+var long_cap_tolerance := 0.0
+const LONG_RUN := 21600.0
+const SLOTS_FINE := [0, 5, -5, 10, -10, 15, -15, 20, -20, 25, -25, 30, -30, 35, -35, 40, -40, 45, -45, 50, -50, 55, -55, 60, -60, 65, -65, 70, -70, 75, -75, 80, -80, 85, -85, 90, -90]
 const RETIME_WIDE := [45, -45, 60, -60]
 ## The attempt's holds and start shift so far, for the caps (_over_cap).
 var _holds_now := {}
@@ -288,7 +304,10 @@ func add(train: Dictionary) -> Dictionary:
 		_fresh = true
 		# Only with the same departure: a later start takes a terminal's platform and
 		# road from the trains planned after it.
-		if best.cost > kept.cost or best.shift != kept.shift:best = kept
+		# (Not a long added local with a departure the caps allow: it is planned last, and
+		# the departure where the expresses pass it is the one wanted, seek_passes.)
+		var sought: bool = _long_local(train, best) and best.resolved and _cap_excess(train, best) <= _cap_allowed(train, best)
+		if not sought and (best.cost > kept.cost or best.shift != kept.shift):best = kept
 	if _capping() and cap_retime and _cap_excess(train, best) > 0.0 and train.get("slots", []) == [0] and (not bool(train.get("fixed", false)) or caps_move_fixed):
 		# Still over a cap: tried a little earlier or later (RETIME_SLOTS), the one with
 		# the least waiting beyond the caps kept, if it resolves and waits little more.
@@ -321,12 +340,22 @@ func add(train: Dictionary) -> Dictionary:
 			best = free
 			best.log.append({train=train.id, kind="caps_off", at="", where="", other="", delay=0.0})
 	_fresh = false
-	if drop_optional and train.get("optional", false) and (not best.resolved or _cap_excess(train, best) > 0.0):
+	if drop_optional and train.get("optional", false) and (not best.resolved or _cap_excess(train, best) > _cap_allowed(train, best)):
 		# An optional train (a capacity variant's added service) that cannot be planned
 		# within the caps is not planned at all.
 		dropped_optional.append(train.id)
 		return {}
 	return _store(train, best)
+
+## A long added local (seek_passes): optional, a local's precedence, LONG_RUN of running.
+func _long_local(train: Dictionary, attempt: Dictionary) -> bool:
+	if seek_passes <= 0.0 or not train.get("optional", false) or int(train.get("priority", 0)) >= 50:return false
+	if not attempt.has("plan") or attempt.plan.arr.is_empty():return false
+	return float(attempt.plan.arr[-1]) - float(attempt.plan.dep[0]) - float(attempt.waited) >= LONG_RUN
+
+## Seconds beyond the caps an added train may be kept with (drop_optional).
+func _cap_allowed(train: Dictionary, attempt: Dictionary) -> float:
+	return long_cap_tolerance if _long_local(train, attempt) else 0.0
 
 ## stand_caps in force for the train in hand.
 func _capping() -> bool:
@@ -340,7 +369,9 @@ var _rule_off := false
 func _choose(train: Dictionary) -> Dictionary:
 	var limit := budget(train.get("priority", 0)) * 60.0
 	var best := {}
-	for slot in train.get("slots", SLOTS.slice(0, 9) if train.get("fixed", false) else SLOTS):
+	var fine: bool = seek_passes > 0.0 and train.get("optional", false) and int(train.get("priority", 0)) < 50 and maxi(train.get("calls", []).size(), train.get("gnodes", []).size()) > 40
+	var clean := {}
+	for slot in train.get("slots", SLOTS.slice(0, 9) if train.get("fixed", false) else (SLOTS_FINE if fine else SLOTS)):
 		var moved: float = float(train.departure) + slot * 60.0
 		# An attached leg (explicit slots) may start after midnight, following
 		# the service it continues.
@@ -354,11 +385,23 @@ func _choose(train: Dictionary) -> Dictionary:
 		# sidelining should feel like a wait for a train, not an abandonment.
 		var long_stand := 0.0
 		for h in attempt.holds.values():long_stand += maxf(0.0, h - LONG_STAND)
-		attempt.cost = attempt.waited + (cap_cost * _cap_excess(train, attempt) if cap_cost > 0.0 and _capping() else 0.0) + 4.0 * maxf(0.0, attempt.waited - limit) + 4.0 * long_stand + absf(slot) * 60.0 * .5 - 900.0 * attempt.passes + (0.0 if attempt.resolved else 1e9)
+		var own_limit := limit
+		if long_budget_per > 0.0 and train.get("optional", false) and attempt.has("plan") and not attempt.plan.arr.is_empty():
+			own_limit = limit * maxf(1.0, (float(attempt.plan.arr[-1]) - float(attempt.plan.dep[0]) - attempt.waited) / long_budget_per)
+		var excess := _cap_excess(train, attempt) if _capping() else 0.0
+		var allowed := _cap_allowed(train, attempt)
+		attempt.cost = attempt.waited + (cap_cost * maxf(0.0, excess - allowed) if cap_cost > 0.0 and _capping() else 0.0) + 4.0 * maxf(0.0, attempt.waited - own_limit) + 4.0 * long_stand + absf(slot) * 60.0 * .5 - 900.0 * attempt.passes + (0.0 if attempt.resolved else 1e9)
 		# A train keeping its departure (`keep`, the new day's own trains): a move
 		# costs two minutes of waiting a minute and earns nothing for passes.
 		if train.get("keep", false):attempt.cost += absf(slot) * 60.0 * 1.5 + 900.0 * attempt.passes
+		# A long added local: each pass earns seek_passes (the 900 above included).
+		if _long_local(train, attempt):attempt.cost -= maxf(0.0, seek_passes - 900.0) * attempt.passes
 		if best.is_empty() or attempt.cost < best.cost:best = attempt
+		# The cheapest departure that drop_optional would keep (resolved, within the caps).
+		if attempt.resolved and excess <= allowed and (clean.is_empty() or attempt.cost < clean.cost):clean = attempt
+	# An added train with such a departure takes it rather than a cheaper one it would be
+	# left out for (the day mail south: left out for 60 s over a cap, six clean slots by).
+	if drop_optional and train.get("optional", false) and not clean.is_empty() and not best.is_empty() and _capping() and (not best.resolved or _cap_excess(train, best) > _cap_allowed(train, best)):return clean
 	return best
 
 func _store(train: Dictionary, best: Dictionary) -> Dictionary:

@@ -2396,6 +2396,145 @@ here: `persistence/operating_days.gd`, the variant check, `tools/prepare-day.ps1
 checkpoints (expect normal 25.4 / 2 / 0 and delayed 32.1 / 4 / 1, 475/475, 0 events), register,
 install, reseal, suite (here 2049 passed, 1 failed; the one failure is the installed day's availability), build.
 
+### A following train sent through the loop: rule follow_main (9 December 2026, afternoon, other PC)
+
+The user's report: on R118's day the Amritha (M129) crawls through Murukkampuzha's loop for
+nothing. Traced with a probe of the day's run (a copy of the trial tool that prints one train's
+route decisions): M129 followed the Intercity M076 through the station 3.9 km behind, both
+non-stop at 109 km/h. At 21:42:28 its entrance was prepared (`dispatch_engine._prepare_approach`,
+"about three running minutes ahead"); M076 was then on the Up main, 250 m past the middle of
+the station, so the main read occupied and the first road to be had was taken: the 35 km/h loop
+(road 3). The main was clear 20 s later; M129 ran the loop at 34 km/h, 218 s in the station
+against 80 s on the main. The entrance can only be prepared once the signals up to the home
+are clear, which is as the train in front runs into the station: any train following another
+through a station within the three minutes got the loop.
+
+**Rule `follow_main`** (`DispatchEngine.rules`, on; `dispatch_engine._main_clearing`): for a
+train not calling at the station, an entrance prepared ahead is not set while a road with a
+higher lowest speed than the one on offer (by a quarter or more) is refused by the interlocking
+only for trains running the same way, on the move, not calling there and not facing a red. It
+is asked again each cycle; within the train's braking distance and 20 s' running (500 m at
+least) of the home it takes what there is, as before. Not where the slower road is meant for
+the train: a hold, a forecast road, a planned crossing's platform, a conflict it gives way in.
+`tests/test_follow_main.gd` (two expresses Thiruvananthapuram Central-Kollam: 2 min apart the
+second took a loop, now none and arrives sooner, no slower on the way; 6 min apart it still
+took Kazhakuttam's loop without the rule; 20 min apart the run is unchanged).
+
+**What it does over a day** (the 475-service day, normal; a trace of every slower road given
+to a train not calling there, with why each faster road was not had; `LT0`, `LT` runs):
+
+| Why the faster road was not had | Rule off | Rule on |
+|---|---:|---:|
+| Only a train running on ahead, the same way (this fault) | 95 | 4 |
+| The train is held there by plan (overtake, crossing) | 122 | 100 |
+| It gives way there, no hold kept | 49 | 42 |
+| A train calling on the faster road, the same way | 72 | 73 |
+| An opposing train on or across the faster road | 82 | 71 |
+| The faster road free, not preferred (Ambalappuzha's 60 km/h road) | 15 | 18 |
+| Other | 42 | 41 |
+| All | 477 | 349 |
+
+Passes of a station without a call at a steady 20-40 km/h, from the trains' positions: 136 to
+84 on the day, 160 to 109 on R118's. M129 passes Murukkampuzha at 87-109 km/h on every day.
+
+**Trials** (one run each, the six days; longest wait / waits over 20 / over 30; all 475/475,
+0 events; `FM-*` against the shipped runs):
+
+| Day | Shipped | With follow_main | Time lost on runs (h) |
+|---|---|---|---|
+| Normal | 25.4 / 2 / 0 | 25.7 / 4 / 0 | 56.7 -> 51.9 |
+| Delayed | 32.1 / 4 / 1 | 24.5 / 5 / 0 | 57.5 -> 54.7 |
+| M014 | 25.4 / 4 / 0 | 25.7 / 3 / 0 | 55.2 -> 51.9 |
+| M012 | 35.5 / 3 / 1 | 25.7 / 4 / 0 | 58.0 -> 50.7 |
+| K1 15 | 27.8 / 3 / 0 | 24.5 / 5 / 0 | 54.7 -> 54.6 |
+| K1 20 | 27.8 / 3 / 0 | 30.1 / 8 / 1 | 54.7 -> 51.7 |
+
+Both waits over 30 min of the shipped day go; K1 20 gets one (M063, the Tuticorin mail, at the
+Central: it arrives 9 min sooner and waits for the single line south and depot moves across
+the throat, leaving 11 min later than before; a knock-on at the Central's south end, not a road
+choice). Unbooked waiting rises 0.3-5.9 h on four days and falls on one (trains that no longer
+crawl wait at the next crossing or overtake instead); lateness at the last call is lower on
+four days; overtakes 444 / 460 (443 / 439). K1 leaves 4.4 min late on a normal day (7.5).
+R118's own day with the rule: normal 36.0 / 7 / 1 (K1 at the Central), delayed 29.7 / 9 / 0
+against 29.7 / 6 / 0 and 27.6 / 6 / 0; that day is replaced by the 475-service day.
+
+**What is left at Murukkampuzha** (26 slow roads a day with the rule) is the timetable's: its
+loop (road 3) has no platform, so a local booked to be overtaken there stands on a main, the
+other line's (20 such stands a day, 16 with an opposing train due in the window); a through
+train of that line then finds its main taken. Over the day 110 held calls are booked on the
+other line's main, 76 with an opposing train due. The planner's `refuge_road` setting (7
+December, off) removes them on paper (110 -> 11, none with an opposing train due; planned
+overtakes 459 -> 480) but not within the halts' limits: booked holds 91.5 -> 98.4 h, over the
+caps 44 -> 52 (244 -> 445 min beyond), six holds over 30 min (one), the longest 65 min (L057 at
+Kadakavur, L028 55 and L160 48 at Kazhakuttam: the overtakes gather at the neighbours with
+platform loops), headway errors 4 -> 9, 82 departures moved. Not trialled; the setting stays off.
+
+### Full-length trains where the expresses pass them: the density pass (9 December 2026, night, other PC)
+
+The user (18:00): "improve service density carefully so that two of the full length local
+encounters more overtakes. And let's try to add two full length mails as well. Maybe one of
+each can become overnight. You can move other trains around as needed."
+
+**What was found.** The two full-length locals of the capacity pass (L228, L229) were passed 2
+and 3 times in nine hours. Not for want of trains: 45 fast trains a day each way run north of
+Thrissur and 90 between Kayamkulam and Kollam. The planner chose their departures: a local over
+the whole map had the 60 min of booked waiting of any local, a departure a minute over a cap
+was thrown out (drop_optional), and a second planning pass for locals (fresh_holds) kept its own
+departure whenever the two differed. So the departure that dodges the expresses won. A trace of
+every departure tried (26 candidates, then the picks) showed departures where 9-11 trains pass
+such a local, at 130-160 min of stands and 4-14 min in all beyond the caps.
+
+**In the planner** (`path_planner.gd`; all off unless the variant names them):
+- `long_budget_per`: an added train's budget of booked waiting grows with its journey (the
+  class's budget for every so many seconds run).
+- `seek_passes`: for a long added local (optional, a local's precedence, six hours and more of
+  running) each planned pass earns that many seconds in the choice of departure; every five
+  minutes of the hour and a half either way is tried (`SLOTS_FINE`); the departure the first pass
+  chose is kept when the caps allow it.
+- `long_cap_tolerance`: such a train may stand that many seconds in all beyond the caps.
+- An added train with a departure within the caps takes it rather than a cheaper one it would
+  be left out for (the day mail south was left out for 60 s over a cap with six clean
+  departures by; three quiet-hour trains came back the same way).
+
+**The day** (variant `z22`, `DAY_CAPACITY`; 479 services): the quiet-hour trains of the capacity
+pass, then one mail each way and, planned last, one local each way, Kozhikode-Nagercoil Jn by
+Kottayam (469 km). They replace L228 and L229.
+
+| Train | Runs | Booked holds | Passed by (plan / normal trial) |
+|---|---|---|---|
+| L255 local, by day | Kozhikode 10:20 - Nagercoil Jn 21:01 | 130 min in 16 stands, longest 19 (Thiruvananthapuram North) | 9 / 10 |
+| L256 local, overnight | Nagercoil Jn 19:00 - Kozhikode 05:11 | 96 min in 13 stands, longest 18 (Paravur) | 10 / 10 |
+| M151 mail, by day | Kozhikode 13:55 - Nagercoil Jn 22:08 | 30 min in 4 stands | 1 / 1 |
+| M152 mail, overnight | Nagercoil Jn 23:40 - Kozhikode 07:34 | 8 min in 1 stand | 0 / 0 |
+
+On paper against the 475-service day: planned overtakes 480 (459), booked holds 96.5 h at 753
+calls (91.5 at 722), over the caps 47 (44; the three more are the two locals', 9 min in all),
+longest 34 (the same), instant checks 0 too fast / 0 meets / 4 headway (the same), unresolved 1.
+458 of the 475 services are as they were; the rest are the old full-length pair and the
+quiet-hour trains planned around the new ones (their numbers shift: the added locals are
+L227-L256, the mails M151 and M152). `--check` REPRODUCED. `tests/test_full_length_trains.gd`.
+
+**Trials** (one run each, the shipping dispatcher with follow_main; longest wait / waits over 20
+/ over 30; all 479/479, 0 events; `D5-*`; against follow_main on the 475-service day, `FM-*`):
+
+| Day | 475 services | 479 services | Overtakes done |
+|---|---|---|---|
+| Normal | 25.7 / 4 / 0 | 21.6 / 4 / 0 | 484 (444) |
+| Delayed (K1 10 min) | 24.5 / 5 / 0 | 24.3 / 3 / 0 | 450 (460) |
+| M014 | 25.7 / 3 / 0 | 21.6 / 5 / 0 | 477 (451) |
+| M012 | 25.7 / 4 / 0 | 21.6 / 5 / 0 | 474 (439) |
+| K1 15 | 24.5 / 5 / 0 | 44.5 / 4 / 1 | 466 (460) |
+| K1 20 | 30.1 / 8 / 1 | 44.5 / 4 / 1 | 466 (435) |
+
+Unbooked waiting 76.8-82.2 h (75.3-81.9), time lost on runs 55.7-61.5 h (50.7-54.7): four more
+long trains, two of them made to stand. K1 15 and K1 20 are one day again (K1 leaves 23.0 late
+in both). **The exception**: on those two days L156 (the 21:28 Thiruvananthapuram Central-Kollam
+local) is held for one express after another: 23 min at Murukkampuzha, 15 at Kadakavur and 44.5
+at Varkala (23:23-00:16, for M066 at 23:41, M143 at 00:05 and M106 at 00:11), and reaches Kollam
+92 min late. On the other four days it runs to time. The dispatcher's hold for an overtake has
+no limit on a train's holds in a row, nor does it send a late local on to the next loop when
+the express is still 18 min away: the fault of L166 at Paravur and L160 before it, not yet mended.
+
 ## Known issues
 
 - **Realistic halts and stand-offs** (8-9 December 2026, `next/physbook`, not yet re-made): the day (y4: 447

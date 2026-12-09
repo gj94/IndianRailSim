@@ -145,7 +145,7 @@ func show_benchmark(latest: Dictionary={}) -> void:
 	_setting("Back",func():back())
 	var runs: Array=Benchmark.history(6)
 	if not latest.is_empty() and (runs.is_empty() or str(runs[0].get("when",""))!=str(latest.get("when",""))):runs.push_front(latest)
-	var explain:=Style.label(option_list,"The game takes the %s railway with all %d services and rides the express that is running in to %s, where other trains are standing, with the AI driving: first from the cab, then with your head out, then turned to look back along the train as it comes to a stand. Then it fast-forwards at ×8 and ×16. Nothing is saved to your journeys." % [Benchmark.ARRIVAL.clock,int(preload("res://persistence/operating_days.gd").definition("round_the_clock").count),Benchmark.ARRIVAL.station],16,Style.MUTED)
+	var explain:=Style.label(option_list,"The game takes the %s railway with all %d services and rides the train that is running in to %s, where other trains are standing, with the AI driving: first from the cab, then with your head out, then turned to look back along the train as it comes to a stand. Then it fast-forwards at ×8 and ×16. Nothing is saved to your journeys." % [Benchmark.ARRIVAL.clock,int(preload("res://persistence/operating_days.gd").definition("round_the_clock").count),Benchmark.ARRIVAL.station],16,Style.MUTED)
 	explain.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_setting("Run the full benchmark  ·  about 6 minutes",func():chosen.emit("benchmark_full"))
 	_setting("Run the arrival only  ·  about 4 minutes, no fast-forward",func():chosen.emit("benchmark_quick"))

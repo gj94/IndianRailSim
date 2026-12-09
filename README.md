@@ -7,7 +7,7 @@ A 3D train simulation of the railways of Kerala and their neighbours, built with
 train from its cab, ride as a passenger, or run the dispatcher's desk. The map follows the real
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
 Coimbatore and along the Nilambur and Guruvayur branches. One operating day ships: **Kerala Round
-the Clock**, 475 services from midnight to midnight with long-distance mails, superfasts, Vande
+the Clock**, 479 services from midnight to midnight with long-distance mails, superfasts, Vande
 Bharats, MEMUs and locals, all running on signals, interlocking and a predictive dispatcher.
 
 Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is recommended).
@@ -48,7 +48,7 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 - **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
   with route indicators, speed restrictions and speed boards, level crossings whose barriers come
   down for trains, overhead wires, rail joints you hear and can show.
-- **A whole day of trains:** 475 services round the clock, booked from each train's own running
+- **A whole day of trains:** 479 services round the clock, booked from each train's own running
   performance, with overtakes, crossings on single line, reversals at Shoranur and Ernakulam and
   rakes that come from and return to depots. A predictive dispatcher keeps them moving; a late
   train stays late until it recovers the time.
@@ -62,6 +62,11 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
   suburban EMU sets, each running to its own performance.
 - **Inside:** modelled cabs with working instruments, coach interiors with seats you can sit in,
   doors that open at stations, vestibules, passengers boarding and alighting at stations.
+- **People:** passengers who walk with a real stride, shift their weight while they wait, glance
+  along the line and doze in their seats; a waiting crowd on every platform.
+- **At stations:** departure and arrival screens that know their own platform, and a public
+  address announcing trains arriving, leaving and running late (the voice clips are made on your
+  PC: `docs/station-announcements.md`).
 - **Ride:** train physics with gradients, curves and braking distances; sway, buffer slack and
   brake behaviour by type of stock.
 

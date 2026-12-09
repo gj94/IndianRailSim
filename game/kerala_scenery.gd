@@ -3,7 +3,9 @@ extends RefCounted
 ## land/water/roads and the same railway/station exclusions as the base renderer.
 const ASSETS:=["banana_clump","country_canoe","fishing_skiff","courtyard_well","fishing_net_rack","rice_green","rice_ripe",
 	# The new lines' plants (game/regional_flora.gd), read at start-up with the rest.
-	"palmyra_palm","neem_tree","thorn_scrub","teak_tree","bamboo_clump"]
+	"palmyra_palm","neem_tree","thorn_scrub","teak_tree","bamboo_clump",
+	"land_rubber_tree","land_areca_palm","land_areca_pepper_palm","land_hay_kuna","land_pump_shed","land_scarecrow","land_duck_flock","land_cheena_vala","land_kettuvallam","land_hyacinth_mat","land_laterite_stack","land_rubber_smokehouse", # game/land_scenery.gd KINDS (agent land)
+	"pway_gang_hut","pway_rest_shelter"] # game/pway_scenery.gd KINDS (agent pway)
 const Sites:=preload("res://game/coastal_station_sites.gd")
 const Occupancy:=preload("res://game/geographic_scenery_occupancy.gd")
 
@@ -94,6 +96,7 @@ static func dress(c,features: Array) -> void:
 	preload("res://game/village_access.gd").add(c,counts)
 	_shores(c,counts)
 	_yards(c,features,counts)
+	preload("res://game/land_scenery.gd").add(c) # plantations, paddy and backwater work (agent land, docs/land-scenery.md)
 	c.root.set_meta("kerala_details",counts)
 
 static func _shores(c,counts: Dictionary) -> void:

@@ -21,6 +21,8 @@ var now := 0.0
 var first := 0          # first row shown (scrolling)
 var selected := -1      # highlighted row, -1 for none (TV screens)
 var platform := 0       # 0 = all platforms
+var here_rows: Array = [] # the board numbers of those platforms' rows (Screens.groups)
+var here: Array = []    # platform numbers of the surface this screen hangs over: named in the header, their trains marked
 var visible_rows := 9
 var font: Font
 
@@ -58,7 +60,17 @@ func _draw() -> void:
 	draw_string(font,Vector2(w*.015,hh*.66),title,HORIZONTAL_ALIGNMENT_LEFT,-1,big,AMBER)
 	var name_x:=w*.015+font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,big).x+w*.025
 	var label:=station_name+("   ·   Platform %d" % platform if platform>0 else "")
-	draw_string(font,Vector2(name_x,hh*.64),label,HORIZONTAL_ALIGNMENT_LEFT,w*.72-name_x,int(hh*.36),WHITE)
+	var name_end:=w*.72
+	if not here.is_empty() and platform==0:
+		# This screen's own platform, as an amber plate (the colour of its rows' platform boxes).
+		var plate:=("PLATFORM " if here.size()==1 else "PLATFORMS ")+" · ".join(here.map(func(n):return str(n)))
+		var ps:=int(hh*.36)
+		var pw:=font.get_string_size(plate,HORIZONTAL_ALIGNMENT_LEFT,-1,ps).x+hh*.3
+		name_end=w*.715-pw
+		draw_rect(Rect2(name_end,hh*.2,pw,hh*.6),AMBER)
+		draw_string(font,Vector2(name_end+hh*.15,hh*.64),plate,HORIZONTAL_ALIGNMENT_LEFT,-1,ps,BLACK)
+		name_end-=w*.015
+	draw_string(font,Vector2(name_x,hh*.64),label,HORIZONTAL_ALIGNMENT_LEFT,name_end-name_x,int(hh*.36),WHITE)
 	draw_string(font,Vector2(w*.735,hh*.66),Board.hhmm(now)+(":%02d" % (int(now)%60)),HORIZONTAL_ALIGNMENT_RIGHT,w*.25,big,WHITE)
 	var ch:=column_height()
 	var small:=int(ch*.58)
@@ -77,6 +89,10 @@ func _draw() -> void:
 		var y:=top+k*rh
 		var back:=SELECT if index==selected else (STRIPE if k%2==1 else BLACK)
 		draw_rect(Rect2(0,y,w,rh),back)
+		var mine: bool=int(r.platform) in here_rows
+		if mine and index!=selected:
+			draw_rect(Rect2(0,y,w,rh),Color(.10,.20,.42,.55))
+			draw_rect(Rect2(0,y,w*.006,rh),AMBER)
 		var base:=y+rh*.68
 		var cols:=_columns()
 		var colour:=AMBER
@@ -86,7 +102,12 @@ func _draw() -> void:
 		draw_string(font,Vector2(w*cols[3][1],base),str(r.other),HORIZONTAL_ALIGNMENT_LEFT,w*(cols[4][1]-cols[3][1])-10,text,colour)
 		var late: bool=r.expected-r.booked>90
 		draw_string(font,Vector2(w*cols[4][1],base),Board.hhmm(r.expected),HORIZONTAL_ALIGNMENT_LEFT,-1,text,RED if late else colour)
-		draw_string(font,Vector2(w*cols[5][1],base),str(r.platform),HORIZONTAL_ALIGNMENT_LEFT,-1,text,WHITE)
+		if mine:
+			var box:=Rect2(w*cols[5][1]-rh*.14,y+rh*.14,rh*.86,rh*.72)
+			draw_rect(box,AMBER)
+			draw_string(font,Vector2(box.position.x,base),str(r.platform),HORIZONTAL_ALIGNMENT_CENTER,box.size.x,text,BLACK)
+		else:
+			draw_string(font,Vector2(w*cols[5][1],base),str(r.platform),HORIZONTAL_ALIGNMENT_LEFT,-1,text,WHITE)
 		draw_string(font,Vector2(w*cols[6][1],base),r.status,HORIZONTAL_ALIGNMENT_LEFT,w*(1.0-cols[6][1])-6,text,_status_colour(r.status))
 	if rows.size()>visible_rows:
 		# Scroll position bar on the right edge.

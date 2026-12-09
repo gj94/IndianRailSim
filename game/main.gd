@@ -419,6 +419,7 @@ func _ready() -> void:
 	station_boards=preload("res://game/station_boards.gd").new()
 	station_boards.game=self
 	add_child(station_boards)
+	var announcer=preload("res://game/station_announcer.gd").new();announcer.name="StationAnnouncer";announcer.game=self;add_child(announcer)
 	controller = ControllerInput.new()
 	controller.game = self
 	add_child(controller)
@@ -1683,7 +1684,7 @@ func _request_action(action: String) -> void:
 		description="Start the 277 km Kerala Coast via Alappuzha and TVC with 32 scheduled passenger services and dynamic priority dispatch." if action.ends_with("kerala_coast") else "Return to the fictional Southern corridor."
 	if action.begins_with("fleet:"):
 		description = "Start " + PortedStock.LABELS[action.trim_prefix("fleet:")] + "."
-	description+="\nA verified recovery checkpoint will be saved first. You can resume it from Home → Continue journey or Saved journeys. Manual save slots stay available."
+	description+="\nSave recovery & continue writes a verified recovery checkpoint first; resume it from Home → Continue journey or Saved journeys. Leave without saving writes nothing: the journey since your last save is lost."
 	hud.show_modal("confirm", labels_enabled, description)
 
 

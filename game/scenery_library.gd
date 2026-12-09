@@ -23,6 +23,7 @@ const TREES := {
 	"neem_tree":Vector2(11.679230,4.654997),
 	"thorn_scrub":Vector2(7.213543,2.069438),
 	"teak_tree":Vector2(16.027405,7.285184),
+	"land_rubber_tree":Vector2(14.304613,6.502097),"land_areca_palm":Vector2(17.349618,7.886190),"land_areca_pepper_palm":Vector2(17.383616,7.901644), # agent land (tools/blender/build_land_scenery.py)
 	"bamboo_clump":Vector2(16.835464,6.590507)}
 const TREE_DETAIL_DISTANCE := 95.0
 var bounds := []
@@ -453,6 +454,7 @@ func prepare_impostors() -> void:
 		meshes["dry_grass_medium"]=[{mesh=Cover.mesh(grass,96,2.0,Cover.DRY_TONES),transform=Transform3D.IDENTITY}]
 		meshes["dry_grass_far"]=[{mesh=Cover.mesh(grass,24,4.0,Cover.DRY_TONES),transform=Transform3D.IDENTITY}]
 	preload("res://game/building_impostors.gd").prepare(self)
+	preload("res://game/village_scenery.gd").prepare(self) # agent village (docs/village-scenery.md)
 
 func _impostor_mesh(kind: String) -> QuadMesh:
 	var size: Vector2=TREES[kind]

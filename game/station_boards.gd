@@ -9,7 +9,9 @@ const LIVE_RADIUS := 450.0
 const REACH := 8.0
 var game
 var _viewport: SubViewport
-var _pages: Array = []
+var _pages: Array = []   # [departures, arrivals] for each platform group
+const PAGE := Vector2i(1024,576)
+const MAX_GROUPS := 8
 var _sites := {}        # code -> sites relative to the coordinate origin
 var _sites_origin := Vector3(INF,0,0)
 var _live := ""
@@ -25,19 +27,27 @@ var _panel_refresh := 0.0
 
 func _ready() -> void:
 	_viewport=SubViewport.new()
-	_viewport.size=Vector2i(1280,1440)
+	_viewport.size=Vector2i(PAGE.x*2,PAGE.y)
 	_viewport.disable_3d=true
 	_viewport.transparent_bg=false
 	_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	add_child(_viewport)
-	for k in 2:
+	_build_panel()
+
+## One pair of pages for each platform surface of the live station.
+func _lay_pages(count: int) -> void:
+	count=clampi(count,1,MAX_GROUPS)
+	while _pages.size()>count*2:
+		_pages.pop_back().queue_free()
+	while _pages.size()<count*2:
+		var k:=_pages.size()
 		var page:=Display.new()
-		page.kind="departures" if k==0 else "arrivals"
-		page.position=Vector2(0,720*k);page.size=Vector2(1280,720)
+		page.kind="departures" if k%2==0 else "arrivals"
+		page.position=Vector2(PAGE.x*(k%2),PAGE.y*(k/2));page.size=Vector2(PAGE)
 		page.visible_rows=9
 		_viewport.add_child(page)
 		_pages.append(page)
-	_build_panel()
+	_viewport.size=Vector2i(PAGE.x*2,PAGE.y*count)
 
 func _materials() -> Dictionary:
 	if game==null or not game.geographic_drive or not "materials" in game.wv:return {}
@@ -90,11 +100,19 @@ func _nearest_station(at: Vector3) -> String:
 func _render_pages() -> void:
 	var st:=Board.station(game.world,_live)
 	var now: float=game.world.clock_seconds()
-	for page in _pages:
+	var groups: Array=Screens.groups(st)
+	_lay_pages(groups.size())
+	var rows:={departures=Board.rows(game.world,_live,"departures",now),arrivals=Board.rows(game.world,_live,"arrivals",now)}
+	for k in _pages.size():
+		var page=_pages[k]
 		page.station_name=st.name
 		page.now=now
-		page.rows=Board.rows(game.world,_live,page.kind,now)
+		page.here=groups[k/2].numbers if k/2<groups.size() else []
+		page.here_rows=groups[k/2].rows if k/2<groups.size() else []
+		page.rows=rows[page.kind]
 		page.queue_redraw()
+	for m in [_materials().board_departures,_materials().board_arrivals]:
+		m.set_shader_parameter("group_count",float(_pages.size()/2))
 	_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 ## The screen the camera is looking at within reach, as a walk interaction.
@@ -106,7 +124,9 @@ func target(eye: Transform3D) -> Dictionary:
 		var d:=to.length()
 		if d>REACH or d<.4 or forward.dot(to/d)<.86:continue
 		var face: float=signf(site.basis.z.dot(-to))
-		return {kind="station_board",code=_live,page="departures" if face>=0 else "arrivals",label="View the departure and arrival boards"}
+		var groups: Array=Screens.groups(Board.station(game.world,_live))
+		var here: Dictionary=groups[site.group] if site.get("group",0)<groups.size() else {}
+		return {kind="station_board",code=_live,page="departures" if face>=0 else "arrivals",here=here,label="View the departure and arrival boards"}
 	return {}
 
 # --- Interactive panel -------------------------------------------------------
@@ -171,9 +191,12 @@ func _build_panel() -> void:
 func panel_open() -> bool:
 	return not _open.is_empty()
 
-func open_panel(code: String, kind: String="departures") -> void:
+## `here`: the platform group (Screens.groups) of the screen it was opened from (their trains are marked).
+func open_panel(code: String, kind: String="departures", here: Dictionary={}) -> void:
 	if Board.station(game.world,code).is_empty():return
 	_open=code
+	_display.here=here.get("numbers",[])
+	_display.here_rows=here.get("rows",[])
 	_display.kind=kind
 	_display.platform=0
 	_display.first=0;_display.selected=0

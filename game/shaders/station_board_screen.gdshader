@@ -1,6 +1,7 @@
 shader_type spatial;
 // Station information TV. Near the live station it shows the rendered board
-// (top half departures, bottom half arrivals); elsewhere, and far away, it
+// (left half of the atlas departures, right half arrivals, one row of pages
+// for each platform surface: board_group picks the screen's own); elsewhere, and far away, it
 // shows an idle LCD with faint amber rows so distant screens still read as
 // boards. The board texture has no mipmaps, so it is box-filtered over the
 // pixel footprint to keep small text from sparkling.
@@ -8,6 +9,8 @@ render_mode cull_back, shadows_disabled;
 global uniform float train_night_glow;
 uniform sampler2D board_tex : source_color, filter_linear, repeat_disable;
 uniform float page_offset = 0.0;
+uniform float group_count = 1.0;
+instance uniform float board_group = 0.0;
 uniform vec3 live_centre = vec3(0.0);
 uniform float live_radius = 0.0;
 varying vec3 wpos;
@@ -33,7 +36,7 @@ void fragment() {
 	float d = length(VERTEX);
 	float live = (live_radius > 0.0 && centre_d < live_radius) ? 1.0 - smoothstep(60.0, 110.0, d) : 0.0;
 	if (live > 0.0) {
-		vec2 tuv = vec2(uv.x, page_offset + uv.y * .5);
+		vec2 tuv = vec2(page_offset + uv.x * .5, (min(board_group, group_count - 1.0) + uv.y) / group_count);
 		vec2 dx = dFdx(tuv) * .5, dy = dFdy(tuv) * .5;
 		vec3 acc = vec3(0.0);
 		for (int i = -1; i <= 1; i++)

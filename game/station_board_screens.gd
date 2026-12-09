@@ -9,18 +9,55 @@ const SCREEN := Vector2(1.22,.69)
 const HANG := 3.1 # screen centre above the platform surface
 const ROOF := 5.04 # underside of the shelter roof above the platform surface
 
-## Screen sites for a station, relative to origin: [{p, basis, road}].
+## The platform numbers each platform surface serves: an island is one surface
+## with two numbers ([[1],[2,3],[4]]). A screen shows its own surface's numbers
+## and marks those trains (station_boards.gd renders one pair of pages per group).
+## A road with a face on each side has two numbers; the boards list its trains
+## under the first (station_board.platform_number), so that one is added to the
+## group's `rows`, the numbers whose rows are marked.
+static func groups(station: Dictionary) -> Array:
+	var Board:=preload("res://game/station_board.gd")
+	var out:=[]
+	if station.is_empty() or station.code=="VRLR":return out
+	for face in preload("res://game/station_platform_bands.gd").faces(station):
+		if not preload("res://game/station_platform_bands.gd").usable(face) or (face.island and not face.primary):continue
+		var numbers:=[face_number(station,face.edge,face.platform_side)]
+		var rows:=[Board.platform_number(station,face.edge)]
+		if face.island and station.platform_tracks.has(face.partner):
+			var other: int=face_number(station,face.partner,-face.platform_side)
+			if other not in numbers:numbers.append(other)
+			rows.append(Board.platform_number(station,face.partner))
+		numbers.sort()
+		if not out.any(func(g):return g.numbers==numbers):out.append({numbers=numbers,rows=rows})
+	return out
+
+## The number of one face of a road (its own of the two, when it has a face each side).
+static func face_number(station: Dictionary, road: String, side: float) -> int:
+	var detail: Dictionary=station.get("platform_details",{}).get(road,{})
+	var numbers: Array=detail.get("platform_numbers",[])
+	var at: int=detail.get("platform_sides",[]).find(side)
+	if at<0:at=detail.get("platform_sides",[]).find(int(side))
+	if at>=0 and at<numbers.size():return int(numbers[at])
+	return preload("res://game/station_board.gd").platform_number(station,road)
+
+## Screen sites for a station, relative to origin: [{p, basis, road, group}]
+## (group = index into groups()).
 ## Island platforms (two faces, one surface) get one set.
 static func sites(graph, station: Dictionary, origin: Vector3) -> Array:
 	var result:=[]
 	if station.code=="VRLR":return result
 	var halt: bool=station.get("through_halt",false)
 	var seen:={}
+	var all:=groups(station)
+	var Board:=preload("res://game/station_board.gd")
 	for face in preload("res://game/station_platform_bands.gd").faces(station):
 		# One set per island, on its midline under the one canopy; none on a
 		# strip cut short by a neighbouring track.
 		if not preload("res://game/station_platform_bands.gd").usable(face) or (face.island and not face.primary):continue
 		var road: String=face.edge
+		var group:=0
+		for g in all.size():
+			if face_number(station,road,face.platform_side) in all[g].numbers:group=g
 		var side: float=face.platform_side
 		var width: float=face.platform_width*2.0 if face.island else face.platform_width
 		var mid: float=graph.edges[road].length*.5
@@ -40,8 +77,8 @@ static func sites(graph, station: Dictionary, origin: Vector3) -> Array:
 			# from the tracks either side; along it on a narrow strip (Varkala's and
 			# Mayyanad's, docs/lineside-clearance.md); none where even that does not fit.
 			var room: float=2.02+width*.5-Civil.SEAT_CLEAR
-			if room>=(SCREEN.x+.1)*.5:result.append({p=p,basis=Basis.looking_at(f),road=road,s=s})
-			elif room>=.1:result.append({p=p,basis=Basis.looking_at(right),road=road,s=s})
+			if room>=(SCREEN.x+.1)*.5:result.append({p=p,basis=Basis.looking_at(f),road=road,s=s,group=group})
+			elif room>=.1:result.append({p=p,basis=Basis.looking_at(right),road=road,s=s,group=group})
 	return result
 
 ## Housing, hanging rods and the two screen faces for every site.
@@ -65,6 +102,7 @@ static func draw(batch, root: Node3D, graph, station: Dictionary, origin: Vector
 			screen.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			screen.visibility_range_end=700
 			screen.name="StationBoard"
+			screen.set_instance_shader_parameter("board_group",float(site.group))
 			root.add_child(screen)
 
 ## The two shared screen materials (departures face, arrivals face).

@@ -343,7 +343,7 @@ func interact() -> void:
 	match target.get("kind",""):
 		"alight": platform.alight(target)
 		"board": platform.board(target)
-		"station_board": game.station_boards.open_panel(target.code,target.page)
+		"station_board": game.station_boards.open_panel(target.code,target.page,target.get("here",{}))
 		"seat","driver": sit(target)
 		"passage_door": toggle_door(target.car,target.door)
 		"door":
