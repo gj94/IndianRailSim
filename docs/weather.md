@@ -137,6 +137,18 @@ The coast and the crest are polylines from real latitudes and longitudes (`COAST
 | `stormy_night` | Stormy night | storms off the sea after dark and through the night; calmer by day |
 | `severe` | Severe thunderstorms | pre-monsoon (April-May): a hot, hazy morning with a few leftover showers; cloud building from 09:00 (cover about .95 by noon, so the chips read overcast between storms); storms over the hills from about 10:00 (`window` [9.5, 13, 21.5, 26.5]), lines of them crossing the line from about 11:30, at their most 14:00-21:00, dying away after midnight; the darkest the field makes, much lightning (shown at 17:00) |
 
+**The leading edge** (9 Dec 2026, `WeatherField.lead_edge`): a convective shower's leading edge
+is abrupt. On a cell's leading side (the way it moves; full beyond about 45 degrees off its
+axis) the rain rises from nothing to a third of the core's rate over 200 m (storms 170 m), then on
+into the core as before; the trailing and lateral rims stay soft, sheets of steady rain and weak
+showers (peak under .45) soft all round. The width is what the no-jump rule allows: driving at
+110 km/h into a storm coming towards the train the raw rain moves at most .08 a second
+(tests/test_weather_field.gd; the writer's largest change in a second driving into showers .064).
+`LEAD` (the light ahead of a shower) went from .4 to .45, so the shelf of cloud ahead of the wall
+is at least as dark as the wall itself and the sky still darkens before the first drops. The same
+arithmetic is in `shape_rain`, `_rain_series` and `grid`, so the sky's cells, the veil, the
+forecast, the ground water map and the overview all see the edge.
+
 **Storm gloom** (8 Dec 2026, the user: "even a noon can become dark under a storm system at its
 peak"). Direct noon sun is about 120 000 lux, an overcast noon 10 000-25 000, under the thickest
 storm cloud under 200. A storm cell (cloud top 10 km or more; showers and sheets never) gives
@@ -660,6 +672,102 @@ With a fixed level nothing of this runs and the sky, light and lightning are as 
 - **Pictures**: `tools/weather_sky_look.gd` (header: preset, seed, time, a run towards a
   storm or shower at km from its rim, views, a strike at the picture, GPU A/B, `--sky=` an
   older sky shader, `--debug` colours rain / base / side). Tests: `tests/test_weather_sky.gd`.
+
+- **Storms from outside (9 Dec 2026).** A cell's low dark body and its base stand over its
+  rain and a little beyond it (`SC_BODY_AHEAD` .3 of the cloud's lead, `SC_BODY_WIDE` .35 of its
+  extra width); the high spreading layer (the anvil) carries the cloud far ahead, so an
+  approaching storm is a dark wall low ahead under a paler high sheet, not a dark ceiling
+  kilometres before its rain. The shelf on a deep storm's leading edge is shaded on its own: a
+  paler, layered roll whose tiers wander in height, its underside darker. The air in front of a
+  deep storm is in its shade: the haze it takes is darkened and blued (charcoal with a
+  blue-slate cast), a peak storm's lower body a step further. Where no cell's cloud is over the
+  place a low ray meets the base, the deck there is the field's background cover
+  (`open_overcast`, `day_night.gd`): the bright slot under a storm's open side, which the
+  cubemap turns into low light on the land from that side. The mass's floor fades in over the
+  first ~250 m above the base, wandering with the cloud's noise and with scud lumps below it,
+  and a deep storm's solid edge over the outer third: the "wedge" (a hard ruled edge where a ray
+  grazed the flat floor, stepped by the half-resolution pass; seen at Kayamkulam-Ochira and the
+  Vembanad bridge in R119) is gone. Where two cells' textures meet, the whole texture is read at
+  both distances and blended half and half where they are equal (part of it used to jump); the
+  shelf's tiers and the scud are read at the continuous depth-weighted distance. Every
+  ellipsoid's depth fades in over its outer third by how close the ray passes to its middle (a
+  long thin layer seen along its length was opaque up to its outline: a stepped edge under the
+  anvil), and the order of the layers switches over the rain's opacity, not within a pixel.
+  The deck's rain shafts round the horizon are read on a circle (atan's wrap drew a hard
+  vertical seam). The open-side slot is worked out in the half-resolution pass only (the full
+  pass draws the plain deck, the half pass adds the difference). Far shelves fade out (9-20 km).
+  On the advancing side of a shower or storm the curtains have a front face (`sc_front`, the
+  field's leading edge). Under a peak storm's gloom the cubemap takes all of the cells, not half
+  (`cell_cubemap_share`), so wet platforms, roads and water mirror the dark wall.
+
+- **The stepped line under a far storm wall (found 9 Dec 2026).** At the Vembanad bridge
+  (severe seed 49, 16:54) a sloping line under the wall's lower edge was a staircase of
+  half-resolution texels; at full resolution a hard 1-px line (`shots/wedge-full/`), so a real
+  discontinuity: a ray passing just under a body's floor near its middle dropped from well
+  inside the body (`nd`, the erosion's measure) to nothing. `sc_ellipsoid` now fades that
+  measure with the floor as it does the depth (`shots/wedge-new14/`). The texture is also
+  blended over the three best cells, continuous where they change places.
+
+## The air over the land (9 Dec 2026, `game/weather_air.gd`)
+
+What the weather does to the view of the land. One full-screen pass,
+`game/shaders/weather_air_veil.gdshader` (with `weather_air.gdshaderinc`), a quad made by
+`day_night.gd` and drawn among the transparent things at priority 0, stood 45 m ahead of the
+camera so it sorts after far scenery (tree batches that fade by visibility range are drawn with
+the transparent things) and before the near rain, splashes and glass. From the depth buffer it
+works out, for every pixel of land (the sky is the sky's):
+- **Rain on distant land**: the rain the view ray crosses from 140 m out (nearer, the particles
+  and the curtain), for the first 3 km from the ground water map's rain now (four samples, the
+  field's own shape: at a storm's edge one side of the view greys out, the other stays clear),
+  beyond that from the sky's cells (the same chord integrals, extinction and core as the sky's
+  curtains, so a veil over the land carries on into the curtain above it). Grey by the light
+  under the deck, darker under deep storms; streaked in columns that lean downwind with finer
+  falling streaks near; far rain fades into the sky over the horizon (`horizon_sky`) as the
+  sky's curtains do, so a hill under a far shower goes into the same grey as the sky above it.
+  Lit by the sun where it reaches the rain (a silver shaft at a storm's sunlit edge), by a
+  lightning flash round its strike (`WeatherAir.strike`, written by `weather_lightning.gd`).
+  At night it is unlit and only takes light away, half again thinner (lamps carry through rain).
+- **Hand-over**: today the depth haze closes to the camera's rain visibility in every
+  direction; with the hand-over (`WeatherAir.hand_over`, on since 9 Dec 2026 after picture pairs
+  day and night) `owns_rain` asks the driver to leave the rain out of the haze
+  (`haze_released`) and the veil carries all of it, place by place; `--weather-air-own=0` or
+  `TRAIN_GAME_HAZE_HANDOVER=0` gives the old uniform haze (the veil then leaves out the
+  camera's own rain's share of it).
+- **Under a storm's body** land a few kilometres off lies in its shade (`air_cloud_dark`);
+  **cloud shadows** on sunlit land in broken weather.
+- **After rain** (the ground water map): mist over soaked land with the rain stopped, thicker in
+  hollows (`land_gather`), in banks drifting with the air, thinned by a high sun; low cloud in
+  drifting banks on hills above about 300 m while it rains there and after; steam in thin rising
+  wisps off filmed ground near the camera when the sun comes back (`weather_sun`).
+- **The rainbow** (`air_bow`): in sunlit rain with the sun behind the eye, primary 40.6-42.4
+  degrees from the antisolar point (violet inside), secondary 50.4-53.6 (red inside) a little
+  under half as bright, Alexander's band darker, the inside of the primary brighter; only where
+  the rain is and the sun reaches it, in the veil (land), the sky's curtains and the camera's own
+  rain. Faint: a factor on the rain's back-scattered sunlight.
+- **On and off (9 Dec 2026, morning).** On: the veils (rain on distant land, the hand-over, the
+  front face), the storm shade under a storm's body, cloud shadows, lightning lighting the rain
+  round a strike (`shots/strike-near1/` against `strike-near0/`: a strike 1.5 km off at night
+  lights the downpour over the kole fields as a pale wall). Off by one constant each in
+  `weather_air.gdshaderinc` until a real picture shows them right: `AIR_RAINBOW` (in the tries the
+  rain ahead never stood at the bow's 42 degrees), `AIR_STEAM` (the sun was never out on wet
+  ground in the tries), `AIR_GROUND_MIST`, `AIR_HILL_CLOUD` (its banks read as pale lumps);
+  with them off the pass is not drawn for wet ground alone (`AFTER_RAIN` in `weather_air.gd`).
+- Hidden without weather over the map, with no rain within 15 km (cloud alone does not draw it),
+  and at Performance
+  (`weather_detail`); cloud shadows, the storm shade and steam from High up. Main thread: the
+  shader's parameters five times a second, the flash each frame of a strike.
+- Cost (2560x1440, RTX 4090 Laptop, High, alternating 12 rounds with `TRAIN_GAME_AIR_AB`; other
+  windows were rendering, so take them to about +-0.15 ms): veil alone +0.50 ms looking at a
+  storm 4 km off across land to the horizon (lab), +0.20 ms in its core; veil and the sky's
+  cells together (`TRAIN_GAME_AIR_AB_SKY=1`) +0.65 ms at the Vembanad bridge in a storm and
+  +1.03 ms under an open-country core (REVIEW's measure, before the core trims: in a downpour the
+  far cells are skipped once the near rain hides the land, two near samples below Epic).
+- Development: `TRAIN_GAME_AIR=0` / `--weather-air=0` off; `TRAIN_GAME_AIR_AB=<s>` GPU A/B;
+  `--weather-air-debug=1|2|3` (opacity; depth; rain depth and cell data), `--weather-air-probe`
+  (the rain along the forward bearing worked out on the CPU, printed); `tools/weather_sky_look.gd
+  --plain=90 --hold=<s>` (a hilly plain to the horizon), `tools/weather_air_find.gd` (when a storm
+  comes to a place; `--bow` the rain opposite the sun), `tools/weather_air_check.gd` (compile a
+  shader from a working copy before it goes into the tree).
 
 ## Wind
 

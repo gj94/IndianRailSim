@@ -6,10 +6,11 @@
 // Callers test weather_wetness > 0 first (a uniform branch), so clear weather costs nothing.
 // Every pattern is in world metres plus the origin's phase: puddles stay where they are
 // when the origin moves, and no 300 km coordinate ever reaches the GPU.
+// weather_wetness and weather_water are declared in weather_ground.gdshaderinc (the ground water
+// map: wetness, soil, standing water and rain place by place), included here.
 #ifndef WEATHER_WET_INC
 #define WEATHER_WET_INC
-global uniform float weather_wetness;
-global uniform vec4 weather_water;
+#include "res://game/shaders/weather_ground.gdshaderinc"
 
 // Cells of `per_metre` a metre at a local (rebased) position. per_metre * 1024 must be a
 // whole number, so the origin's phase is exact; the hash repeats every 4096 cells.
@@ -35,15 +36,35 @@ float wet_darkening(float porosity) { return mix(.86,.48,porosity); }
 // road's verge, the cess, a pothole (+); a crown or a slope (-). `stretch` scales the
 // pattern along local x (long puddles in ruts and drains: < 1). Puddles grow with
 // weather_water.x: none below about .1, the low spots first, wide sheets in a storm.
-vec2 wet_puddle(vec2 xz, float gather, vec2 stretch) {
- float amount=weather_water.x;
+//
+// Since 9 Dec 2026 the amount is the ground water map's standing water AT THAT PLACE
+// (weather_ground(xz).b: where a shower has passed, not the camera's), and the shape of the
+// land adds to `gather` (land_gather: hollows, drains, flats +; slopes and the formation -; a
+// slope steeper than about 1 in 5 holds none): puddles start in the low spots, grow outward with
+// the water there, join into sheets in long heavy rain (amount over .8) and shrink back the same
+// way. With a fixed level the amount is weather_water.x as before.
+vec2 wet_puddle_amount(vec2 xz, float gather, vec2 stretch, float amount) {
  if(amount<=.002) return vec2(0.0);
+ vec4 land=weather_land_raw(xz);
  vec2 p=xz*stretch;
  float n=wet_noise(wet_cells(p,.25))*.52+wet_noise(wet_cells(p,1.0))*.32+wet_noise(wet_cells(p,4.0))*.16;
- float level=n+gather*.42;
- float line=mix(1.12,.50,sqrt(amount));
+ float slope=length(land.zw);
+ float level=n+(gather+land.x*.8)*.42-smoothstep(.06,.25,slope)*.7;
+ float line=mix(1.12,.50,sqrt(amount))-.22*smoothstep(.8,1.0,amount);
  float soft=max(.018,fwidth(level)*1.2);
- return vec2(smoothstep(line,line+soft,level),smoothstep(line-.10,line,level));
+ // The water: a crisp waterline, but shallow at its edge (the ground shows through, half the
+ // mirror) and deepening inward; the shore: soaked darker ground fading out over a wider band.
+ float depth=smoothstep(line,line+.09,level);
+ return vec2(smoothstep(line,line+soft,level)*mix(.5,1.0,depth),smoothstep(line-.16,line,level));
+}
+vec2 wet_puddle(vec2 xz, float gather, vec2 stretch) {
+ return wet_puddle_amount(xz,gather,stretch,ground_water(xz));
+}
+// As wet_puddle with its depth: x the water (as wet_puddle), y the soaked shore, z how deep 0..1
+// (0 a film at the waterline .. 1 a few centimetres: tint and hide the ground by it).
+vec3 wet_puddle_depth(vec2 xz, float gather, vec2 stretch) {
+ vec2 w=wet_puddle(xz,gather,stretch);
+ return vec3(w,clamp((w.x-.5)*2.0,0.0,1.0));
 }
 
 // One raindrop's ring in a layer of cells: the slope at `f` (the pixel's place in `cell`).
@@ -109,7 +130,15 @@ vec2 wet_bubbles(vec2 xz, float rain, float time, float footprint) {
 // 0.35-0.6 s.
 // `footprint`: length(fwidth(xz)), a pixel's size in metres, taken by the caller before any
 // branch (derivatives in divergent flow are undefined).
-vec2 wet_ripples_at(vec2 xz, float rain, float time, float footprint) {
+// The rain at a place for a caller's `rain` (the camera's weather_water.y, maybe scaled): the
+// ground water map's rain there, in the same proportion (9 Dec 2026: rings only where it rains).
+float wet_rain_here(vec2 xz, float rain) {
+ if(weather_ground_frame.z<=0.0 || rain<=.002) return rain;
+ float cam=weather_water.y;
+ return weather_ground(xz).a*(cam>.002 ? clamp(rain/cam,0.0,2.0) : 1.0);
+}
+// As wet_ripples_at, `rain` already the rain at that place.
+vec2 wet_ripples_local(vec2 xz, float rain, float time, float footprint) {
  vec2 slope=vec2(0.0);
  if(rain<=.002) return slope;
  for(int layer=0;layer<2;layer++){
@@ -127,6 +156,9 @@ vec2 wet_ripples_at(vec2 xz, float rain, float time, float footprint) {
   slope+=wet_ring_layer(q,float(layer+2),rain,time,mix(.60,.38,rain),.42)*fade*.26;
  }
  return slope+wet_bubbles(xz,rain,time,footprint);
+}
+vec2 wet_ripples_at(vec2 xz, float rain, float time, float footprint) {
+ return wet_ripples_local(xz,wet_rain_here(xz,rain),time,footprint);
 }
 vec2 wet_ripples(vec2 xz, float rain, float time) {
  return wet_ripples_at(xz,rain,time,length(fwidth(xz)));
@@ -165,12 +197,13 @@ vec2 wet_splash_craters(vec2 xz, float rain, float time, float footprint) {
 // break the reflections and the water stays nearly as glossy as before.
 vec4 wet_rain_on_water(vec2 xz, float rain, float time) {
  float footprint=length(fwidth(xz));
+ rain=wet_rain_here(xz,rain);
  if(rain<=.002) return vec4(0.0);
  float unresolved=smoothstep(.05,.16,footprint*3.0);
  float squall=wet_noise(wet_cells(xz,.03125)+vec2(time*.021,time*.008))*.6+wet_noise(wet_cells(xz,.125)+vec2(time*.06,-time*.03))*.4;
  float rate=clamp(rain*mix(.80,1.20,squall),0.0,1.0);
  float rough=mix(.08,.30,sqrt(rate))*mix(.45,1.0,unresolved);
- vec2 slope=unresolved<1.0 ? wet_ripples_at(xz,rain,time,footprint)*(1.0-unresolved*.5) : vec2(0.0);
+ vec2 slope=unresolved<1.0 ? wet_ripples_local(xz,rain,time,footprint)*(1.0-unresolved*.5) : vec2(0.0);
  slope+=wet_splash_craters(xz,rate,time,footprint);
  return vec4(slope,rough,rate*rate*mix(.35,1.0,unresolved));
 }

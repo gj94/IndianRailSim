@@ -1,4 +1,5 @@
 extends RefCounted
+const Surface:=preload("res://game/geographic_water_surface.gd")
 ## OSM often supplies a canal centreline and a water polygon for the same
 ## waterway. Keep one surface there, preserving streams through polygon holes.
 static func uncovered(c,line: Array) -> Array:
@@ -25,6 +26,9 @@ static func uncovered(c,line: Array) -> Array:
 
 static func draw(c,feature: Dictionary) -> void:
 	if feature.tags.get("tunnel","no")!="no" or feature.tags.get("covered","no")=="yes":return
+	var kind: int=Surface.line_kind(feature)
+	# Flood margins (no area until the water rises) only on the detailed tiles near the line.
+	var margins: bool=c.get("library")!=null
 	for raw in c._lines(feature.geometry):
 		for line in uncovered(c,raw):
 			var previous:=Vector2.ZERO
@@ -35,19 +39,20 @@ static func draw(c,feature: Dictionary) -> void:
 				var side: Vector2=(b-a).normalized().orthogonal()*width
 				if previous!=Vector2.ZERO:
 					for sign_value in [-1,1]:
-						project(c,PackedVector2Array([a,a+previous*sign_value,a+side*sign_value]))
+						project(c,PackedVector2Array([a,a+previous*sign_value,a+side*sign_value]),a,b,width,kind)
 				# Short footprints bound terrain-cell work even for diagonal OSM ways.
 				# Project every patch on the actual fine/coarse triangles, avoiding
 				# long endpoint chords suspended above the land or buried in hills.
 				var count:=maxi(1,ceili(a.distance_to(b)/8.0))
 				for j in count:
 					var start:=a.lerp(b,j/float(count));var end:=a.lerp(b,(j+1)/float(count))
-					project(c,PackedVector2Array([start-side,end-side,end+side,start+side]))
+					project(c,PackedVector2Array([start-side,end-side,end+side,start+side]),a,b,width,kind)
+					if margins:Surface.margins(c,start,end,width,kind)
 				previous=side
 
-static func project(c,ring: PackedVector2Array) -> void:
+## The water on one patch (game/geographic_water_surface.gd: the flow and kind per vertex).
+static func project(c,ring: PackedVector2Array,a: Vector2,b: Vector2,width: float,kind: int) -> void:
 	var area:=0.0
 	for i in ring.size():area+=ring[i].cross(ring[(i+1)%ring.size()])
 	if absf(area)<.000001:return
-	for tri: PackedVector3Array in preload("res://game/geographic_ground_ribbon.gd").project(c,ring,.04):
-		c.batch.triangle("water",tri[0],tri[1],tri[2],Vector3.UP)
+	Surface.ribbon(c,ring,a,b,width,kind)

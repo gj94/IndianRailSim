@@ -39,6 +39,13 @@ const STRIDE := 16
 const GLOW_STRIDE := 16
 const GLOW_REACH := 900.0
 const POOL_REACH := 260.0
+## Wet roads (docs/wet-weather.md "Roads"): spray behind moving vehicles within SPRAY_REACH,
+## lamps' reflections in the wet road within STREAK_REACH.
+const SPRAY_REACH := 220.0
+## Spray cards behind vehicles: off until someone has seen them look right at speed, by day
+## and at night (9 Dec 2026: no picture of a vehicle at speed on a wet road yet).
+const SPRAY := false
+const STREAK_REACH := 320.0
 const STOP_GAP := 2.0       # metres behind a stopped vehicle (two-wheelers 1.2)
 const HEADWAY := 1.1        # seconds (Kerala traffic follows close)
 const COMFORT := 2.4        # m/s^2 braking the drivers like
@@ -128,6 +135,12 @@ var origin_z:=0.0
 var hour:=12.0
 var night:=0.0
 var amount:=1.0                     # 1 Busy, .5 Light
+## The road's water (WeatherGround.at() per vehicle, game/weather_ground.gd): from the traffic's
+## frame to the scene's (add to a vehicle's place); `wet_any` false skips it all (dry weather).
+var wet_any:=false
+## How far spray is drawn, as a share of SPRAY_REACH (the graphics preset: WeatherGround.detail).
+var spray_scale:=1.0
+var scene_offset:=Vector2.ZERO
 var wanted:=[]                      # tiles to build, read after a step
 var occupied:=[]                    # crossings with a vehicle between their barriers
 
@@ -137,6 +150,10 @@ var glow:=PackedFloat32Array()
 var glow_count:=0
 var pools:=PackedFloat32Array()
 var pool_count:=0
+var spray:=PackedFloat32Array()
+var spray_count:=0
+var streaks:=PackedFloat32Array()
+var streak_count:=0
 var out_origin:=Vector2.ZERO
 var step_usec:=0
 
@@ -717,7 +734,7 @@ func write() -> void:
 	var counts_near:=[];var counts_far:=[]
 	var near_lists:=[];var far_lists:=[]
 	for k in Vehicles.ORDER.size():near_lists.append([]);far_lists.append([])
-	var glows:=[];var pool_list:=[]
+	var glows:=[];var pool_list:=[];var spray_list:=[]
 	occupied=[]
 	for car: Car in cars:
 		if car.lane==null:continue
@@ -745,10 +762,12 @@ func write() -> void:
 		else:far_lists[car.kind].append(entry)
 		if night>.02 and d<GLOW_REACH:glows.append(entry)
 		if night>.02 and d<POOL_REACH:pool_list.append(entry)
+		if SPRAY and wet_any and d<SPRAY_REACH*spray_scale:spray_list.append(entry)
 	for k in Vehicles.ORDER.size():
 		_fill(buffers[k],0,near_lists[k])
 		_fill(buffers[k],2,far_lists[k])
 	_write_glow(glows,pool_list)
+	_write_wet(glows,spray_list)
 
 static func _capacity(count: int) -> int:
 	var cap:=16
@@ -796,6 +815,43 @@ func _write_glow(glows: Array,pool_list: Array) -> void:
 		var nose:=p+b*Vector3(0,.06,-Vehicles.KINDS[Vehicles.ORDER[car.kind]].length*.5)
 		pool_rows.append([b.scaled_local(Vector3(.45 if two else 1.0,1,1)),nose,Color(1.0,.88,.66)*(.6 if two else 1.0)])
 	pools=_rows(pool_rows,pools.size()/GLOW_STRIDE);pool_count=pool_rows.size()
+
+const WeatherGround:=preload("res://game/weather_ground.gd")
+## Wet roads: spray behind each moving vehicle (thick with the water on the road and the
+## speed), and each lit lamp's reflection in the wet road (a streak towards the camera).
+func _write_wet(glows: Array,spray_list: Array) -> void:
+	var rows:=[]
+	for entry: Array in spray_list:
+		var b: Basis=entry[0];var p: Vector3=entry[1];var car: Car=entry[2]
+		if car.v<2.5:continue
+		var g: Color=WeatherGround.at(Vector2(car.x,car.z)+scene_offset)
+		# Spray needs a film at least; standing water and the rain falling thicken it.
+		var water: float=clampf(g.r*.45+g.b*.55+g.a*.25,0.0,1.0)
+		var thick: float=water*smoothstep(2.5,14.0,car.v)
+		if thick<.04:continue
+		var spec: Dictionary=Vehicles.KINDS[Vehicles.ORDER[car.kind]]
+		var two: bool=spec.two
+		var heavy: bool=spec.heavy
+		var width:=.5 if two else (2.4 if heavy else 1.65)
+		var height:=(1.0 if two else (2.2 if heavy else 1.4))*(.55+.45*smoothstep(8.0,20.0,car.v))
+		var trail:=(2.0+car.v*.35)*(1.3 if heavy else 1.0)
+		var rear:=p+b*Vector3(0,0,float(spec.length)*.5)
+		rows.append([b.scaled_local(Vector3(width,height,trail)),rear,Color(thick,car.v,float(car.idx%97)/97.0)])
+	spray=_rows(rows,spray.size()/GLOW_STRIDE);spray_count=rows.size()
+	var lines:=[]
+	if wet_any and night>.02:
+		for entry: Array in glows:
+			var b: Basis=entry[0];var p: Vector3=entry[1];var car: Car=entry[2]
+			if Vector2(car.x,car.z).distance_to(camera)>STREAK_REACH:continue
+			var g: Color=WeatherGround.at(Vector2(car.x,car.z)+scene_offset)
+			var film: float=clampf(maxf(g.r,g.b),0.0,1.0)
+			if film<.15:continue
+			var lamps: Dictionary=Vehicles.LAMPS[Vehicles.ORDER[car.kind]]
+			for lamp: Vector3 in lamps.head:
+				lines.append([b.scaled(Vector3.ONE*film),p+b*Vector3(lamp.x,.03,lamp.z-.4),Color(1.0,.86,.62)*1.2])
+			for lamp: Vector3 in lamps.tail:
+				lines.append([b.scaled(Vector3.ONE*film*.8),p+b*Vector3(lamp.x,.03,lamp.z+.3),Color(1.0,.06,.03)*(1.0 if car.braking else .6)])
+	streaks=_rows(lines,streaks.size()/GLOW_STRIDE);streak_count=lines.size()
 
 static func _rows(rows: Array,last: int) -> PackedFloat32Array:
 	var data:=PackedFloat32Array()

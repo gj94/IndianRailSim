@@ -27,6 +27,8 @@ uniform float max_widen = .35;      // metres added at most (keeps far crowns fr
 global uniform vec4 weather_wind;   // x, z: wind m/s (world, towards); gust 0..1; phase
 uniform vec3 frond_crown = vec3(.99, 11.74, 0.0);
 uniform float frond_reach = 4.5;
+#include "res://game/shaders/land_plant.gdshaderinc"
+varying vec2 plant_wet; // the film on the leaflets, the rain now (land_wet.gdshaderinc)
 vec3 frond_wind(vec3 v, mat4 model, vec3 crown, float reach_m) {
  vec2 wind=weather_wind.xy;
  float speed=length(wind);
@@ -43,6 +45,7 @@ vec3 frond_wind(vec3 v, mat4 model, vec3 crown, float reach_m) {
  return v+(transpose(m)*push)/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))*reach;
 }
 void vertex() {
+ plant_wet=land_plant_wet((MODEL_MATRIX*vec4(VERTEX,1.0)).xyz);
  VERTEX=frond_wind(VERTEX,MODEL_MATRIX,frond_crown,frond_reach);
  // Widened across the leaflet as it shows on screen (across its length and the
  // view ray), not across its own surface: the hanging leaflets of a drooping
@@ -71,4 +74,10 @@ void fragment() {
  NORMAL_MAP_DEPTH=normal_depth;
  ROUGHNESS=roughness;
  SPECULAR=specular;
+ if(plant_wet.x>0.0){
+  // Wet leaves (docs/wet-weather.md "The land in the rain"): darker, glossier.
+  ALBEDO=land_leaf_albedo(ALBEDO,plant_wet.x);
+  ROUGHNESS=land_leaf_roughness(ROUGHNESS,plant_wet.x);
+  SPECULAR=land_leaf_specular(SPECULAR,plant_wet.x);
+ }
 }

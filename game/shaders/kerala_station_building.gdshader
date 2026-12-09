@@ -114,17 +114,27 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = .4;
 	EMISSION = emission;
-	if (weather_wetness > 0.0 && category != 4 && category != 9) {
-		// Rain (docs/wet-weather.md): lime plaster drinks the rain and darkens in runs
-		// below the eaves and in a splash band at the foot; Mangalore tiles go a deep
-		// wet red-brown and shine; granite, timber and floors darken and gloss. A wall
-		// under deep eaves stays drier than one in the open.
+	if (weather_ground_any() > 0.0 && category != 4 && category != 9) {
+		// Rain (docs/wet-weather.md "Station buildings"): from the ground water map here (the
+		// film, how long it has been soaking in, the rain now). Lime plaster drinks the rain and
+		// darkens in runs below the eaves and sills, more and longer runs the longer it rains,
+		// and in a splash band at the foot while it pours; Mangalore tiles go a deep wet
+		// red-brown and shine; granite, timber and floors darken and gloss. A wall under deep
+		// eaves stays drier than one in the open; it dries back in patches.
+		vec4 gw = weather_ground(world_pos.xz);
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		float top = clamp(wn.y, 0.0, 1.0);
 		float underside = 1.0 - smoothstep(-.6, -.2, wn.y);
 		float porosity = category == 1 ? .85 : (category == 2 ? .55 : (category == 6 ? .35 : (category == 7 ? .6 : (category == 8 ? .5 : .1))));
-		float runs = smoothstep(.30, .80, noise(vec2(world_pos.x * 2.3 + world_pos.z * 1.9, world_pos.y * .35 - TIME * .03)));
-		float wet = weather_wetness * (1.0 - underside) * mix(mix(.35, 1.0, runs), 1.0, top);
+		float soaked = weather_ground_patchy(world_pos.xz, max(gw.r, gw.g * .55), 0.0);
+		// Runs: narrow, wandering, hanging from the top; an hour of rain lengthens and widens them.
+		float column = noise(vec2(world_pos.x * 2.3 + world_pos.z * 1.9, world_pos.y * .12)) * .7 + noise(vec2(world_pos.x * 7.1 + world_pos.z * 6.3, world_pos.y * .4)) * .3;
+		float runs = smoothstep(mix(.72, .38, gw.g), mix(.86, .62, gw.g), column);
+		float sheltered = category == 1 || category == 6 ? mix(.35, 1.0, runs) : 1.0;
+		float wet = soaked * (1.0 - underside) * mix(sheltered, 1.0, top);
+		// The splash band: rain bouncing off the ground wets the wall's foot while it pours.
+		if (top < .3) wet = max(wet, (1.0 - smoothstep(.15, .75, uv.y)) * max(gw.a * 1.2, gw.r * .6) * (1.0 - underside));
+		wet = clamp(wet, 0.0, 1.0);
 		ALBEDO *= mix(1.0, wet_darkening(porosity), wet);
 		ROUGHNESS = mix(ROUGHNESS, mix(.08, .34, porosity), wet);
 		SPECULAR = mix(SPECULAR, .5, wet);

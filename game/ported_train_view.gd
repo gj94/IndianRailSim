@@ -52,6 +52,14 @@ var distant := false
 ## Only an in-process A/B benchmark turns this off.
 static var far_detail_enabled := true
 
+## The cab's ceiling lamps (I; pad hold R3 + B). Off, the cab is dark at night as a driver
+## keeps it and only the desk's instrument lamps burn (the user, 9 Dec 2026).
+var cab_lamp := true
+func toggle_cab_lamp() -> bool:
+	cab_lamp=not cab_lamp
+	tune_interior_lighting()
+	return cab_lamp
+
 func cycle_headlights() -> String:
 	headlight_mode=(headlight_mode+1)%3
 	apply_headlights()
@@ -75,6 +83,7 @@ var _wheel_angles: Array[float] = []
 var _interior_light: Node3D
 var _interior_fixtures: Array[OmniLight3D] = []
 var _window_fills: Array[SpotLight3D] = []   # daylight through a cab windscreen
+var _instrument_lamps: Array[OmniLight3D] = []   # the desk's lamps over the gauges
 var _cab_bounce: Array[OmniLight3D] = []      # that daylight bounced off desk and floor
 var _lit_car := -1
 var _equipment_cab := 0
@@ -402,6 +411,16 @@ func _interior_setup(parent: Node3D) -> void:
 		bounce.light_cull_mask=2;bounce.visible=false
 		_interior_light.add_child(bounce)
 		_cab_bounce.append(bounce)
+		# The desk's own lamps: a small warm pool over the gauges and handles, lit at night
+		# whether the ceiling lamps are on or not.
+		var desk:=OmniLight3D.new()
+		desk.name="InstrumentLight%d"%i
+		desk.light_color=Color(1.0,.80,.52)
+		desk.light_specular=0.0;desk.light_volumetric_fog_energy=0.0
+		desk.shadow_enabled=false;desk.omni_range=1.15;desk.omni_attenuation=1.4
+		desk.light_cull_mask=2;desk.visible=false
+		_interior_light.add_child(desk)
+		_instrument_lamps.append(desk)
 
 func update_interior_lighting() -> void:
 	if _interior_light==null:return
@@ -435,6 +454,8 @@ func update_interior_lighting() -> void:
 		# Bounce source just above the desk, lighting ceiling and upper walls.
 		_cab_bounce[i].visible=key in Stock.LOCOMOTIVES
 		_cab_bounce[i].position=Vector3(0,2.35,end*8.55)
+		_instrument_lamps[i].visible=key in Stock.LOCOMOTIVES
+		_instrument_lamps[i].position=Vector3(0,2.55,end*8.75)
 	_light_neighbours(active,true)
 	tune_interior_lighting()
 
@@ -485,6 +506,10 @@ func tune_interior_lighting() -> void:
 	for fixture in _interior_fixtures:
 		# Cab lamps are barely used by day; saloon tubes stay on but faint.
 		fixture.light_energy=float(fixture.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if cab else lerpf(.4,1.15,night))
+		# The locomotive's lamps switched off: the cab ones and the machine room's behind them.
+		if cab and not cab_lamp:fixture.light_energy=0.0
+	for desk in _instrument_lamps:
+		desk.light_energy=.7*night
 	for rig in _near_rigs:
 		if not rig.visible:continue
 		var in_cab: bool=rig.get_meta("cab",false)

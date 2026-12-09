@@ -210,6 +210,7 @@ class Deck:
 	var ez:=Vector2.DOWN         # local +Z in absolute plan
 	var ground: Callable
 	var cache:={}
+	var grooves:=[]              # the flangeway beds (local plan), for the water in them
 	var half:=3.0                # across the road, to the deck's edges
 	var road:=2.25               # the road's own half width
 	var tracks:=[]               # [{p, a, n}] local plan (x, z): a point, along, across
@@ -314,6 +315,7 @@ static func build(assembly: Node3D, batch, job: Dictionary, ground: Callable=Cal
 	var width: float=float(job.width)
 	var deck:=_deck(job,ground)
 	_lay_deck(batch,deck)
+	_groove_water(assembly,deck)
 	var pivots:=[]
 	var later:=[]
 	var lamps:=[Node3D.new(),Node3D.new()]
@@ -373,6 +375,28 @@ static func build(assembly: Node3D, batch, job: Dictionary, ground: Callable=Cal
 	# (finish_later()), so a crossing streaming in costs the frame only its deck and gates.
 	assembly.set_meta("later",later)
 	return pivots
+
+## Rain standing in the flangeways (docs/wet-weather.md "Roads"): a sheet under the panels that
+## game/shaders/crossing_water.gdshader raises with the water at the crossing (hidden when dry).
+static var _groove_material: ShaderMaterial
+static func _groove_water(assembly: Node3D,deck: Deck) -> void:
+	if deck.grooves.is_empty():return
+	if _groove_material==null:
+		var m:=ShaderMaterial.new();m.shader=preload("res://game/shaders/crossing_water.gdshader")
+		_groove_material=m
+	var water:=Batch.new()
+	var drawn:=0
+	for part: PackedVector2Array in deck.grooves:
+		var area:=0.0
+		for i in part.size():area+=part[i].cross(part[(i+1)%part.size()])
+		if absf(area)<.0001 or Geometry2D.triangulate_polygon(part).is_empty():continue
+		deck.flat(water,"groove_water",part,GROOVE-.015);drawn+=1
+	# (No groove drawn: no mesh, no node. An empty one logged a surface error.)
+	if drawn==0 or not water.surfaces.has("groove_water"):return
+	water.finish(assembly,{groove_water=_groove_material},"LevelCrossingWater")
+	for child in assembly.get_children():
+		if child is GeometryInstance3D and child.name.begins_with("LevelCrossingWater"):
+			child.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;child.visibility_range_end=250
 
 ## A flat disc of `radius` facing `facing` (+1: +Z) at `centre`, `depth` thick.
 static func _disc(batch,kind: String,centre: Vector3,radius: float,facing: float,depth: float) -> void:
@@ -441,7 +465,8 @@ static func _lay_deck(batch,deck: Deck) -> void:
 			return PackedVector2Array([deck.at(p,a,n,s0,u0),deck.at(p,a,n,s1,u0),deck.at(p,a,n,s1,u1),deck.at(p,a,n,s0,u1)])
 		zones.append(strip.call(-PANEL_OUTER,PANEL_OUTER))
 		# The dark bed under the panels shows in the flangeways and at the panel joints.
-		for part in Geometry2D.intersect_polygons(strip.call(-PANEL_OUTER,PANEL_OUTER),band):deck.flat(batch,"lc_groove",part,GROOVE)
+		for part in Geometry2D.intersect_polygons(strip.call(-PANEL_OUTER,PANEL_OUTER),band):
+			deck.flat(batch,"lc_groove",part,GROOVE);deck.grooves.append(part)
 		# How far along the track the road reaches.
 		var s_lo:=INF;var s_hi:=-INF
 		for x in [-h,h]:

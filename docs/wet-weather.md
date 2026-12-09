@@ -26,6 +26,78 @@ Clear weather costs nothing new: every wet block in every shader sits behind
 `weather_wetness > 0.0` (a uniform branch), the drips draw no instances, the reflection
 list is empty.
 
+## The ground water map (`game/weather_ground.gd`, 9 Dec 2026)
+The overnight "land and stations in changing weather" work (the user: wetness should "depend
+on a combination of rain intensity, duration, terrain topology"). Before it every surface in
+view was equally wet (the camera's one number). Now a worker keeps, place by place round the
+camera, what the rain that fell THERE has done, and every shader reads it through
+`game/shaders/weather_ground.gdshaderinc` (its header is the reference; `weather_wet.gdshaderinc`
+includes it):
+
+| Channel | What | Rates |
+| --- | --- | --- |
+| r film | the surface's wetness | a minute or two of rain; dries e-folding 12 min on an overcast day, 7 in sun, 25 at night, slower on soaked soil and where water stands; a drizzle wets part way |
+| g soil | saturation | e-folding 25 min at rain 1 (slower in lighter rain); dries 3.5 h overcast, 2 h sunny, 8 h at night |
+| b standing water | the supply to stand or run | fills from the rain that cannot soak in (a quarter of it on dry ground: laterite and compacted ground shed a heavy shower at once; all of it saturated) over 4 min at rain 1; drains 15 min (dry soil) .. 75 min (saturated) |
+| a rain now | at that place | |
+
+What the model gives (tests/test_weather_ground.gd; film / soil / water): a 10-minute heavy
+shower on dry ground .92 / .27 / .33 (a quarter of an hour later .37 / .25 / .20); an hour of
+steady rain .85 / .70 / .67; three hours of downpour .96 / 1 / .94; an hour after the steady hour,
+by day, .04 / .53 / .21 (at night wetter); an hour of light rain .85 / .45 / .25.
+
+**Maps.** A near map of 128 x 128 texels of 64 m (8 km) and a far one of 64 x 64 of 1024 m
+(65 km), RGBA8, on a fixed lattice of the field's frame (`weather_ground_map`, `_far`, their
+`_frame`s: centre in scene coordinates, 1 / size, w = anything wet anywhere). The near map is
+stepped from `WeatherField.grid()` every 0.5 s of play, the far every 4 s; when the camera has
+gone 18 % of a map from its centre it shifts by whole texels and only the new strips are
+replayed. A first map, a time skip (15 min or more) or a jump replays the last six hours (15,
+5 and 1 minute steps, the rain over a step the mean of its ends). Beyond the maps, and with a
+fixed level, every place has `weather_ground_here` (the camera's: wetness, soil, puddles, rain
+as R119 had them). A change of weather drops the map and makes the new one; a running sampling
+is let finish on its worker, never waited for.
+
+**The shape of the land** (`game/weather_ground_land.gd`): from the terrain as drawn (the 32 m
+DEM tiles, the micro-relief, and within 70 m of the railway its earthworks as
+`GeographicData.ground_at` grades them), a near map of 256 x 8 m (2 km) and a far one of 256 x 64
+m (16 km, the DEM alone): gather (hollows at 16 / 48 / 160 m near, 128 m / 384 m / 1.3 km far;
+flats; slopes shed), flow (D8 accumulation, log area 200 m^2 .. 1 km^2, the far map's beyond the
+near map's edge) and the downhill direction x sqrt(slope). The railway: the formation -0.85,
+a cutting's side drains up to +0.95, an embankment's toe +0.6, under a bridge +0.45. Worked
+out again (heights kept) when the camera has gone a quarter of a map: 0.3-0.7 s on a worker.
+
+**On surfaces.** `wet_puddle` takes its amount from the map's standing water at that place and
+adds `land_gather` to the caller's `gather` (none on slopes over about 1 in 5); puddles start in
+the low spots, grow outward, join into sheets over .8 and shrink back the same way. Rings and
+rain on open water (`wet_ripples*`, `wet_rain_on_water`) take the rain at that place, in the
+proportion the caller asked of the camera's. The splash probe (`weather_rain_splash.gdshader`)
+reads the same: splashes only where the map's water stands by the land's shape, and never on
+the track bed (its track test stays).
+
+**The sun** (`weather_sun`: xyz towards the sun, w the direct sun at the camera 0..1, from
+`game/day_night.gd`'s sun as it lights the scene, so 0 at night and under a storm). The map's
+film dries by it in the live steps (sun 7 min, overcast 12, night 25); `weather_sunlit(normal)`
+and `ground_wetness_lit(xz, gather, normal)` let a surface dry sun-side first; AIR uses it for
+steam and the rainbow.
+
+**Graphics presets.** There is no weather key in the options: `weather_detail` (global, and
+`WeatherGround.detail`) is 0 Performance, .5 Balanced, 1 High, 1.5 Epic, read from the options'
+mesh detail that the presets set; the weather's dear parts draw only at `weather_detail >= 1.0`
+or scale by it.
+
+**Jumps and pictures.** A jump of the railway clock up to 15 minutes is stepped through a
+minute at a time (the rain at each step's ends), longer ones replay the history; a change of
+weather or a jump of the camera beyond the map replays it. `WeatherGround.map_ready` (static) is
+true once what the shaders read holds the field's history at the camera's place and the clock
+now (within 5 s) and the land maps cover the camera; picture tools wait for it (a `GROUNDREADY`
+line is printed when it comes, and every change with `TRAIN_GAME_GROUND_LOG`). The wet node's
+`override` (TRAIN_GAME_WET, `tools/look_wet.gd --wet`) is read every frame. A tool's stand-in
+game (a root node with `world` and `cam`) is found by itself.
+
+**Code.** `WeatherGround.at(scene_xz) -> Color(film, soil, water, rain)` and
+`WeatherGround.land_at(scene_xz) -> Vector4(gather, flow, downhill x slope)`, any thread, from
+the last published maps. `TRAIN_GAME_GROUND_LOG=<s>` prints costs and the values at the camera.
+
 ## Surfaces (`game/shaders/weather_wet.gdshaderinc`)
 Soaked finishes darken by porosity (water fills the pores: soil, laterite, raw concrete
 most, granite and cement floors less, paint and metal hardly) and turn glossy:
@@ -129,6 +201,135 @@ in lamplight at night, faint grey streaks by day; a far drop is kept a pixel and
 every 0.5 s or after 4 m of camera movement (pool 480 segments), coaches within 45 m every
 frame (pool 160).
 
+## Stations in the rain (9 Dec 2026, the STATION work)
+**Water off roofs that reads by day.** Besides the drip lanes above, a third MultiMesh in
+`weather_drips.gd` draws `game/shaders/weather_eave_sheet.gdshader` for every station edge within
+140 m (pool 560 segments of 8 m), one instance per segment with three parts: the falling water
+(a strip along the edge, 9 x 13 vertices bending along the fall with the throw off the edge, the
+wind it picks up over about 1.3 s and a gust's sway running along the eave), the bed where it
+lands (churned foam on a dark glossy band) and a low spray with splash flecks.
+- By kind (`sheet_data()`): an unguttered sheet or tile eave shows nothing in light rain (the drips
+  are the drips), separate bead threads in steady rain, a bead curtain in heavy rain and a broken
+  sheet in a downpour; the big stations' guttered eaves (`Edges.GUTTER`) brim over in patches from
+  heavy rain; spouts (hip corners, gutter ends) and downpipe shoes (`Edges.SHOE`, new: a pipe down
+  two columns in three at the major stations, `station_platform_civil.gd shelters()`) pour a rope
+  from a shower on. The amount scales with the roof that drains there (`Edges.add(..., catchment)`)
+  and with the ground water map's rain over the roof against the camera's (a station beyond a
+  shower's edge pours or stays dry by its own rain).
+- The threads: corrugation pitch (7.6 cm) or tile channels, each its own width and fullness, a
+  rope at the edge that necks within half a metre and breaks into drops with gaps lower down;
+  closer than a few pixels they average to their coverage, and seen edge-on they stack (up to four
+  layers). Their light: a darkening core (alpha) with the light above mirrored at the rims
+  (emission from the top of the picture: the sky by day, the shed's underside under a roof), so a
+  curtain is a little darker than a grey sky with silver edges and lighter than a dark shed; lamps
+  and headlights glint off them through a custom `light()` capped well below a flare. (Sampling the
+  scene behind each pixel for refraction showed the screen copy's blocks as a mosaic: dropped.)
+- A car's roof under an edge cuts the fall (the cars within reach are passed to the shader), so the
+  curtain over the track lands on the coach roofs, not inside the cab.
+- Over the track the water lands on the ballast's top (.3 m over the datum), and there it leaves
+  only a matt darker wet strip while it falls: no foam, no spray, no drip splashes (the user's rule:
+  nothing splashes on rails, sleepers or ballast). Foam and spray are for platforms and ground.
+- Timing: the roofs drain in railway time (`runoff()` stepped by the clock: fast-forward drains them
+  faster), and after a jump of the clock (a time skip, a picture tool) the runoff follows the rain
+  for 2 s, so nothing pours ten minutes after a storm (review 1, 9 Dec 2026: a white band on the
+  ballast and a rope were still there; the runoff had drained in real seconds). Curtains, ropes,
+  beds and spray follow the runoff alone (scaled between picks by the runoff now against then).
+- After the rain the eaves go on dripping slowly (`drip_tail()`: sparse slow single drops, gone some
+  twelve minutes after; never a flow, never a rope). Spouts and shoes pour only as the sheets' ropes.
+- At night the water is seen where a lamp lights it, as glints (custom `light()`, capped); it has
+  almost no albedo of its own, so it is never a lit sheet.
+- Graphics presets (`WeatherGround.detail`): no sheets on Performance, the near 60 m and no spray on
+  Balanced, 90 m on High, 140 m on Epic. Only segments in view (25 degrees to spare; re-picked after
+  a 15 degree turn); threads within 40 m (beyond, their mean coverage), spray within 45 m, beds
+  within 90 m, far edges in 24 m pieces; no screen read (the rims take the scene's reflections, the
+  thread its ambient: a pale grey thread by day). REVIEW measured +0.48 ms at Kottayam in a storm at
+  2560x1440 before these cuts.
+- The coping's top is drawn in the platform finish (style 3, precast slabs), so it wets from the map
+  under the floor's roof mask; the floor knows its shed's columns (UV2.x's fraction) for the
+  downpipes' pools and runnels.
+- People put umbrellas up one after another (2 to 30 s after the rain over each passes their mark).
+- Main thread (review, 9 Dec 2026: bursts of 6-13 ms in a cab at 30 m/s): the eave edges' pick
+  (lanes, sheets, the view cull, the nearest pouring water) runs on a worker and is written out 24
+  segments a frame; the umbrellas' crowd is planned on a worker, updated five times a second and
+  pushed to the renderer as one buffer only when it changed. No frame of it over 1 ms in a 30 m/s
+  pass through Kottayam (`TRAIN_GAME_STATION_LOG=1` prints STATIONSLOW for any that is). `TRAIN_GAME_STATION_AB=<s>`,
+  `TRAIN_GAME_STATION_SHEETS=0`, `TRAIN_GAME_STATION_LOG=1` (runoff, sheets, the ground at the camera).
+- Sound: `WeatherDrips.pour` = the nearest pouring water weighted by its amount; `weather_audio.gd`
+  places its runoff and eave layers on it and levels them by amount and distance (heard outside,
+  under a shed, head-out and through a cab's shell).
+
+**Platform floors** (`station_surface.gdshader`, the floor's vertex alpha = `eaves_code()`: the
+face's width / 32, + .5 for guttered eaves, 0 on an island whose roof overhangs the copings): from
+the ground water map at each place. Under the roof the floor stays dry but for a band past the eave
+that widens with the rain (splash and spray, one to two metres in a downpour) and with the wind
+blowing across the platform from that side (the eave's height x the wind / the drops' fall speed,
+more in a gust), and after the rain dries from its inner edge as the film goes; polished stone wet
+shows its film plainly (dark, and mirror-smooth while the film lasts); wet footprints carried in under the roof (fading with the film and further in); in heavy
+rain a moving film sheets over the open floor towards the coping; puddles by the standing-water
+supply, along the coping, the drip line and sagging bays; the open ends dry in patches. Face walls
+(`station_boundary`) stream in heavy rain; walls of buildings run darker in longer and wider runs the
+longer it rains (the map's soaking) and splash at their feet while it pours; furniture and the
+yellow strip wet by the film.
+
+**People** (`game/weather_umbrellas.gd`, presentation only): the waiting crowd keeps its places (the
+walker's navigation blocks exactly those, `platform_crowd_plan.gd`), so nobody moves under cover;
+people standing in the open put umbrellas up as the rain over them passes their own threshold (the
+black Kerala umbrella mostly), a few pull a towel over their heads, under the roof nothing is held;
+people getting on and off in the open (`passenger_crowd.gd` hands them over as `walkers`) do the
+same; umbrellas fold slowly when it stops.
+
+## Rivers, backwaters and the sea; roads and crossings (9 Dec 2026, the WATER work)
+Open water and roads answer the ground water map (`weather_ground(xz)`, above) place by place
+and over time. Presentation only; clear weather draws nothing new (every block behind
+`weather_ground_any() > 0`).
+
+**The water's mesh** (`game/geographic_water_surface.gd`, called by the chunk's `_water` and by
+`game/geographic_stream_surface.gd`): every vertex carries its kind (`COLOR.a`: pond, backwater,
+canal, river, stream ribbon, river ribbon, canal ribbon, sea; untagged water over 2 ha and
+"canals" over 6 ha are backwaters), the way it flows (`COLOR.rg`, from the nearest mapped
+waterway within 130 m, OSM ways run downstream; rivers preferred) and, for ribbons, the place
+across (`COLOR.b`). Near the railway (detailed tiles) each shore gets a **flood margin**: a strip
+5-22 m wide draped on the rendered ground just under it (`water_margin` surface and material,
+`geographic_water_margin.gdshader`), pulled back onto the shore line (no area) until the water
+rises; then each vertex stands at the water's level or under its ground, whichever is lower, and
+the fragments where the ground is above the level are discarded: the waterline climbs the real
+bank. Streams' ribbons get margins either side that open as they spread in spate. A culvert's
+outfall (`game/trackside_details.gd`) gets a short stream ribbon flowing away from the line.
+
+**Flood and silt** (`water_state()` in `game/shaders/geographic_water.gdshaderinc`, mirrored in
+`game/weather_water.gd` for tests): rivers from the land upstream (the Ghats are east: the map's
+standing water `b` and soil `g` at 3, 9 (twice) and 18 km east), flood = .45 b + .55 g, silt =
+1.3 b + .8 g; streams from where they are (scaled by the ground's flow accumulation), canals .6
+of a river, backwaters .35, ponds from their own standing water, the sea not at all. So a ten
+minute shower barely stirs a river (.25), a steady hour lifts it to about .65, three hours of
+downpour to a full spate, and it is still half up two hours after and brown for longer. Rises in
+a full flood: rivers 2.6 m, canals 1, backwaters .6, ponds .35.
+
+**What it looks like**: silt turns the water laterite brown (rough, a weaker mirror); running
+water is drawn in its own frame and carried downstream by a flow map (two copies half a cycle
+apart, 7 s), with boils, a few foam lines that converge and break into flecks, and water hyacinth
+and wrack drifting on a flood (far off, the foam's average). The rain now at each place puts rings
+and the matte grey of a downpour on the water (a shower's edge crossing a backwater shows), gusts
+darken and roughen it in patches running downwind, a squall's wind on open water under a
+downpour, whitecaps from about 8 m/s, and the sea a westerly swell and surf on the margin in a
+storm. Bridge piers (`game/weather_water_piers.gd`: the bridge builders hand them over; the 12
+nearest the camera go to the material twice a second) get a cushion against the upstream face, a
+foam collar and a wake of eddies shed from alternate sides. Lamps reflect only while the surface
+still keeps an image; foam is grey at night.
+
+**Roads** (`scenery_road.gdshader`): film, standing water, rain and drying per place; water
+standing at the verges, in ruts and potholes and in the land's hollows (`land_gather`); in heavy
+rain a rippled sheet runs along the edges and the ruts and drops bounce off the film; brown
+puddles on earth lanes. **Road vehicles** (`game/road_traffic_sim.gd`,
+`game/geographic_road_traffic.gd`): spray behind each moving vehicle (`road_vehicle_spray.gdshader`,
+lit by the scene, thick with the water on the road and the speed), headlights on in heavy rain
+by day (.45 of night), the headlight pools dimmer on a wet road and each lamp's streak in the wet
+road towards the camera (`road_vehicle_glow.gdshader` `streak`). **Level crossings**
+(`game/level_crossing_view.gd`, `crossing_water.gdshader`): water rises in the flangeways.
+
+Pictures: `TRAIN_GAME_WATER=<standing water>,<soil>[,<rain>]` forces the ground the water answers,
+here and upstream (with `tools/look_wet.gd --wet=...`). Tests: `tests/test_weather_water.gd`.
+
 ## Wet trains
 - **Detailed stock** (ICF, LHB, Vande Bharat, WAP-7: the generated ported shaders): every
   one ends its fragment with `AO = train_ambient_visibility(COLOR.rg);`. In
@@ -211,3 +412,108 @@ frame (pool 160).
 - A train's lamp glints in the wet by the way it points (`weather_reflections.gd lamp_facing`):
   in full head on, not at all pointing away. Your own train's headlights, offered regardless,
   laid a white sheet over the wet ballast ahead (7 December 2026).
+
+## The land in the rain (LAND, night of 8-9 December 2026)
+The terrain, the lineside, the cuttings, the fields and the plants take the ground water map
+(`weather_ground.gdshaderinc`: film, soil, standing water, rain now, place by place), so a
+shower's edge crosses the land as a front and how long and how hard it has rained shows.
+Helpers in `game/shaders/land_wet.gdshaderinc` (ground) and `land_plant.gdshaderinc` (plants:
+it includes only the map, because `weather_wet.gdshaderinc`'s functions take parameters named
+`albedo` and `roughness`, uniforms of some plant shaders). Every block sits behind
+`weather_ground_any()`: nothing in clear weather.
+
+- **Wetting and drying** (`land_wetness`): shown as smoothstep(0, .5, film), so half a film
+  already reads as plainly wet (the same curve on ballast and sleepers). The wet front does not
+  yet show as a line on the land: a standing film at the kole (severe 8) shows the ground in view
+  darkening almost together, the map's 64 m texels being wider than the edge; a steeper curve
+  (.08-.45) changed nothing visible and was taken back; the film value broken into 2-8 m patches part-way
+  (the front's edge and the drying are never a ruled line); drying is led by the land:
+  crowns, slopes and `gather` < 0 first, hollows and soaked soil last. Near the eye the first
+  drops are dark spots (one cell in 8 a metre holds a 1-3 cm drop once the film passes its
+  seed) until the film joins up.
+- **By soil** (`geographic_ground.gdshaderinc`): laterite, the murram path and cut faces soak a
+  deep red-brown (x .50/.44/.40, redder), grey coastal sand only x .8, grass x .8 with a sheen;
+  saturated soil a shade darker still. Glossiness is held back (grass roughness .56, earth .36-.42,
+  slopes .62): a film on a bank seen at a grazing angle is a sheen, not a mirror of the sky.
+- **Mud**: bare earth and the trodden cess path in saturated soil go soft and glossy (.16) with
+  water lying along the path.
+- **Standing water** (`land_puddle`): as `wet_puddle`, from the place's own supply; turbid brown
+  where much water stands; rings by the rain at the place.
+- **Track bed** (`track_ballast`, `track_concrete`, `track_rail`, on the map since round three):
+  ballast darker with glossy stone tops and matte gaps, laterite dust on the shoulders to dark
+  red mud, the cess side darkest; PSC sleepers soak unevenly (blotches), a film on the crown while
+  it rains, water in the rail seats from the supply; rail heads a film from the place's film.
+  Never standing water on the bed.
+- **Sun-side drying**: once the rain at a place has stopped, faces in direct sun dry first
+  (GROUND's `weather_sunlit`, a bias in `land_wetness`).
+- **Side drains** (ground): an earth ditch about 7 m out of the outer track, 0.6-1.6 m wide,
+  silted up in stretches; it fills with the supply and runs brown along the railway (the way
+  along the strip from the derivatives of `UV2.x`; downhill by the ground's slope, or by a broad
+  noise on the level), faster and fuller with more water: a soaked darker margin on both banks,
+  water darker towards the banks (lying lower than them), glossy and broken into moving streaks
+  by its ripples (one pale band read as a dirt path), faster and frothy down its middle; only
+  damp, its bed is dark mud.
+- **Canopy drips**: under the trees the puddles keep ringing for a while after the rain (fewer as
+  the film drains). Falling drops from the canopy are not drawn (no tree positions reach the
+  ground shader; an emitter would need the scenery's tree list).
+- **Banana leaves** near the eye: water beads on the blade, sliding off towards the tip.
+- **Culvert inlets**: where WATER's list (`weather_culverts.gdshaderinc`) has an inlet near the
+  railway strip and the drain is filling, a churning brown pool round the mouth with foam, pulled
+  towards it (High and up).
+- **Timing**: drains, cut faces and banks answer the rain now on wet ground within minutes (the
+  catchment's runoff), and run on from the standing water while it drains; a face sheds at once.
+- **Presets**: the cut-face flow, the drains' moving surface and the running sheets on banks need
+  `weather_detail >= 1` (High and up; Epic reaches further); darkening, films, mud, puddles, the
+  paddy's water and the plants are on every preset.
+- **Puddle rims**: the mirror only where the water is whole (cube of the coverage), a darker
+  soaked shore fading out round it; a part-wet rim at mid roughness read as a pale decal edge.
+- **Running water on slopes** (`land_runoff`): threads that wander, converge and surge down
+  banks and embankments in heavy rain (threads through grass, a sheet over bare earth, brown
+  where it thickens). The direction is the slope's; turned patterns are drawn for 12 snapped
+  directions and the two nearest blended, so nothing swirls where the slope turns. Threads
+  narrower than a pixel become a film. Out to about 280 m.
+- **Cut faces** (`land_face_flow`; within 80 m on High, 200 m on Epic; crisp glossy cores within
+  10-25 m): water down laterite faces (ground) and the ghat's gneiss and
+  masonry (`ghat_rock.gdshader`) along each face's own fall line (its horizontal direction from
+  the normal, 16 snapped directions blended): two families of wandering threads that join and
+  split, beginning and ending at places fixed to the face, mostly darker-than-face wet streaks
+  with a thin glossy core and surges (pale froth on rock only within about 30 m), more where
+  GROUND's `land_flow` feeds it, none on overhangs, a sheet in a downpour; at least 1.5 pixels
+  wide so far threads stay solid. (A first version in straight evenly spaced lanes in world z
+  read as diagonal hatching on oblique faces.)
+- **The ghat's lined drains**: `ghat_earthworks.gd` writes the drain floor's downhill direction
+  in UV.y (2 + pi + radians); the floor fills with brown water running along the cut.
+- **Paddy** (`kerala_paddy.gdshader`): the bunded plots hold the water: the level is the larger of
+  the standing water (x 2.2: the low corners show water within minutes of heavy rain, the plots are
+  full by about half an hour) and the soaked soil (x .75); each bunded plot has its own floor (its
+  seed and `land_gather`), so some plots are full and some only glistening mud; ragged grassy and
+  muddy margins; so a kole field stays a sheet for hours
+  after the rain. The plots fill from their low spots and join into sheets mirroring the sky
+  (roughness .05) with the bunds standing out; each plot fills from its own low side (fixed by
+  its seed), spreads along the rows and joins, and falls back the same way; seedlings stand out
+  of it as scattered ragged clumps near by (rows, then a regular grid of hills, ruled the water
+  like corduroy and a pegboard) and as a green haze far off, a ripening crop hides more of it;
+  muddier water along the bunds; the wind's wavelets in gusty patches; stubble fields
+  become sheets with the straw standing out; bund flanks go under from half full, verges stand in
+  water when it is high; crop and bunds darken and shine; rain rings and the matte dimpled sheet
+  on all of it; lamps reflected at night.
+- **Plants** (foliage, scanned leaves, coconut fronds and palette parts, banana, the TF3 sway
+  plants, billboards): darker (x .76) and glossier (roughness .40, specular .44: a soaked leaf by
+  the track takes the headlight as a soft sheen, not a flash), weighed down a little by the water
+  and knocked by drops at their own moments in heavy rain; the sway 30-40 % larger in rain. The
+  film per vertex from the map at the plant (a billboard at its root).
+- **Night**: every wet ground surface reflects the lamps list (`wet_light_reflections`) as
+  before; puddles and drains keep their ambient damped (`wet_puddle_ambient`).
+- Pictures: `tools/land_look.gd` (look_wet.gd's places and views at several ground states in one
+  run: `--states=name:film,soil,supply,rain[,sky preset[,game level]];...` (the level brings rain
+  in the air and splashes), `--swap=` to see a working copy of a shader in the real scenery,
+  `--ab=<dirA>,<dirB>` an alternating GPU A/B of two shader folders in one run).
+  Places used: Walayar ghat cutting `xz:56579,-95701`, coast cutting by a tunnel
+  `xz:108735,191118`, `between:KYJ-OCR`, paddy beside the line `xz:-24548,-96844` (the game has
+  no paddy near the line between Kayamkulam and Ochira).
+- Cost (A/B in one run, 2560x1440, TAA, `tools/land_look.gd --ab`, the switch in
+  `.local/weather-ground/ab-switches.md`): heavy rain KYJ-OCR cab +0.5 ms, paddy cab 0.0 ms,
+  clear weather 0.0 ms; the ghat in a downpour measured +0.9 to +2.2 ms with other agents' windows
+  rendering (noise about 1.5 ms) before the cuts of round four (8 face directions, faces within
+  190 m, rock lamp glints within 90 m, High-only parts); REVIEW's quiet-window number is the one
+  to trust.

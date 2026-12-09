@@ -1,6 +1,7 @@
 extends RefCounted
 ## Presentation-only clock follower. Owns no world and never advances simulation.
 const Daylight := preload("res://sim/daylight.gd")
+const WeatherState := preload("res://game/weather_state.gd")
 var environment: Environment
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
@@ -18,6 +19,8 @@ var far_lamps: Node3D
 ## the map; idle with a fixed level.
 var sky_cells:=preload("res://game/weather_sky_cells.gd").new()
 var _cell_count_shown:=0
+## The air over the land: rain veils, mist, the rainbow (game/weather_air.gd).
+var air: Node3D
 ## With cells in the sky the deck overhead keeps this share of the weather's darkening: the
 ## cells' own bases draw the rest, so looking out from under a storm the sky beyond is lighter.
 const DECK_DARK_SHARE:=.35
@@ -50,8 +53,23 @@ func _init(env: Environment, daylight: DirectionalLight3D, parent: Node3D) -> vo
 	# to the running game).
 	far_lamps=preload("res://game/far_train_lights.gd").new()
 	parent.add_child(far_lamps)
+	# Rain seen falling on the land far off (game/weather_air.gd): hidden without cells.
+	air=preload("res://game/weather_air.gd").new(self)
+	parent.add_child(air)
+
+## TRAIN_GAME_AIR_LOG=1: print any update that took over a millisecond, with what ran.
+var _log:=OS.get_environment("TRAIN_GAME_AIR_LOG")=="1"
 
 func update(clock: float,force: bool=false) -> bool:
+	if not _log:return _update(clock,force)
+	var t0:=Time.get_ticks_usec()
+	var sky_before:=updates
+	var r:=_update(clock,force)
+	var us:=Time.get_ticks_usec()-t0
+	if us>1000:print("AIRSLOW day_night %d us (cells tick %d us, sky params %s, cells %d)" % [us,sky_cells.cost_us,str(updates!=sky_before),_cell_count_shown])
+	return r
+
+func _update(clock: float,force: bool=false) -> bool:
 	sky_cells.tick(clock)
 	# Cells come into the sky or the last one has faded: the one material change this needs.
 	var cells_now:=sky_cells.count
@@ -114,6 +132,9 @@ func update(clock: float,force: bool=false) -> bool:
 	# (Under a peak storm the deck overhead is the storm's own base: all of the darkening.)
 	deck_dark=dark*(lerpf(DECK_DARK_SHARE,1.0,gloom) if _cell_count_shown>0 else 1.0)
 	sky_material.set_shader_parameter("darkness",deck_dark)
+	sky_material.set_shader_parameter("open_overcast",open_overcast(clock))
+	# Reflections and ambient light take all of a peak storm's cells (half in ordinary rain).
+	sky_material.set_shader_parameter("cell_cubemap_share",lerpf(.5,1.0,gloom))
 	var tint:=sun_colour(state.elevation)
 	sky_material.set_shader_parameter("sun_tint",Vector3(tint.r,tint.g,tint.b))
 	RenderingServer.global_shader_parameter_set("train_night_glow",1.8*state.night)
@@ -155,6 +176,18 @@ func update(clock: float,force: bool=false) -> bool:
 	# veil around the headlight's pool (R63 playtest), so it fades out.
 	environment.volumetric_fog_gi_inject=.6*state.daylight
 	return true
+
+## The deck where no cell's cloud is (the sky's `open_overcast`): the weather field's background
+## cover round the camera as the writer turns it into a look (the preset's dry level under thin
+## cloud, overcast under thick). 1 without cells (nothing changes).
+func open_overcast(clock: float) -> float:
+	var field=WeatherState.field
+	if field==null or _cell_count_shown<=0:return 1.0
+	var Weather:=preload("res://game/weather.gd")
+	var cover: float=field.background_cover(WeatherState.place,clock)
+	var dry: String=str(field._p.get("dry","clear")) if field.get("_p")!=null else "clear"
+	var dry_oc: float=float(Weather.PRESETS.get(dry,Weather.PRESETS.clear).overcast)
+	return lerpf(dry_oc,float(Weather.PRESETS.overcast.overcast),smoothstep(.3,.95,cover))
 
 ## A lightning flash (game/weather_lightning.gd), 0..1, on top of the ambient light: the
 ## cloud lit from inside lights everything from everywhere for a few frames, cab interiors

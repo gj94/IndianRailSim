@@ -20,6 +20,8 @@ uniform float sway_height = 4.7;
 uniform float sway_amp = .06;
 uniform float sway_lean = .1;
 uniform float sway_flap = .05;
+#include "res://game/shaders/land_plant.gdshaderinc"
+varying vec2 plant_wet; // the film on the leaves, the rain now (land_wet.gdshaderinc)
 vec3 plant_sway(vec3 v, mat4 model, float height, float amp, float lean, float flap_m) {
  vec3 p=(model*vec4(v,1.0)).xyz;
  float weight=clamp(v.y/height,0.0,1.0);weight*=weight;
@@ -38,6 +40,8 @@ vec3 plant_sway(vec3 v, mat4 model, float height, float amp, float lean, float f
  return v+d*weight;
 }
 void vertex() {
+ plant_wet=land_plant_wet((MODEL_MATRIX*vec4(VERTEX,1.0)).xyz);
+ VERTEX+=land_rain_knock(VERTEX,plant_wet,TIME,clamp(VERTEX.y/sway_height,0.0,1.0));
  VERTEX=plant_sway(VERTEX,MODEL_MATRIX,sway_height,sway_amp,sway_lean,sway_flap);
 }
 void fragment() {
@@ -49,5 +53,11 @@ void fragment() {
  if(use_normal_map) {
   NORMAL_MAP=texture(texture_normal,UV).rgb;
   NORMAL_MAP_DEPTH=normal_scale;
+ }
+ if(plant_wet.x>0.0){
+  // Wet leaves (docs/wet-weather.md "The land in the rain"): darker, glossier.
+  ALBEDO=land_leaf_albedo(ALBEDO,plant_wet.x);
+  ROUGHNESS=land_leaf_roughness(ROUGHNESS,plant_wet.x);
+  SPECULAR=land_leaf_specular(SPECULAR,plant_wet.x);
  }
 }

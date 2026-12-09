@@ -484,9 +484,23 @@ func _rain(rate: float, gust: float, space: Dictionary, delta: float) -> void:
 	if not manual and bool(_canopy.get("has", false)):
 		_layers.runoff.player.global_position = _canopy.drip
 		_layers.eave.player.global_position = _canopy.drip
-	_level("runoff", runoff * roof_water * db(LEVEL.runoff), delta)
+	var pouring := runoff * roof_water
+	var edge_drips := runoff * clampf(roof_water * 4.0, 0.0, 1.0) * (1.0 - flowing)
+	# The pouring water the eye sees (game/weather_drips.gd `pour`: the nearest curtain, rope or
+	# gutter brimming over, weighted by how much pours): the runoff layer is placed on it and
+	# follows its amount and distance, heard from anywhere outside or through a cab's shell.
+	var pour: Dictionary = preload("res://game/weather_drips.gd").pour
+	if not manual and not pour.is_empty():
+		var heard := (out + canopy + head + through) * tunnel
+		var from_pour := float(pour.amount) / (1.0 + float(pour.distance) / 6.0) * heard * (1.4 if bool(pour.rope) else 1.0)
+		if from_pour > pouring:
+			pouring = from_pour
+			_layers.runoff.player.global_position = pour.at
+			_layers.eave.player.global_position = pour.at
+		edge_drips = maxf(edge_drips, heard * clampf(float(pour.amount) * 6.0, 0.0, 1.0) * (1.0 - smoothstep(.1, .4, float(pour.amount))) / (1.0 + float(pour.distance) / 8.0))
+	_level("runoff", pouring * db(LEVEL.runoff), delta)
 	# Light rain or a shower just past: the edge drips instead of pouring.
-	_level("eave", runoff * clampf(roof_water * 4.0, 0.0, 1.0) * (1.0 - flowing) * db(LEVEL.eave), delta)
+	_level("eave", edge_drips * db(LEVEL.eave), delta)
 	_level("drips", (out + canopy + head + through) * tunnel * tree_water * (1.0 - d) * db(LEVEL.drips), delta)
 	# The cab: the roof drums; the windscreen ticks (and spatters at speed); a passing train's
 	# spray hits it.

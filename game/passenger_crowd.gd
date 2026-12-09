@@ -116,6 +116,10 @@ func update() -> void:
 	moving_count=mini(floori(MAX_MOVING*render_budget),moving.size())
 	for i in seated_count:_draw(seated[i])
 	for i in moving_count:_draw(moving[i])
+	# People walking in the open put umbrellas up in the rain (game/weather_umbrellas.gd; presentation only).
+	var walking:=[]
+	for i in moving_count:walking.append([moving[i].pose,moving[i].id])
+	preload("res://game/weather_umbrellas.gd").walkers=walking
 	visible_count=0
 	for b in batches:b.mm.visible_instance_count=b.count;visible_count+=b.count
 

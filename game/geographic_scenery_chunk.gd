@@ -525,9 +525,8 @@ static func earthwork_tint(n: Vector3) -> Color:
 	return Color(rgb.r,rgb.g,rgb.b,EARTH_ALPHA+(1.0-EARTH_ALPHA)*e)
 
 func _water(feature: Dictionary) -> void:
-	var y: float=feature.get("water_height",0.0)+.06
-	for tri in feature.get("triangles",[]):
-		batch.triangle("water",Vector3(tri[0][0],y,tri[0][1]),Vector3(tri[1][0],y,tri[1][1]),Vector3(tri[2][0],y,tri[2][1]),Vector3.UP)
+	# The water and its flood margin, with what the water shader needs per vertex.
+	preload("res://game/geographic_water_surface.gd").polygon(self,feature)
 	preload("res://game/geographic_water_bank.gd").draw(self,feature)
 
 func _lines(geometry: Dictionary) -> Array:

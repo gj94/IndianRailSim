@@ -123,6 +123,7 @@ func _process(delta: float) -> void:
 				_no_screen = true
 			else:
 				_no_screen = false
+				preload("res://game/journey_load_log.gd").mark("windscreen glass and wipers made for %s" % tv.formation[lead].model)
 				print("GLASS windscreen on %s: %.2f x %.2f m, %d wipers (eye %s, looking %+d along z)" % [tv.formation[lead].model, view.glass.size.x, view.glass.size.y, view.wipers.size(), cab.eye, int(cab.forward)])
 		if view != null:
 			var fwd: Vector3 = (tv.cars[lead] as Node3D).global_basis * Vector3(0, 0, cab.forward)

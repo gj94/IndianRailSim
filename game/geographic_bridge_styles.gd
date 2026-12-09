@@ -225,6 +225,9 @@ static func _pier(batch, graph: TrackGraph, geo, eid: String, s_at: float, inter
 	for corner in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
 		var q: Vector3 = p + basis * (corner * Vector3(across * .5 + 1.2, 0, 1.6)) + origin;ring.append(Vector2(q.x, q.z))
 	if not Deck.pier_clear(geo, ring, top, bottom):return
+	# In water: the river's eddies and foam round it (game/weather_water_piers.gd).
+	if interval.span.get("water_height") != null:
+		preload("res://game/weather_water_piers.gd").add(Vector2(p.x + origin.x, p.z + origin.z), Vector2(along.x, along.z).normalized(), across, 2.0)
 	var h := top - bottom
 	var mid := (top + bottom) * .5
 	var centre := Vector3(p.x, mid, p.z)

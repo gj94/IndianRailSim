@@ -32,6 +32,12 @@ var pool_node: MultiMeshInstance3D
 var body_material: ShaderMaterial
 var glow_material: ShaderMaterial
 var pool_material: ShaderMaterial
+## Wet roads (docs/wet-weather.md "Roads"): spray behind the vehicles, lamps' streaks in the wet.
+var spray_node: MultiMeshInstance3D
+var streak_node: MultiMeshInstance3D
+var streak_material: ShaderMaterial
+var _wet_read:=-100000
+var _lamps:=0.0
 var _step:=-1
 var _builds:={}            # tile key -> [task, slot]
 var _geos:=[]              # a copy of the route data per builder slot, made on its thread
@@ -71,6 +77,10 @@ func setup(v) -> void:
 		far_nodes.append(_multimesh("TrafficFar_"+kind,meshes.far,body_material,false))
 	glow_node=_multimesh("TrafficGlow",_flare_mesh(),glow_material,false)
 	pool_node=_multimesh("TrafficHeadlightPools",_pool_mesh(),pool_material,false)
+	streak_material=ShaderMaterial.new();streak_material.shader=glow_material.shader;streak_material.set_shader_parameter("streak",true)
+	streak_node=_multimesh("TrafficWetStreaks",_flare_mesh(),streak_material,false)
+	var spray_material:=ShaderMaterial.new();spray_material.shader=load("res://game/shaders/road_vehicle_spray.gdshader")
+	spray_node=_multimesh("TrafficSpray",_flare_mesh(),spray_material,false)
 	v.root.add_child(self)
 	tree_exiting.connect(_shutdown)
 
@@ -159,8 +169,21 @@ func _process(_delta: float) -> void:
 	if Time.get_ticks_msec()-_night_read>1000:
 		_night_read=Time.get_ticks_msec()
 		var night: float=Gates._night(world)
+		# Headlights on in heavy rain by day too (drivers in Kerala do), softer than at night.
+		var g: Color=preload("res://game/weather_ground.gd").here
+		night=maxf(night,.45*smoothstep(.45,.8,g.a))
 		sim.night=night
-		for material: ShaderMaterial in [body_material,glow_material,pool_material]:material.set_shader_parameter("night",night)
+		if night!=_lamps or Time.get_ticks_msec()-_wet_read>4000:
+			_lamps=night;_wet_read=Time.get_ticks_msec()
+			for material: ShaderMaterial in [body_material,glow_material,pool_material,streak_material]:material.set_shader_parameter("night",night)
+		# The road's water round the camera: pools dim and streaks grow on a wet road.
+		var wet: float=clampf(maxf(g.r,g.b),0.0,1.0)
+		# (With a map, a place out of view may be wet when the camera's is not: each vehicle asks.)
+		sim.wet_any=g.r>.02 or g.b>.02 or g.a>.02 or not preload("res://game/weather_ground.gd")._published.is_empty()
+		for material: ShaderMaterial in [pool_material,streak_material]:material.set_shader_parameter("wet",wet)
+	sim.scene_offset=Vector2(-view.coordinate_origin.x,-view.coordinate_origin.z)
+	# Spray within 220 m from High up, less on lower presets (none on Performance).
+	sim.spray_scale=clampf(float(preload("res://game/weather_ground.gd").detail),0.0,1.0)
 	var mark_states:=Time.get_ticks_usec()
 	var changed:=_crossing_states(at)
 	# Nothing moves (paused, a still picture): no step, nothing to upload.
@@ -189,7 +212,7 @@ func _upload() -> void:
 	if _shown.is_empty():
 		_order=[]
 		for k in near_nodes.size():_order.append(near_nodes[k]);_order.append(far_nodes[k])
-		_order.append(glow_node);_order.append(pool_node)
+		_order.append(glow_node);_order.append(pool_node);_order.append(spray_node);_order.append(streak_node)
 		_shown.resize(_order.size());_shown.fill(-1)
 	for i in _order.size():
 		var data: PackedFloat32Array
@@ -198,7 +221,9 @@ func _upload() -> void:
 			var slot: Array=sim.buffers[i/2]
 			data=slot[(i%2)*2];count=slot[(i%2)*2+1]
 		elif i==near_nodes.size()*2:data=sim.glow;count=sim.glow_count
-		else:data=sim.pools;count=sim.pool_count
+		elif i==near_nodes.size()*2+1:data=sim.pools;count=sim.pool_count
+		elif i==near_nodes.size()*2+2:data=sim.spray;count=sim.spray_count
+		else:data=sim.streaks;count=sim.streak_count
 		var node: MultiMeshInstance3D=_order[i]
 		if count==0:
 			if _shown[i]!=0:node.visible=false;_shown[i]=0

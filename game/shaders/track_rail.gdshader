@@ -38,11 +38,11 @@ void fragment() {
 		// No new normal-map shader feature on rail: even a neutral normal map
 		// could change the legacy rendering permutation at zero detail.
 	}
-	if(weather_wetness>0.0) {
-		// Rain (docs/wet-weather.md): the burnished running band takes a mirror film and
-		// shines a long way ahead in a headlight; the rusty web and foot go dark, deep
-		// brown and glossy.
-		float wet = weather_wetness;
+	if(weather_ground_any()>0.0) {
+		// Rain (docs/wet-weather.md "The land in the rain"), from the ground water map here:
+		// the burnished running band takes a film and shines a long way ahead in a headlight;
+		// the rusty web and foot go dark, deep brown and glossy. Steel dries fast: the film.
+		float wet = clamp(weather_ground(world_pos.xz).r, 0.0, 1.0);
 		ALBEDO = mix(ALBEDO, ALBEDO*mix(vec3(.62,.55,.50),vec3(.92),wear), wet);
 		// Not a mirror: at .07 the head reflected only the black sky and went darker than
 		// dry; a wet film over the burnished band keeps a broad bright sheen of every lamp.

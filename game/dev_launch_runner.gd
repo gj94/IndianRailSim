@@ -40,6 +40,10 @@ func _process(_delta: float) -> void:
 		if not request.paused: game._set_paused(false)
 		return
 	if now - _ready_at < float(request.shot_after) * 1000.0: return
+	# The ground water map for this place and clock (game/weather_ground.gd), a minute at most.
+	if not preload("res://game/weather_ground.gd").map_ready:
+		if now - _ready_at < float(request.shot_after) * 1000.0 + 60000.0: return
+		Launch.report("the ground water map was not ready after 60 s; taking the picture anyway", true)
 	_shooting = true
 	_shoot()
 

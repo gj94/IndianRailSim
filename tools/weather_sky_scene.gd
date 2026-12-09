@@ -86,6 +86,10 @@ func run() -> void:
 		for i in 90:await process_frame
 		wv.update_environment(true)
 		for i in 30:await process_frame
+		# The ground water map holds the field's history here before any picture (game/weather_ground.gd).
+		var waited:=Time.get_ticks_msec()
+		while not preload("res://game/weather_ground.gd").map_ready and Time.get_ticks_msec()-waited<60000:await process_frame
+		if not preload("res://game/weather_ground.gd").map_ready:print("SKYSCENE   WARNING: the ground water map was not ready after 60 s; pictures show the ground as it is")
 		var eye:=Vector2(cam.global_position.x+wv.coordinate_origin.x,cam.global_position.z+wv.coordinate_origin.z)
 		var rainy:=[]
 		for c: Dictionary in WeatherState.cells:
@@ -96,6 +100,8 @@ func run() -> void:
 		print("SKYSCENE %s %s: rain here %.2f, cover %.2f, cloud %.2f, darkness %.2f, level %s, %d cells near (%d with rain); look sun %.2f ambient %.2f overcast %.2f dark %.2f; ambient energy %.2f" % [place.tag,time,WeatherState.rain,WeatherState.cover,WeatherState.cloud,WeatherState.darkness,WeatherState.level,WeatherState.cells.size(),rainy.size(),
 			float(look.get("sun",1.0)),float(look.get("ambient",1.0)),float(look.get("overcast",0.0)),float(look.get("dark",0.0)),wv.day_night.environment.ambient_light_energy])
 		var sc=wv.day_night.sky_cells
+		var envf: Environment=wv.day_night.environment
+		print("SKYSCENE   depth haze %.0f..%.0f m curve %.2f density %.2f colour %s; volumetric %.4f" % [envf.fog_depth_begin,envf.fog_depth_end,envf.fog_depth_curve,envf.fog_density,str(envf.fog_light_color),envf.volumetric_fog_density])
 		print("SKYSCENE   sky cells in the texture %d, shader cell_count %d, eye (%.0f, %.0f), WeatherState.place (%.0f, %.0f)" % [sc.count,wv.day_night._cell_count_shown,eye.x,eye.y,WeatherState.place.x,WeatherState.place.y])
 		if args.has("debug"):wv.day_night.sky_material.set_shader_parameter("cell_debug",int(args.debug))
 		var tag:="%s-%s-%s" % [place.tag,preset,time.replace(":","")]
@@ -120,6 +126,11 @@ func run() -> void:
 			await _shot("%s/%s-storm.png" % [out,tag])
 			_aim_bearing(best_b+PI,float(args.get("pitch","5")))
 			await _shot("%s/%s-open.png" % [out,tag])
+		# --antisun: away from the sun (where a rainbow stands), a little up.
+		if args.has("antisun"):
+			var sd: Vector3=wv.day_night.state.sun
+			_aim_bearing(atan2(-sd.x,-sd.z),float(args.get("pitch","12")))
+			await _shot("%s/%s-antisun.png" % [out,tag])
 		_aim_up()
 		await _shot("%s/%s-up.png" % [out,tag])
 		for i in mini(int(args.get("cells","2")),rainy.size()):
@@ -131,6 +142,16 @@ func run() -> void:
 			if i==0 and args.has("away"):
 				_aim_bearing(b+PI,float(args.get("pitch","5")))
 				await _shot("%s/%s-away.png" % [out,tag])
+		# --strike-at=<m>: a strike that far off where the camera looks (a near strike over the land,
+		# its light in the rain round it), picture at its first stroke.
+		if args.has("strike-at"):
+			var lt=game.get_node("Weather").lightning
+			_frame(place,"cab",0.0)
+			if args.has("eye"):cam.global_position.y+=float(args.eye)
+			var f3:=-cam.global_basis.z
+			lt._begin({direction=Vector2(f3.x,f3.z).normalized(),distance=float(args.get("strike-at")),bolt=true})
+			while not lt._strike.is_empty() and float(lt._strike.t)<.064:await process_frame
+			await _shot("%s/%s-strike-near.png" % [out,tag])
 		if args.has("strike"):
 			var lightning=game.get_node("Weather").lightning
 			var sky_cells=wv.day_night.sky_cells
@@ -161,6 +182,14 @@ func run() -> void:
 						img.save_png("%s/%s-strike-%02d.png" % [out,tag,k])
 						print("SKYSCENE   frame %d t %.3f column step %.3f" % [k,float(lightning._strike.get("t",-1.0)),column_step(img)])
 				print("SKYSCENE   strike %.1f km" % [asked.distance/1000.0])
+	# --hold=<s>: at the end, stay that long looking along the track (GPU A/B by env).
+	if args.has("hold"):
+		_frame(_place(str(args.at)),"cab",0.0)
+		if args.has("eye"):cam.global_position.y+=float(args.eye)
+		# With TRAIN_GAME_AIR_AB the veil's A/B starts now (3 s from now), here.
+		if OS.get_environment("TRAIN_GAME_AIR_AB")!="" and wv.day_night.get("air")!=null:wv.day_night.air._ab_start=Time.get_ticks_msec()*.001+3.0;wv.day_night.air._ab_frames=0;wv.day_night.air._ab={off=[],on=[]}
+		var until:=Time.get_ticks_msec()+int(float(args.hold)*1000.0)
+		while Time.get_ticks_msec()<until:await process_frame
 	quit()
 
 ## The largest jump in mean brightness between neighbouring columns (0..1): a hard vertical

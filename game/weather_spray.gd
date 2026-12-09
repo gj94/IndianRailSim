@@ -77,6 +77,11 @@ func _frame(delta: float) -> void:
 			_stop(i,now)
 			continue
 		var view=_chosen[i]
+		# A train's view can be freed between two scans: its spray stops, and the next
+		# scan chooses again.
+		if not is_instance_valid(view) or view.cars.is_empty() or not view.cars.all(func(c):return is_instance_valid(c)):
+			_stop(i,now)
+			continue
 		var info:=_points(view,cam.global_position,now)
 		var speed: float=info.velocity.length()
 		var k:=strength*smoothstep(7.0,28.0,speed)

@@ -8,7 +8,8 @@ const PAGES := [
 		["HOLD X","Take manual control","Hold 0.65 seconds from pilot or a following view. The handle starts at coast; release controls before driving."],
 		["Y","Leave the seat","Stand inside the cab. AI takes over automatically."],
 		["RB / LB","Power down / brake release","Hold RB to reduce power; hold LB to release the brake. Both stop at coast and never enter the opposite range. Emergency brake remains in the menu / keyboard Space."],
-		["HOLD R3 + RB / LB","Windscreen wipers","Steps the wiper switch on (RB) or back (LB): auto, off, intermittent, slow, fast. Auto follows the rain and your speed, as the AI driver does; the AI sets auto again when it takes over. Keyboard: Z / Shift+Z."]]],
+		["HOLD R3 + RB / LB","Windscreen wipers","Steps the wiper switch on (RB) or back (LB): auto, off, intermittent, slow, fast. Auto follows the rain and your speed, as the AI driver does; the AI sets auto again when it takes over. Keyboard: Z / Shift+Z."],
+		["HOLD R3 + B","Cab lamps","Switches the cab's ceiling lamps off or on. Off, the cab is dark at night and only the lamps over the instruments burn. Keyboard: I."]]],
 	["WALKING","Explore the moving train while AI handles the driving.",[
 		["LS / RS","Move / look","Left stick walks and strafes within the carriage. Right stick looks around."],
 		["RT / L3","Run / crouch","Hold RT to run (as in Train Sim World); click L3 to crouch. Triggers never operate traction on foot."],

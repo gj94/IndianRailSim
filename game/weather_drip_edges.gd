@@ -10,14 +10,18 @@ const TILES := 1     # a Mangalore-tile eave: heavier drips from the tile channe
 const SPOUT := 2     # a downpipe outlet or a hip corner: one pouring stream
 const EDGE := 3      # a deck or beam edge: sparse drips
 const CANTRAIL := 4  # a coach's rain gutter edge (weather_drips.gd, not stored here)
+const GUTTER := 5    # a guttered eave (the big stations' arched sheds): drips; brims over in a downpour
+const SHOE := 6      # a downpipe's shoe just over the floor: one rope of water gushing out
 static var _mutex := Mutex.new()
-## owner -> {centre: Vector3, radius: float, edges: {key: [a, b, out, fall, kind]}}
+## owner -> {centre: Vector3, radius: float, edges: {key: [a, b, out, fall, kind, catchment]}}
 static var _owners := {}
 static var revision := 0
 
 ## One edge from `a` to `b` (absolute metres; equal for a spout), water falling `fall`
-## metres to the ground, thrown off towards `out` (horizontal).
-static func add(owner: String, a: Vector3, b: Vector3, out: Vector3, fall: float, kind: int) -> void:
+## metres to the ground, thrown off towards `out` (horizontal). `catchment`: the roof that
+## drains to it, square metres a metre of edge (a spout or shoe: square metres in all; 0 for
+## the kind's usual: weather_drips.gd CATCHMENT).
+static func add(owner: String, a: Vector3, b: Vector3, out: Vector3, fall: float, kind: int, catchment: float = 0.0) -> void:
 	if fall < .3 or not is_finite(a.x + b.x): return
 	out.y = 0.0
 	out = out.normalized() if out.length() > .001 else Vector3.ZERO
@@ -28,13 +32,13 @@ static func add(owner: String, a: Vector3, b: Vector3, out: Vector3, fall: float
 		entry = {centre = a, radius = 0.0, edges = {}}
 		_owners[owner] = entry
 	if not entry.edges.has(key):
-		entry.edges[key] = [a, b, out, fall, kind]
+		entry.edges[key] = [a, b, out, fall, kind, catchment]
 		var c: Vector3 = entry.centre
 		entry.radius = maxf(entry.radius, maxf(c.distance_to(a), c.distance_to(b)))
 		revision += 1
 	_mutex.unlock()
 
-## The edges within `reach` metres of `eye` (absolute), as [a, b, out, fall, kind].
+## The edges within `reach` metres of `eye` (absolute), as [a, b, out, fall, kind, catchment].
 static func near(eye: Vector3, reach: float) -> Array:
 	var found := []
 	_mutex.lock()

@@ -18,6 +18,7 @@ const Drips := preload("res://game/weather_drips.gd")
 const Reflections := preload("res://game/weather_reflections.gd")
 var wv
 var drips
+var ground
 var reflections
 var train_water
 var body_water
@@ -55,6 +56,11 @@ func _ready() -> void:
 	if OS.has_environment("TRAIN_GAME_WET_AB"):
 		_ab_start = OS.get_environment("TRAIN_GAME_WET_AB").to_float()
 		_ab_timing = preload("res://game/render_telemetry.gd").new()
+	# The ground water map (game/weather_ground.gd): wetness, soil, standing water and rain place by place.
+	ground = preload("res://game/weather_ground.gd").new()
+	ground.wv = wv
+	ground.override = override
+	add_child(ground)
 	drips = Drips.new()
 	drips.wv = wv
 	add_child(drips)
@@ -100,6 +106,7 @@ func _step(delta: float) -> void:
 		_water = water
 	if drips.game == null: drips.game = _game()
 	reflections.game = drips.game
+	if drips.game != null: ground.game = drips.game
 	drips.update(delta, s.z, s.x, WeatherState.wind)
 	reflections.update(delta, s.x)
 	train_water.game = drips.game

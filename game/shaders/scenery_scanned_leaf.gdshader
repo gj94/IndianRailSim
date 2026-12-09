@@ -18,6 +18,8 @@ varying vec3 crown_normal;
 // Wind (docs/weather.md, "Wind in the vegetation"): x, z wind m/s (world, towards),
 // gust 0..1, a phase that runs faster in more wind (TIME when no weather runs).
 global uniform vec4 weather_wind;
+#include "res://game/shaders/land_plant.gdshaderinc"
+varying vec2 plant_wet; // the film on the leaves, the rain now (land_wet.gdshaderinc)
 void vertex() {
  crown_normal=(MODELVIEW_MATRIX*vec4(normalize(VERTEX-vec3(0.0,crown_height,0.0)+vec3(0.0,.001,0.0)),0.0)).xyz;
  canopy_shade=mix(.70,1.0,smoothstep(2.0,8.0,VERTEX.y));
@@ -27,7 +29,9 @@ void vertex() {
  float speed=length(weather_wind.xy);
  // A breeze stirs the leaves as before; by 10 m/s about 2.4 times as far, plus a
  // flicker with the gusts and a lean of a few centimetres downwind.
- float more=height*(1.0+1.4*smoothstep(2.5,11.0,speed));
+ plant_wet=land_plant_wet(p);
+ float more=height*(1.0+1.4*smoothstep(2.5,11.0,speed))*(1.0+.3*plant_wet.y);
+ VERTEX+=land_rain_knock(VERTEX,plant_wet,TIME,height);
  VERTEX.x+=sin(p.x*.85+p.z*.6+ph*1.1)*more*.025;
  VERTEX.z+=cos(p.x*.65+p.z*.8+ph*.8)*more*.018;
  if(speed>.05) {
@@ -52,4 +56,10 @@ void fragment() {
  ROUGHNESS=.88;
  SPECULAR=.18;
  BACKLIGHT=ALBEDO*.26;
+ if(plant_wet.x>0.0){
+  // Wet leaves (docs/wet-weather.md "The land in the rain"): darker, glossier.
+  ALBEDO=land_leaf_albedo(ALBEDO,plant_wet.x);
+  ROUGHNESS=land_leaf_roughness(ROUGHNESS,plant_wet.x);
+  SPECULAR=land_leaf_specular(SPECULAR,plant_wet.x);
+ }
 }

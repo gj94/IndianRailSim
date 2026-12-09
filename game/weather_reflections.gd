@@ -37,9 +37,28 @@ var _group_reach := {}      # station_lighting group index -> [positions, radian
 var _signal_at := {}        # signal id -> [lens node, absolute position]
 var _train_lamps := {}      # car instance id -> [glare nodes, tail nodes]
 
+## Rows of `weather_lights` past the lamps' three: other weather data that wants floats and one
+## shared sampler instead of a global texture of its own (each global sampler is bound in every
+## material that includes it): rows 3 and 4 for WATER's culverts (mouths, ways), MAX texels each.
+const ROWS := 5
+static var _extra := {}
+static var _extra_dirty := false
+## Puts `colours` (up to MAX) in row `row` (3 or 4) of weather_lights; uploaded on the next frame.
+static func set_row(row: int, colours: PackedColorArray) -> void:
+	_extra[row] = colours
+	_extra_dirty = true
+
+func _write_extra() -> void:
+	_extra_dirty = false
+	for row: int in _extra:
+		if row < 3 or row >= ROWS: continue
+		var colours: PackedColorArray = _extra[row]
+		for i in MAX: image.set_pixel(i, row, colours[i] if i < colours.size() else Color(0, 0, 0, 0))
+	texture.update(image)
+
 func _ready() -> void:
 	name = "WeatherReflections"
-	image = Image.create(MAX, 3, false, Image.FORMAT_RGBAF)
+	image = Image.create(MAX, ROWS, false, Image.FORMAT_RGBAF)
 	texture = ImageTexture.create_from_image(image)
 	RenderingServer.global_shader_parameter_set("weather_lights", texture)
 
@@ -55,6 +74,7 @@ var _wet := 0.0
 var _last_data := PackedFloat32Array()
 func update(delta: float, wet: float) -> void:
 	_wet = wet
+	if _extra_dirty: _write_extra()
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if wet <= .001 or camera == null or wv == null:
 		if shown > 0:

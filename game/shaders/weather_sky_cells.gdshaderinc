@@ -28,6 +28,10 @@
 const float SKY_EARTH_R = 8.5e6;      // the earth's radius with the usual refraction (4/3)
 const float SKY_CELL_BASE = 750.0;    // monsoon cloud base, m
 const float SKY_EYE = 5.0;
+// The low body and base of a cell: centred this share of the cloud's lead ahead of the rain,
+// and this share of the cloud's extra width (game/weather_sky_cells.gd CLOUD_AHEAD, CLOUD_WIDER).
+const float SC_BODY_AHEAD = .3;
+const float SC_BODY_WIDE = .35;
 
 float sc_hash(vec2 p) {
 	uvec2 q = uvec2(ivec2(floor(p + .5)) + ivec2(1 << 20));
@@ -103,7 +107,7 @@ vec2 sc_frame(vec2 v, float heading) {
 // camera-relative; axes in the cell's frame (along, up, across).
 void sc_mass_shape(vec4 g, vec4 p, vec4 q, vec4 r, out vec3 centre, out vec3 axes) {
 	float top = max(p.z, SKY_CELL_BASE + 1500.0);
-	vec2 c = g.xy + q.yz;
+	vec2 c = g.xy + q.yz * SC_BODY_AHEAD;
 	// Centred near the base, so it is widest and densest there (the part under the base is not
 	// drawn: there it is rain) and thins upwards to a soft top. A sheet of steady rain is a
 	// low, flat deck (nimbostratus): no tower.
@@ -111,7 +115,11 @@ void sc_mass_shape(vec4 g, vec4 p, vec4 q, vec4 r, out vec3 centre, out vec3 axe
 	float half_h = is_sheet ? .30 * (top - SKY_CELL_BASE) + 400.0 : .78 * (top - SKY_CELL_BASE);
 	float drop = dot(c, c) / (2.0 * SKY_EARTH_R); // the curve of the earth lowers a far mass
 	centre = vec3(c.x, SKY_CELL_BASE + (is_sheet ? .10 : .05) * (top - SKY_CELL_BASE) - drop, c.y);
-	axes = vec3(g.z * r.w * .9, half_h, g.w * r.w * .9);
+	// The low body stands over the rain and a little beyond it (its leading edge carries the
+	// shelf); what comes over minutes before the rain is the high spreading layer (1b), not
+	// the dark base, so a storm approaching is a dark wall low ahead under a paler high sheet.
+	float wide = mix(1.0, r.w, SC_BODY_WIDE);
+	axes = vec3(g.z * wide * .95, half_h, g.w * wide * .95);
 }
 // Exact integral of a 1 - |o + d u|^2 density along u in [u0, u1] (inside the unit ball).
 float sc_depth(float d2, float a, float u0, float u1) {
@@ -141,16 +149,55 @@ bool sc_ellipsoid(vec3 vd, vec3 centre, vec3 axes, float heading, float floor_h,
 	if (floor_h > 0.0) t0 = max(t0, sc_reach(vd.y / hl, floor_h - SKY_EYE) / hl);
 	if (t1 <= t0) return false;
 	tau = sc_depth(d2, a, t0 - ts, t1 - ts);
+	// A long, thin ellipsoid seen along its length (the spreading layer, the shelf) has chords of
+	// tens of kilometres right up to its outline, so its edge was opaque at once: a hard, stepped
+	// line under a storm's anvil. The depth fades in over the outer third by how close the ray
+	// passes to its middle, whatever the chord's length.
+	tau *= smoothstep(0.0, .35, 1.0 - sqrt(d2));
+	// A ray that only just clears the floor crosses a thin sliver of dense cloud next to rays that
+	// cross none: a hard ruled edge round the floor's rim. The depth fades in by how far above
+	// the floor the part of the ray inside lies (its middle), over the first 350 m.
+	if (floor_h > 0.0) {
+		float above = smoothstep(floor_h, floor_h + 350.0, SKY_EYE + sc_height(vd.y / hl, .5 * (t0 + t1) * hl));
+		tau *= above;
+		// (How far in from the edge the ray passes fades with it: a ray passing just under the
+		// floor near the body's middle dropped from well inside to nothing, and with it the
+		// erosion's measure `nd`: the hard, stepped line under a storm wall, 9 Dec 2026.)
+		d2 = mix(1.0, d2, above);
+	}
 	float e0 = max(ts - h, t0);
 	float soft0 = .5 * (e0 + sqrt(e0 * e0 + 1500.0 * 1500.0));
 	s_near = (soft0 + .3 * (t1 - soft0)) * hl;
 	return true;
 }
 
+// The leading edge (game/weather_field.gd "The leading edge"): on a shower's or storm's
+// advancing side the rain rises from nothing to a third of the core within 200 m of its rim, a
+// front face, where the trailing and lateral rims stay soft. Of the chord [s0, s1] along the
+// plan direction hn, the length on the advancing side of the rain's middle c (ahead: unit, the
+// way the cell goes), weighted towards the axis (full within about 45 degrees of it).
+float sc_front(vec2 hn, vec2 c, vec2 ahead, float s0, float s1) {
+	float ha = dot(hn, ahead);
+	float ca = dot(c, ahead);
+	float a0 = s0, a1 = s1;
+	if (abs(ha) < 1e-4) { if (ca > 0.0) return 0.0; }
+	else if (ha > 0.0) a0 = max(s0, ca / ha);
+	else a1 = min(s1, ca / ha);
+	if (a1 <= a0) return 0.0;
+	// How square-on to the axis the advancing part is, at its middle.
+	vec2 m = hn * (.5 * (a0 + a1)) - c;
+	float on_axis = smoothstep(.45, .75, dot(normalize(m + vec2(1e-3)), ahead));
+	return (a1 - a0) * on_axis;
+}
+
 // Keeps the two best (score, distance) pairs.
-void sc_texsel(inout vec4 sel, float score, float dist) {
-	if (score > sel.x) { sel.zw = sel.xy; sel.xy = vec2(score, dist); }
-	else if (score > sel.z) sel.zw = vec2(score, dist);
+// `third`: the third best (score, distance), so the texture can be blended over all three
+// where they are close (with two, the second's place changing hands while it weighed half
+// made a hard, stepped line in a storm's wall).
+void sc_texsel(inout vec4 sel, inout vec2 third, float score, float dist) {
+	if (score > sel.x) { third = sel.zw; sel.zw = sel.xy; sel.xy = vec2(score, dist); }
+	else if (score > sel.z) { third = sel.zw; sel.zw = vec2(score, dist); }
+	else if (score > third.x) third = vec2(score, dist);
 }
 
 // Adds one cell's share along the unit view direction `vd`:
@@ -162,14 +209,14 @@ void sc_texsel(inout vec4 sel, float score, float dist) {
 // `s_base` is where the ray meets the base plane (plan metres). Per cell (see the top):
 //   g = (rain centre x, z, half length, half width), p = (rain, storm, top, presence),
 //   q = (seed, cloud centre offset x, z, core radius), r = (heading, core centre x, z, cloud scale).
-void sc_cell(vec3 vd, vec4 g, vec4 p, vec4 q, vec4 r, float gl, float s_base, inout vec4 mass, inout vec4 base, inout vec4 rain, inout vec4 texsel) {
+void sc_cell(vec3 vd, vec4 g, vec4 p, vec4 q, vec4 r, float gl, float s_base, inout vec4 mass, inout vec4 base, inout vec4 rain, inout vec4 texsel, inout vec4 extra) {
 	if (p.w <= .002 || r.w <= .01) return;
 	float hl = length(vd.xz);
 	vec2 hn = hl > 1e-5 ? vd.xz / hl : vec2(0.0, 1.0);
 	float t = vd.y / max(hl, 1e-5);
 	// A peak storm's gloom (the field's) takes it to its darkest.
 	float dark = max(sc_dark(p), gl);
-	vec2 c = g.xy + q.yz;
+	vec2 c = g.xy + q.yz * SC_BODY_AHEAD;
 	// 1. The mass: exact optical depth of a 1 - r^2 density through the ellipsoid.
 	vec3 centre, axes;
 	sc_mass_shape(g, p, q, r, centre, axes);
@@ -186,13 +233,14 @@ void sc_cell(vec3 vd, vec4 g, vec4 p, vec4 q, vec4 r, float gl, float s_base, in
 		// ones first (mixing the cells' distances swept the noise into streaks where they meet).
 		float tex_d = max(length(centre.xz) - .5 * axes.x, 2000.0);
 		float score = (1.0 - exp(-tau / 450.0)) / (1.0 + tex_d / 15000.0);
-		sc_texsel(texsel, score, tex_d);
+		{ vec2 th = extra.yz; sc_texsel(texsel, th, score, tex_d); extra.yz = th; }
 	}
 	// 1b. Its spread: high up a deep cell's cloud widens into the deck round it (a thin, wide
 	//     layer, not a lump on its own), so the mass grows into the sky rather than ending.
 	if (q.x >= 0.0 && p.z > 4000.0) {
 		float top = p.z;
-		vec3 wc = vec3(centre.x, SKY_CELL_BASE + .62 * (top - SKY_CELL_BASE), centre.z);
+		// (Its middle well ahead of the body: the anvil that comes over first.)
+		vec3 wc = vec3(centre.x + q.y * 1.4, SKY_CELL_BASE + .62 * (top - SKY_CELL_BASE), centre.z + q.z * 1.4);
 		vec3 wa = vec3(axes.x * 1.9, .20 * (top - SKY_CELL_BASE) + 300.0, axes.z * 1.9);
 		float tv, sv, dv;
 		if (sc_ellipsoid(vd, wc, wa, r.x, 0.0, tv, sv, dv)) {
@@ -201,28 +249,34 @@ void sc_cell(vec3 vd, vec4 g, vec4 p, vec4 q, vec4 r, float gl, float s_base, in
 			rain.w += tv; // stratiform: soft layers, not billows
 			float tex_d = max(length(centre.xz) - .5 * axes.x, 2000.0); // where the body's texture is read
 			float score = .5 * (1.0 - exp(-tv / 450.0)) / (1.0 + tex_d / 15000.0);
-			sc_texsel(texsel, score, tex_d);
+			{ vec2 th = extra.yz; sc_texsel(texsel, th, score, tex_d); extra.yz = th; }
 		}
 	}
 	// 1c. The shelf: on a deep storm's leading edge (the gust front, where it is going) a long,
 	//      low, layered shelf hangs under the base, from the same density (no outline).
 	if (q.x >= 0.0 && dark > .7 && dot(q.yz, q.yz) > 1.0) {
 		vec2 ahead = normalize(q.yz);
-		vec2 sc2 = g.xy + ahead * (g.z * r.w * .95);
+		vec2 sc2 = g.xy + q.yz * SC_BODY_AHEAD + ahead * (g.z * mix(1.0, r.w, SC_BODY_WIDE) * .93);
 		vec3 shc = vec3(sc2.x, SKY_CELL_BASE + 150.0 - dot(sc2, sc2) / (2.0 * SKY_EARTH_R), sc2.y);
 		vec3 sha = vec3(g.z * r.w * .22, 450.0, g.w * r.w * 1.05);
 		float tsf, ssf, dsf;
 		if (sc_ellipsoid(vd, shc, sha, atan(ahead.x, ahead.y), 0.0, tsf, ssf, dsf)) {
-			tsf *= p.w * smoothstep(.7, .95, dark) * 2.0;
+			// (A shelf is a near thing: far off its long thin roll seen edge-on was a ruled dark bar
+			// low on the horizon.)
+			tsf *= p.w * smoothstep(.7, .95, dark) * 2.0 * (1.0 - smoothstep(9000.0, 20000.0, length(shc.xz)));
+			// (Its outline over most of its depth: seen along its length the shelf's lower edge
+			// was a ruled line a couple of half-resolution texels wide, stepped.)
+			tsf *= smoothstep(0.0, .75, 1.0 - sqrt(dsf));
 			mass += vec4(tsf, tsf * ssf, tsf * dark, (1.0 - sqrt(dsf)) * p.w * .8);
 			rain.w += tsf * .6; // layered, smooth above
+			extra.x += tsf; // the shelf's depth
 		}
 	}
 	// 2. The base: the cloud's ellipse (soft, cover falling to nothing past its rim) where the
 	//    ray meets the base plane.
 	if (s_base > 0.0) {
 		vec2 at = hn * s_base;
-		vec2 lf = sc_frame(at - c, r.x) / (g.zw * r.w);
+		vec2 lf = sc_frame(at - c, r.x) / (g.zw * mix(1.0, r.w, SC_BODY_WIDE));
 		float rb = length(lf);
 		if (rb < 1.1) {
 			float cover = (1.0 - smoothstep(.35, 1.1, rb)) * p.w;
@@ -256,6 +310,8 @@ void sc_cell(vec3 vd, vec4 g, vec4 p, vec4 q, vec4 r, float gl, float s_base, in
 					// Thinner up towards the base: no hard top to the core's column.
 					core *= 1.0 - smoothstep(.25, 1.0, sc_height(t, pc + c0) / SKY_CELL_BASE);
 				}
+				// The front face on the advancing side of a shower or storm (not a sheet).
+				if (q.x >= 0.0 && p.x > .35 && dot(q.yz, q.yz) > 1.0) len += .33 / .45 * sc_front(hn, g.xy, normalize(q.yz), s0, s1);
 				len *= 1.0 - .7 * smoothstep(.35, 1.0, sc_height(t, s0) / SKY_CELL_BASE);
 				// Extinction 3/V for the rain's visibility V (heavy 1.4 km .. light 9 km).
 				float sigma = .0033 * pow(p.x, 1.6);
@@ -284,34 +340,19 @@ float sc_density(vec3 at, vec4 g, vec4 p, vec4 q, vec4 r) {
 
 // The mass's opacity along `vd` after erosion, and what shading needs: its point (camera-
 // relative), the nearest billow's outward direction (for shading). Shared with the lightning's glow.
-float sc_mass_alpha(vec3 vd, vec4 mass, vec4 sel, float sheet_share, vec2 anchor, out vec3 w, out vec3 bdir, out float n) {
-	w = vd * sel.y + vec3(anchor.x, SKY_EYE, anchor.y);
-	float nd = clamp(mass.w, 0.0, 1.5);
-	// Height on the cloud from the depth-weighted distance (continuous across cells; the
-	// texture's distance jumps from cell to cell and would show as a seam).
-	float hl0 = max(length(vd.xz), 1e-5);
-	float hf = clamp((SKY_EYE + sc_height(vd.y / hl0, mass.y / max(mass.x, 1e-3)) - SKY_CELL_BASE) / 9000.0, 0.0, 1.0);
+// The mass's texture read at the point `w` (camera-relative, m, plus the anchor): its
+// erosion `shape` (before the alpha), the billows' `n` and the nearest billow's outward way.
+float sc_mass_tex(vec3 w, vec3 vd, vec4 mass, float nd, float hf, float sheet_share, vec2 anchor, out vec3 bdir, out float n) {
 	// Convective cloud is rounded billows, sampled in space at the cloud (no warp, no stretch),
 	// at fixed sizes: the big lumps weigh most low down and in the heart, the small ones
-	// towards the edge and the top. (Scaling the coordinates by place instead swept the noise
-	// through many cells across the cloud: concentric rings.)
-	// Lobes of two sizes, the mix wandering over the mass (big low and in the heart).
-	// (Only the sizes that show are worked out: the mix changes over kilometres, so whole
-	// regions skip one.)
+	// towards the edge and the top. Lobes of two sizes, the mix wandering over the mass.
+	// (Only the sizes that show are worked out: the mix changes over kilometres.)
 	vec3 bdA = vec3(0.0, 1.0, 0.0), bdB = vec3(0.0, 1.0, 0.0);
 	float big = clamp(sc_noise3(w / 9000.0 + 2.0) * 1.6 - .3 + .35 * (1.0 - hf), 0.0, 1.0);
 	float bA = big > .02 ? sc_billow(w / 2400.0, bdA) : 0.0;
 	float bB = big < .98 ? sc_billow(w / 1250.0 + 5.0, bdB) : 0.0;
 	float b1 = mix(bB, bA, big);
 	bdir = normalize(mix(bdB, bdA, big) + vec3(0.0, 1e-4, 0.0));
-	// Where a second cell shows nearly as much, its texture is blended in.
-	float other = sel.z > 0.0 ? smoothstep(.8, 1.0, sel.z / max(sel.x, 1e-4)) * .5 : 0.0;
-	if (other > .001) {
-		vec3 bd2;
-		float b1b = sc_billow((vd * sel.w + vec3(anchor.x, SKY_EYE, anchor.y)) / 1800.0, bd2);
-		b1 = mix(b1, b1b, other);
-		bdir = normalize(mix(bdir, bd2, other) + vec3(0.0, 1e-4, 0.0));
-	}
 	// The small lumps: plain value noise made puffy (cheaper than a second cellular pass).
 	float b2 = 1.0 - abs(sc_noise3(w / 950.0 + 7.3) * 2.0 - 1.0);
 	b2 = mix(b2, sc_noise3(w / 420.0 + 3.1), .35);
@@ -324,23 +365,56 @@ float sc_mass_alpha(vec3 vd, vec4 mass, vec4 sel, float sheet_share, vec2 anchor
 	n = mix(billows, .5 + (layers - .5) * .5, sheet_share);
 	// Big towers and gaps so no mass keeps its ellipse (isotropic, in space).
 	float lobes = sc_noise3(w / 8000.0 + 5.0);
-	// Eroded from the edge in (mass.w: how far in from the ellipsoid's edge, summed): thin parts
-	// break into separate billows, the heart stays whole. The noise fades out towards the
-	// ellipsoid's edge, so no outline of it shows.
+	// Eroded from the edge in: thin parts break into separate billows, the heart stays whole.
 	float shape = nd * (.75 + 1.5 * lobes * lobes) + (n - .55) * .9 * smoothstep(0.0, .3, nd);
-	// Finer: cauliflower detail and wisps that break the lobes' edges and faces, strongest
-	// at the edge (where the mass thins) and at the top.
-	// (One octave of ~400 m: a second at 150 m was dropped to stay within the budget.)
+	// Finer: cauliflower detail and wisps that break the lobes' edges and faces.
 	float f1 = sc_noise3(w / 380.0 + 11.0);
 	float edge = 1.0 - smoothstep(.15, .7, nd) * (1.0 - .5 * hf);
 	shape += (f1 - .5) * .40 * edge;
 	n = n + (f1 - .5) * .30;
-	shape = mix(shape, nd * 2.2 + (n - .5) * .5, sheet_share); // a sheet is a deck, its edge frayed
+	return mix(shape, nd * 2.2 + (n - .5) * .5, sheet_share); // a sheet is a deck, its edge frayed
+}
+
+// The mass's opacity along `vd` after erosion, and what shading needs: its point (camera-
+// relative), the nearest billow's outward direction (for shading). Shared with the lightning's glow.
+// The texture is read at the distance of the cell that shows most (sel.y); where a second cell
+// shows nearly as much (sel.w) both are read and blended, half and half where they are equal,
+// so nothing jumps where the first and second change places. (Before, only part of the texture
+// was blended and the rest jumped there: hard-edged lighter wedges along a cell's outline.)
+float sc_mass_alpha(vec3 vd, vec4 mass, vec4 sel, vec2 third, float sheet_share, vec2 anchor, out vec3 w, out vec3 bdir, out float n) {
+	w = vd * sel.y + vec3(anchor.x, SKY_EYE, anchor.y);
+	float nd = clamp(mass.w, 0.0, 1.5);
+	// Height on the cloud from the depth-weighted distance (continuous across cells).
+	float hl0 = max(length(vd.xz), 1e-5);
+	float hf = clamp((SKY_EYE + sc_height(vd.y / hl0, mass.y / max(mass.x, 1e-3)) - SKY_CELL_BASE) / 9000.0, 0.0, 1.0);
+	float shape = sc_mass_tex(w, vd, mass, nd, hf, sheet_share, anchor, bdir, n);
+	// (Over the last tenth before the two are equal: a second read of the texture is dear.)
+	// Each of the three best weighs by how close its score is to the best's (all continuous in
+	// the scores, so nothing jumps where they change places), the best always 1.
+	// (A narrow band: each extra read of the texture is dear, and the third only where all three
+	// are within a few per cent.)
+	float w2 = sel.z > 0.0 ? smoothstep(.94, 1.0, sel.z / max(sel.x, 1e-4)) : 0.0;
+	float w3 = third.x > 0.0 ? smoothstep(.97, 1.0, third.x / max(sel.x, 1e-4)) : 0.0;
+	if (w2 > .001) {
+		vec3 bd2; float n2;
+		float shape2 = sc_mass_tex(vd * sel.w + vec3(anchor.x, SKY_EYE, anchor.y), vd, mass, nd, hf, sheet_share, anchor, bd2, n2);
+		float sum = 1.0 + w2;
+		shape = shape + shape2 * w2; n = n + n2 * w2; bdir = bdir + bd2 * w2;
+		if (w3 > .001) {
+			vec3 bd3; float n3;
+			float shape3 = sc_mass_tex(vd * third.y + vec3(anchor.x, SKY_EYE, anchor.y), vd, mass, nd, hf, sheet_share, anchor, bd3, n3);
+			shape += shape3 * w3; n += n3 * w3; bdir += bd3 * w3; sum += w3;
+		}
+		shape /= sum; n /= sum;
+		bdir = normalize(bdir + vec3(0.0, 1e-4, 0.0));
+	}
 	// A deep storm is a wall: solid out to near its edge (its leading edge and shelf too).
-	shape += .45 * smoothstep(.6, 1.0, mass.z / max(mass.x, 1e-3)) * smoothstep(0.0, .12, nd);
+	// (Over the outer third of the edge, broken by the billows, so its outline is not a hard
+	// curve: the half-resolution pass stepped it into a staircase.)
+	shape += .45 * smoothstep(.6, 1.0, mass.z / max(mass.x, 1e-3)) * smoothstep(0.0, .35, nd + (n - .5) * .25);
 	// Convective cloud is dense: opaque inside, never a veil the sky shows through.
 	float dense = mix(450.0, 900.0, sheet_share);
-	return (1.0 - exp(-mass.x / dense)) * smoothstep(.04, .42, shape) * smoothstep(0.0, .25, nd);
+	return (1.0 - exp(-mass.x / dense)) * smoothstep(.04, .42, shape) * smoothstep(0.0, .4, nd);
 }
 // The underside's cover where the ray meets the base plane (before the grazing fade).
 float sc_base_cover(vec3 vd, vec4 base, float s_base, vec2 anchor, out float n, out float fine) {
@@ -363,7 +437,8 @@ void sc_over(inout vec3 col, inout float alpha, vec3 c, float a) {
 // `shadow` 0..1 the mass's own shadow towards the sun, `anchor` the noise anchor (shared
 // texel), `wind` the curtains' slant direction. Returns premultiplied colour, alpha in .a.
 vec4 sc_shade(vec3 vd, vec4 mass, vec4 base, vec4 rain, vec4 sel, float s_base, vec3 sun, float lum, float day,
-		vec3 tint, float deck, float shadow, vec2 anchor, vec2 wind, vec3 behind, float far_haze) {
+		vec3 tint, float deck, float shadow, vec2 anchor, vec2 wind, vec3 behind, float far_haze, vec4 extra) {
+	float shelf = extra.x;
 	float hl = max(length(vd.xz), 1e-5);
 	vec2 hn = vd.xz / hl;
 	float t = vd.y / hl;
@@ -374,11 +449,27 @@ vec4 sc_shade(vec3 vd, vec4 mass, vec4 base, vec4 rain, vec4 sel, float s_base, 
 	vec3 c_m = vec3(0.0), c_b = vec3(0.0), c_r = vec3(0.0);
 	float a_m = 0.0, a_b = 0.0, a_r = 0.0;
 	float s_m = 0.0, s_r = 0.0;
+	float deep_m = 0.0, deep_r = 0.0;
 	if (mass.x > 1.0) {
 		s_m = mass.y / mass.x;
 		float dk = mass.z / mass.x;
 		vec3 w, bdir; float n;
-		a_m = sc_mass_alpha(vd, mass, sel, clamp(rain.w / mass.x, 0.0, 1.0), anchor, w, bdir, n);
+		a_m = sc_mass_alpha(vd, mass, sel, extra.yz, clamp(rain.w / mass.x, 0.0, 1.0), anchor, w, bdir, n);
+		// The mass starts at the base plane: a ray that only grazes its floor sees a thin sliver
+		// whose edge was hard (a ruled line, stepped by the half-resolution pass, the "wedge"
+		// under a storm's body and shelf). It fades in over the first couple of hundred metres.
+		// (The shelf hangs lower: its own floor is its ellipsoid's soft edge.)
+		float shelf_low = 420.0 * clamp(shelf / mass.x * 2.0, 0.0, 1.0);
+		// The base is ragged, not a ruled line: its height wanders by a couple of hundred metres
+		// with the cloud's own noise, with lumps of scud hanging lower.
+		float h_sm = SKY_EYE + sc_height(t, s_m);
+		// (The scud's noise only near the floor, where it shows.)
+		if (h_sm < SKY_CELL_BASE + 900.0 - shelf_low) {
+			vec3 wr = vd * s_m / hl + vec3(anchor.x, SKY_EYE, anchor.y); // (continuous across cells)
+			float scud = sc_noise3(vec3(wr.x / 1400.0, 0.0, wr.z / 1400.0) + 4.0);
+			float ragged = (scud - .5) * 320.0 - 240.0 * smoothstep(.62, .85, sc_noise3(wr / 600.0 + 17.0)) + (n - .5) * 140.0;
+			a_m *= smoothstep(SKY_CELL_BASE - 80.0 - shelf_low + ragged, SKY_CELL_BASE + 320.0 - shelf_low + ragged, h_sm);
+		}
 		float hf = clamp((SKY_EYE + sc_height(t, s_m) - SKY_CELL_BASE) / 9000.0, 0.0, 1.0);
 		float sheet_share = clamp(rain.w / mass.x, 0.0, 1.0);
 		// Each billow lit as a round lump: bright on its side towards the sun, its top lit by
@@ -406,8 +497,30 @@ vec4 sc_shade(vec3 vd, vec4 mass, vec4 base, vec4 rain, vec4 sel, float s_base, 
 		// shower stays at the fixed levels' greys. Its sunlit tops only high up.
 		float deep = smoothstep(.55, 1.0, dk);
 		grey *= mix(1.0, .06, deep) * mix(vec3(1.0), vec3(.84, .92, 1.07), deep);
+		// A peak storm (its gloom near 1) one step further, to charcoal, the lower body most.
+		float peak = smoothstep(.85, 1.0, dk);
+		grey *= mix(1.0, mix(.75, .55, low), peak) * mix(vec3(1.0), vec3(.92, .97, 1.05), peak);
 		lit *= mix(1.0, .12, deep * (1.0 - smoothstep(.55, .95, hf)));
 		c_m = grey + lit;
+		deep_m = deep;
+		// The shelf on a deep storm's leading edge: a long, smooth, layered roll lower than the
+		// base, lit from the open air in front of it (paler than the storm behind it, its
+		// underside darker), tiers of it a hundred metres or so apart.
+		float sh = clamp(shelf / mass.x, 0.0, 1.0);
+		if (sh > .01) {
+			// (Tiers wander in height along the shelf, so they are not ruled lines.)
+			// (Read at the depth-weighted distance, which is continuous across cells: the texture's
+			// point `w` jumps where the cell read for it changes, and the tiers jumped with it.)
+			vec3 ws = vd * s_m / hl + vec3(anchor.x, SKY_EYE, anchor.y);
+			float wob = (sc_noise3(ws / 3000.0 + 9.0) - .5) * 260.0;
+			float tiers = sc_noise3(vec3(ws.x / 3500.0, (ws.y + wob) / 160.0, ws.z / 3500.0));
+			float tiers2 = sc_noise3(vec3(ws.x / 1500.0, (ws.y + wob * .6) / 70.0 + 3.0, ws.z / 1500.0));
+			tiers = mix(tiers, n, .35);
+			float under = 1.0 - smoothstep(SKY_CELL_BASE - 250.0, SKY_CELL_BASE + 250.0, ws.y); // lower: its underside
+			vec3 shelf_col = light * vec3(.42, .46, .52) * (.55 + .35 * tiers + .20 * tiers2) * (1.0 - .55 * under);
+			shelf_col += tint * sunny * .25 * (.5 + .5 * tiers);
+			c_m = mix(c_m, shelf_col, smoothstep(.02, .80, sh) * .75);
+		}
 	}
 	if (base.x > .001 && s_base > 0.0) {
 		float dk = base.y / base.x;
@@ -436,12 +549,16 @@ vec4 sc_shade(vec3 vd, vec4 mass, vec4 base, vec4 rain, vec4 sel, float s_base, 
 		// Grey under a dark storm, darker in heavy rain: the curtain hides what lies beyond it.
 		// The rain core: a paler grey curtain against a black base, but dim under a deep storm.
 		c_r = light * vec3(.47, .50, .54) * (1.0 - .45 * dk) * (.85 + .25 * streak) * mix(1.0, .45, smoothstep(.55, 1.0, dk));
+		deep_r = smoothstep(.55, 1.0, dk);
 	}
 	// The air between: far cloud loses its contrast into the sky behind it.
 	float h_m = 1.0 - exp(-s_m / far_haze), h_b = 1.0 - exp(-s_base / far_haze), h_r = 1.0 - exp(-s_r / far_haze);
-	c_m = mix(c_m, behind, h_m * .70); a_m *= 1.0 - .35 * h_m;
+	// (The air in front of a deep storm is in its shade: less light scattered into the view,
+	// so a storm wall stays charcoal with a blue-slate cast instead of lifting to slate.)
+	vec3 air_m = behind * mix(vec3(1.0), vec3(.34, .40, .50), deep_m) * mix(1.0, .75, smoothstep(.85, 1.0, mass.z / max(mass.x, 1e-3)));
+	c_m = mix(c_m, air_m, h_m * .70); a_m *= 1.0 - .35 * h_m;
 	c_b = mix(c_b, behind, h_b * .85); a_b *= 1.0 - .45 * h_b;
-	c_r = mix(c_r, behind, h_r * .85); a_r *= 1.0 - .45 * h_r;
+	c_r = mix(c_r, behind * mix(vec3(1.0), vec3(.45, .50, .58), deep_r), h_r * .85); a_r *= 1.0 - .45 * h_r;
 	// The rain hangs under the base, so it is always in front of it; the mass stands over both
 	// and is in front of them or behind them by distance, blended over a few kilometres so no
 	// edge shows where the order changes.
@@ -449,8 +566,11 @@ vec4 sc_shade(vec3 vd, vec4 mass, vec4 base, vec4 rain, vec4 sel, float s_base, 
 	sc_over(c1, a1, c_m, a_m); sc_over(c1, a1, c_r, a_r); sc_over(c1, a1, c_b, a_b);
 	vec3 c2 = vec3(0.0); float a2 = 0.0;   // rain and base first
 	sc_over(c2, a2, c_r, a_r); sc_over(c2, a2, c_b, a_b); sc_over(c2, a2, c_m, a_m);
-	float s_g = mix(s_base, s_r, smoothstep(0.0, .08, a_r)); // (switching outright left a seam)
-	float front = a_m > 0.0 ? smoothstep(-3000.0, 3000.0, s_g - s_m) : 0.0;
+	// (The rain's distance takes over from the base's as the rain thickens, over most of its
+	// opacity: taking it over by .08 switched the order of the layers within a pixel or two
+	// along the top of a rain band, a hard stepped edge under a storm's wall.)
+	float s_g = mix(s_base, s_r, smoothstep(0.0, .6, a_r));
+	float front = a_m > 0.0 ? smoothstep(-6000.0, 6000.0, s_g - s_m) : 0.0;
 	return vec4(mix(c2, c1, front), mix(a2, a1, front));
 }
 
@@ -460,9 +580,10 @@ float sc_mask(vec3 vd, vec4 g, vec4 p, vec4 q, vec4 r, vec2 anchor) {
 	vec4 texsel = vec4(-1.0, 10000.0, -1.0, 10000.0);
 	float hl = max(length(vd.xz), 1e-5);
 	float s_base = sc_reach(vd.y / hl, SKY_CELL_BASE);
-	sc_cell(vd, g, p, q, r, 0.0, s_base, mass, base, rain, texsel);
+	vec4 extra = vec4(0.0, -1.0, 10000.0, 0.0);
+	sc_cell(vd, g, p, q, r, 0.0, s_base, mass, base, rain, texsel, extra);
 	float a = 0.0;
-	if (mass.x > 1.0) { vec3 w, bd; float n; a = sc_mass_alpha(vd, mass, texsel, clamp(rain.w / mass.x, 0.0, 1.0), anchor, w, bd, n); }
+	if (mass.x > 1.0) { vec3 w, bd; float n; a = sc_mass_alpha(vd, mass, texsel, extra.yz, clamp(rain.w / mass.x, 0.0, 1.0), anchor, w, bd, n); }
 	if (base.x > .001 && s_base > 0.0) { float n, fine; a = a + (1.0 - a) * sc_base_cover(vd, base, s_base, anchor, n, fine); }
 	return a + (1.0 - a) * .5 * (1.0 - exp(-rain.x));
 }

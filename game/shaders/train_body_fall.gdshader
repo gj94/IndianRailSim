@@ -17,6 +17,10 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, fog_disabled, ambient_light_disabled, skip_vertex_transform;
 
 #include "res://game/shaders/train_body_holes.gdshaderinc"
+// Reads only the camera's wetness, never a place's: no ground or land map sampler bound.
+#ifndef WEATHER_GROUND_NO_MAPS
+#define WEATHER_GROUND_NO_MAPS
+#endif
 #include "res://game/shaders/weather_wet.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;

@@ -542,7 +542,8 @@ func _make_weather_prompt() -> void:
 		weather_page.hide()
 		var graphics=preload("res://game/graphics_options.gd").new();graphics.restore(false)
 		preload("res://game/weather_prompt.gd").hand(chosen,chosen_seed,chosen_tuning,graphics)
-		_begin(_prompt_kind,_prompt_row))
+		_begin(_prompt_kind,_prompt_row)
+		preload("res://game/journey_load_log.gd").mark("weather chosen: %s, map %d, sliders %s" % [chosen,chosen_seed,str(chosen_tuning)]))
 	weather_prompt.back_requested.connect(_close_weather)
 	weather_page.hide()
 
@@ -572,6 +573,7 @@ func start_in_depot() -> void:
 
 func _begin(kind: String,row: Dictionary) -> void:
 	if worker!=null or starting:return
+	preload("res://game/journey_load_log.gd").begin("start pressed: %s %s %s" % [kind,str(row.get("id",row.get("slot",""))),str(row.get("name",""))])
 	_load_return_home=home!=null and home.visible
 	_load_return_focus=get_viewport().gui_get_focus_owner()
 	if home!=null:home.hide()
@@ -596,6 +598,12 @@ func _load_finished_without_entry(message: String,failed: bool=false) -> void:
 		if is_instance_valid(_load_return_focus) and _load_return_focus.is_visible_in_tree():_load_return_focus.grab_focus()
 
 func _read_request(kind: String,row: Dictionary) -> Dictionary:
+	preload("res://game/journey_load_log.gd").mark("reading the "+("saved journey" if kind=="save" else "prepared railway for this start"))
+	var read:=_read_request_now(kind,row)
+	preload("res://game/journey_load_log.gd").mark("railway read: "+("ok" if read.get("ok",false) else str(read.get("reason","failed"))))
+	return read
+
+func _read_request_now(kind: String,row: Dictionary) -> Dictionary:
 	if kind=="depot":return _read_depot(row)
 	if kind=="dev":return DevLaunch.prepare(row.request,timetable_id,func(clock: float):dev_clock=clock,func():return cancelled)
 	if kind=="service":
@@ -659,6 +667,7 @@ func _process(delta: float) -> void:
 			if from_page:home.show_developer(result.reason)
 			return
 		starting=true;busy_label.text="Loading the train and nearby scenery…"
+		preload("res://game/journey_load_log.gd").mark("loader thread joined; handing the railway to the journey scene")
 		if result.get("dev",false):
 			DevLaunch.stage(get_tree(),result,dev_request);dev_request={}
 			get_tree().change_scene_to_file.call_deferred("res://game/main.tscn")

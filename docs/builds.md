@@ -1,3 +1,14 @@
+## R120 — the land, stations, water and air answer the weather (local, 9 December 2026)
+
+Local play folder only: `export/TrainGame-Kerala-Coast-R120-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R120-Windows`. At the user's word ("Start work to ship a new build in the background"). Source `4a0ae16b5`, no uncommitted changes.
+
+- **In it:** `docs/r120-release-notes.md`: the overnight weather work (ground water map, land, water, stations, air), the tied camera's L3 hold / A free / L3 tie again and its ride with the nearest vehicle, the cab lamp switch (I; hold R3 + B) with instrument lamps, the Train and Track mix kept for each kind of locomotive, the journey load log (`LOAD` lines in the game's log).
+- **The day:** unchanged (R118's). Nothing under `sim/`, `tools/native/` or `data/` changed since R119, so no reseal.
+- **Suite** (native): 2,077 passed, 0 failed. Built with `-SkipTests` straight after that run.
+- **Road surfaces regenerated** for the export gate: `game/geographic_scenery_chunk.gd` (the water's new surface call) is one of its inputs; 47,662 segments, no road geometry meant to change.
+- **No packaged check:** the user was playing from source, so the packaged game was not started.
+- **Not seen in the game by anyone:** the cab lamp switch and the instrument lamps (their place and brightness are estimates); the mixer's line saying whose mix it is; the camera changes on a pad. A headless start showed the load log (700 lines, 56.3 s to the pause screen).
+
 ## R119 — weather over the whole map (local, 9 December 2026)
 
 Local play folder only: `export/TrainGame-Kerala-Coast-R119-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R119-Windows`. At the user's word ("Do any testing needed and then ship a new build, commit and push").

@@ -75,6 +75,10 @@ void vertex() {
 	corner = UV2;
 	float lanes = INSTANCE_CUSTOM.w;
 	float seed = INSTANCE_CUSTOM.z;
+	// A negative seed: this edge's water lands on the track bed, where nothing splashes
+	// (weather_drips.gd; review, 9 Dec 2026: white bursts along the rail).
+	float bed_splash = step(0.0, seed);
+	seed = abs(seed);
 	float flow = INSTANCE_CUSTOM.y;
 	float rate = max(INSTANCE_CUSTOM.x, .02);
 	glow = 0.0; splash = 0.0; stream = 0.0; stream_m = 0.0; body = 0.0; wiggle = 0.0;
@@ -161,12 +165,15 @@ void vertex() {
 		// is not lined with a fringe of stubs.
 		// Blown two to six metres back it has broken into spray too fine to see, and what is seen of it in fast air is fainter (long bright smears across the windows at 100 km/h were too much).
 		glow = alive*active*mix(.55, 1.0, flow)*sqrt(width_m/drawn)*smoothstep(0.0, .10, t)*(1.0-smoothstep(2.0, 6.0, gale*blown))*mix(1.0, .5, smoothstep(5.0, 25.0, gale));
+		// Beyond 20 m a single drop is a pixel-wide dash: in rows they read as white blocks, and the
+		// sheets carry the water's look there (weather_eave_sheet.gdshader).
+		glow *= 1.0-smoothstep(18.0, 40.0, length(CAMERA_POSITION_WORLD-centre));
 	} else {
 		// The splash: a short flat burst on the ground just after each drop lands.
 		float t = fract(TIME/period+r2)*period-landing;
 		float age = clamp(t/.16, 0.0, 1.0);
 		// (No splash under a moving coach: its water reaches the ground as spray, far behind.)
-		float showing = step(0.0, t)*step(t, .16)*(1.0-smoothstep(3.0, 8.0, gale));
+		float showing = step(0.0, t)*step(t, .16)*(1.0-smoothstep(3.0, 8.0, gale))*bed_splash;
 		vec3 ground = top+wander*fall-vec3(0.0, fall, 0.0)+vec3(wind.x, 0.0, wind.y)*landing*.35+out_dir*landing*.25*flow;
 		float size = mix(.04, .16+.10*flow, age);
 		at = ground+side*corner.x*size+vec3(0.0, corner.y*size*.55+.01, 0.0);

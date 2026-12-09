@@ -9,6 +9,10 @@ uniform bool wheel_part = false;
 uniform mat4 vehicle_from_mesh;
 // The air past this car (world, m/s), written for trains near the camera (game/weather_train_water.gd).
 instance uniform vec4 train_air : instance_index(14);
+// Reads only the camera's wetness, never a place's: no ground or land map sampler bound.
+#ifndef WEATHER_GROUND_NO_MAPS
+#define WEATHER_GROUND_NO_MAPS
+#endif
 #include "res://game/shaders/weather_wet.gdshaderinc"
 varying vec3 rest_pos;
 varying vec3 vehicle_pos;

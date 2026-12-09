@@ -25,6 +25,7 @@ extends Node3D
 ## on the horizon (the dome lights only that cell's cloud; thunder is not heard that far).
 const WeatherState := preload("res://game/weather_state.gd")
 const Cells := preload("res://game/weather_sky_cells.gd")
+const WeatherAir := preload("res://game/weather_air.gd")
 var driver
 var light: DirectionalLight3D
 var dome: MeshInstance3D
@@ -240,6 +241,11 @@ func _show() -> void:
 	var open:=1.0-WeatherState.shelter
 	var land: float=float(_strike.get("land",1.0)) if not _strike.is_empty() else 1.0
 	WeatherState.flash=clampf(flash*open*land,0.0,1.0)
+	# The rain round the strike lights up (game/weather_air.gd's veils).
+	if not _strike.is_empty() and flash>.003:
+		var sd: Vector2=Vector2(_strike.direction)*float(_strike.distance)
+		WeatherAir.strike=Vector4(sd.x,sd.y,flash*open,0.0)
+	elif WeatherAir.strike.z!=0.0:WeatherAir.strike=Vector4.ZERO
 	# From inside a cab or coach the flash comes in through the glass: the shadowless light
 	# and the ambient lift would light the inside as brightly as the open (they have no roof),
 	# so they are turned down there; the sky, the bolt and the lit rain outside stay as they are.

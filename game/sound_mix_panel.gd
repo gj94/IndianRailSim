@@ -361,6 +361,12 @@ func _draw() -> void:
 	if not embedded and not small:
 		_text("SOUND MIXER", left, y + 9, Style.CAPTION, Style.ACCENT, Style.font(600, 100, false, 2))
 		if not status.is_empty(): _chip(status, left + wide, y + 9, status_color)
+		# Whose Train and Track mix this is (game/audio_preferences.gd PER_LOCO).
+		var whose := ""
+		if Mix.GROUPS[group].id in ["train", "track"]:
+			var kind := str(prefs.get("loco")) if prefs.get("loco") != null else ""
+			whose = ("THIS MIX IS FOR EVERY " + Mix.loco_name(kind)) if not kind.is_empty() else "THE MIX A LOCOMOTIVE STARTS FROM · EACH KIND KEEPS ITS OWN ONCE CHANGED IN A JOURNEY"
+		if not whose.is_empty(): _text(whose, left + 130, y + 9, Style.CAPTION, Style.MUTED, Style.font(500, 100, false, 1))
 		y += 32
 	# The groups.
 	var tab_high := 28.0 if small else 38.0

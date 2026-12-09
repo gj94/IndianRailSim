@@ -35,17 +35,30 @@ static func select(g, preset: String) -> void:
 	g._set_cab_visuals(false);g.dispatcher.set_open(false)
 
 ## L3 at a head-out view lets the camera go from the window, still tied to the train
-## (the user, 6 Dec 2026); L3 again puts it back at the window it left.
+## (the user, 6 Dec 2026). L3 again holds it where it was left and gives the pad back to
+## the train; L3 once more moves it again. A lets it go of the train as a free camera
+## where it is (the user, 9 Dec 2026). The D-pad or R3 returns to a window.
 static func detach(g) -> void:
 	if g.cam.mode==3:
-		g.cam.set_meta("detached_from",{side=g.cam.head_out_side,passenger=g._passenger_head_out()})
 		g._attached_camera()
-		g.hud.toast("Camera free of the window, tied to the train · sticks move and look · L3 returns")
-	elif current(g)=="attached" and g.cam.has_meta("detached_from"):
-		var from: Dictionary=g.cam.get_meta("detached_from")
-		g.cam.remove_meta("detached_from")
-		if from.passenger:g._enter_passenger()
-		g._head_out_camera(int(from.side),false)
+		g.hud.toast("Camera free of the window, tied to the train · sticks move and look · L3 holds it here, train controls · A free camera")
+	elif current(g)=="attached":
+		g.cam.tether_held=not g.cam.tether_held
+		g.hud.toast("Camera held here on the train · train controls · L3 moves the camera again" if g.cam.tether_held else "Sticks move and look · L3 holds it here, train controls · A free camera")
+	elif current(g)=="free" and g.get("player_tied")!=false and g._available_train():
+		# The free camera takes hold of the player's train again from where it is.
+		g.cam.tether_transform=g._train_frame
+		g.cam.tie()
+		g.hud.toast("Camera tied to the train again · sticks move and look · L3 holds it here, train controls · A free camera")
+
+## The tied camera being moved (not held): A lets it go.
+static func moving_tied(g) -> bool:
+	return current(g)=="attached" and g.cam.get("tether_held")!=true
+
+static func release(g) -> void:
+	g.cam.release_tether()
+	g.train.automatic=true
+	g.hud.toast("Free camera where it was · AI driving · LS move · RS look · R3 back inside")
 
 static func anchor(g) -> void:
 	if g.cam.follow_preset=="follow_tail":

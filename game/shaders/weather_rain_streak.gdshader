@@ -37,6 +37,12 @@ uniform vec3 shelter_half = vec3(0.0);
 uniform vec3 shelter_centre = vec3(0.0);
 
 varying float v_alpha;
+varying float v_dist;
+// The headlight's beam (9 Dec 2026, the user's rule: nothing floods a night view with white in the
+// headlight): drops lit from behind the eye (a light near the eye, mu near 1) fade with their
+// distance from the eye beyond a few metres (half at 11 m, a fifth at 18 m), so the near drops
+// still cross the light and the track beyond is seen through it. false: the R119 look.
+const bool BEAM_FALLOFF = true;
 
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
@@ -58,6 +64,7 @@ void vertex() {
 	if (size <= 0.0 || fade <= 0.0) {
 		VERTEX = centre;
 		v_alpha = 0.0;
+		v_dist = dist;
 	} else {
 		vec3 rel = custom.xyz - camera_velocity;
 		vec3 seg = rel * exposure * mix(.85, 1.15, size - .5);
@@ -71,6 +78,7 @@ void vertex() {
 		float w = drop_width * size;
 		float width = max(w, px * 1.2);
 		v_alpha = fade * (w / width) * pow(clamp(.2 / len, .06, 1.0), .55) * taa_gain;
+		v_dist = dist;
 		VERTEX = centre + seg * (UV.y - .5) + along * (UV.y - .5) * px * 1.5 + side * (UV.x - .5) * width;
 	}
 	NORMAL = vec3(0.0, 1.0, 0.0);
@@ -99,5 +107,12 @@ void light() {
 	vec3 lit = LIGHT_COLOR * ATTENUATION * phase * light_gain / PI;
 	// A drop a metre from a headlight is not a thousand times brighter than one at 30 m:
 	// the eye and the camera saturate.
-	DIFFUSE_LIGHT -= lit / (1.0 + .08 * max(lit.r, max(lit.g, lit.b)));
+	vec3 seen = lit / (1.0 + .08 * max(lit.r, max(lit.g, lit.b)));
+	if (BEAM_FALLOFF) {
+		// (After the saturation: a drop 30 m down the beam is still bright enough to saturate.)
+		float beam = smoothstep(.85, .97, mu);
+		float far = max(v_dist - 4.0, 0.0) / 7.0;
+		seen *= mix(1.0, 1.0 / (1.0 + far * far), beam);
+	}
+	DIFFUSE_LIGHT -= seen;
 }

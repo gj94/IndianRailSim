@@ -22,6 +22,7 @@ const TRUSS_GREY:=Color(.56,.58,.58)
 const FASCIA_BROWN:=Color(.36,.19,.11)
 const SHEET_UNDERSIDE:=Color(.60,.61,.60)
 const Drips:=preload("res://game/weather_drip_edges.gd")
+const COPING_STYLE:={id=3.0,tint=Color(.70,.69,.65)}
 ## Paint colours above are sRGB; vertex colours reach the shaders as linear.
 static func lin(c: Color) -> Color:
 	return c.srgb_to_linear()
@@ -90,7 +91,9 @@ static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector
 	batch.quad("concrete",at.call(a,ra,EDGE,under),at.call(b,rb,EDGE,under),at.call(b,rb,EDGE,1.26),at.call(a,ra,EDGE,1.26),toward)
 	batch.quad("concrete",at.call(a,ra,EDGE,under),at.call(b,rb,EDGE,under),at.call(b,rb,EDGE+LIP,under),at.call(a,ra,EDGE+LIP,under),Vector3.DOWN)
 	batch.quad("furniture",at.call(a,ra,EDGE,1.262),at.call(b,rb,EDGE,1.262),at.call(b,rb,EDGE+STRIP,1.262),at.call(a,ra,EDGE+STRIP,1.262),Vector3.UP,lin(YELLOW))
-	batch.quad("concrete",at.call(a,ra,EDGE+STRIP,1.26),at.call(b,rb,EDGE+STRIP,1.26),at.call(b,rb,EDGE+COPING,1.26),at.call(a,ra,EDGE+COPING,1.26),Vector3.UP)
+	# The coping's top in the platform finish (style 3: precast concrete slabs), so it wets from
+	# the ground water map under the same roof mask as the floor (station_surface.gdshader).
+	floor_quad(batch,at.call(a,ra,EDGE+STRIP,1.26),at.call(b,rb,EDGE+STRIP,1.26),at.call(b,rb,EDGE+COPING,1.26),at.call(a,ra,EDGE+COPING,1.26),COPING_STYLE,[Vector2(EDGE+STRIP,s_a),Vector2(EDGE+STRIP,s_b),Vector2(EDGE+COPING,s_b),Vector2(EDGE+COPING,s_a)],[shade_at(sheds,s_a),shade_at(sheds,s_b),shade_at(sheds,s_b),shade_at(sheds,s_a)],eaves_code(station,face),column_phase(sheds))
 	# Floor, in four steps along the piece so the shade under a shed end stays crisp.
 	var style:=floor_style(station)
 	var far:=EDGE+width
@@ -103,19 +106,37 @@ static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector
 		var shade0:=shade_at(sheds,lerpf(s_a,s_b,t0));var shade1:=shade_at(sheds,lerpf(s_a,s_b,t1))
 		var sa:=lerpf(s_a,s_b,t0);var sb:=lerpf(s_a,s_b,t1)
 		var uv:=[Vector2(EDGE+COPING,sa),Vector2(EDGE+COPING,sb),Vector2(far,sb),Vector2(far,sa)]
-		floor_quad(batch,at.call(p0,r0,EDGE+COPING,1.26),at.call(p1,r1,EDGE+COPING,1.26),at.call(p1,r1,far,1.26),at.call(p0,r0,far,1.26),style,uv,[shade0,shade1,shade1,shade0])
+		floor_quad(batch,at.call(p0,r0,EDGE+COPING,1.26),at.call(p1,r1,EDGE+COPING,1.26),at.call(p1,r1,far,1.26),at.call(p0,r0,far,1.26),style,uv,[shade0,shade1,shade1,shade0],eaves_code(station,face),column_phase(sheds))
 
 ## A floor quad in the "platform" finish: UV2 = (floor style, sky shade 0..1)
 ## (station_surface.gdshader kind 1; style 0 = the old pavers elsewhere).
 ## UV = (metres across, metres along the platform) at each corner, so tile
 ## joints run square to the edge.
-static func floor_quad(batch,a: Vector3,b: Vector3,c: Vector3,d: Vector3,style: Dictionary,uv: Array,shade: Array=[0.0,0.0,0.0,0.0]) -> void:
+## `eaves`: where the shed's eaves stand over this floor, for the rain (eaves_code()); the
+## vertex colour's alpha carries it to station_surface.gdshader.
+## `phase`: where the shed's columns stand along it (column_phase()), carried in UV2.x's fraction.
+static func floor_quad(batch,a: Vector3,b: Vector3,c: Vector3,d: Vector3,style: Dictionary,uv: Array,shade: Array=[0.0,0.0,0.0,0.0],eaves: float=0.0,phase: float=0.0) -> void:
 	var uv2:=[]
 	for i in 4:
-		uv2.append(Vector2(style.id,shade[i]))
-	batch.triangle("platform",a,b,c,Vector3.UP,lin(style.tint),[uv[0],uv[1],uv[2]],[uv2[0],uv2[1],uv2[2]])
-	batch.triangle("platform",a,c,d,Vector3.UP,lin(style.tint),[uv[0],uv[2],uv[3]],[uv2[0],uv2[2],uv2[3]])
+		uv2.append(Vector2(style.id+phase*.4,shade[i]))
+	var tint:=lin(style.tint);tint.a=eaves
+	batch.triangle("platform",a,b,c,Vector3.UP,tint,[uv[0],uv[1],uv[2]],[uv2[0],uv2[1],uv2[2]])
+	batch.triangle("platform",a,c,d,Vector3.UP,tint,[uv[0],uv[2],uv[3]],[uv2[0],uv2[2],uv2[3]])
 	batch.surface("platform").set_uv2(Vector2.ZERO) # later unstyled vertices stay legacy
+
+## Where a face's shed eaves stand, for the rain on its floor (station_surface.gdshader): the
+## face's width / 64, + .25 on an island (whose roof overhangs both copings), + .5 when the eaves
+## have gutters (the big stations' arched sheds, with downpipes on their columns). A side face's roof spans min(5, width + 1) m on its
+## middle (shelters()).
+static func eaves_code(station: Dictionary,face: Dictionary) -> float:
+	var island: bool=face.get("island",false)
+	return clampf(float(face.platform_width)/64.0,.01,.234)+(.25 if island else 0.0)+(.5 if shed_tier(station)=="major" else 0.0)
+
+## The shed's column grid along the road (its first column's s, modulo BAY, over BAY): the floor
+## works out where the columns, and the downpipes' shoes on them, stand (station_surface.gdshader).
+static func column_phase(sheds: Array) -> float:
+	if sheds.is_empty() or (sheds[0] as Array).is_empty():return 0.0
+	return fposmod(float(sheds[0][0]),BAY)/BAY
 
 ## A painted masonry quad (station_boundary.gdshader): UV2.x = height over the
 ## wall's foot at each corner, for the splash and grime.
@@ -413,14 +434,15 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 				var ea: Vector3=A.p+A.r*x;var eb: Vector3=B.p+B.r*x
 				batch.quad("furniture",ea+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE+.09),ea+Vector3.UP*(TIE+.09),(out_a+out_b).normalized(),lin(FASCIA_BROWN))
 				# Rain off this eave (game/weather_drip_edges.gd): onto the floor, or past
-				# the coping onto the track bed. The big stations' sheets have gutters:
-				# only drips along the eave, the water pours from the shed's corners.
+				# the coping onto the track bed (the ballast's top, .3 m over the datum).
+				# The big stations' sheets have gutters: they brim over in heavy rain, and
+				# downpipes on the columns and the shed's corners pour.
 				var across: float=lateral+x
 				var on_floor: bool=across>=EDGE and across<=EDGE+(width*2.0 if face.island else width)
-				Drips.add("station:"+String(station.code),ea+Vector3.UP*TIE+origin,eb+Vector3.UP*TIE+origin,(out_a+out_b),TIE-1.26 if on_floor else TIE+.18,Drips.EDGE if curved else Drips.EAVE)
+				Drips.add("station:"+String(station.code),ea+Vector3.UP*TIE+origin,eb+Vector3.UP*TIE+origin,(out_a+out_b),TIE-1.26 if on_floor else TIE-.30,Drips.GUTTER if curved else Drips.EAVE,half)
 				if curved and (i==0 or i==count-1):
 					var corner: Vector3=(ea if i==0 else eb)+Vector3.UP*(TIE-.25)+origin
-					Drips.add("station:"+String(station.code),corner,corner,(out_a+out_b),(TIE-1.51) if on_floor else TIE-.07,Drips.SPOUT)
+					Drips.add("station:"+String(station.code),corner,corner,(out_a+out_b),(TIE-1.51) if on_floor else TIE-.55,Drips.SPOUT)
 			# Longitudinal runners and eaves beams.
 			for x: float in runners:
 				batch.beam("furniture",A.p+A.r*x+Vector3.UP*(TIE-.08),B.p+B.r*x+Vector3.UP*(TIE-.08),.14,lin(TRUSS_GREY),.16)
@@ -455,6 +477,17 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 			# Knee braces from the column to the tie.
 			for x in [-1.1,1.1]:
 				batch.beam("furniture",centre+Vector3.UP*(TIE-1.0),centre+r*x+Vector3.UP*(TIE-.1),.07,lin(TRUSS_GREY))
+			if curved and posmod(roundi(s),36)>=12:
+				# A downpipe: the gutters of both eaves led under the tie to the column and down
+				# it to a shoe just over the floor, which pours along the platform in the rain
+				# (game/weather_drip_edges.gd SHOE; two columns in three, clear of the seats).
+				var pipe:=centre+f*.17
+				var grey:=lin(Color(.22,.23,.22))
+				for x in [-(half-.12),half-.12]:
+					batch.beam("furniture",centre+r*x+Vector3.UP*(TIE-.28),pipe+Vector3.UP*(TIE-.28),.10,grey)
+				batch.beam("furniture",pipe+Vector3.UP*(1.26+.42),pipe+Vector3.UP*(TIE-.22),.10,grey)
+				batch.beam("furniture",pipe+Vector3.UP*(1.26+.42),pipe+f*.16+Vector3.UP*(1.26+.34),.10,grey)
+				Drips.add("station:"+String(station.code),pipe+f*.2+Vector3.UP*(1.26+.34)+origin,pipe+f*.2+Vector3.UP*(1.26+.34)+origin,f,.34,Drips.SHOE,BAY*1.5*half*2.0)
 			if posmod(roundi(s),36)<12:
 				# The seat round the column runs across the platform; on a strip too narrow
 				# for that (Varkala's and Mayyanad's, 1.6-1.9 m) it runs along it, and keeps
@@ -497,6 +530,7 @@ static func has_bridge(station: Dictionary) -> bool:
 	return offsets.size()>1
 
 static var _bridge_plans:={}
+static var _bridge_lock:=Mutex.new()
 ## The station footbridge crosses square to the first platform road on ONE line,
 ## and every stairway lands where that line meets its own platform (on a curve
 ## the roads' own "middle + 60 m" points lie up to 108 m apart along the track).
@@ -506,10 +540,17 @@ static var _bridge_plans:={}
 ## {p, f, r: on the line (world coordinates); landings: {edge: {s, dir, lateral}}}
 static func bridge_plan(graph,station: Dictionary) -> Dictionary:
 	var key:=str(graph.get_instance_id())+"/"+str(station.get("code",""))
-	if _bridge_plans.has(key):return _bridge_plans[key]
-	var plan:={}
+	# Chunk builders and the crowd's planner call this from worker threads: the
+	# cache is read and written under a lock (two writers at once can crash).
+	_bridge_lock.lock()
+	var known: bool=_bridge_plans.has(key)
+	var plan: Dictionary=_bridge_plans[key] if known else {}
+	_bridge_lock.unlock()
+	if known:return plan
 	if has_bridge(station):plan=_plan_bridge(graph,station)
+	_bridge_lock.lock()
 	_bridge_plans[key]=plan
+	_bridge_lock.unlock()
 	return plan
 
 static func _plan_bridge(graph,station: Dictionary) -> Dictionary:

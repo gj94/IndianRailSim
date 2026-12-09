@@ -16,13 +16,17 @@ uniform float life = .3;
 // standing water like rails. So we should be selective"): not on the track bed (rails, sleepers
 // and ballast drain: no water stands there), and elsewhere only where water stands, by the same
 // pattern the wet surfaces draw their puddles with (game/shaders/weather_wet.gdshaderinc
-// wet_puddle, at a level spot of average readiness), so the crowns land in the puddles.
+// wet_puddle, at a spot of average readiness, with the ground water map's water there and the
+// land's shape), so the crowns land in the puddles.
 // Track centre lines near the eye, xz of each end (this scene's coordinates); track_half metres
 // either side of one is track bed.
 uniform vec4 track[24];
 uniform int track_count = 0;
 uniform float track_half = 2.3;
-global uniform vec4 weather_water; // x standing water 0..1, zw the floating origin's x and z
+// weather_water (zw the floating origin's x and z) and the ground water map: standing water and
+// the shape of the land at the place a drop lands (9 Dec 2026; the include has no derivatives,
+// so it serves a particles shader).
+#include "res://game/shaders/weather_ground.gdshaderinc"
 
 uint mixu(uint x) {
 	x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu; x ^= x >> 16u;
@@ -40,13 +44,17 @@ float cells_noise(vec2 p) {
 	return mix(mix(cells_hash(i), cells_hash(i + vec2(1, 0)), f.x), mix(cells_hash(i + vec2(0, 1)), cells_hash(i + vec2(1)), f.x), f.y);
 }
 vec2 cells_at(vec2 xz, float per_metre) { return xz * per_metre + mod(weather_water.zw * per_metre, vec2(4096.0)); }
-// Standing water where a drop lands, 0 none .. 1 (as wet_puddle, with its soaked shore).
+// Standing water where a drop lands, 0 none .. 1 (as wet_puddle in weather_wet.gdshaderinc, with
+// its soaked shore): the ground water map's standing water there, the land's gather (hollows,
+// drains, flats; none on slopes or the formation), at a spot of average readiness.
 float standing(vec2 xz) {
-	float amount = weather_water.x;
+	float amount = ground_water(xz);
 	if (amount <= .002) return 0.0;
+	vec4 land = weather_land_raw(xz);
 	float n = cells_noise(cells_at(xz, .25)) * .52 + cells_noise(cells_at(xz, 1.0)) * .32 + cells_noise(cells_at(xz, 4.0)) * .16;
-	float line = mix(1.12, .50, sqrt(amount));
-	return smoothstep(line - .10, line, n + .10);
+	float level = n + .10 + land.x * .8 * .42 - smoothstep(.06, .25, length(land.zw)) * .7;
+	float line = mix(1.12, .50, sqrt(amount)) - .22 * smoothstep(.8, 1.0, amount);
+	return smoothstep(line - .10, line, level);
 }
 bool on_track(vec2 xz) {
 	for (int i = 0; i < track_count; i++) {

@@ -137,6 +137,10 @@ static func draw(batch,graph: TrackGraph,geo,layout,eid: String,interval: Dictio
 			var cap_top: float=p.y-DEPTH
 			var shaft: float=cap_top-CAP_DEPTH-bottom
 			if shaft>.2:batch.box("concrete",Vector3(p.x,bottom+shaft*.5,p.z),Vector3(across,shaft,PIER_ALONG),Color.WHITE,basis)
+			# In water: the river's eddies and foam round it (game/weather_water_piers.gd).
+			if interval.span.water_height!=null and shaft>.2:
+				var t: Vector3=(strip.b-strip.a);t.y=0
+				preload("res://game/weather_water_piers.gd").add(Vector2(p.x+origin.x,p.z+origin.z),Vector2(t.x,t.z).normalized(),across,PIER_ALONG)
 			batch.box("concrete",Vector3(p.x,cap_top-CAP_DEPTH*.5,p.z),Vector3(HALF_WIDTH*2,CAP_DEPTH,PIER_ALONG+.8),Color.WHITE,basis)
 	# Guard beams use their own 8 m cadence, not every 2 m rail-polyline knot.
 	# Their complete footprints still pass the railway clearance test.

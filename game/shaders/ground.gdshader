@@ -49,9 +49,11 @@ void fragment() {
 	NORMAL_MAP_DEPTH = mix(1.0, 0.3, far_mix);
 	ROUGHNESS = mix(texture(grass_rough, p / tile).r, 0.92, soil_w);
 	SPECULAR = 0.3;
-	if (weather_wetness > 0.0) {
-		// Rain (docs/wet-weather.md): soaked soil and grass darker and glossier.
-		ALBEDO *= mix(1.0, mix(.70, .50, soil_w), weather_wetness);
-		ROUGHNESS = mix(ROUGHNESS, mix(.50, .30, soil_w), weather_wetness);
+	if (weather_ground_any() > 0.0) {
+		// Rain (docs/wet-weather.md "The land in the rain"): soaked soil and grass darker and
+		// glossier, place by place from the ground water map, drying in patches.
+		float wet = ground_wetness(p, soil_w * .3);
+		ALBEDO *= mix(1.0, mix(.80, .50, soil_w), wet);
+		ROUGHNESS = mix(ROUGHNESS, mix(.56, .36, soil_w), wet);
 	}
 }

@@ -4,7 +4,7 @@ extends RefCounted
 ## is "camera shift", which turns the other inputs into camera functions:
 ##   LS zoom · LT lower / RT raise · L3 reset view
 ##   D-pad Left cycle inside cameras · D-pad Right cycle outside cameras
-##   D-pad Up free camera · D-pad Down hide HUD · Y saved passenger seat
+##   D-pad Up free camera · D-pad Down hide HUD · Y saved passenger seat · B cab lamps
 ## The flag reuses the pad's former R3-hold state so every existing guard
 ## (no traction, no walking while R3 is held) keeps working.
 const Camera := preload("res://game/controller_camera.gd")
@@ -80,6 +80,9 @@ static func chord(pad, id: int) -> bool:
 			Camera.select(g,"free");pad.last_outside="free";g.hud.toast("Free camera · LS move · RS look · R3 back inside")
 		JOY_BUTTON_DPAD_DOWN:g._toggle_clean()
 		JOY_BUTTON_LEFT_STICK:reset(pad)
+		JOY_BUTTON_B:
+			if g.get("player_tied")==false:g.on_foot.refuse("pilot")
+			else:g._toggle_cab_lamp()
 		JOY_BUTTON_Y:
 			if g.get("player_tied")==false:g.on_foot.refuse("seat")
 			else:g.passenger_bookmark.hold_shortcut()

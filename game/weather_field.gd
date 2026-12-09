@@ -446,6 +446,30 @@ static func _frame(cells: PackedFloat64Array, o: int, rel: Vector2, r: float) ->
 	var se := sqrt(cells[o + C_E])
 	return Vector2(rel.dot(dir) / se, (rel.x * dir.y - rel.y * dir.x) * se) / r
 
+## THE LEADING EDGE (9 Dec 2026, the coordinator: "a convective shower's leading edge is abrupt in
+## life: big drops, then a wall of rain within a hundred metres or two, on the side it is
+## advancing; the trailing side thins out slowly"). On the leading side (in the cell's frame, the
+## direction it moves: the whole forward half, full within about 63 degrees of it) the rain rises from nothing to a third of the core's rate over EDGE_SHOWER
+## metres (EDGE_STORM for storms: the edge crossed at 110 km/h into a storm moving towards the
+## train still moves the rain no more than .12 a second), then on into the core as before; the
+## trailing and lateral rims stay soft, and sheets of steady rain (core share .5 or more) and weak
+## showers (peak under .45) soft all round.
+const EDGE_SHOWER := 200.0
+const EDGE_STORM := 170.0
+## The leading edge's width in the units of u (the rim at 1) for the cell at `o` grown to `r`;
+## 0: no sharp edge (a sheet).
+static func edge_width(cells: PackedFloat64Array, o: int, r: float) -> float:
+	if cells[o + C_CORE] >= .5 or cells[o + C_PEAK] < .45: return 0.0 # sheets and weak showers stay soft
+	return (EDGE_STORM if cells[o + C_TOP] > 9000.0 else EDGE_SHOWER) / (sqrt(cells[o + C_E]) * r)
+
+## The rim's profile `soft` (0..1 of the peak) made abrupt on the leading side: `u` 0..1 to the rim,
+## `along` the cosine of the angle from the direction of travel, `du` edge_width().
+static func lead_edge(soft: float, u: float, along: float, du: float) -> float:
+	if du <= 0.0 or along <= -.05: return soft
+	var lead := smoothstep(-.05, .45, along) # the whole forward half (the gust front spans it), full within 63 degrees
+	var wall := clampf((1.0 - u) / du, 0.0, 1.0) * maxf(.33, soft) # linear: the gentlest rise over the width
+	return lerpf(soft, wall, lead)
+
 ## Rain across the cell's true shape at `rel` metres from its centre (0..1 of its peak): an
 ## ellipse along the flow with a ragged, slowly changing rim, the heavy core towards the
 ## leading side, thinning to a drizzle at the rim and nothing beyond.
@@ -475,7 +499,7 @@ static func shape_rain(cells: PackedFloat64Array, o: int, rel: Vector2, r: float
 	if uc > core:
 		var f := 1.0 - smoothstep(core, .95, uc)
 		inner = .1 + .9 * f * sqrt(f)
-	return inner * (1.0 - smoothstep(.6, 1.0, u))
+	return lead_edge(inner * (1.0 - smoothstep(.6, 1.0, u)), u, qx / sqrt(ql2), edge_width(cells, o, r))
 
 # ---------------------------------------------------------------- the contract
 
@@ -553,7 +577,9 @@ static func storm_gloom(cells: PackedFloat64Array, o: int, a: float) -> float:
 ## How much the light takes after the rain on its way: ahead of a shower the light is the
 ## light of a rain LEAD times the rain its cloud brings (at most about Light-to-Medium just
 ## before the first drops), never less than the rain falling (then exactly that rain's level).
-const LEAD := .4
+## .45 since 9 Dec 2026 (was .4): a shower's leading edge is now a wall of a third of its core's
+## rain (THE LEADING EDGE), and the shelf of cloud ahead of it is at least as dark as that wall.
+const LEAD := .45
 static func lead_rain(rain: float, cloud: float) -> float:
 	return maxf(rain, LEAD * cloud)
 
@@ -841,6 +867,7 @@ static func _rain_series(place: Vector2, cells: PackedFloat64Array, windows: Pac
 			var a := dt / life
 			if a <= 0.0 or a >= 1.0: continue
 			var r := radius * (.55 + .45 * smoothstep(-.1, .35, a))
+			var du := edge_width(cells, o, r)
 			var rx := px - vx * dt; var rz := pz - vz * dt
 			var qx := (rx * dx + rz * dz) / (se * r)
 			var qy := (rx * dz - rz * dx) * se / r
@@ -859,7 +886,7 @@ static func _rain_series(place: Vector2, cells: PackedFloat64Array, windows: Pac
 				if uc > core:
 					var f := 1.0 - smoothstep(core, .95, uc)
 					inner = .1 + .9 * f * sqrt(f)
-				value = inner * (1.0 - smoothstep(.6, 1.0, u))
+				value = lead_edge(inner * (1.0 - smoothstep(.6, 1.0, u)), u, qx / sqrt(ql2), du)
 			var rl := smoothstep(0.0, .2, a) * (1.0 - smoothstep(.6, 1.0, a)) * (1.0 - .85 * smoothstep(lee, lee + .25, a))
 			dry[k] *= 1.0 - peak * rl * value
 	for k in count: dry[k] = 1.0 - dry[k]
@@ -959,6 +986,7 @@ func grid(from: Vector2, to: Vector2, columns: int, rows: int, clock: float) -> 
 		var p8 := cells[o + C_P3] + 1.7 * cells[o + C_P5] - 2.3 * a
 		var cp2 := cos(p2); var sp2 := sin(p2); var cp3 := cos(p3); var sp3 := sin(p3)
 		var cp5 := cos(p5); var sp5 := sin(p5); var cp8 := cos(p8); var sp8 := sin(p8)
+		var du := edge_width(cells, o, r)
 		var reach := r * se * wmax
 		var ra := int(floor((cz - reach - from.y) / sz - .5)); var rb := int(ceil((cz + reach - from.y) / sz - .5))
 		if sz < 0.0: var t := ra; ra = rb; rb = t
@@ -1026,7 +1054,7 @@ func grid(from: Vector2, to: Vector2, columns: int, rows: int, clock: float) -> 
 						if uc > core:
 							var f := 1.0 - smoothstep(core, .95, uc)
 							inner = .1 + .9 * f * sqrt(f)
-						value = inner * (1.0 - smoothstep(.6, 1.0, u))
+						value = lead_edge(inner * (1.0 - smoothstep(.6, 1.0, u)), u, c1, du)
 					out[base + col] *= 1.0 - peak * value
 	for k in out.size(): out[k] = 1.0 - out[k]
 	return out

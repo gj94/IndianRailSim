@@ -6,6 +6,10 @@
 // Outside only: the baked sky visibility (COLOR.g, low inside the shell, under the frame
 // and in the bogies) masks it, so seats, cabs and saloons never get wet.
 // Glass and polished metal (roughness under ~.15) are left to the windows' own shaders.
+// Reads only the camera's wetness, never a place's: no ground or land map sampler bound.
+#ifndef WEATHER_GROUND_NO_MAPS
+#define WEATHER_GROUND_NO_MAPS
+#endif
 #include "res://game/shaders/weather_wet.gdshaderinc"
 
 // Bump from a height field by screen derivatives (any space; p is the view position).

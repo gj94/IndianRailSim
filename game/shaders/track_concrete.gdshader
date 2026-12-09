@@ -1,6 +1,6 @@
 shader_type spatial;
 global uniform float extreme_detail;
-#include "extreme_surface_detail.gdshaderinc"
+#include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -72,17 +72,21 @@ void fragment() {
 		NORMAL_MAP_DEPTH = mix(NORMAL_MAP_DEPTH,.7,strength);
 		ROUGHNESS = mix(ROUGHNESS,clamp(.65+cast_rough*.30+contact*.06+pores*.04,.84,.98),strength);
 	}
-	if(weather_wetness>0.0) {
-		// Rain (docs/wet-weather.md): PSC concrete soaks a darker grey-brown, the crown
-		// takes a sheen, and water sits a while in the rail-seat hollows.
-		float wet = weather_wetness;
+	if(weather_ground_any()>0.0) {
+		// Rain (docs/wet-weather.md "The land in the rain"), from the ground water map here:
+		// PSC concrete soaks a darker grey-brown, unevenly (blotches that soak first and dry
+		// last), the crown holds a film while it rains, water sits in the rail-seat hollows.
+		vec4 gw = clamp(weather_ground(world_pos.xz), vec4(0.0), vec4(1.0));
+		float blot = texture(rough_tex, world_pos.xz/1.3+vec2(.37,.11)).r;
+		float wet = smoothstep(0.0, .5, ground_wetness_lit(world_pos.xz, (blot-.5)*.8-.2, vec3(0.0, 1.0, 0.0)));
 		float crown = smoothstep(.22, .27, sleeper_local.y);
-		ALBEDO *= mix(1.0, .58, wet);
+		ALBEDO *= mix(1.0, mix(.62, .48, blot), wet);
 		// Soaked PSC is porous: dark and only softly sheened (it read as white paint under
-		// the station lamps at .34, Cherthala 21:30).
-		ROUGHNESS = mix(ROUGHNESS, mix(.62, .55, crown), wet);
+		// the station lamps at .34, Cherthala 21:30); a film on the crown while it rains.
+		float film = crown*smoothstep(.05, .5, gw.a)*wet;
+		ROUGHNESS = mix(mix(ROUGHNESS, mix(.62, .55, crown), wet), .30, film);
 		SPECULAR = mix(SPECULAR, .32, wet);
-		float seat = exp(-pow((abs(sleeper_local.x)-.874)/.12,2.0))*crown*weather_water.x;
+		float seat = exp(-pow((abs(sleeper_local.x)-.874)/.12,2.0))*crown*smoothstep(.05, .4, gw.b);
 		ROUGHNESS = mix(ROUGHNESS, .05, seat);
 		ALBEDO *= 1.0-seat*.25;
 		// A soaked but not flooded crown: a soft sheen of the lamps, not a mirror.

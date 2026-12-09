@@ -456,6 +456,7 @@ func _process(delta: float) -> void:
 		return
 	var driving_hint: String=TSW.hint(self)
 	if CameraMotion.is_free(game.cam) and game.get("player_tied")!=false:driving_hint="AI driving · LS move · RS look · RT faster / LT slower · hold D-pad Left/Right pilot · Menu controls"
+	if Camera.moving_tied(game):driving_hint="Camera tied to the train · LS move · RS look · RT faster / LT slower · L3 hold it here, train controls · A free camera"
 	game.hud.set_controller_hint(driving_hint if _armed else "Release controller sticks, triggers and buttons to continue")
 
 func _scroll_tree(node: Node, offset: Vector2) -> void:

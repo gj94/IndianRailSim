@@ -1,6 +1,7 @@
 extends "res://game/world_view.gd"
 ## Bounded streamed presentation of a full-scale geographic simulation.
 const StartupTrace := preload("res://game/startup_trace.gd")
+const LoadLog := preload("res://game/journey_load_log.gd")
 const GeoData := preload("res://game/geographic_data.gd")
 const SceneryChunk := preload("res://game/geographic_scenery_chunk.gd")
 const RailwayChunk := preload("res://game/geographic_railway_chunk.gd")
@@ -156,6 +157,7 @@ func build(w: RailWorld,parent: Node3D) -> void:
 		horizon.update(position,400) # the first view is complete before play
 	residential_lights=preload("res://game/residential_lighting.gd").new(root)
 	preload("res://game/weather_wet.gd").attach(self,root) # wet surfaces, puddles and drips (docs/wet-weather.md)
+	preload("res://game/weather_water.gd").attach(self,root) # rivers, backwaters, roads in the weather (docs/wet-weather.md)
 	StartupTrace.mark("scenery: horizon")
 	track_template=TrackView.new()
 	track_template.wv=self
@@ -394,6 +396,10 @@ func _make_materials() -> void:
 	materials.water=ShaderMaterial.new()
 	materials.water.shader=load("res://game/shaders/geographic_water.gdshader")
 	materials.water.set_shader_parameter("route_origin",coordinate_origin)
+	# Flood margins round the shores (game/geographic_water_surface.gd): no area until the water rises.
+	materials.water_margin=ShaderMaterial.new()
+	materials.water_margin.shader=load("res://game/shaders/geographic_water_margin.gdshader")
+	materials.water_margin.set_shader_parameter("route_origin",coordinate_origin)
 	preload("res://game/extreme_visuals.gd").apply_route_origin(materials,coordinate_origin)
 
 func _station_finish(kind: int,color: Color,metres: float) -> ShaderMaterial:
@@ -662,6 +668,7 @@ func _activate() -> void:
 		result.node=pending.holder
 		if result.has("adapter"):result.adapter.root=result.node
 		loaded[id]=result
+		if LoadLog.open:LoadLog.mark("section in the world: "+id)
 		result.node.visible=not wanted[id].get("prefetch",false)
 		result.prefetched=not result.node.visible
 		if result.prefetched:prefetch_completed+=1
@@ -771,6 +778,7 @@ func _refresh_loading() -> void:
 		if job.priority>850000 or job.kind=="far": continue
 		required+=1
 		if not loaded.has(id): missing+=1
+	if LoadLog.open and (missing>0)!=loading:LoadLog.mark("loading screen %s: %d of %d nearby sections ready" % ["up" if missing>0 else "down",required-missing,required])
 	loading=missing>0
 	_loading_panel.visible=loading
 	_loading_render(loading)
@@ -848,6 +856,7 @@ func _stream_step() -> void:
 				result.prefetched=not result.node.visible
 				if result.prefetched:prefetch_completed+=1
 				root.add_child(result.node); loaded[job.id]=result
+				if LoadLog.open:LoadLog.mark("section built on the main thread and in the world: %s %s in %d ms" % [job.kind,job.id,roundi((Time.get_ticks_usec()-build_began)*.001)])
 				if result.has("crossing"):level_crossings[job.id]=result.crossing
 				_part("attach "+job.id,build_done)
 			else:
@@ -924,6 +933,7 @@ func update() -> void:
 	last_stream_ms=(Time.get_ticks_usec()-began)*.001
 
 func _trace_job(finished: Dictionary,role: String) -> void:
+	if LoadLog.open:LoadLog.mark("section built (%s): %s %s in %d ms, waited %d ms for a builder" % [role,finished.job.kind,finished.job.id,roundi((finished.finished_usec-finished.began_usec)*.001),roundi((finished.began_usec-finished.submitted_usec)*.001)])
 	if not collect_timing:return
 	job_trace.append({id=finished.job.id,event=role,kind=finished.job.kind,requested_usec=finished.job.get("requested_usec",0),
 		submitted_usec=finished.submitted_usec,began_usec=finished.began_usec,finished_usec=finished.finished_usec,
@@ -932,6 +942,7 @@ func _trace_job(finished: Dictionary,role: String) -> void:
 func rebase(origin: Vector3) -> void:
 	coordinate_origin=origin
 	materials.water.set_shader_parameter("route_origin",origin)
+	if materials.has("water_margin"):materials.water_margin.set_shader_parameter("route_origin",origin)
 	for name in preload("res://game/geographic_road_finishes.gd").KINDS+["station_asphalt"]:
 		if materials.has(name):materials[name].set_shader_parameter("route_origin",origin)
 	preload("res://game/extreme_visuals.gd").apply_route_origin(materials,origin)

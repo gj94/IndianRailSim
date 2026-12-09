@@ -219,6 +219,12 @@ static func _strip(w: Dictionary,columns: Array,i: int,side: float) -> void:
 		var pc: Vector3=b.points[k+1];var pd: Vector3=a.points[k+1]
 		var dry: float=a.dry
 		var uv:=[Vector2(dry,0),Vector2(dry,0),Vector2(dry,0),Vector2(dry,0)]
+		if k==1:
+			# The drain floor: UV.y = 2 + pi + the way its water runs (radians, downhill along the
+			# cutting) for ghat_rock.gdshader's flowing water in the rain.
+			var run:=pb-pa if pb.y<=pa.y else pa-pb
+			var code:=2.0+PI+atan2(run.z,run.x)
+			uv=[Vector2(dry,code),Vector2(dry,code),Vector2(dry,code),Vector2(dry,code)]
 		# Clockwise seen from the front (geographic_mesh.gd's convention).
 		if (pb-pa).cross(pc-pa).dot(here)>0:
 			w.own.quad_normals(W.ROCK,PackedVector3Array([pa,pd,pc,pb]),PackedVector3Array([na,na,nb,nb]),colour,uv)

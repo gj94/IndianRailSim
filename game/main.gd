@@ -4,6 +4,7 @@ extends Node3D
 const SIMULATION_HZ := 30
 const StepPacer := preload("res://game/step_pacer.gd")
 const StartupTrace := preload("res://game/startup_trace.gd")
+const LoadLog := preload("res://game/journey_load_log.gd")
 const FirstLine := preload("res://sim/layouts/first_line.gd")
 const Corridor := preload("res://sim/layouts/southern_corridor.gd")
 const DispatchPlan := preload("res://sim/dispatch_plan.gd")
@@ -281,7 +282,9 @@ func _ready() -> void:
 	if geographic_drive:preload("res://game/regional_warmup.gd").start() # the new lines' scenery data, read on a pool thread meanwhile (docs/regional-loading.md)
 	# Build the simulation's cold starts now, behind the loading screen, not in the
 	# first steps of play (game/simulation_warmup.gd; identical results).
-	if geographic_drive:print("Simulation warmed: ",preload("res://game/simulation_warmup.gd").warm(world))
+	if geographic_drive:
+		var warmed: Dictionary=preload("res://game/simulation_warmup.gd").warm(world)
+		print("Simulation warmed: ",warmed);LoadLog.mark("simulation warm-up: "+str(warmed))
 	StartupTrace.mark("simulation warmed")
 	train = world.trains.values()[0]
 	if not _prepared.is_empty():
@@ -309,7 +312,8 @@ func _ready() -> void:
 	# The glyphs the lineside and station labels need, drawn now (font_warmup.gd).
 	if geographic_drive and DisplayServer.get_name()!="headless":
 		var Glyphs:=preload("res://game/font_warmup.gd")
-		print("Label glyphs drawn: ",Glyphs.warm(Glyphs.station_texts(world.stations)))
+		var drawn: Dictionary=Glyphs.warm(Glyphs.station_texts(world.stations))
+		print("Label glyphs drawn: ",drawn);LoadLog.mark("label glyphs: "+str(drawn))
 		StartupTrace.mark("label glyphs")
 	traffic_presentation=preload("res://game/traffic_presentation.gd").new()
 	traffic_presentation.game=self
@@ -467,8 +471,10 @@ func _ready() -> void:
 		if _prepared.get("depot_start",false):message+=" · in the depot: wait for the exit signal"
 		_prepared.clear();_set_paused(true);_drive_keys_armed=false;controller.neutralize()
 		hud.show_modal("pause",labels_enabled)
+		LoadLog.mark("pause screen made (behind the loading screen): "+message+" · "+world.clock_text())
 		hud.toast(message+" · "+world.clock_text()+" · Resume when ready")
 	StartupTrace.mark("time skip and view restore")
+	LoadLog.mark("journey scene set up: %d trains on the railway, yours %s; scenery sections now build" % [world.trains.size(),train.id])
 	_step_start()
 	# Started by the development launcher (game/dev_launch.gd): its view, driver and speed.
 	if get_tree().has_meta("dev_launch"):
@@ -919,6 +925,12 @@ func _render_trains(fraction: float,ride_delta: float=0.0) -> void:
 func _process(delta: float) -> void:
 	hang_watch.at("process")
 	journey_diagnostics.sample(self,Time.get_ticks_msec())
+	# The Train and Track mix is the one of the locomotive you are aboard (game/audio_preferences.gd).
+	if audio_options.loco!=_loco_kind():audio_options.set_loco(_loco_kind())
+	if LoadLog.open:
+		# The load ends when the scenery around the start is in and the loading screen is down.
+		if delta>.1:LoadLog.mark("a frame took %d ms" % roundi(delta*1000))
+		if not geographic_drive or not wv.loading:LoadLog.end(("pause screen in view" if hud.modal=="pause" else "journey in view")+" · "+world.clock_text())
 	var began:=Time.get_ticks_usec() if profiling else 0
 	var stamp:=began
 	if geographic_drive: _geographic_frame()
@@ -1132,6 +1144,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				# On foot L is the walking lamp (handled above); in the train it
 				# cycles the locomotive headlights.
 				if tv!=null and tv.has_method("cycle_headlights"):hud.toast("Headlights "+tv.cycle_headlights().to_lower())
+			KEY_I:
+				_toggle_cab_lamp()
 			KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
 				var db: float = audio.adjust_track_level(-2.0 if event.physical_keycode == KEY_BRACKETLEFT else 2.0)
 				hud.toast("Track sound %+.0f dB" % db)
@@ -1273,10 +1287,39 @@ func _pilot_camera() -> void:
 	_set_cab_visuals(true)
 
 
-## The leading vehicle's place and heading: what the tied free camera rides with.
+## The kind of locomotive (or motor coach) leading the train you are aboard: its model.
+func _loco_kind() -> String:
+	if tv==null or not ("formation" in tv) or tv.formation.is_empty():return ""
+	var lead: int=tv.formation.size()-1 if train!=null and train.cab_end==2 else 0
+	return str(tv.formation[lead].get("model",""))
+
+## The cab's ceiling lamps on or off (I; pad hold R3 + B); the desk's instrument lamps stay.
+func _toggle_cab_lamp() -> void:
+	if tv==null or not tv.has_method("toggle_cab_lamp"):hud.toast("This cab has no lamp switch");return
+	hud.toast("Cab lamps on" if tv.toggle_cab_lamp() else "Cab lamps off · the instrument lamps stay lit")
+
+## The place and heading of the vehicle nearest the tied free camera: what it rides with.
+## It was the leading vehicle, and a camera far back along the train swung about it on a
+## curve and took its rise and fall, into the train or under the track (the user, 9 Dec
+## 2026). The vehicle changes only when another is 3 m nearer.
+var _tether_car := 0
 func _train_frame() -> Transform3D:
 	if tv == null or tv.get("cars") == null or tv.cars.is_empty(): return Transform3D()
-	return (tv.cars[0] as Node3D).global_transform
+	var cars: Array = tv.cars
+	var chosen := clampi(_tether_car, 0, cars.size() - 1)
+	if not is_instance_valid(cars[chosen]): return Transform3D()
+	var eye: Vector3 = cam.pivot
+	var chosen_distance: float = eye.distance_to((cars[chosen] as Node3D).global_position)
+	var nearest := chosen
+	var nearest_distance := chosen_distance
+	for i in cars.size():
+		if not is_instance_valid(cars[i]): continue
+		var d: float = eye.distance_to((cars[i] as Node3D).global_position)
+		if d < nearest_distance: nearest = i; nearest_distance = d
+	if nearest_distance + 3.0 < chosen_distance: chosen = nearest
+	_tether_car = chosen
+	cam.tether_key = int(tv.get_instance_id() % 1000000007) * 64 + chosen
+	return (cars[chosen] as Node3D).global_transform
 
 ## The free camera tied to the player's train, starting from the present view.
 func _attached_camera() -> void:

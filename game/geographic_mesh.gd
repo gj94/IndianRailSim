@@ -66,7 +66,7 @@ func finish(parent: Node3D,materials: Dictionary,label: String) -> void:
 			node.visibility_range_end=650
 			node.visibility_range_end_margin=100
 			node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if kind=="water": node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind=="water" or kind=="water_margin": node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind=="wire_shadow":
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			node.set_meta("ohe_shadow",true)

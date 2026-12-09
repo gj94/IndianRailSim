@@ -40,8 +40,11 @@ varying flat float palette_index;
 varying flat float home_seed;
 varying mat3 object_rotation;
 varying vec3 object_scale;
+#include "res://game/shaders/land_plant.gdshaderinc"
+varying flat float plant_wet; // the film on the crown (land_wet.gdshaderinc)
 void vertex() {
  vec3 origin=MODEL_MATRIX[3].xyz;
+ plant_wet=foliage ? land_plant_wet(origin).x : 0.0;
  vec3 to_camera=normalize(vec3(CAMERA_POSITION_WORLD.x-origin.x,0.0,CAMERA_POSITION_WORLD.z-origin.z));
  vec3 right=normalize(cross(vec3(0,1,0),to_camera));
  float scale_x=length(MODEL_MATRIX[0].xyz);
@@ -152,4 +155,10 @@ void fragment() {
  ROUGHNESS=surface_roughness;
  SPECULAR=surface_specular;
  BACKLIGHT=colour.rgb*.18;
+ if(plant_wet>0.0){
+  // A wet crown from afar: darker, with a soft sheen (docs/wet-weather.md "The land in the rain").
+  ALBEDO=land_leaf_albedo(ALBEDO,plant_wet);
+  ROUGHNESS=mix(ROUGHNESS,min(ROUGHNESS,.55),plant_wet);
+  SPECULAR=mix(SPECULAR,.32,plant_wet);
+ }
 }

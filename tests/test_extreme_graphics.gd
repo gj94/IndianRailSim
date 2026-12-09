@@ -286,7 +286,8 @@ func test_surface_shader_contract_uses_shared_zero_default():
 		# (the ground since 5 Dec 2026): read what it includes as well.
 		var include := RegEx.new(); include.compile("#include\\s+\"([^\"]+)\"")
 		for found in include.search_all(source):
-			source += FileAccess.get_file_as_string(path.get_base_dir().path_join(found.get_string(1)))
+			var named := found.get_string(1)
+			source += FileAccess.get_file_as_string(named if named.begins_with("res://") else path.get_base_dir().path_join(named))
 		if not source.contains("global uniform float extreme_detail;") or source.contains("instance uniform"):
 			return "Surface unnecessarily reserves per-instance storage: "+path
 	return true

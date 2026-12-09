@@ -8,26 +8,61 @@ extends Node3D
 ## vertex shader (game/shaders/weather_drip.gdshader), so the main thread only picks the
 ## segments: the station edges within REACH after the camera has moved 8 m, the coaches'
 ## edges every frame (they move). Nothing is drawn in dry weather.
+## A third MultiMesh draws the water that reads from afar (game/shaders/weather_eave_sheet.gdshader):
+## curtains off unguttered eaves in steady rain and a downpour, gutters brimming over, ropes out
+## of spouts and downpipe shoes, and where each lands a bed of churned water and spray; station
+## edges within SHEET_REACH.
 const Edges := preload("res://game/weather_drip_edges.gd")
+const WeatherState := preload("res://game/weather_state.gd")
+const WeatherGround := preload("res://game/weather_ground.gd")
 const SHADER := preload("res://game/shaders/weather_drip.gdshader")
+const SHEET_SHADER := preload("res://game/shaders/weather_eave_sheet.gdshader")
+const SHEET_REACH := 140.0  # metres from the camera: curtains, ropes and their splashes
+const MAX_SHEET := 560
+const SHEET_COLUMNS := 8    # the sheet mesh's columns along a segment (a car's roof cuts the fall per column)
+const SHEET_ROWS := 12      # its rows down the fall
+const MAX_CARS := 24
 const LANES := 48          # drip lanes a segment can carry
 const DROPS := 4           # drop quads a lane can have in flight
 const SEGMENT := 8.0       # metres, the longest segment
 const REACH := 48.0        # metres from the camera: station edges
 const MAX_STATIC := 480
-const WRITE_SLICE := 96     # station segments written a frame
+const WRITE_SLICE := 24     # station segments written a frame (each a renderer call: 96 a frame cost 2.5 ms)
 const COACH_REACH := 45.0
 const MAX_COACH := 160
 ## Spacing of the lanes along an edge (metres), drips a second per lane in steady rain,
 ## and how readily the kind turns to streams, by Edges kind.
-const SPACING := [.18, .21, 1.0, .55, .45]
-const RATE := [1.1, 1.3, 3.0, .45, .55]
-const POURS := [1.0, 1.15, 1.0, .25, .45]
+const SPACING := [.18, .21, 1.0, .55, .45, .55, 1.0]
+const RATE := [1.1, 1.3, 3.0, .45, .55, .45, 3.0]
+const POURS := [1.0, 1.15, 1.0, .25, .45, .25, 1.0]
+## The roof an edge drains when its builder gave none (square metres a metre of edge; a spout's
+## or shoe's in all), by Edges kind.
+const CATCHMENT := [2.5, 3.0, 20.0, 1.5, 0.0, 4.0, 100.0]
 var wv                     # game/geographic_world.gd (coordinate_origin, station_is_present)
 var game                   # the running game (train_views, world), when there is one
 var material: ShaderMaterial
 var static_mm: MultiMesh
 var coach_mm: MultiMesh
+var sheet_mm: MultiMesh
+var umbrellas              # game/weather_umbrellas.gd: people in the rain
+var _sheets_off := false
+var _ab_start := -1.0
+var _clock_was := -1.0
+var _snap_until := 0
+var _log := OS.has_environment("TRAIN_GAME_STATION_LOG")   # STATIONLOG lines every 2 s
+var _log_at := 0
+var _sheet_water := 0.0       # the runoff now: curtains, ropes and splashes follow it (never the tail's drips)
+var _sheet_scanned := -1.0
+var _scanned_forward := Vector3.ZERO
+var _umbrella_us := 0
+var _task := -1             # the worker's pick (_pick), -1 when none is running
+var _job_result := {}
+var _ab_frame := 0
+var _ab := {off = [], on = []}
+var sheet_material: ShaderMaterial
+var sheet_count := 0
+var _sheet_pending: Array = []
+var _sheet_written := 0
 var static_count := 0
 var coach_count := 0
 var _scanned_at := Vector3(INF, 0, INF)
@@ -48,12 +83,29 @@ func _ready() -> void:
 	var mesh := mesh_of_lanes()
 	static_mm = _multimesh(mesh, MAX_STATIC, "StationDrips")
 	coach_mm = _multimesh(mesh, MAX_COACH, "CoachDrips")
+	sheet_material = ShaderMaterial.new()
+	sheet_material.shader = SHEET_SHADER
+	sheet_mm = _multimesh(mesh_of_sheet(), MAX_SHEET, "StationSheets", sheet_material)
+	sheet_mm.visible_instance_count = 1
+	# TRAIN_GAME_STATION_SHEETS=0: no curtains, ropes or splashes (the drip lanes stay).
+	# TRAIN_GAME_STATION_AB=<seconds>: from then, 12 rounds of 90 frames alternately with the
+	# sheets, the drip lanes and the umbrellas hidden and shown; prints STATIONAB (GPU median).
+	if OS.get_environment("TRAIN_GAME_STATION_SHEETS") == "0": _sheets_off = true
+	if OS.has_environment("TRAIN_GAME_STATION_AB"): _ab_start = OS.get_environment("TRAIN_GAME_STATION_AB").to_float()
+	umbrellas = preload("res://game/weather_umbrellas.gd").new()
+	umbrellas.wv = wv
+	add_child(umbrellas)
 	# Draw one folded-away instance for the first frames, so the drips' pipeline is compiled
 	# at load and not when the first drop falls (a one-off stall of about 60 ms, Ernakulam).
 	static_mm.visible_instance_count = 1
 	_warm_frames = 4
 
-func _multimesh(mesh: ArrayMesh, count: int, label: String) -> MultiMesh:
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+func _multimesh(mesh: ArrayMesh, count: int, label: String, override: Material = null) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -68,7 +120,7 @@ func _multimesh(mesh: ArrayMesh, count: int, label: String) -> MultiMesh:
 	var node := MultiMeshInstance3D.new()
 	node.name = label
 	node.multimesh = mm
-	node.material_override = material
+	node.material_override = override if override != null else material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	node.custom_aabb = AABB(Vector3(-1e5, -1e4, -1e5), Vector3(2e5, 2e4, 2e5))
@@ -111,54 +163,168 @@ func runoff(delta: float, rain: float, wet: float) -> float:
 	if rain <= 0.0: _runoff = minf(_runoff, wet)
 	return _runoff
 
+## After the rain: the eaves go on dripping, ever more slowly, for some minutes (water held in
+## the corrugations, the tiles' laps and the gutters), never a flow: a few slow drips a lane
+## (lane_data at under .12), none once the surfaces have dried. Rises only with real rain.
+const TAIL := .12
+const TAIL_FADE := 400.0
+var _tail := 0.0
+func drip_tail(delta: float, rain: float, wet: float) -> float:
+	if rain > .2: _tail = TAIL
+	else: _tail *= exp(-maxf(delta, 0.0) / TAIL_FADE)
+	if wet < .15: _tail = minf(_tail, wet * .5)
+	if _tail < .021: _tail = 0.0
+	return _tail
+
 ## `rain` 0..1 and `wet` 0..1 from game/weather_wet.gd; `wind` world x/z metres a second.
 func update(delta: float, rain: float, wet: float, wind: Vector2) -> void:
+	var began := Time.get_ticks_usec()
+	_update(delta, rain, wet, wind)
+	var spent := Time.get_ticks_usec() - began
+	# (The 2-second log line after the timing: printing to the console takes milliseconds.)
+	if _log and Time.get_ticks_msec() > _log_at:
+		_log_at = Time.get_ticks_msec() + 2000
+		var cam3 := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if cam3 != null: print("STATIONLOG ground at the camera %s" % [WeatherGround.at(Vector2(cam3.global_position.x, cam3.global_position.z))])
+		print("STATIONLOG rain %.2f runoff %.2f sheet water %.2f scanned %.2f sheets %d drips %d detail %.2f map %s clock %.0f" % [rain, _runoff, _sheet_water, _sheet_scanned, sheet_count, static_count, WeatherGround.detail, not WeatherGround._published.is_empty(), _clock_was])
+	if _log and spent > 1000:
+		print("STATIONSLOW %.2f ms (umbrellas %.2f, sheets %d/%d written, lanes %d/%d, pick running %s)" % [spent * .001, _umbrella_us * .001, _sheet_written, _sheet_pending.size(), _written_static, _pending.size(), _task >= 0])
+	# Nothing to show: the nodes hidden outright, not only drawing no instances (review: a dry
+	# spell still cost something).
+	if _ab_start < 0.0:
+		for mm_node in get_children():
+			if mm_node is MultiMeshInstance3D: mm_node.visible = mm_node.multimesh.visible_instance_count > 0
+
+func _update(delta: float, rain: float, wet: float, wind: Vector2) -> void:
 	_rain = rain; _wet = wet
 	if _warm_frames > 0:
 		_warm_frames -= 1
 		if _warm_frames == 0 and static_count == 0: static_mm.visible_instance_count = 0
-	var water := runoff(delta, rain, wet)
+		if _warm_frames == 0 and sheet_count == 0: sheet_mm.visible_instance_count = 0
+	var u0 := Time.get_ticks_usec()
+	if umbrellas != null and wv != null and wv.get("world") != null: umbrellas.update(delta, rain)
+	_umbrella_us = Time.get_ticks_usec() - u0
+	if _ab_start >= 0.0: _measure_ab()
+	# The roofs drain in railway time (fast-forward drains them faster), and a
+	# jump of the clock (a time skip, a picture tool setting the clock) takes the rain as it is
+	# then: water off roofs follows the rain now (review, 9 Dec 2026: ropes and a landing band
+	# were still there ten minutes after the rain, the runoff draining in real seconds).
+	var step := delta
+	var clock: float = wv.world.clock_seconds() if wv != null and wv.get("world") != null and wv.world != null else -1.0
+	if clock >= 0.0:
+		if _clock_was >= 0.0:
+			step = clock - _clock_was
+			# (A clock standing still, a paused game or a picture tool, drains in real time.)
+			if step == 0.0: step = delta
+			elif step < 0.0 or step > 30.0:
+				# The weather at the new clock arrives a frame or two later: follow it for 2 s.
+				_snap_until = Time.get_ticks_msec() + 2000; step = 0.0
+		_clock_was = clock
+	if Time.get_ticks_msec() < _snap_until:
+		_runoff = rain; _tail = TAIL if rain > .2 else 0.0
+	var flowing := runoff(step, rain, wet)
+	var water := maxf(flowing, drip_tail(step, rain, wet))
+	_sheet_water = flowing
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if water < .02 or camera == null:
-		if static_count > 0 or coach_count > 0:
-			static_count = 0; coach_count = 0
-			static_mm.visible_instance_count = 0; coach_mm.visible_instance_count = 0
+		if static_count > 0 or coach_count > 0 or sheet_count > 0:
+			static_count = 0; coach_count = 0; sheet_count = 0
+			static_mm.visible_instance_count = 0; coach_mm.visible_instance_count = 0; sheet_mm.visible_instance_count = 0
 			_scanned_at = Vector3(INF, 0, INF); _pending = []; _written_static = 0
+			_sheet_pending = []; _sheet_written = 0
+			pour = {}
 		return
 	material.set_shader_parameter("wind", wind)
 	_passing_trains(camera.global_position)
 	# The sky's light on a drop: faint grey by day, nothing at night (lamps light them then).
 	var night := 1.0
 	if wv != null and wv.get("day_night") != null and wv.day_night.state.has("night"): night = float(wv.day_night.state.night)
+	# The sheets by the clock's night: under a storm's gloom the lamps come on (state.night rises)
+	# but the falling water is still lit by the grey daylight.
+	var clock_night := night
+	if wv != null and wv.get("day_night") != null and wv.day_night.state.has("clock_night"): clock_night = float(wv.day_night.state.clock_night)
 	material.set_shader_parameter("sky_glint", Vector3(.30, .32, .35) * (1.0 - night) * .5)
 	material.set_shader_parameter("brightness", clampf(water * 2.5, 0.0, 1.0))
+	sheet_material.set_shader_parameter("wind", wind)
+	sheet_material.set_shader_parameter("gust", WeatherState.gust)
+	sheet_material.set_shader_parameter("daylight", 1.0 - clock_night)
+	# The sheets' amounts were worked out at the last pick: scaled by the runoff now against
+	# then, so they thin out between picks, and nothing at all under 2 %.
+	sheet_material.set_shader_parameter("brightness", 0.0 if _sheet_water < .02 else clampf(_sheet_water / maxf(_sheet_scanned, .02), 0.0, 1.0))
 	var origin: Vector3 = wv.coordinate_origin if wv != null else Vector3.ZERO
 	var eye := camera.global_position
 	# Station edges: picked again only after 8 m of camera movement (48 m reach), a new
 	# station's edges or a change in the rain; then written out a slice a frame (WRITE_SLICE).
-	if eye.distance_to(_scanned_at) > 8.0 or Edges.revision != _scanned_revision or absf(water - _scanned_water) > .04:
-		_scanned_at = eye; _scanned_revision = Edges.revision; _scanned_water = water
-		var t0 := Time.get_ticks_usec()
-		_pending = _static_segments(eye, origin, water)
-		_written_static = 0
-		timing.pick = maxf(timing.pick, (Time.get_ticks_usec() - t0) * .001)
+	var looking := -camera.global_basis.z
+	if eye.distance_to(_scanned_at) > 8.0 or looking.dot(_scanned_forward) < .966 or Edges.revision != _scanned_revision or absf(water - _scanned_water) > .04 or absf(_sheet_water - _sheet_scanned) > maxf(.03, _sheet_scanned * .15):
+		if _task < 0:
+			# The pick runs on a worker (at 30 m/s it came every quarter second and cost
+			# milliseconds on the main thread: review, 9 Dec 2026); its result is written out a
+			# slice a frame when it is in.
+			_scanned_at = eye; _scanned_revision = Edges.revision; _scanned_water = water; _sheet_scanned = _sheet_water
+			_scanned_forward = looking
+			var t0 := Time.get_ticks_usec()
+			var detail: float = WeatherGround.detail
+			var epic := detail >= 1.25
+			var reach := SHEET_REACH if epic else (90.0 if detail >= .75 else 60.0)
+			sheet_material.set_shader_parameter("reach", reach)
+			sheet_material.set_shader_parameter("spray", 1.0 if detail >= .75 else 0.0)
+			var half_view := deg_to_rad(camera.fov * .5) * maxf(1.0, get_viewport().get_visible_rect().size.aspect())
+			var job := {eye = eye, origin = origin, water = water, sheet_water = _sheet_water, rain = _rain, detail = detail,
+				reach = reach, limit = MAX_SHEET if epic else (320 if detail >= .75 else 160), forward = looking,
+				view_cos = cos(minf(half_view + deg_to_rad(25.0), PI)), sheets_off = _sheets_off}
+			_job_result = {}
+			_task = WorkerThreadPool.add_task(_pick.bind(job), false, "eave water pick")
+			timing.pick = maxf(timing.pick, (Time.get_ticks_usec() - t0) * .001)
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_pending = _job_result.get("lanes", [])
+		_sheet_pending = _job_result.get("sheets", [])
+		pour = _job_result.get("pour", {})
+		_written_static = 0; _sheet_written = 0
 	if _written_static < _pending.size() or _written_static == 0:
 		var t1 := Time.get_ticks_usec()
 		_write_static()
 		timing.write = maxf(timing.write, (Time.get_ticks_usec() - t1) * .001)
+	if _sheet_written < _sheet_pending.size() or _sheet_written == 0:
+		var t3 := Time.get_ticks_usec()
+		_write_sheets()
+		timing.write = maxf(timing.write, (Time.get_ticks_usec() - t3) * .001)
+	var t4 := Time.get_ticks_usec()
+	_sheet_cars(eye)
+	timing.coaches = maxf(timing.coaches, (Time.get_ticks_usec() - t4) * .001)
 	var t2 := Time.get_ticks_usec()
 	_fill_coaches(eye, water)
 	timing.coaches = maxf(timing.coaches, (Time.get_ticks_usec() - t2) * .001)
 
 ## The station segments near the camera, nearest first: [[transform, custom], ...].
-func _static_segments(eye: Vector3, origin: Vector3, water: float) -> Array:
+## On a worker: both picks from a snapshot of what they need (no node is touched).
+func _pick(job: Dictionary) -> void:
+	var lanes := _static_segments(job.eye, job.origin, job.water, job.detail, job.sheets_off)
+	var sheets := []
+	var found_pour := {}
+	if not job.sheets_off and job.sheet_water >= .02:
+		var r := _sheet_segments(job)
+		sheets = r[0]; found_pour = r[1]
+	_job_result = {lanes = lanes, sheets = sheets, pour = found_pour}
+
+func _static_segments(eye: Vector3, origin: Vector3, water: float, detail: float, sheets_off: bool) -> Array:
 	var found := Edges.near(eye + origin, REACH)
 	var at := eye + origin
 	# Nearest first only when the pool could overflow (sorting through a callable is slow).
 	if found.size() * 2 > MAX_STATIC:
 		found.sort_custom(func(p, q): return Edges._distance_xz(at, p[0], p[1]) < Edges._distance_xz(at, q[0], q[1]))
 	var out := []
+	# Spouts and downpipe shoes pour as the sheets' ropes; their drip lanes only where the sheets
+	# are off (their lanes' splashes lay white discs round a shoe, and the drips after the rain
+	# kept them pouring: review, 9 Dec 2026).
+	var ropes_drawn := not sheets_off and detail >= .25
 	for edge: Array in found:
+		if ropes_drawn and (edge[4] == Edges.SPOUT or edge[4] == Edges.SHOE): continue
+		# Where the edge already pours as a curtain the drip lanes add only white dashes on top
+		# (review: thick white bars with hard ends near, rows of dashes far): the curtain alone.
+		if ropes_drawn and sheet_data(edge[4], water, float(edge[5]) if edge.size() > 5 else 0.0).r > .2: continue
 		var a: Vector3 = edge[0] - origin; var b: Vector3 = edge[1] - origin
 		var pieces := maxi(1, ceili(a.distance_to(b) / SEGMENT))
 		for i in pieces:
@@ -167,8 +333,193 @@ func _static_segments(eye: Vector3, origin: Vector3, water: float) -> Array:
 			var custom := lane_data(p0.distance_to(p1), edge[4], water, 1.0)
 			if custom.a < 1.0: continue
 			custom.b = fmod(absf(p0.x * 1.37 + p0.z * 3.11), 97.0)
+			# Over the track bed: no splash where the drops land (the shader's negative seed).
+			if edge[4] != Edges.TILES and edge[4] != Edges.SHOE and float(edge[3]) >= 5.5: custom.b = -custom.b - .01
 			out.append([Transform3D(Basis(p1 - p0, Vector3(0, edge[3], 0), edge[2]), p0), custom])
 	return out
+
+func _measure_ab() -> void:
+	if Time.get_ticks_msec() * .001 < _ab_start: return
+	var rid := get_viewport().get_viewport_rid()
+	if _ab_frame == 0: RenderingServer.viewport_set_measure_render_time(rid, true)
+	var round_index := _ab_frame / 90
+	var show := round_index % 2 == 1
+	for child in get_children():
+		if child is MultiMeshInstance3D: child.visible = show
+	for child in umbrellas.get_children(): child.visible = show
+	if _ab_frame % 90 >= 30:
+		var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		if gpu > 0.0: (_ab.on if show else _ab.off).append(gpu)
+	_ab_frame += 1
+	if round_index >= 12:
+		var a: Array = _ab.off; var b: Array = _ab.on
+		a.sort(); b.sort()
+		if not a.is_empty() and not b.is_empty():
+			print("STATIONAB gpu off %.3f ms on %.3f ms +%.3f ms (sheets %d drips %d umbrellas %d; main thread worst: pick %.2f write %.2f coaches+cars %.2f umbrellas %.2f ms)" % [a[a.size() / 2], b[b.size() / 2], float(b[b.size() / 2]) - float(a[a.size() / 2]), sheet_count, static_count, umbrellas.umbrella_mm.visible_instance_count, timing.pick, timing.write, timing.coaches, umbrellas.timing])
+		_ab_start = -1.0
+		for child in get_children():
+			if child is MultiMeshInstance3D: child.visible = true
+		for child in umbrellas.get_children(): child.visible = true
+
+## The station segments for the curtains, ropes and splashes near the camera: [[[transform,
+## custom], ...], pour], nearest first when the pool could overflow. On a worker (`job` from update()).
+## By the graphics preset (WeatherGround.detail: 0 Performance, .5 Balanced, 1 High, 1.5 Epic):
+## none on Performance, the near 60 m without spray on Balanced, 90 m on High, 140 m on Epic.
+## (Cost, review 9 Dec 2026: 0.48 ms at Kottayam in a storm at 2560x1440 with 140 m on High.)
+## Only what the camera can see, with room to turn (re-picked after a turn of 15 degrees).
+func _sheet_segments(job: Dictionary) -> Array:
+	var eye: Vector3 = job.eye; var origin: Vector3 = job.origin; var water: float = job.sheet_water
+	if float(job.detail) < .25: return [[], {}]
+	var limit: int = job.limit
+	var forward: Vector3 = job.forward
+	var view_cos: float = job.view_cos
+	var found := Edges.near(eye + origin, job.reach)
+	var at := eye + origin
+	if found.size() * 4 > limit:
+		found.sort_custom(func(p, q): return Edges._distance_xz(at, p[0], p[1]) < Edges._distance_xz(at, q[0], q[1]))
+	var out := []
+	var best := INF
+	var found_pour := {}
+	# The rain over each roof (the ground water map's rain now there), against the camera's: a
+	# station beyond a shower's edge pours or stays dry as its own rain says.
+	var here_rain: float = job.rain
+	for edge: Array in found:
+		var kind: int = edge[4]
+		var load := water
+		if not WeatherGround._published.is_empty():
+			var local: float = WeatherGround.at(Vector2(edge[0].x - origin.x, edge[0].z - origin.z)).a
+			load = clampf(water + (local - here_rain) * .9, 0.0, 1.0)
+		var custom := sheet_data(kind, load, float(edge[5]) if edge.size() > 5 else 0.0)
+		if custom.r <= 0.0: continue
+		# Water from a shed's track-side eave (or the footbridge) lands on the track bed: there it
+		# leaves only a darker wet strip and small splashes while it falls (the shader's kind + 10).
+		if kind != Edges.TILES and kind != Edges.SHOE and float(edge[3]) >= 5.5: custom.a += 10.0
+		var a: Vector3 = edge[0] - origin; var b: Vector3 = edge[1] - origin
+		# Far edges in longer pieces (fewer instances; their threads are drawn as their mean there).
+		var piece_m := SEGMENT if Edges._distance_xz(eye, a, b) < 40.0 else SEGMENT * 3.0
+		var pieces := 1 if a.distance_to(b) < .01 else maxi(1, ceili(a.distance_to(b) / piece_m))
+		for i in pieces:
+			if out.size() >= limit: return [out, found_pour]
+			var p0 := a.lerp(b, float(i) / pieces); var p1 := a.lerp(b, float(i + 1) / pieces)
+			var mid := (p0 + p1) * .5 - Vector3(0, float(edge[3]) * .5, 0)
+			var to_mid := mid - eye
+			if forward != Vector3.ZERO and to_mid.length() > 10.0 + p0.distance_to(p1) * .5 and to_mid.normalized().dot(forward) < view_cos: continue
+			var seg := p1 - p0
+			# A rope's strip is turned to the camera in the shader; its basis x only has to be unit.
+			if seg.length() < .01: seg = (edge[2] as Vector3).cross(Vector3.UP).normalized() * .1
+			custom.b = fmod(absf(p0.x * 1.37 + p0.z * 3.11), 97.0)
+			out.append([Transform3D(Basis(seg, Vector3(0, edge[3], 0), edge[2]), p0), custom])
+			# The nearest pouring water, for the sound (weather_audio.gd may read `pour`).
+			var near_point := p0 if seg.length() < .2 else Geometry3D.get_closest_point_to_segment(eye, p0, p1)
+			var d := Vector2(near_point.x - eye.x, near_point.z - eye.z).length() / maxf(custom.r, .05)
+			if d < best:
+				best = d
+				found_pour = {at = near_point - Vector3(0, float(edge[3]) * .5, 0), amount = custom.r, rope = custom.a == 2.0, distance = Vector2(near_point.x - eye.x, near_point.z - eye.z).length()}
+	return [out, found_pour]
+
+## The pouring water nearest the camera, weighted by how much pours (for the sound): {at: scene
+## position halfway down the fall, amount 0..1, rope: a spout or shoe, distance m}; empty if none.
+## Updated with each pick (every 8 m of camera movement or change in the rain).
+static var pour := {}
+
+## A segment's sheet data (weather_eave_sheet.gdshader INSTANCE_CUSTOM): amount, the speed the
+## water leaves the edge, seed (filled in by the caller), the shader's kind (0 sheet eave, 1 tile
+## eave, 2 rope, 3 gutter brimming over). Amount 0: nothing drawn. `water` the runoff 0..1;
+## `catchment` the roof that drains there (0: the kind's usual, CATCHMENT).
+## Light rain: nothing (the drips are the drips); steady rain: sparse bead threads off an
+## unguttered eave; heavy: a bead curtain; a downpour: a broken sheet. Gutters hold until a
+## downpour, then brim over in patches; spouts and shoes run from a shower on.
+static func sheet_data(kind: int, water: float, catchment: float) -> Color:
+	var catch: float = catchment if catchment > 0.0 else float(CATCHMENT[kind])
+	var usual: float = maxf(float(CATCHMENT[kind]), .01)
+	# A bigger roof brings the same edge to a heavier flow sooner (and a smaller one later).
+	var load := water * clampf(pow(catch / usual, .35), .7, 1.4)
+	match kind:
+		Edges.EAVE, Edges.TILES:
+			var amount := smoothstep(.28, .96, load)
+			return Color(amount, .35 + amount * .8, 0.0, 0.0 if kind == Edges.EAVE else 1.0)
+		Edges.GUTTER:
+			# Platform gutters are small for a monsoon and half choked with leaves: they brim
+			# over in patches from heavy rain, along most of their length in a downpour.
+			# (Review 2: along the big stations' long eaves there must be a line of falling water
+			# in steady rain too: the lip beads from a steady shower.)
+			return Color(smoothstep(.32, .92, load) * .9, .5, 0.0, 3.0)
+		Edges.EDGE:
+			return Color(smoothstep(.85, 1.0, load) * .3, .25, 0.0, 0.0)
+		Edges.SPOUT:
+			return Color(clampf((load - .12) * 1.4, 0.0, 1.0), .6 + load * .8, 0.0, 2.0)
+		Edges.SHOE:
+			return Color(clampf((load - .06) * 1.6, 0.0, 1.0), .9 + load * 1.3, 0.0, 2.0)
+	return Color(0, 0, 0, 0)
+
+## Writes the next slice of the pending sheet segments.
+func _write_sheets() -> void:
+	var end := mini(_sheet_pending.size(), _sheet_written + WRITE_SLICE)
+	for i in range(_sheet_written, end):
+		sheet_mm.set_instance_transform(i, _sheet_pending[i][0])
+		sheet_mm.set_instance_custom_data(i, _sheet_pending[i][1])
+	_sheet_written = maxi(end, 1)
+	sheet_count = end
+	sheet_mm.visible_instance_count = end
+
+## The cars near the camera, for the sheets' fall: water over a car lands on its roof.
+var _car_boxes := PackedVector4Array()
+var _car_dirs := PackedVector2Array()
+func _sheet_cars(eye: Vector3) -> void:
+	_car_boxes.resize(MAX_CARS); _car_dirs.resize(MAX_CARS)
+	var n := 0
+	var views = game.get("train_views") if game != null else null
+	if views is Dictionary:
+		for id in views:
+			var view = views[id]
+			if view == null or not ("cars" in view): continue
+			var formation = view.get("formation")
+			var cars: Array = view.cars
+			for i in cars.size():
+				if n >= MAX_CARS: break
+				var car = cars[i]
+				if not (car is Node3D) or not (car as Node3D).is_visible_in_tree(): continue
+				var xf: Transform3D = (car as Node3D).global_transform
+				if Vector2(xf.origin.x - eye.x, xf.origin.z - eye.z).length() > SHEET_REACH + 15.0: continue
+				var entry = formation[i] if formation is Array and i < formation.size() else null
+				var model := str(entry.get("model", "")) if entry is Dictionary else ""
+				var pitch: float = float(entry.get("pitch", 23.5)) if entry is Dictionary else 23.5
+				var loco := model in preload("res://sim/stock/ported_stock.gd").LOCOMOTIVES
+				var roof: Vector3 = xf * Vector3(0, float(roof_edge(model, loco)[1]) + .5, 0)
+				var along := Vector3(xf.basis.z.x, 0, xf.basis.z.z).normalized()
+				_car_boxes[n] = Vector4(xf.origin.x, roof.y, xf.origin.z, maxf(pitch * .5 - .3, 4.0))
+				_car_dirs[n] = Vector2(along.x, along.z)
+				n += 1
+	sheet_material.set_shader_parameter("car_count", n)
+	sheet_material.set_shader_parameter("cars", _car_boxes)
+	sheet_material.set_shader_parameter("car_dir", _car_dirs)
+
+## The sheet mesh: part 0 the falling water (SHEET_COLUMNS + 1 columns by SHEET_ROWS + 1 rows),
+## part 1 the bed where it lands, part 2 the spray over it. UV = (along 0..1, down / across / up
+## 0..1), UV2.x = the part.
+static func mesh_of_sheet() -> ArrayMesh:
+	var verts := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array()
+	var index := PackedInt32Array()
+	for part in 3:
+		var rows := SHEET_ROWS if part == 0 else 1
+		var base := verts.size()
+		for r in rows + 1:
+			for c in SHEET_COLUMNS + 1:
+				var u := float(c) / SHEET_COLUMNS; var v := float(r) / rows
+				verts.append(Vector3(u, -v, float(part)))
+				uv.append(Vector2(u, v)); uv2.append(Vector2(part, 0))
+		for r in rows:
+			for c in SHEET_COLUMNS:
+				var i := base + r * (SHEET_COLUMNS + 1) + c
+				index.append_array([i, i + 1, i + SHEET_COLUMNS + 2, i, i + SHEET_COLUMNS + 2, i + SHEET_COLUMNS + 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_TEX_UV] = uv; arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.custom_aabb = AABB(Vector3(-1e4, -1e4, -1e4), Vector3(2e4, 2e4, 2e4))
+	return mesh
 
 ## Writes the next slice of the pending station segments (all of them in a few frames).
 func _write_static() -> void:
@@ -242,14 +593,14 @@ static func lane_data(length: float, kind: int, water: float, slow: float) -> Co
 	var density := clampf(.25 + water * 1.1, 0.0, 1.0) * slow
 	var flow := clampf((water - .35) * 1.6 * float(POURS[kind]), 0.0, 1.0) * slow
 	var rate: float = float(RATE[kind]) * (.35 + water * 1.2)
-	if kind == Edges.SPOUT:
+	if kind == Edges.SPOUT or kind == Edges.SHOE:
 		flow = clampf(water * 2.2, .25, 1.0) * slow
 	# A coach's gutter carries ordinary rain to its corners; in a cloudburst it overflows
 	# along its length (the user, 7 December 2026: "at Storm levels, it should show as streams
 	# of water falling of train edges").
 	if kind == Edges.CANTRAIL:
 		flow = maxf(flow, smoothstep(.78, .98, water) * slow)
-	var lanes := 1.0 if kind == Edges.SPOUT else clampf(roundf(length / float(SPACING[kind]) * density), 0.0, LANES)
+	var lanes := 1.0 if kind == Edges.SPOUT or kind == Edges.SHOE else clampf(roundf(length / float(SPACING[kind]) * density), 0.0, LANES)
 	return Color(rate, flow, 0.0, lanes)
 
 ## The coaches near the camera: their gutter edges, while they stand or creep.

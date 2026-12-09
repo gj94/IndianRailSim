@@ -6,8 +6,10 @@ uniform sampler2D grass_normal : hint_normal,filter_linear_mipmap_anisotropic,re
 uniform sampler2D soil_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D soil_normal : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D macro_noise : filter_linear,repeat_enable;
-#include "extreme_surface_detail.gdshaderinc"
+#include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
+#include "res://game/shaders/land_wet.gdshaderinc"
+#include "res://game/shaders/weather_culverts.gdshaderinc"
 varying vec3 world_normal;
 varying vec2 local_xz; // rebased world metres: puddles and ripples (weather_wet.gdshaderinc)
 varying float world_y;
@@ -29,6 +31,15 @@ void vertex(){
 }
 void fragment(){
  vec2 uv=UV;
+ // Derivatives for the weather below, taken before any branch: a pixel's size in metres,
+ // and the way along the railway strip (perpendicular to the gradient of UV2.x, the signed
+ // metres across it) for water running in the side drains.
+ vec2 dx_xz=dFdx(local_xz),dy_xz=dFdy(local_xz);
+ float footprint=length(dx_xz)+length(dy_xz);
+ float du_x=dFdx(UV2.x),du_y=dFdy(UV2.x);
+ float jac=dx_xz.x*dy_xz.y-dx_xz.y*dy_xz.x;
+ vec2 strip_grad=abs(jac)>1e-12 ? vec2(du_x*dy_xz.y-dx_xz.y*du_y,dx_xz.x*du_y-du_x*dy_xz.x)/jac : vec2(1.0,0.0);
+ vec2 strip_along=normalize(vec2(-strip_grad.y,strip_grad.x)+vec2(1e-6,0.0));
  // UV is absolute route metres / 3.5: no seams or swimming on origin rebases.
  float broad=texture(macro_noise,uv/82.0).r;
  float patches=texture(macro_noise,uv/13.0+vec2(.31,.72)).r;
@@ -94,6 +105,8 @@ void fragment(){
  // elsewhere (track_shoulder.gdshader draws the first metre of it).
  float strip_data=clamp((UV2.y-900.0)/100.0,0.0,1.0);
  float strip_gather=0.0;
+ float strip_path=0.0;  // the trodden cess path (murram): mud and water tracks in the wet
+ float strip_drain=0.0; // the side drain's bed, 0 its banks .. 1 its middle
  if(strip_data>0.0){
   float r=abs(UV2.x)-max(UV2.y-1000.0,0.0); // metres beyond the outer track centre
   float side=step(0.0,UV2.x);
@@ -120,12 +133,19 @@ void fragment(){
   bare=max(bare,path);
   // The cess path and the side drain a few metres out hold water in the monsoon.
   strip_gather=path*.45+(smoothstep(4.5,6.0,r)-smoothstep(8.0,10.5,r))*.55*strip_data;
+  strip_path=path;
+  // The side drain: an earth ditch about 7 m out, 0.6-1.6 m wide, wandering a little, and
+  // not everywhere (silted up and grassed over in stretches).
+  float ditch_w=mix(.18,.55,tuft*.6+detail*.4);
+  float ditch_c=7.0+(broad-.5)*1.6+(patches-.5)*1.3;
+  strip_drain=(1.0-smoothstep(ditch_w*.45,ditch_w,abs(r-ditch_c)))*smoothstep(.30,.42,walk*.6+patches*.4)*strip_data*(1.0-under_canopy);
  }
  ALBEDO=mix(vegetation,ground_soil,bare);
  NORMAL_MAP=mix(texture(grass_normal,uv).rgb,texture(soil_normal,uv*.7).rgb,bare);
  // Laterite cut faces (vertex alpha >= .98): project the soil texture side-on
  // and add the horizontal banding of weathered laterite.
  float face=earth*smoothstep(.33,.37,e);
+ float face_rock=0.0;   // the steep, bare part of a cut face
  if(face>0.0){
   vec3 ground_albedo=ALBEDO;vec3 ground_normal=NORMAL_MAP;
   // Triplanar on the two vertical planes: no swirl where the face curves.
@@ -143,6 +163,7 @@ void fragment(){
   float growth=smoothstep(.5,.78,texture(macro_noise,face_uv*.31+vec2(.13,.57)).r);
   // Weight 0 at the rock line (rough grassed slope) to 1 on a steep face.
   float rock_weight=smoothstep(.35,.75,e);
+  face_rock=rock_weight*face;
   float cover=mix(.85,growth*.55,rock_weight);
   ALBEDO=mix(laterite,vegetation*.8,cover);
   NORMAL_MAP=mix(texture(soil_normal,face_uv).rgb,texture(grass_normal,face_uv).rgb,cover);
@@ -199,28 +220,185 @@ void fragment(){
    +(grain-.5)*.10*resolved,.79,.99);
   ROUGHNESS=mix(ROUGHNESS,dry_rough,strength);
  }
- if(weather_wetness>0.0){
-  // Monsoon (docs/wet-weather.md): soaked laterite and sand go dark, grass blades
-  // glisten; water stands in the cess, the side drains, on paths and in open low
-  // ground, mirrors the sky and rings with the rain. Slopes and cut faces only run wet.
-  float level=smoothstep(.975,.995,normalize(world_normal).y);
-  ALBEDO*=mix(1.0,mix(.70,.50,bare),weather_wetness);
-  ROUGHNESS=mix(ROUGHNESS,mix(.50,.30,bare),weather_wetness);
-  SPECULAR=mix(SPECULAR,.40,weather_wetness);
-  if(weather_water.x>0.0 && level>0.0){
-   vec2 water=wet_puddle(local_xz,gather,vec2(1.0))*level*(1.0-face);
-   // Water among the grass: the blades break the surface, so a meadow floods as a
-   // patchwork, not a mirror.
-   water.x*=mix(smoothstep(.25,.65,detail),1.0,bare);
-   vec2 slope=wet_ripples(local_xz,weather_water.y,TIME)*water.x;
-   ALBEDO*=mix(1.0,.55,water.y*.5+water.x*.5);
-   ROUGHNESS=mix(ROUGHNESS,.03+.05*weather_water.y,water.x);
-   AO=min(AO,wet_puddle_ambient(water.x));
-   SPECULAR=mix(SPECULAR,.5,water.x);
-   NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),water.x);
-   NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),water.x)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
+ if(weather_ground_any()>0.0){
+  // The land in the rain (docs/wet-weather.md "The land in the rain"), from the ground
+  // water map at this place: x the film, y the soil's saturation, z the water there is to
+  // stand or run, w the rain now. A shower's edge crosses the land as a front (darkening
+  // with the first drops, soaked behind); laterite soaks a deep red-brown, sand darkens a
+  // little, grass takes a sheen; bare earth and paths go to glossy mud; water stands in
+  // hollows, the cess and the side drains, which fill and run brown; sheets and threads run
+  // down banks and cut faces in heavy rain; afterwards it dries in patches, crowns first.
+  vec4 gw=land_water(local_xz);
+  // The shape of the land (GROUND's topology): hollows, flats, a cutting's side drains and
+  // an embankment's toe gather water; crowns, slopes and the formation shed it; `flow` is how
+  // much land drains through a place (rills and gullies run fuller there).
+  vec4 shape=weather_land_raw(local_xz);
+  gather+=shape.x;
+  vec3 wn=normalize(world_normal);
+  float level=smoothstep(.975,.995,wn.y);
+  float near_eye=1.0-smoothstep(260.0,420.0,eye_distance);
+  // Drying sun-side first once the rain here has stopped (GROUND's weather_sun).
+  float wet=land_wetness(local_xz,gw,gather-1.2*weather_sunlit(wn)*(1.0-smoothstep(0.0,.05,gw.w)),footprint);
+  // Red earth (laterite patches, the murram path, cut faces) soaks dark and deep; grey
+  // coastal sand only a little; grass darker with a sheen on the blades.
+  float red=clamp(max(max(laterite_patch,strip_path),face),0.0,1.0);
+#ifdef REGIONAL
+  red=max(red,clamp(max(region.r,region.a)*1.4,0.0,1.0));
+#endif
+  vec3 soil_soak=mix(vec3(.80,.79,.78),vec3(.50,.44,.40),red);
+  vec3 soaked=ALBEDO*mix(vec3(.74,.78,.74),soil_soak,bare)*mix(1.0,.86,gw.y*bare);
+  ALBEDO=mix(ALBEDO,soaked,wet);
+  // Not too glossy: rougher than it looks in a close-up, or every wet field turns to sky;
+  // a bank or cut face seen at a grazing angle rougher still (a film on a slope is a sheen,
+  // never a mirror of the sky).
+  float steep_wet=smoothstep(.15,.6,length(wn.xz));
+  ROUGHNESS=mix(ROUGHNESS,mix(mix(.50,mix(.42,.36,red),bare),.62,steep_wet),wet);
+  SPECULAR=mix(SPECULAR,mix(mix(.36,.30,bare),.22,steep_wet),wet);
+  // Mud: bare earth and the trodden path in saturated ground, soft and glossy, with water
+  // lying in the foot and wheel marks along the path.
+  float mud=clamp(bare*.6+strip_path,0.0,1.0)*smoothstep(.30,.80,gw.y)*wet*level;
+  ALBEDO*=mix(1.0,.82,mud);
+  ROUGHNESS=mix(ROUGHNESS,.16,mud*.85);
+  SPECULAR=mix(SPECULAR,.5,mud);
+  float water_now=0.0; // standing or running water here (for the lamps' reflections)
+  if((gw.z>.002 || gw.w>.2) && near_eye>0.0){
+   float slope_s=length(wn.xz);
+   // Standing water: hollows, the cess, paths (mud tracks), open low ground; nothing on
+   // slopes or cut faces. Turbid brown where much water stands.
+   if(level>0.0){
+    float g=gather+mud*.35;
+    vec3 water=land_puddle_depth(local_xz,g,gw.z)*level*(1.0-face);
+    // Water among the grass: the blades break the surface, so a meadow floods as a
+    // patchwork, not a mirror.
+    water.x*=mix(smoothstep(.25,.65,detail),1.0,max(bare,strip_path));
+    if(water.x+water.y>0.0){
+     // Under the trees the canopy keeps dripping for a while after the rain: rings in the
+     // puddles there, fewer as the leaves drain (the film), none in the open.
+     float drip=under_canopy*smoothstep(.25,.8,gw.x)*(1.0-smoothstep(.05,.35,gw.w))*.45;
+     vec2 slope=wet_ripples_at(local_xz,max(gw.w,drip),TIME,footprint)*water.x;
+     // A soaked darker shore fading out round the water; shallow at the waterline (the bed
+     // and grass show through, half a mirror), deepening inward (a part-wet rim at mid
+     // roughness read as a pale halo, like a decal's edge).
+     float whole=water.x*mix(.5,1.0,water.z);
+     vec3 bed=ALBEDO*mix(1.0,.52,max(water.y*.75,water.x));
+     ALBEDO=mix(bed,land_muddy_water(0.0)*.8,water.z*smoothstep(.45,.95,gw.z)*.6);
+     ROUGHNESS=mix(mix(ROUGHNESS,.28,water.y),.03+.05*gw.w,whole);
+     AO=min(AO,wet_puddle_ambient(water.x));
+     SPECULAR=mix(SPECULAR,.5,whole);
+     NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),whole);
+     NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),whole)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
+     water_now=water.x;
+    }
+   }
+   // The side drain fills and runs: brown water along the railway, faster and fuller with
+   // the supply, froth where it surges; it keeps running for a while after the rain.
+   float drain_fill=clamp(max(gw.z*1.35-.12,(gw.w-.15)*smoothstep(.05,.4,gw.y)*1.1+gw.z*.5),0.0,1.0);
+   if(strip_drain>0.0 && wn.y>.94){
+    // The drain: damp, its bed is dark glossy mud; filling, a soaked darker margin on both
+    // banks, then water lying lower than them (darker towards the banks, under their lip),
+    // running and rippled, catching the sky, faster and frothier down its middle, with
+    // flecks of foam and debris riding it.
+    // A drain takes the runoff of its catchment within minutes of heavy rain on wet ground,
+    // and drains away over the hour after (the standing water).
+    float fill=drain_fill;
+    float edge_n=wet_noise(wet_cells(local_xz,.5))*.25;
+    float bank=strip_drain+edge_n-.12;
+    float soaked=smoothstep(.0,.35,bank)*max(wet,smoothstep(.0,.3,gw.z));
+    ALBEDO*=mix(1.0,.6,soaked);
+    ROUGHNESS=mix(ROUGHNESS,.30,soaked);
+    // The bank's lip shades the water (it lies lower), and grass and weeds hang over it.
+    float lip=smoothstep(.0,.25,bank)*(1.0-smoothstep(.25,.6,bank));
+    float overhang=smoothstep(.45,.75,detail*.6+wet_noise(wet_cells(local_xz,4.0))*.4)*(1.0-smoothstep(.2,.7,bank));
+    float in_drain=smoothstep(1.0-fill,1.0-fill+.12,bank)*smoothstep(.12,.25,fill);
+    if(in_drain>0.0){
+     float downhill=dot(wn.xz,strip_along)+(wet_noise(wet_cells(local_xz,.00390625))-.5)*.02;
+     vec2 run=strip_along*(downhill<0.0?-1.0:1.0);
+     float middle=smoothstep(.55,.95,strip_drain);
+     // The moving surface on High and up (weather_detail); still water below.
+     vec4 flow=weather_detail>=1.0 ? land_runoff(local_xz,run,1.0,(.4+1.8*fill)*mix(.6,1.2,middle),TIME,footprint) : vec4(0.0);
+     vec2 rings=wet_ripples_at(local_xz,gw.w,TIME,footprint);
+     float foam=smoothstep(.35,.9,flow.y)*middle*smoothstep(.45,.9,fill);
+     in_drain*=1.0-overhang;
+     vec3 water_col=land_muddy_water(0.0)*mix(.40,.8,smoothstep(.0,.6,bank-(1.0-fill)));
+     ALBEDO=mix(ALBEDO,mix(water_col,land_muddy_water(1.0),foam*.8),in_drain)*(1.0-lip*.45);
+     // Glossy but broken, and darker than the ground beside it, never a pale path: the
+     // moving ripples split the sky into streaks over dark brown water.
+     ROUGHNESS=mix(ROUGHNESS,mix(.05+.04*gw.w,.5,foam),in_drain);
+     SPECULAR=mix(SPECULAR,.26,in_drain);
+     AO=min(min(AO,wet_puddle_ambient(in_drain)),1.0-lip*.5);
+     NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),in_drain);
+     vec2 tilt=(flow.zw*(1.4+1.2*middle)+rings)*in_drain;
+     NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),in_drain)+(VIEW_MATRIX*vec4(-tilt.x,0.0,-tilt.y,0.0)).xyz);
+     water_now=max(water_now,in_drain);
+    } else if(fill>0.0 || gw.y>.4) {
+     // Only damp: the bed is mud.
+     float bed=smoothstep(.3,.7,bank)*max(wet,gw.y);
+     ALBEDO*=mix(1.0,.8,bed);
+     ROUGHNESS=mix(ROUGHNESS,.2,bed);
+    }
+   }
+   // A culvert's inlet (WATER's list of mouths near the camera): the drain's water gathers
+   // and pours in, a churning brown pool round the mouth with foam, pulled towards it.
+   if(weather_detail>=1.0 && strip_data>0.0 && eye_distance<150.0 && drain_fill>.15){
+    int which;
+    float d=culvert_near(local_xz,which);
+    if(which>=0 && d<3.0 && culvert_way(which).z<.5){
+     float pool=(1.0-smoothstep(1.2,2.8,d))*smoothstep(.15,.4,drain_fill);
+     vec2 to=normalize(culvert_mouth(which).xz-local_xz+vec2(1e-4));
+     vec4 f=land_runoff(local_xz,to,1.0,1.5+2.5*drain_fill,TIME,footprint);
+     float churn=clamp(smoothstep(.3,.8,f.y)+(1.0-smoothstep(.3,1.4,d))*.6,0.0,1.0);
+     ALBEDO=mix(ALBEDO,mix(land_muddy_water(0.0)*.7,land_muddy_water(1.0)*1.25,churn),pool);
+     ROUGHNESS=mix(ROUGHNESS,mix(.08,.55,churn),pool);
+     SPECULAR=mix(SPECULAR,.3,pool);
+     vec2 tilt=f.zw*2.0*pool;
+     NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),pool)+(VIEW_MATRIX*vec4(-tilt.x,0.0,-tilt.y,0.0)).xyz);
+     water_now=max(water_now,pool);
+    }
+   }
+   // Sheets and threads running down banks, embankments and slopes in heavy rain (brown
+   // where they thicken), fading out beyond about 250 m.
+   if(slope_s>.12 && face<.5 && weather_detail>=1.0){
+    // Grass holds the water back: threads through it, a sheet only over bare earth.
+    float runs=max(smoothstep(.25,.85,gw.z)*mix(.25,1.0,smoothstep(0.0,.45,gw.w)),smoothstep(.45,1.0,gw.w)*smoothstep(.15,.6,gw.y)*.8)*smoothstep(.12,.40,slope_s)*mix(.45,1.0,bare)*mix(.7,1.5,shape.y);
+    if(runs>.002){
+     vec4 ro=land_runoff(local_xz,wn.xz/slope_s,runs,.8+2.4*slope_s,TIME,footprint);
+     float wv=ro.x*(1.0-smoothstep(160.0,280.0,eye_distance));
+     ALBEDO=mix(ALBEDO,mix(ALBEDO*.62,land_muddy_water(ro.y),smoothstep(.45,1.0,runs)*.7),wv);
+     ROUGHNESS=mix(ROUGHNESS,mix(.34,.16,ro.x*ro.x),wv);
+     SPECULAR=mix(SPECULAR,.30,wv);
+     NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(-ro.z,0.0,-ro.w,0.0)).xyz*wv);
+     water_now=max(water_now,wv*.6);
+    }
+   }
+   // Cut faces: seeps and threads coming down the laterite in sheets in a downpour,
+   // running on for a while after (the soil drains through the face).
+   // High: faces within about 80 m; Epic out to 200 m (weather_detail).
+   float face_reach=mix(80.0,200.0,clamp((weather_detail-1.0)*2.0,0.0,1.0));
+   if(face_rock>0.0 && eye_distance<face_reach && weather_detail>=1.0){
+    // Cut faces: water comes down the laterite along the fall line in wandering threads that
+    // join and split, darker wet streaks with a thin glossy core, more where the land above
+    // feeds it (flow), joined into a sheet in a downpour; it runs on for a while after.
+    // A face runs within minutes of heavy rain (its own and the crest's runoff), and on for
+    // a while after as the soaked ground above drains through it.
+    float pours=max(smoothstep(.25,.85,gw.w)*mix(.55,1.0,smoothstep(.05,.4,gw.y)),smoothstep(.12,.6,gw.z))*face_rock*mix(.75,1.3,shape.y);
+    vec4 fw=land_face_flow(local_xz,world_y,wn,pours,TIME,footprint);
+    float fade=1.0-smoothstep(face_reach*.6,face_reach,eye_distance);
+    float streak=fw.x*fade, core=fw.y*fade;
+    ALBEDO*=mix(1.0,.52,streak);
+    ALBEDO=mix(ALBEDO,land_muddy_water(.45),fw.z*core*.3);
+    ALBEDO*=mix(1.0,.85,core);
+    ROUGHNESS=mix(mix(ROUGHNESS,.42,streak),.22,core);
+    SPECULAR=mix(mix(SPECULAR,.26,streak),.32,core);
+    // Close by, the cores are crisp: the sky caught in a thin moving film.
+    float core_close=core*(1.0-smoothstep(10.0,25.0,eye_distance));
+    ROUGHNESS=mix(ROUGHNESS,.08,core_close);
+    SPECULAR=mix(SPECULAR,.48,core_close);
+    vec2 side=normalize(vec2(-wn.z,wn.x)+vec2(1e-5));
+    NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(side.x*fw.w,0.0,side.y*fw.w,0.0)).xyz*core*.6);
+    water_now=max(water_now,streak*.6);
+   }
   }
   // Lamps and signals in the wet ground and its puddles (weather_reflections.gd).
-  if(eye_distance<400.0) EMISSION=weather_wetness*wet_light_reflections(VERTEX,wet_mapped_normal(NORMAL,TANGENT,BINORMAL,NORMAL_MAP,NORMAL_MAP_DEPTH),VIEW_MATRIX,ROUGHNESS);
+  if(eye_distance<400.0) EMISSION=max(wet,water_now)*wet_light_reflections(VERTEX,wet_mapped_normal(NORMAL,TANGENT,BINORMAL,NORMAL_MAP,NORMAL_MAP_DEPTH),VIEW_MATRIX,ROUGHNESS);
  }
 }

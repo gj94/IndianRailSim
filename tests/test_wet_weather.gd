@@ -35,7 +35,7 @@ func test_platform_sheds_hand_over_their_eaves_at_the_right_height():
 		if a.distance_to(b) > 12.5: return "Eave piece %.1f m long" % a.distance_to(b)
 		if (e[2] as Vector3).y != 0.0 or absf((e[2] as Vector3).length() - 1.0) > .01: return "Outward direction not horizontal and unit"
 		if absf(a.y - (g.position(st.platform_tracks[0], 1.0).y + Civil.TIE)) > 3.0: return "Eave at %.1f m, far from the tie beam" % a.y
-		eaves += int(e[4] == Edges.EAVE or e[4] == Edges.EDGE)
+		eaves += int(e[4] == Edges.EAVE or e[4] == Edges.EDGE or e[4] == Edges.GUTTER)
 	if eaves < 8: return "Only %d eave pieces" % eaves
 	# Built a second time (the station streamed out and back in): nothing doubles.
 	var before := Edges.count("station:SRTL")
@@ -53,6 +53,78 @@ func test_drip_edges_are_found_only_near_the_eye():
 	Edges.add("t", Vector3(0, 6, 0), Vector3(8, 6, 0), Vector3(0, 0, 1), .1, Edges.EAVE)
 	if Edges.count("t") != 2: return "A fall under 0.3 m (or a repeat) must not be added"
 	Edges.clear()
+	return true
+
+func test_water_off_roofs_reads_more_as_the_rain_gets_heavier():
+	# Light rain: drips only; steady: a sparse curtain; a downpour: a broken sheet off an
+	# unguttered eave. Gutters hold till a downpour; spouts and shoes run from a shower.
+	var light := Drips.sheet_data(Edges.EAVE, .25, 0.0)
+	var steady := Drips.sheet_data(Edges.EAVE, .55, 0.0)
+	var heavy := Drips.sheet_data(Edges.EAVE, .75, 0.0)
+	var storm := Drips.sheet_data(Edges.EAVE, 1.0, 0.0)
+	if light.r > 0.0: return "A curtain in light rain (%.2f)" % light.r
+	if not (steady.r > .05 and steady.r < heavy.r and heavy.r < storm.r and storm.r > .95): return "Curtain amounts %.2f %.2f %.2f" % [steady.r, heavy.r, storm.r]
+	if Drips.sheet_data(Edges.GUTTER, .25, 0.0).r > 0.0: return "A gutter brimming over in light rain"
+	if Drips.sheet_data(Edges.GUTTER, .55, 0.0).r <= .1: return "A gutter's lip should bead in steady rain"
+	if Drips.sheet_data(Edges.GUTTER, 1.0, 0.0).r < .5: return "A gutter should brim over in a downpour"
+	if Drips.sheet_data(Edges.SHOE, .3, 0.0).r < .3 or Drips.sheet_data(Edges.SHOE, .3, 0.0).a != 2.0: return "A downpipe's shoe should pour a rope in a shower"
+	# A deeper roof brings the curtain on sooner.
+	if Drips.sheet_data(Edges.EAVE, .6, 4.0).r <= Drips.sheet_data(Edges.EAVE, .6, 1.5).r: return "Catchment ignored"
+	var mesh := Drips.mesh_of_sheet()
+	var verts: int = (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	if verts != (Drips.SHEET_COLUMNS + 1) * (Drips.SHEET_ROWS + 1 + 4): return "Sheet mesh vertices %d" % verts
+	return true
+
+func test_major_sheds_have_downpipes_and_floors_know_their_eaves():
+	Edges.clear()
+	var st := _station("KTYM")
+	var origin := Vector3(floorf(st.origin.x / 256) * 256, 0, floorf(st.origin.z / 256) * 256)
+	for face in Bands.faces(st):
+		Civil.shelters(MeshBuilder.new(), world().graph, st, face, origin)
+	var shoes := 0
+	for e: Array in Edges.near(st.origin, 800.0):
+		if e[4] == Edges.SHOE:
+			shoes += 1
+			if absf(float(e[3]) - .34) > .01 or float(e[5]) <= 0.0: return "A shoe's fall or catchment"
+	Edges.clear()
+	if shoes < 10: return "Only %d downpipe shoes at Kottayam" % shoes
+	for face in Bands.faces(st):
+		var code := Civil.eaves_code(st, face)
+		if code <= .5 or code >= 1.0: return "A major station's face: guttered eaves (%.2f)" % code
+		if face.island != (code - .5 >= .25): return "Island flag in the eaves code (%.2f)" % code
+		if absf(fposmod(code, .25) * 64.0 - float(face.platform_width)) > .3: return "Width in the eaves code (%.2f)" % code
+	return true
+
+func test_people_in_the_open_put_umbrellas_up_and_fold_them_under_cover():
+	var U := preload("res://game/weather_umbrellas.gd")
+	var st := _station("ERS")
+	var g = world().graph
+	var road: String = st.platform_tracks[0]
+	var mid: float = g.edges[road].length * .5
+	var face: Dictionary = Bands.face(st, road)
+	if face.is_empty(): return "No face at Ernakulam's first road"
+	var centre: float = 2.02 + float(face.platform_width) * (1.0 if face.island else .5)
+	if not U.covered(g, st, road, mid, centre): return "The middle of the shed should be covered"
+	if U.covered(g, st, road, mid + 300.0, centre): return "300 m past the middle is the open platform"
+	var u = U.new()
+	u._ready()
+	var counts := Vector2i.ZERO
+	# In the first second nobody has an umbrella up yet; they open one after another.
+	counts = Vector2i.ZERO
+	for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, false, .1, false, counts.x, counts.y)
+	if counts.x > 0: return "Umbrellas up at once as the rain came (%d)" % counts.x
+	for id in range(1, 41): u._since[id * 7919] = -100.0
+	for i in 120:
+		counts = Vector2i.ZERO
+		for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, false, .1, false, counts.x, counts.y)
+	var open_rain := counts
+	for i in 120:
+		counts = Vector2i.ZERO
+		for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, true, .1, false, counts.x, counts.y)
+	var covered := counts
+	u.free()
+	if open_rain.x < 20: return "Only %d of 40 people in the open put an umbrella up" % open_rain.x
+	if covered.x + covered.y > 0: return "Umbrellas still up under the roof after 12 s"
 	return true
 
 func test_drip_mesh_has_every_lane_and_drop():
@@ -125,17 +197,20 @@ func test_wet_shaders_skip_their_work_in_clear_weather():
 			"track_rail.gdshader", "track_shoulder.gdshader", "fleet_surface.gdshader", "road_vehicle.gdshader", "train_wet.gdshaderinc"]:
 		var text := FileAccess.get_file_as_string("res://game/shaders/" + path)
 		if not "weather_wet.gdshaderinc" in text: return path + " does not include weather_wet.gdshaderinc"
-		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text or "weather_wetness<=0.0" in text): return path + " has no dry early-out"
+		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text or "weather_wetness<=0.0" in text or "weather_ground_any()>0.0" in text or "weather_ground_any() > 0.0" in text): return path + " has no dry early-out"
 	return true
 
 ## Rain on open water: backwaters, ponds and flooded paddy ring and go matte in rain, and do
 ## nothing new in clear weather. The surfaces that call the include keep their entry points.
 func test_open_water_takes_the_rain_only_in_the_wet():
-	for path in ["geographic_water.gdshader", "paddy_water.gdshader", "kerala_paddy.gdshader"]:
+	# (The open water's shader is an include since 9 Dec 2026, shared with its flood margins.)
+	for path in ["geographic_water.gdshaderinc", "paddy_water.gdshader", "kerala_paddy.gdshader"]:
 		var text := FileAccess.get_file_as_string("res://game/shaders/" + path)
 		if not "weather_wet.gdshaderinc" in text: return path + " does not include weather_wet.gdshaderinc"
 		if not "wet_rain_on_water(" in text: return path + " has no rain on its water"
-		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text): return path + " has no dry early-out"
+		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text or "weather_ground_any()>0.0" in text or "weather_ground_any() > 0.0" in text): return path + " has no dry early-out"
+	for path in ["geographic_water.gdshader", "geographic_water_margin.gdshader"]:
+		if not "geographic_water.gdshaderinc" in FileAccess.get_file_as_string("res://game/shaders/" + path): return path + " does not include geographic_water.gdshaderinc"
 	var include := FileAccess.get_file_as_string("res://game/shaders/weather_wet.gdshaderinc")
 	for signature in ["vec2 wet_ripples(vec2 xz, float rain, float time)", "vec2 wet_puddle(vec2 xz, float gather, vec2 stretch)",
 			"float wet_darkening(float porosity)", "vec3 wet_water_normal(vec2 slope, mat4 view_matrix)", "float wet_puddle_ambient(float water)",

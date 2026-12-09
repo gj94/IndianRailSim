@@ -2,6 +2,7 @@ extends RefCounted
 ## Context controls. Tap actions run on release; holds never fire a tap first.
 const Shape := preload("res://game/controller_math.gd")
 const Camera := preload("res://game/controller_camera.gd")
+const Motion := preload("res://game/controller_camera_motion.gd")
 const Shift := preload("res://game/controller_camera_shift.gd")
 const HOLD := .65
 const COAST_PAUSE := .24
@@ -18,6 +19,7 @@ RB reduces power to coast · LB releases brake to coast; neither crosses into th
 RS look · LS zoom (following views: distance/angle) · R3 inside/outside camera.
 Hold R3 (camera shift): LS zoom · LT/RT lower/raise · L3 reset · D-pad ◀ inside cams · ▶ outside cams · ▲ free · ▼ hide HUD · Y saved seat.
 Hold R3 + RB / LB: windscreen wipers a step on / back (auto, off, intermittent, slow, fast; keyboard Z / Shift+Z).
+Hold R3 + B: cab lamps on / off; the instrument lamps stay lit at night (keyboard I).
 
 [b]WALKING & PASSENGERS[/b]
 LS walk · hold RT run · L3 crouch · RS look · A interact or sit · D-pad right / RB headlamp.
@@ -76,7 +78,7 @@ static func driver(pad, manual: bool) -> void:
 	if untied(g):
 		g.on_foot.refuse("drive");pad.neutralize();return
 	if manual:
-		if g.walker.active or g._passenger_seated() or g.cam.mode==2 or (g.cam.mode==0 and not g.cam.follow):
+		if g.walker.active or g._passenger_seated() or g.cam.mode==2 or Motion.is_free(g.cam):
 			g.hud.toast("Return to the pilot seat before taking control");return
 		if g.train.lifecycle!="active":return
 		g.train.controller=0.0
@@ -112,11 +114,12 @@ static func button(pad, event: InputEventJoypadButton) -> void:
 	if not event.pressed or pad._operation_down or pad._dpad_button!=-1:return
 	match id:
 		JOY_BUTTON_A:
-			if g.walker.active:g.walker.interact()
+			if Camera.moving_tied(g):Camera.release(g);pad.last_outside="free";pad.neutralize()
+			elif g.walker.active:g.walker.interact()
 			elif g.cam.mode==2:g.walker.toggle_seat()
 			elif not g.train.automatic:pad.shortcut("doors")
 		JOY_BUTTON_B:
-			if not g.walker.active and not g._passenger_seated() and g.cam.mode!=2 and not (g.cam.mode==0 and not g.cam.follow):pad.shortcut("horn")
+			if not g.walker.active and not g._passenger_seated() and g.cam.mode!=2 and not Motion.is_free(g.cam):pad.shortcut("horn")
 		JOY_BUTTON_Y:
 			if not g.walker.active:g.walker.stand()
 			else:
@@ -163,7 +166,11 @@ static func process(pad, left: Vector2, right: Vector2, delta: float) -> void:
 		return
 	var look: Vector2=right*pad.sensitivity
 	if pad.invert_y:look.y=-look.y
-	if g.cam.mode==0 and not g.cam.follow:
+	if g.cam.mode==0 and g.cam.free_flight and g.cam.get("tether_held")==true:
+		# Held on the train: the view turns and LS zooms, as from the cab; triggers drive.
+		Camera.apply(g.cam,look,Vector2.ZERO,0.0,delta)
+		g.cam.free_fov=clampf(g.cam.free_fov+left.y*38*delta,18,85)
+	elif g.cam.mode==0 and not g.cam.follow:
 		var triggers: float=Shape.trigger(pad._axes[5])-Shape.trigger(pad._axes[4])
 		Camera.apply(g.cam,look,left,triggers,delta)
 		if g.cam.free_flight and triggers!=0.0:

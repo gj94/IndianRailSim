@@ -18,6 +18,8 @@ extends SceneTree
 ## --strike=<s>          a lightning strike ahead this many seconds into each film
 ## --gpu                 per level: 200 frames, GPU/CPU ms median and p95, draw calls, primitives
 ## --gpu-parts           then, at the last level, the same with each part of the rain off in turn
+## --parts-shots         then, at the last level, pictures with each part of the rain off in turn
+##                       and with it alone (game/weather_rain.gd parts: near, far, splash, ...)
 ## --aa                  the game's anti-aliasing (TAA, 2x MSAA, FXAA); without it none
 ## --out=<folder>        where pictures go (default res://.local/weather)
 const Budget := preload("res://game/railway_render_budget.gd")
@@ -94,12 +96,30 @@ func run() -> void:
 		for view in views:
 			if not _frame(place,view,0.0):continue
 			for i in 40:await process_frame
+			await _ground_ready()
 			await RenderingServer.frame_post_draw
 			var file:="%s/%s-%s-%s-%s.png" % [out,place.tag,time.replace(":",""),level,view]
 			root.get_texture().get_image().save_png(file)
 			print("WLOOK %s %s %s -> %s" % [level,view,time,ProjectSettings.globalize_path(file)])
 		if args.has("gpu"):await _measure(place,level)
 		if args.has("film"):await _film(place,level,out,time)
+	# --parts-shots: at the last level, a picture of each view with each part of the rain off in
+	# turn, then with only that part on (which part draws what).
+	if args.has("parts-shots"):
+		var Rain:=preload("res://game/weather_rain.gd")
+		var configs:=["all","none"]
+		for key in Rain.parts:configs.append("-"+key);configs.append("only-"+key)
+		for config: String in configs:
+			for key in Rain.parts:
+				Rain.parts[key]=config=="all" or (config.begins_with("-") and config!="-"+key) or config=="only-"+key
+			for view in views:
+				if not _frame(place,view,0.0):continue
+				for i in 60:await process_frame
+				await RenderingServer.frame_post_draw
+				var file:="%s/%s-%s-%s-%s-parts-%s.png" % [out,place.tag,time.replace(":",""),levels[-1],view,config]
+				root.get_texture().get_image().save_png(file)
+				print("WLOOK parts %s %s -> %s" % [config,view,ProjectSettings.globalize_path(file)])
+		for key in Rain.parts:Rain.parts[key]=true
 	# --gpu-parts: at the last level, each part of the rain off in turn (A/B within one run).
 	if args.has("gpu-parts"):
 		var Rain:=preload("res://game/weather_rain.gd")
@@ -143,6 +163,22 @@ func _measure(place: Dictionary,level: String) -> void:
 	gpu.sort();cpu.sort();main.sort()
 	print("WLOOKGPU %s %s  gpu %.2f / p95 %.2f ms  cpu %.2f ms  draws %d  primitives %d  driver %d us" % [place.tag,level,
 		gpu[gpu.size()/2],gpu[int(gpu.size()*.95)],cpu[cpu.size()/2],calls,prims,main[main.size()/2]])
+
+## Waits until the ground water map holds the weather's history at the camera
+## (game/weather_ground.gd map_ready, false after a jump of the clock or the camera or a change of
+## weather), at most `seconds`; says so when it was not reached. True at once without the map.
+func _ground_ready(seconds: float = 30.0) -> bool:
+	if not ResourceLoader.exists("res://game/weather_ground.gd"):return true
+	var ground: Script=load("res://game/weather_ground.gd")
+	if ground.get("map_ready")==null:return true
+	for i in 5:await process_frame # map_ready is worked out once a frame
+	var until:=Time.get_ticks_msec()+int(seconds*1000.0)
+	while not bool(ground.get("map_ready")):
+		if Time.get_ticks_msec()>until:
+			print("GROUNDWAIT the ground water map was not ready after %.0f s: picture taken anyway" % seconds)
+			return false
+		await process_frame
+	return true
 
 func _settle(first: bool) -> void:
 	var started:=Time.get_ticks_msec()

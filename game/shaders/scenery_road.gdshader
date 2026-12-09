@@ -10,7 +10,7 @@ uniform bool road_surface = true;
 uniform bool paving = false;
 uniform bool loose_surface = false;
 uniform vec3 route_origin = vec3(0.0);
-#include "extreme_surface_detail.gdshaderinc"
+#include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
 varying vec3 world_pos;
 varying vec3 extreme_local_position_m;
@@ -73,36 +73,73 @@ void fragment() {
    +(fines.x-.5)*.055+dust*.12,.76,.98);
   ROUGHNESS=mix(ROUGHNESS,dry_rough,strength);
  }
- if(weather_wetness>0.0) {
-  // Monsoon (docs/wet-weather.md): dark wet asphalt whose aggregate breaks lamps up into
-  // long streaks; dusty verges and earth lanes darker and less glossy. Water stands along
-  // the edges, in the wheel ruts and potholes of a village lane and in a forecourt's dips.
+ if(weather_ground_any()>0.0) {
+  // Monsoon (docs/wet-weather.md "Roads"), place by place from the ground water map: the film
+  // comes with the rain falling here and dries in patches; water stands along the edges, in
+  // the wheel ruts and potholes of a village lane and in a forecourt's dips as the supply of
+  // standing water grows; in heavy rain it runs along the edges and every drop bounces off the
+  // film; low spots pond right across in long heavy rain.
+  vec2 xz=extreme_local_position_m.xz;
+  float footprint=length(fwidth(xz));
+  vec4 g=weather_ground(xz);
   float loose=loose_surface ? 1.0 : 0.0;
-  ALBEDO*=mix(1.0,mix(mix(.55,.72,dust),.58,loose),weather_wetness);
-  ROUGHNESS=mix(ROUGHNESS,mix(mix(.13,.45,dust),.38,loose),weather_wetness);
-  SPECULAR=mix(SPECULAR,.5,weather_wetness);
-  NORMAL_MAP_DEPTH*=mix(1.0,.75,weather_wetness);
-  if(weather_water.x>0.0) {
-   vec2 xz=extreme_local_position_m.xz;
-   float verge=road_surface ? 1.0-smoothstep(.04,.20,edge) : 0.0;
-   // Ruts: two wheel tracks a quarter of the way in from each edge.
-   float rut=road_surface ? (1.0-smoothstep(.04,.10,abs(edge-.27)))*loose : 0.0;
-   float gather=verge*.50+rut*.40+loose*.22-(road_surface ? .10 : 0.0);
-   float level=smoothstep(.97,.99,(INV_VIEW_MATRIX*vec4(NORMAL,0.0)).y);
-   vec2 water=wet_puddle(xz,gather,vec2(1.0))*level;
-   if(loose_surface) {
-    // Potholes: small, deep and many on an earth or gravel lane.
-    float pot=wet_noise(wet_cells(xz,1.5))*.7+wet_noise(wet_cells(xz,6.0))*.3;
-    water.x=max(water.x,smoothstep(.80,.83,pot+weather_water.x*.12)*level);
-   }
-   vec2 slope=wet_ripples(xz,weather_water.y,TIME)*(water.x+(1.0-water.x)*.15*weather_wetness);
-   ALBEDO*=mix(1.0,mix(.62,.45,loose),water.y*.5+water.x*.5);
-   ROUGHNESS=mix(ROUGHNESS,.025+.05*weather_water.y,water.x);
-   AO=min(AO,wet_puddle_ambient(water.x));
-   NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),water.x);
-   NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),water.x)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
+  float verge=road_surface ? 1.0-smoothstep(.04,.20,edge) : 0.0;
+  // Ruts: two wheel tracks a quarter of the way in from each edge.
+  float rut=road_surface ? (1.0-smoothstep(.04,.10,abs(edge-.27)))*loose : 0.0;
+  float low=land_gather(xz);
+  float gather=verge*.50+rut*.40+loose*.22-(road_surface ? .10 : 0.0)+low*.6;
+  float wet=weather_ground_patchy(xz,max(g.r,g.g*.6),gather);
+  float supply=g.b;
+  float rain_now=g.a;
+  ALBEDO*=mix(1.0,mix(mix(.55,.72,dust),.58,loose),wet);
+  // Soaked asphalt is dark with a broken sheen (its grain stands through the film); the
+  // puddles on it are the mirrors, and that contrast is what reads in daylight.
+  ROUGHNESS=mix(ROUGHNESS,mix(mix(.32,.45,dust),.40,loose),wet);
+  SPECULAR=mix(SPECULAR,.36,wet);
+  NORMAL_MAP_DEPTH*=mix(1.0,.75,wet);
+  // The way along the road (across is UV2.x): for water running along the edges.
+  vec2 dx=dFdx(xz),dy=dFdy(xz);
+  vec2 de=vec2(dFdx(UV2.x),dFdy(UV2.x));
+  float det=dx.x*dy.y-dx.y*dy.x;
+  vec2 grad=abs(det)>1e-9 ? vec2(de.x*dy.y-de.y*dx.y,de.y*dx.x-de.x*dy.x)/det : vec2(0.0);
+  vec2 along=length(grad)>1e-6 ? normalize(vec2(-grad.y,grad.x)) : vec2(1.0,0.0);
+  float level=smoothstep(.97,.99,(INV_VIEW_MATRIX*vec4(NORMAL,0.0)).y);
+  // Standing water, as wet_puddle with this place's supply.
+  float amount=supply;
+  vec2 pw=xz;
+  float n=wet_noise(wet_cells(pw,.25))*.52+wet_noise(wet_cells(pw,1.0))*.32+wet_noise(wet_cells(pw,4.0))*.16;
+  float lift=n+gather*.42;
+  float line=mix(1.12,.50,sqrt(max(amount,0.0)));
+  float soft=max(.018,fwidth(lift)*1.2);
+  vec2 water=amount>.002 ? vec2(smoothstep(line,line+soft,lift),smoothstep(line-.10,line,lift))*level : vec2(0.0);
+  if(loose_surface) {
+   // Potholes: small, deep and many on an earth or gravel lane.
+   float pot=wet_noise(wet_cells(xz,1.5))*.7+wet_noise(wet_cells(xz,6.0))*.3;
+   water.x=max(water.x,smoothstep(.80,.83,pot+amount*.12)*level*step(.002,amount));
   }
+  // Running water along the edges and the ruts in heavy rain: a moving sheet, rippled.
+  float run=clamp((verge+rut*.6)*smoothstep(.25,.65,supply)*smoothstep(.15,.5,rain_now+supply*.3),0.0,1.0)*level;
+  vec2 rp=vec2(dot(xz,along),dot(xz,vec2(-along.y,along.x)));
+  float stream=wet_noise(wet_cells(rp*vec2(.5,3.0)-vec2(TIME*.9,0.0),1.0));
+  vec2 run_slope=vec2(0.0);
+  if(run>0.0) {
+   float fade=1.0-smoothstep(.04,.2,footprint);
+   run_slope=along*(stream-.5)*.18*fade+vec2(-along.y,along.x)*(wet_noise(wet_cells(rp*vec2(1.2,6.0)-vec2(TIME*1.4,0.0),1.0))-.5)*.10*fade;
+  }
+  water.x=max(water.x,run*.85);
+  vec2 slope=wet_ripples_at(xz,rain_now,TIME,footprint)*(water.x+(1.0-water.x)*.15*wet);
+  // Drops bouncing off the film in heavy rain (the shimmer of a road in a downpour).
+  slope+=wet_splash_craters(xz,rain_now*smoothstep(.45,.9,rain_now)*wet,TIME,footprint)*.6+run_slope;
+  // A dark soaked rim round each puddle, and its dark bed under the mirror.
+  ALBEDO*=mix(1.0,mix(.42,.40,loose),water.y*.7+water.x*.3);
+  // Laterite washed off an earth lane turns its puddles and runnels brown.
+  ALBEDO=mix(ALBEDO,vec3(.085,.055,.030),water.x*loose*.6);
+  ROUGHNESS=mix(ROUGHNESS,.015+.05*rain_now,water.x);
+  SPECULAR=mix(SPECULAR,.9,water.x);
+  AO=min(AO,wet_puddle_ambient(water.x));
+  NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),water.x);
+  NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),water.x)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
   // Lamps, signals and headlights in the wet: the asphalt's grain breaks them into streaks.
-  EMISSION=weather_wetness*wet_light_reflections(VERTEX,wet_mapped_normal(NORMAL,TANGENT,BINORMAL,NORMAL_MAP,NORMAL_MAP_DEPTH),VIEW_MATRIX,ROUGHNESS);
+  EMISSION=wet*wet_light_reflections(VERTEX,wet_mapped_normal(NORMAL,TANGENT,BINORMAL,NORMAL_MAP,NORMAL_MAP_DEPTH),VIEW_MATRIX,ROUGHNESS);
  }
 }

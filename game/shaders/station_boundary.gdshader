@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley;
 global uniform float extreme_detail;
-#include "extreme_surface_detail.gdshaderinc"
+#include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
 uniform sampler2D concrete_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D concrete_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -10,6 +10,7 @@ uniform sampler2D concrete_normal : hint_normal, filter_linear_mipmap_anisotropi
 // rain splashes red laterite soil and grime (vertex colour alpha is 8-bit, so
 // it cannot carry a height).
 varying vec3 local_position;
+varying vec2 world_xz;
 varying vec3 local_normal;
 varying float above_foot;
 // Integer lattice hash: bit-identical for shared cell corners at any
@@ -25,7 +26,7 @@ float noise(vec2 p) {
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
 void vertex() {
- local_position=VERTEX;local_normal=NORMAL;
+ local_position=VERTEX;local_normal=NORMAL;world_xz=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz;
  above_foot=UV2.x;
 }
 void fragment() {
@@ -63,14 +64,26 @@ void fragment() {
   ROUGHNESS=mix(ROUGHNESS,clamp(.84+age*.10+low*.05,.84,.97),strength);
   SPECULAR=mix(SPECULAR,.32,strength);
  }
- if(weather_wetness>0.0) {
+ if(weather_ground_any()>0.0) {
   // Rain (docs/wet-weather.md): painted masonry soaks in uneven runs from the top
-  // down, the splash zone at the foot darkest; the copings shine.
+  // down, more of them the longer it rains (the ground water map's soaking here), the
+  // splash zone at the foot darkest while it pours; the copings shine; dries in patches.
+  vec4 gw=weather_ground(world_xz);
   float top=clamp(normalize(local_normal).y,0.0,1.0);
-  float runs=smoothstep(.35,.75,noise(vec2((local_position.x+local_position.z)*3.0,above_foot*.6-TIME*.05)));
-  float wet=weather_wetness*mix(mix(.55,1.0,runs),1.0,max(top,low));
+  float runs=smoothstep(mix(.6,.3,gw.g),mix(.8,.6,gw.g),noise(vec2((local_position.x+local_position.z)*3.0,above_foot*.6-TIME*.05)));
+  float soaked=weather_ground_patchy(world_xz,max(gw.r,gw.g*.5),0.0);
+  float wet=soaked*mix(mix(.4,1.0,runs),1.0,max(top,low*max(gw.a*1.3,.5)));
   ALBEDO*=mix(1.0,mix(.70,.55,low),wet);
   ROUGHNESS=mix(ROUGHNESS,mix(.38,.18,top),wet);
+  // In heavy rain water streams down the face in a moving film from the copings above.
+  float stream=smoothstep(.35,.8,gw.a)*(1.0-top)*soaked;
+  if(stream>0.0){
+   float run=noise(vec2((local_position.x+local_position.z)*6.0,above_foot*1.5+TIME*1.6))*.6+noise(vec2((local_position.x+local_position.z)*17.0,above_foot*3.0+TIME*2.7))*.4;
+   float sheet=smoothstep(.45,.75,run)*stream;
+   ROUGHNESS=mix(ROUGHNESS,.05,sheet);
+   ALBEDO*=1.0-sheet*.18;
+   SPECULAR=mix(SPECULAR,.6,sheet);
+  }
   SPECULAR=mix(SPECULAR,.45,wet);
  }
 }

@@ -74,6 +74,10 @@ const MAX_DB := 6.0
 static var live_wanted := false
 static var _handed_over := false
 
+## A kind of locomotive as the mixer names it: "ir_wdp4d" is "WDP4D".
+static func loco_name(kind: String) -> String:
+	return kind.trim_prefix("ir_").trim_prefix("ab2_").replace("_"," ").to_upper()
+
 static func parent(key: String) -> String:
 	return "open"
 

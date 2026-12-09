@@ -23,6 +23,7 @@ func _settle(first: bool) -> void:
 		_configured = true
 		_configure()
 	await super._settle(first)
+	await _ground_ready()
 	if args.has("frames"):
 		var out: String = str(args.get("out", "res://.local/look"))
 		for i in int(str(args.frames)):
@@ -32,6 +33,21 @@ func _settle(first: bool) -> void:
 			root.get_texture().get_image().save_png("%s/seq%d-%02d.png" % [out, _sequence, i])
 		print("LOOKWET frames seq%d: %s" % [_sequence, args.frames])
 		_sequence += 1
+
+## Waits until the ground water map holds the weather at the camera (game/weather_ground.gd
+## map_ready), at most `seconds`; says so when it was not reached.
+func _ground_ready(seconds: float = 30.0) -> bool:
+	if not ResourceLoader.exists("res://game/weather_ground.gd"): return true
+	var ground: Script = load("res://game/weather_ground.gd")
+	if ground.get("map_ready") == null: return true
+	for i in 5: await process_frame # map_ready is worked out once a frame
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not bool(ground.get("map_ready")):
+		if Time.get_ticks_msec() > until:
+			print("GROUNDWAIT the ground water map was not ready after %.0f s: picture taken anyway" % seconds)
+			return false
+		await process_frame
+	return true
 
 func _configure() -> void:
 	var wet_node: Node = stage.find_child("WeatherWet", true, false)

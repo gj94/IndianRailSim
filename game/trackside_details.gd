@@ -201,6 +201,7 @@ static func _culvert(c,piece: Dictionary,s: float) -> bool:
 	var rail_y: float=f.p.y
 	var stone:=_c(.86,.85,.80,PLAIN) if white else _c(.50,.50,.47,PLAIN)
 	var coping:=_c(.93,.92,.88,PLAIN) if white else _c(.58,.57,.54,PLAIN)
+	var mouths:=[]
 	for pair in sides:
 		var side: float=pair[0];var d: float=pair[1]
 		var basis:=Basis(f.right*side,Vector3.UP,(f.right*side).cross(Vector3.UP))
@@ -208,6 +209,7 @@ static func _culvert(c,piece: Dictionary,s: float) -> bool:
 		var local:=_local(c,face)
 		var ground: float=_h(c,local.x,local.y)
 		var outer_ground: float=_h(c,local.x+f.right.x*side*2.5,local.y+f.right.z*side*2.5)
+		mouths.append([face+f.right*side*.2,f.right*side,outer_ground])
 		var top:=rail_y+.75
 		var bottom:=minf(ground,outer_ground)-.35
 		if top-bottom>6.0:bottom=top-6.0
@@ -245,6 +247,11 @@ static func _culvert(c,piece: Dictionary,s: float) -> bool:
 			var channel: Vector3=face+f.right*side*2.4
 			var channel_local:=_local(c,channel)
 			c.batch.box(KIND,_lv(c,Vector3(channel.x,_h(c,channel_local.x,channel_local.y)+.03,channel.z)),Vector3(4.2,.06,1.0),_c(.12,.13,.10,PLAIN),basis)
+			# The water out of it: a trickle in the dry, a brown torrent in spate
+			# (game/geographic_water_surface.gd outfall(), the water shader's stream).
+			preload("res://game/geographic_water_surface.gd").outfall(c,_local(c,mouth),_local(c,face+f.right*side*7.5))
+	# Both mouths to the water (game/weather_water_culverts.gd): the lower is the outlet.
+	if mouths.size()==2:preload("res://game/weather_water_culverts.gd").add_pair(mouths,rail_y)
 	return true
 
 # --- railway land boundary --------------------------------------------------

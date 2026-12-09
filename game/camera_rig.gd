@@ -60,7 +60,14 @@ var _follow_anchor_valid := false
 ## turning with it through curves, so the offset the player chose stays what it was.
 ## `tether_transform` gives the leading vehicle's transform.
 var tethered := false
+## The tied camera held where the player left it: the pad drives the train again (the
+## user, 9 Dec 2026). The right stick still turns the view.
+var tether_held := false
 var tether_transform: Callable
+## Which vehicle `tether_transform` gave: when it changes, that frame's movement is not
+## carried (two vehicles' transforms are not one movement).
+var tether_key := 0
+var _tether_key_last := 0
 var _tether_last := Transform3D()
 var _tether_valid := false
 
@@ -75,6 +82,7 @@ func _ready() -> void:
 
 func set_mode(m: Mode) -> void:
 	free_flight = false
+	tether_held = false
 	if m == mode:
 		return
 	_from = global_transform
@@ -127,6 +135,14 @@ func enter_tethered() -> void:
 	enter_free(eye, forward)
 	free_fov = field; fov = field
 	tethered = true
+
+## The free camera tied to the train again, where it is.
+func tie() -> void:
+	tethered = true; tether_held = false; _tether_valid = false
+
+## The tied camera let go of its train, where it is: an ordinary free camera.
+func release_tether() -> void:
+	tethered = false; tether_held = false; _tether_valid = false
 
 ## The rigid movement that takes what stood beside a vehicle at `before` to where it
 ## stands beside it at `after`: its travel, and its turn about the vertical only (a
@@ -218,11 +234,12 @@ func _process(delta: float) -> void:
 		_follow_anchor_valid = false
 	if mode == Mode.OVERVIEW and free_flight and tethered and tether_transform.is_valid():
 		var now: Transform3D = tether_transform.call()
-		if _tether_valid:
+		if _tether_valid and tether_key == _tether_key_last:
 			var moved := carry(_tether_last, now)
 			pivot = moved * pivot
 			yaw += moved.basis.get_euler().y
 		_tether_last = now
+		_tether_key_last = tether_key
 		_tether_valid = true
 	else:
 		_tether_valid = false

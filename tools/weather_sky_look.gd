@@ -22,6 +22,9 @@ extends SceneTree
 ## --fixed=<level>     no field: a fixed level (the sky as before), for comparing
 ## --sky=<res path>    another sky shader (as it was before a change, or one being worked on)
 ## --dome=<res path>   another lightning dome shader
+## --hold=<s>         stay that long at each place looking toward the cell (GPU A/B by env)
+## --plain=<km>       a plain that wide with low and high hills out to 30 km and the game's far haze
+##                     (the rain veils over far land, game/weather_air.gd)
 ## --out=<folder>      default res://.local/weather-map-shots/sky
 const WeatherState := preload("res://game/weather_state.gd")
 const Weather := preload("res://game/weather.gd")
@@ -67,6 +70,25 @@ func run() -> void:
 		var post:=MeshInstance3D.new();var box:=BoxMesh.new();box.size=Vector3(.6,9.0+3.0*sin(i*1.7),.6);post.mesh=box
 		post.material_override=gm;post.position=Vector3(cos(i*.9)*(60.0+i*9.0),box.size.y*.5,sin(i*.9)*(60.0+i*9.0));stage.add_child(post)
 	cam=Camera3D.new();cam.far=2200.0;cam.fov=75.0;cam.near=.1;cam.position=Vector3(0,4.4,0)
+	# --plain=<km>: a plain that wide with hills on it out to the horizon's distance (the veils of
+	# rain over far land, game/weather_air.gd), and the far haze the game has with its horizon.
+	if args.has("plain"):
+		var size:=float(args.plain)*1000.0
+		plane.size=Vector2(size,size);plane.subdivide_width=0;plane.subdivide_depth=0
+		cam.far=minf(size*.5,45000.0)
+		var hz: Dictionary=preload("res://game/railway_render_budget.gd").haze(2200.0,true)
+		dn.environment.fog_depth_begin=hz.begin;dn.environment.fog_depth_end=hz.end
+		dn.environment.fog_depth_curve=hz.curve;dn.environment.fog_density=hz.density
+		var hill_mat:=StandardMaterial3D.new();hill_mat.albedo_color=Color(.09,.14,.07);hill_mat.roughness=.9
+		for i in 26:
+			var hill:=MeshInstance3D.new();var dome:=SphereMesh.new();dome.radial_segments=48;dome.rings=24
+			hill.mesh=dome;hill.material_override=hill_mat
+			var r:=lerpf(3000.0,9000.0,fposmod(i*.618,1.0))
+			var d:=lerpf(6000.0,30000.0,fposmod(i*.382+.1,1.0))
+			var a:=i*TAU/26.0+.3*sin(i*2.3)
+			hill.scale=Vector3(r,lerpf(350.0,1400.0,fposmod(i*.7549,1.0))*2.0,r*.6)
+			hill.position=Vector3(sin(a)*d,0.0,cos(a)*d);hill.rotation.y=a
+			stage.add_child(hill)
 	stage.add_child(cam);cam.make_current()
 	driver=LabDriver.new();driver.dn=dn;stage.add_child(driver)
 	lightning=preload("res://game/weather_lightning.gd").new();lightning.driver=driver;stage.add_child(lightning)
@@ -118,6 +140,13 @@ func run() -> void:
 		for view in views:
 			_aim(view,b)
 			await _shoot("%s/%s-%skm-%s.png" % [out,tag,km_text,view])
+		# --hold=<s>: stay this long at the place, looking toward the cell (for TRAIN_GAME_AIR_AB).
+		if args.has("hold"):
+			_aim("toward",b)
+			# With TRAIN_GAME_AIR_AB the veil's A/B starts now (3 s from now), here.
+			if OS.get_environment("TRAIN_GAME_AIR_AB")!="" and dn.get("air")!=null:dn.air._ab_start=Time.get_ticks_msec()*.001+3.0;dn.air._ab_frames=0;dn.air._ab={off=[],on=[]}
+			var until:=Time.get_ticks_msec()+int(float(args.hold)*1000.0)
+			while Time.get_ticks_msec()<until:await process_frame
 		if args.has("strike"):
 			_aim("toward",b)
 			var asked: Dictionary=lightning._in_cell(dn.sky_cells,int(cell.id))
@@ -190,6 +219,7 @@ func _look_fixed(level: String,clock: float) -> void:
 func _apply(look: Dictionary) -> void:
 	dn.weather=look
 	var haze:={begin=1000.0,end=2050.0}
+	if args.has("plain"):haze=preload("res://game/railway_render_budget.gd").haze(2200.0,true)
 	var r:=Weather.haze_range_for(haze,float(look.fog),float(look.get("visibility",60000.0)),float(look.rain))
 	dn.environment.fog_depth_begin=r.x;dn.environment.fog_depth_end=r.y
 
@@ -208,6 +238,18 @@ func _gpu(tag: String) -> void:
 		results[mode]=gpu[gpu.size()/2]
 		print("SKYGPU %s %s gpu median %.3f ms p95 %.3f" % [tag,mode,gpu[gpu.size()/2],gpu[int(gpu.size()*.95)]])
 	dn.sky_material.set_shader_parameter("cell_count",dn.sky_cells.count)
+	# The air over the land (game/weather_air.gd): the veil pass on and off.
+	if dn.get("air")!=null:
+		for mode in ["air","no-air","air"]:
+			dn.air.enabled=mode=="air"
+			for i in 20:await process_frame
+			var g2:=[]
+			for i in 200:
+				await RenderingServer.frame_post_draw
+				g2.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+			g2.sort()
+			print("SKYGPU %s %s gpu median %.3f ms p95 %.3f" % [tag,mode,g2[g2.size()/2],g2[int(g2.size()*.95)]])
+		dn.air.enabled=true
 	# The main thread's part: tick every frame for 300 frames (uploads ten times a second).
 	var costs:=[]
 	var worst:=0

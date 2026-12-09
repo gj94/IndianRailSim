@@ -11,9 +11,20 @@ uniform float surface_roughness = .8;
 uniform float surface_metallic = .0;
 uniform int surface_kind = 0;
 uniform float metres = 2.0;
-#include "extreme_surface_detail.gdshaderinc"
+#include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
+global uniform vec4 weather_wind;
 varying vec3 world_position;
+// Standing water at a level spot as wet_puddle, for `amount` of water to stand (the ground map's
+// supply here, less what the roof keeps off): x under water, y the soaked shore round it.
+vec2 st_puddle(vec2 xz, float gather, float amount) {
+ if(amount<=.002) return vec2(0.0);
+ float n=wet_noise(wet_cells(xz,.25))*.52+wet_noise(wet_cells(xz,1.0))*.32+wet_noise(wet_cells(xz,4.0))*.16;
+ float level=n+gather*.42;
+ float line=mix(1.12,.50,sqrt(amount));
+ float soft=max(.018,fwidth(level)*1.2);
+ return vec2(smoothstep(line,line+soft,level),smoothstep(line-.10,line,level));
+}
 varying vec3 world_normal;
 // Integer lattice hash: bit-identical for shared cell corners at any
 // coordinate size (sin-based hashes lose precision far from the origin).
@@ -40,6 +51,13 @@ void vertex() {
  world_normal=MODEL_NORMAL_MATRIX*NORMAL;
 }
 void fragment() {
+ // Across the platform (the way UV.x grows, away from the track) in world x, z, taken before
+ // any branch: the wind blows rain in under the eaves along it, water sheets back along it.
+ vec3 dpx=dFdx(world_position),dpy=dFdy(world_position);
+ float dax=dFdx(UV.x),day=dFdy(UV.x);
+ float det=dpx.x*dpy.z-dpx.z*dpy.x;
+ vec2 across_dir=abs(det)>1e-9 ? vec2(dax*dpy.z-day*dpx.z,dpx.x*day-dpy.x*dax)/det : vec2(1.0,0.0);
+ across_dir/=max(length(across_dir),1e-6);
  vec3 surface_position=world_position;
  // Whole finish shares one stable projection, so paver bevels stay aligned
  // with the existing joints. At zero this is the exact legacy position.
@@ -102,9 +120,12 @@ void fragment() {
   // across, metres along the platform), UV2 = (style, shade under a shed),
   // vertex colour = the finish. Style 2: 60 cm granite or Kota stone tiles;
   // style 1: cement concrete laid in 1 m bays (grey, or red oxide).
-  float tile=UV2.x>1.5 ? .60 : 1.0;
+  // Style 3: the coping's precast slabs (a metre long, no joint across), plain concrete.
+  bool coping=UV2.x>2.5;
+  float tile=coping ? 1.0 : (UV2.x>1.5 ? .60 : 1.0);
   vec2 q=UV/tile;
   vec2 edge=min(fract(q),1.0-fract(q))*tile;
+  if(coping) edge.x=1.0;
   float aa=max(fwidth(UV.x),fwidth(UV.y));
   float joint=(1.0-smoothstep(.002+aa*.5,.008+aa,min(edge.x,edge.y)))*(1.0-smoothstep(.02,.06,aa));
   float variation=hash(floor(q));
@@ -193,48 +214,154 @@ void fragment() {
   NORMAL=mapped_normal(geometric_normal,VERTEX,local_p/metres,normalize(bump));
   ROUGHNESS=clamp(ROUGHNESS+rough_delta*strength,.18,1.0);
  }
- if(weather_wetness>0.0) {
-  // Rain (docs/wet-weather.md): soaked finishes darken, everything turns glossy, water
-  // stands on level floors and rings with the raindrops. A sheet's underside and the
-  // floor under a shed stay nearly dry (rain blows in at a shed's ends and sides only).
+ if(weather_ground_any()>0.0) {
+  // Rain (docs/wet-weather.md "Platforms in the rain"): soaked finishes darken, everything turns
+  // glossy, water stands on level floors and rings with the raindrops, all from the ground water
+  // map at this place (weather_ground: the film, the soaked material, the water to stand, the
+  // rain now). A sheet's underside and the floor under a shed stay nearly dry.
+  vec4 gw=weather_ground(world_position.xz);
+  float rain_here=gw.a;
   vec3 wn=normalize(world_normal);
   float up=clamp(wn.y,0.0,1.0);
   float sky=smoothstep(-.35,.15,wn.y);
   bool platform_floor=surface_kind==1 && UV2.x>.5;
-  // Under a shed: dry in the middle, wet where rain blows in past the coping and where
-  // the eaves drip and passengers carry it in (the first metre from the edge).
-  // The band grows with the rain: a metre in a shower, three in a storm's squalls.
-  float blown=weather_water.y*2.2;
-  if(platform_floor) sky*=1.0-clamp(UV2.y,0.0,1.0)*.88*smoothstep(2.7+blown,3.8+blown*1.2,UV.x);
-  float wet=weather_wetness*sky*mix(.62,1.0,up);
+  // Wet as the film and the soaked stone allow, drying in patches (the open end first).
+  float soaked=weather_ground_patchy(world_position.xz,max(gw.r,gw.g*.5),0.0);
+  float water_amount=gw.b;
+  float gather=.05;
+  float drip=0.0;          // the eaves' drip line: splashed by the falling water, last to dry
+  float sheeting=0.0;      // water running over the open floor towards the coping in heavy rain
+  float covered=0.0;
+  float prints=0.0;
+  float pool=0.0;          // round a downpipe's shoe, and its runnel to the coping
+  if(platform_floor) {
+   // Under a shed (UV2.y along the platform, the eaves across it from COLOR.a: the face's width
+   // / 32, + .5 where the eaves have gutters, 0 on an island whose roof overhangs the copings).
+   // Rain blows in past the eave the windward side: about the eave's height times the wind
+   // over the drops' fall speed, more in a squall; on the lee side hardly at all.
+   float shade=clamp(UV2.y,0.0,1.0);
+   // COLOR.a = width / 64 (+ .25 an island, + .5 guttered eaves: station_platform_civil eaves_code()).
+   float code=COLOR.a;
+   bool guttered=code>.5;
+   float code2=code-(guttered ? .5 : 0.0);
+   bool island=code2>=.25;
+   float w=(code2-(island ? .25 : 0.0))*64.0;
+   float centre=2.02+w*.5;
+   float half_roof=min(5.0,w+1.0)*.5;
+   float e0=island ? 1.52 : centre-half_roof;
+   float e1=island ? 99.0 : centre+half_roof;
+   float wind_in=dot(weather_wind.xy,across_dir);
+   float gusty=.7+.6*weather_wind.z;
+   // (Splash and spray off the drip line and the coping carry a metre or two in even in still
+   // air.) After the rain the band dries from its inner edge as the film goes: its width
+   // follows the rain now or, after, the film left (the map's .r).
+   float band_drive=max(rain_here,gw.r*.8);
+   // What the storm blew in stays wet as long as the film does, after a long rain further in
+   // (the map's soaking as the memory of it): it dries back from the inside.
+   float lingering=2.6*gw.r*gw.g*(1.0-rain_here);
+   float pen_near=.4+band_drive*1.8+lingering+5.04*max(wind_in,0.0)/7.0*gusty*smoothstep(.0,.3,band_drive);
+   float pen_rear=.4+band_drive*1.8+lingering*.6+5.04*max(-wind_in,0.0)/7.0*gusty*smoothstep(.0,.3,band_drive);
+   float inside=smoothstep(e0+pen_near*.6,e0+pen_near*1.3+.3,UV.x)*(1.0-smoothstep(e1-pen_rear*1.3-.3,e1-pen_rear*.6,UV.x));
+   covered=shade*inside;
+   sky*=1.0-covered*.9;
+   // The drip line off an unguttered eave: the curtain lands about half a metre out.
+   if(!guttered && !island) {
+    float d0=(UV.x-(e0-.45))/.5, d1=(UV.x-(e1+.45))/.5;
+    drip=shade*(exp(-d0*d0)+exp(-d1*d1));
+   }
+   // A downpipe's shoe (two columns in three at the big stations, station_platform_civil
+   // shelters()) pours onto the floor beside its column: a pool spreading round it with the
+   // water standing there, and a runnel across to the coping while it pours.
+   if(guttered && shade>.5) {
+    float s0=fract(UV2.x)/.4*12.0;
+    float s_c=s0+12.0*floor((UV.y-s0)/12.0+.5);
+    float col_lat=island ? 2.02+w : centre;
+    if(mod(floor(s_c+.5),36.0)>=12.0) {
+     float flow_now=max(rain_here,gw.b*.4);
+     float d_along=UV.y-(s_c+.65);
+     float r=length(vec2(d_along*.75,UV.x-col_lat));
+     pool=(1.0-smoothstep(.25,1.3+gw.b*1.4,r))*smoothstep(.02,.25,max(flow_now,gw.r*.5));
+     float runnel=(1.0-smoothstep(.06,.2,abs(d_along+.12*sin(UV.x*2.7))))*(1.0-step(col_lat,UV.x))*smoothstep(.25,.6,flow_now);
+     pool=max(pool,runnel*.8);
+    }
+   }
+   // Wet footprints carried in under the roof, fading as they dry and further in.
+   float depth_in=min(UV.x-e0,e1-UV.x);
+   if(gw.r>.15 && covered>.3 && depth_in>0.0 && depth_in<7.0) {
+    vec2 cell=floor(vec2(UV.x/.42,UV.y/.36));
+    vec2 f=fract(vec2(UV.x/.42,UV.y/.36))-.5;
+    float h=wet_hash(cell+vec2(31.0,7.0));
+    vec2 o=(vec2(wet_hash(cell+vec2(3.0,1.0)),wet_hash(cell+vec2(5.0,9.0)))-.5)*.4;
+    float ang=(h-.5)*1.2;
+    vec2 q=mat2(vec2(cos(ang),sin(ang)),vec2(-sin(ang),cos(ang)))*(f-o);
+    float foot=1.0-smoothstep(.75,1.0,length(q/vec2(.13,.30)));
+    prints=foot*step(h,.55)*(1.0-smoothstep(1.0,7.0,depth_in))*smoothstep(.15,.6,gw.r);
+   }
+   // Where water stands: along the coping in the open, in the drip line, in sagging bays.
+   gather=(1.0-smoothstep(2.6,3.4,UV.x))*.45-.12+drip*.3-covered*.6*(1.0-pool)+pool*.8;
+   sheeting=smoothstep(.55,.9,rain_here)*smoothstep(.15,.45,water_amount)*(1.0-covered);
+   water_amount*=1.0-covered*.85*(1.0-pool);
+  } else if(surface_kind==1) {
+   // Forecourt pavers: water ponds in their low spots.
+   gather=.12;
+  }
+  // Once the rain here has stopped the sun dries the open floor first (under the roof it
+  // was dry anyway), in patches: the film goes, the joints and low spots stay dark longer.
+  float sun_dry=.55*weather_sunlit(wn)*(1.0-smoothstep(0.0,.05,rain_here))*(1.0-covered);
+  soaked=weather_ground_patchy(world_position.xz,max(gw.r*(1.0-sun_dry),gw.g*.5*(1.0-sun_dry*.6)),gather);
+  float wet=max(soaked*sky,drip*max(gw.r,gw.g*.7))*mix(.62,1.0,up);
+  // A stone floor shows its film plainly: wet from about a fifth of the map's film, fully from
+  // a half (its own patchy drying above takes it back towards dry, the open end first).
+  if(platform_floor) wet=max(max(wet,smoothstep(.12,.5,soaked)*sky),pool*max(gw.r,.6));
+  // Footprints darken the stone; they are damp, not glossy (as wet film they shone white in the lamps).
+  ALBEDO*=1.0-prints*.22*(1.0-wet);
   // Porosity: pavers and plain concrete soak (dark), granite and cement floors less,
   // painted and bare metal sheets not at all.
   float porosity=surface_kind==2 || surface_kind==5 || surface_kind==6 ? .05 : (surface_kind==4 ? .9 : .70);
-  if(platform_floor) porosity=UV2.x>1.5 ? .22 : .55;
+  // (Polished granite and Kota stone still go visibly darker wet: the dust and the pores of
+  // the joints; at .22 the platforms looked dry from a few metres.)
+  if(platform_floor) porosity=UV2.x>2.5 ? .66 : (UV2.x>1.5 ? .42 : .62);
   ALBEDO*=mix(1.0,wet_darkening(porosity),wet);
-  ROUGHNESS=mix(ROUGHNESS,mix(.07,.30,porosity),wet*mix(.75,1.0,up));
+  // A wet stone floor carries a film of water that mirrors the lamps and the sky: smoother than
+  // the soaked stone itself while the film lasts (the map's .r), then the gloss goes before the dark.
+  // (Under the roof a mirror film showed the sky beyond the eave as flat white patches: the film
+  // there is less of a mirror and the roof takes much of the sky out of it, below.)
+  float film_gloss=platform_floor ? max(smoothstep(.2,.6,gw.r)*(1.0-covered),pool)*mix(1.0,.45,clamp(UV2.y,0.0,1.0)) : 0.0;
+  ROUGHNESS=mix(ROUGHNESS,mix(mix(.07,.30,porosity),.045,film_gloss),wet*mix(.75,1.0,up));
   SPECULAR=mix(SPECULAR,.5,wet);
+  if(platform_floor) AO=min(AO,1.0-.45*clamp(UV2.y,0.0,1.0)*wet);
   if(surface_kind==2) {
    // Water runs down the corrugation valleys in threads that catch the light.
    bool generated=UV2.x>.5;
    vec2 sheet=generated ? vec2(UV.y,UV.x) : vec2(surface_position.x,surface_position.z);
    float valley=pow(.5-.5*sin(sheet.x*82.7),6.0)*(1.0-smoothstep(.01,.05,fwidth(sheet.x)));
-   float thread=smoothstep(.55,.85,wet_noise(vec2(sheet.x*13.0,sheet.y*1.3-TIME*2.6)));
-   ROUGHNESS=mix(ROUGHNESS,.03,valley*thread*wet);
+   float thread=smoothstep(.55,.85,wet_noise(vec2(sheet.x*13.0,sheet.y*1.3-TIME*(1.2+2.6*rain_here))));
+   ROUGHNESS=mix(ROUGHNESS,.03,valley*thread*wet*smoothstep(.0,.2,rain_here+gw.r*.3));
   }
-  if(up>.97 && weather_water.x>0.0 && sky>.3) {
-   // Puddles: a platform's floor holds water along the coping and in sagging bays;
-   // forecourt pavers and concrete in their own low spots.
-   float gather=platform_floor ? (1.0-smoothstep(2.6,3.4,UV.x))*.55-.12 : .05;
-   vec2 water=wet_puddle(world_position.xz,gather,vec2(1.0))*smoothstep(.3,.7,sky);
-   vec2 slope=wet_ripples(world_position.xz,weather_water.y,TIME)*(water.x+(1.0-water.x)*.18*wet);
-   ALBEDO*=mix(1.0,.55,water.y*.6+water.x*.4);
-   ROUGHNESS=mix(ROUGHNESS,.025+.05*weather_water.y,water.x);
+  if(up>.97 && water_amount>.02 && max(sky,pool)>.3) {
+   // Puddles: a platform's floor holds water along the coping, in the drip line and in
+   // sagging bays; forecourt pavers and concrete in their own low spots.
+   vec2 water=st_puddle(world_position.xz,gather,water_amount)*smoothstep(.3,.7,max(sky,pool));
+   // Heavy rain sheets over the open floor towards the coping: a thin moving film everywhere.
+   float film_run=sheeting*(1.0-water.x);
+   vec2 slope=wet_ripples(world_position.xz,rain_here,TIME)*(water.x+(1.0-water.x)*(.18*wet+.5*sheeting));
+   if(film_run>0.0) {
+    float streak=wet_noise(vec2(UV.y*2.3,UV.x*1.1+TIME*1.1))*.6+wet_noise(vec2(UV.y*7.0,UV.x*3.0+TIME*2.3))*.4;
+    slope+=-across_dir*(streak-.5)*.12*film_run;
+    ROUGHNESS=mix(ROUGHNESS,.05,film_run);
+   }
+   // A shallow pool is a dark mirror with a darker wet margin, never paler than the floor round it.
+   ALBEDO*=mix(1.0,.55,water.y*.6+water.x*.4)*(1.0-pool*.25);
+   ROUGHNESS=mix(ROUGHNESS,.025+.05*rain_here,water.x);
    AO=min(AO,wet_puddle_ambient(water.x));
-   SPECULAR=mix(SPECULAR,.5,water.x);
+   // Under the roof a pool mirrors the dark roof, not the sky's radiance (a downpipe's pool by a
+   // column read as a pale spill).
+   AO=min(AO,1.0-.75*covered*water.x);
+   SPECULAR=mix(SPECULAR,.5,max(water.x,film_run));
    NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),water.x)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
   }
   // The lamps and signals in the wet (weather_reflections.gd).
-  EMISSION+=wet*wet_light_reflections(VERTEX,NORMAL,VIEW_MATRIX,ROUGHNESS);
+  // (Only where there is a film to mirror them: after rain the soil stays damp for hours.)
+  if(wet>.02) EMISSION+=wet*wet_light_reflections(VERTEX,NORMAL,VIEW_MATRIX,ROUGHNESS);
  }
 }

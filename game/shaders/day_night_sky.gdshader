@@ -32,6 +32,16 @@ uniform int cell_count = 0;
 uniform int cell_debug = 0; // development: 1 colours the layers (red mass, green base, blue rain), 2 their opacity
 uniform float haze_reach = 40000.0; // plan distance at which a cell is 63 % lost in the haze
 #include "res://game/shaders/weather_sky_cells.gdshaderinc"
+#include "res://game/shaders/weather_air.gdshaderinc"
+// Under the cells' cloud the deck is theirs; where no cell's cloud is over the place a low ray
+// meets the cloud base, the deck there is the weather's background cover (game/weather_air.gd
+// sets it from the field round the camera): the bright slot under a storm's edge on its open
+// side, lighting the land low from that side through the cached cubemap.
+uniform float open_overcast = 1.0;
+// How much of the cells the cubemap (ambient light, reflections) takes: half in ordinary rain
+// (the camera's own sample already darkens the light), all of it under a peak storm's gloom, so
+// a wet platform or the water under a storm wall mirrors the dark wall (day_night.gd).
+uniform float cell_cubemap_share = .5;
 
 float hash31(vec3 p) {
 	p=fract(p*vec3(.1031,.11369,.13787));
@@ -89,7 +99,10 @@ vec3 clear_sky(vec3 dir, vec3 sun, float e) {
 }
 
 // The sky without the rain cells: clear sky, cumulus, the overcast deck.
-vec3 background(vec3 dir, vec3 sun, float e) {
+// `open`: the deck lighter where no cell's cloud is (a loop over the cells): worked out in the
+// half-resolution pass and the cubemap only; the full-resolution sky draws the plain deck and the
+// half-resolution pass adds the difference (it changes slowly across the sky).
+vec3 background(vec3 dir, vec3 sun, float e, bool with_open) {
 	vec3 colour = clear_sky(dir, sun, e);
 
 	// Cumulus: a fixed cloud dome (no TIME, so cached), lit by the sun.
@@ -111,25 +124,35 @@ vec3 background(vec3 dir, vec3 sun, float e) {
 	}
 
 	// Overcast deck: flat grey, brighter towards the zenith; no blue, no sun.
-	if (overcast > 0.0) {
+	float oc = overcast, dk_deck = darkness;
+	if (with_open && cell_count > 0 && overcast > open_overcast && dir.y < .45) {
+		float hl = max(length(dir.xz), 1e-5);
+		float sb = min(sc_reach(max(dir.y, .004) / hl, SKY_CELL_BASE), 60000.0);
+		float open = (1.0 - air_cloud_over(dir.xz / hl * sb, cell_count, storm_cells)) * (1.0 - smoothstep(.04, .45, dir.y));
+		oc = mix(overcast, open_overcast, open);
+		dk_deck = darkness * (1.0 - open);
+	}
+	if (oc > 0.0) {
 		float lum = dot(clear_sky(vec3(0.0,1.0,0.0), sun, e), vec3(.33));
 		vec3 deck = vec3(.58,.61,.64) * clamp(lum * 1.35, .0, 1.2) * mix(.78, 1.0, smoothstep(-.05, .6, dir.y));
-		if (darkness > 0.0) {
+		if (dk_deck > 0.0) {
 			// Heavy rain and storms: a dark nimbostratus with low ragged scud under it, darkest
 			// overhead and in the scud; towards the horizon the rain itself hangs in paler,
 			// uneven shafts. Static, like the cumulus (the sky stays cached).
 			vec2 uv = dir.xz / (max(dir.y, 0.0) + .06);
 			float scud = fbm(uv * .55 + vec2(41.0, 7.0));
 			float rag = smoothstep(.40, .78, scud) * smoothstep(cell_count > 0 ? .12 : .02, .30, dir.y);
-			float az = atan(dir.x, dir.z);
-			float shafts = fbm(vec2(az * 7.0, dir.y * 3.0) + vec2(3.0, 11.0));
+			// (Round the horizon on a circle, not by atan's angle: that wrapped from -pi to pi
+			// behind the camera's north and drew a hard vertical seam through the shafts.)
+			vec2 ring = normalize(dir.xz + vec2(1e-5)) * 7.0;
+			float shafts = fbm(ring + vec2(dir.y * 3.0 + 3.0, 11.0 - dir.y * 2.0));
 			float low = 1.0 - smoothstep(.0, .25, dir.y);
-			deck *= 1.0 - darkness * (.66 + .26 * rag);
-			deck *= 1.0 + darkness * low * (.45 + .6 * shafts);
+			deck *= 1.0 - dk_deck * (.66 + .26 * rag);
+			deck *= 1.0 + dk_deck * low * (.45 + .6 * shafts);
 			deck *= vec3(.97, .99, 1.02);
 		}
-		deck = mix(deck, colour * (1.0 - .6 * darkness), night * .7);
-		colour = mix(colour, deck, overcast * smoothstep(-.12, .05, dir.y));
+		deck = mix(deck, colour * (1.0 - .6 * dk_deck), night * .7);
+		colour = mix(colour, deck, oc * smoothstep(-.12, .05, dir.y));
 	}
 	return colour;
 }
@@ -142,10 +165,11 @@ float cells_over(vec3 dir, vec3 sun, float e, inout vec3 colour) {
 	float s_base = sc_reach(dir.y / hl, SKY_CELL_BASE);
 	vec4 mass = vec4(0.0), base = vec4(0.0), rain = vec4(0.0);
 	vec4 texsel = vec4(-1.0, 10000.0, -1.0, 10000.0);
+	vec4 extra = vec4(0.0, -1.0, 10000.0, 0.0); // (shelf depth, third texture score and distance)
 	for (int i = 0; i < cell_count; i++) {
 		vec4 cp = texelFetch(storm_cells, ivec2(i, 1), 0);
 		if (cp.w <= .002) continue;
-		sc_cell(dir, texelFetch(storm_cells, ivec2(i, 0), 0), cp, texelFetch(storm_cells, ivec2(i, 2), 0), texelFetch(storm_cells, ivec2(i, 3), 0), texelFetch(storm_cells, ivec2(i, 4), 0).x, s_base, mass, base, rain, texsel);
+		sc_cell(dir, texelFetch(storm_cells, ivec2(i, 0), 0), cp, texelFetch(storm_cells, ivec2(i, 2), 0), texelFetch(storm_cells, ivec2(i, 3), 0), texelFetch(storm_cells, ivec2(i, 4), 0).x, s_base, mass, base, rain, texsel, extra);
 	}
 	if (mass.x <= 1.0 && base.x <= .001 && rain.x <= .0005) return 0.0;
 	// The mass's own shadow: how much of it lies a couple of kilometres towards the sun.
@@ -163,10 +187,19 @@ float cells_over(vec3 dir, vec3 sun, float e, inout vec3 colour) {
 	}
 	vec4 shared_texel = texelFetch(storm_cells, ivec2(cell_count, 0), 0);
 	float lum = dot(clear_sky(vec3(0.0, 1.0, 0.0), sun, e), vec3(.33));
-	vec4 c = sc_shade(dir, mass, base, rain, texsel, s_base, sun, lum, daylight, sun_tint, overcast, shadow, shared_texel.xy, shared_texel.zw, colour, haze_reach);
+	vec4 c = sc_shade(dir, mass, base, rain, texsel, s_base, sun, lum, daylight, sun_tint, overcast, shadow, shared_texel.xy, shared_texel.zw, colour, haze_reach, extra);
 	if (cell_debug == 1) c.rgb = vec3(clamp(mass.x / 3000.0, 0.0, 1.0), clamp(base.x, 0.0, 1.0), clamp(rain.x, 0.0, 1.0)) * c.a;
 	if (cell_debug == 2) { colour = vec3(c.a); return 1.0; }
 	colour = colour * (1.0 - c.a) + c.rgb;
+	// The rainbow in sunlit rain with the sun behind the eye (weather_air.gdshaderinc): only
+	// where the rain is, and only where sun reaches it.
+	if (AIR_RAINBOW && rain.x > .0005 && daylight > .01 && sun.y > .02 && dot(dir, sun) < -.4 && overcast < .95) {
+		float s_r = rain.y / rain.x;
+		vec2 at = dir.xz / hl * s_r + sun.xz / sun.y * (SKY_CELL_BASE * .6);
+		float sunlit = smoothstep(-.05, .10, sun.y) * (1.0 - .88 * overcast) * (1.0 - air_cloud_over(at, cell_count, storm_cells));
+		vec3 bow = max(air_bow(dir, sun) - 1.0, vec3(0.0));
+		colour += sun_tint * sunlit * .22 * bow * (1.0 - exp(-rain.x)) * (1.0 - .8 * clamp(c.a - (1.0 - exp(-rain.x)), 0.0, 1.0));
+	}
 	return c.a;
 }
 
@@ -178,14 +211,18 @@ void sky() {
 		// The cells only, premultiplied: what they add over the sky behind them.
 		COLOR = vec3(0.0); ALPHA = 0.0;
 		if (cell_count > 0 && dir.y > -.06) {
-			vec3 behind = background(dir, sun, e);
+			// (The open-side deck only where it differs from the plain one: the background is worked
+			// out twice only low in the sky under a deck heavier than the field's background.)
+			bool opens = overcast > open_overcast && dir.y < .45;
+			vec3 plain = background(dir, sun, e, false);
+			vec3 behind = opens ? background(dir, sun, e, true) : plain;
 			vec3 c = behind;
 			float a = cells_over(dir, sun, e, c);
-			COLOR = c - behind * (1.0 - a);
+			COLOR = c - plain * (1.0 - a);
 			ALPHA = a;
 		}
 	} else {
-	vec3 colour = background(dir, sun, e);
+	vec3 colour = background(dir, sun, e, AT_CUBEMAP_PASS);
 	float cells_a = 0.0;
 	if (cell_count > 0) {
 		if (AT_CUBEMAP_PASS) {
@@ -193,8 +230,8 @@ void sky() {
 			// the camera's own sample already darkens it, as a fixed level of the same rain does,
 			// and the cells' full darkness on top made mid-afternoon rain darker than Heavy rain.
 			vec3 lit = colour;
-			cells_a = cells_over(dir, sun, e, lit) * .5;
-			colour = mix(colour, lit, .5);
+			cells_a = cells_over(dir, sun, e, lit) * cell_cubemap_share;
+			colour = mix(colour, lit, cell_cubemap_share);
 		} else {
 			vec4 half_res = HALF_RES_COLOR;
 			cells_a = clamp(half_res.a, 0.0, 1.0);

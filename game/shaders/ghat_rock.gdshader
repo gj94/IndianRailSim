@@ -14,7 +14,9 @@ uniform sampler2D masonry_normal : hint_normal, filter_linear_mipmap_anisotropic
 uniform sampler2D earth_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D earth_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D concrete_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+#include "res://game/shaders/land_wet.gdshaderinc"
 varying vec3 world_pos;
+varying float drain_dir; // a lined drain's floor: the way its water runs (radians + 2), else 0
 varying vec3 world_normal;
 varying float dryness;
 varying float bare;
@@ -43,10 +45,12 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0)).xyz);
 	dryness = UV.x;
-	bare = UV.y;
+	bare = UV.y < 1.0 ? UV.y : 0.0;
+	drain_dir = UV.y >= 1.0 ? UV.y : 0.0;
 }
 
 void fragment() {
+	float footprint = length(fwidth(world_pos.xz)) + length(fwidth(world_pos.y));
 	int kind = int(floor(COLOR.a * 3.0 + .5));
 	vec3 n = world_normal;
 	// Horizontal coordinate along a face, and height: a face's own plane.
@@ -150,5 +154,79 @@ void fragment() {
 		float scale = inversesqrt(max(max(dot(t, t), dot(bt, bt)), 1e-8));
 		vec3 tb = tex_normal * 2.0 - 1.0; tb.xy *= tex_depth;
 		NORMAL = normalize(mat3(t * scale, bt * scale, NORMAL) * normalize(tb));
+	}
+	if (weather_ground_any() > 0.0) {
+		// The ghat in the monsoon (docs/wet-weather.md "The land in the rain"): the gneiss
+		// darkens and takes a film, water comes down the blasted faces in threads from the joints
+		// and ledges (sheets in a downpour, running on a while after), masonry darkens in runs,
+		// earth goes to mud, and the lined side drains fill and run brown along the cutting.
+		vec4 gw = land_water(world_pos.xz);
+		float wet = land_wetness(world_pos.xz, gw, (n.y - .5) * .6, footprint);
+		float porous = kind == 2 ? 1.0 : (kind == 1 ? .7 : (kind == 3 ? .6 : .45));
+		ALBEDO *= mix(1.0, wet_darkening(porous), wet);
+		// Rough enough that the bumped gneiss does not sparkle: a dark sheen, glints in the threads.
+		ROUGHNESS = mix(ROUGHNESS, mix(.50, .46, porous) + .1 * steep, wet);
+		SPECULAR = mix(SPECULAR, .34, wet);
+		float near_eye = 1.0 - smoothstep(140.0, 220.0, length(world_pos - CAMERA_POSITION_WORLD));
+		float water_now = 0.0;
+		if ((gw.z > .002 || gw.w > .2) && near_eye > 0.0) {
+			// High: faces within about 80 m; Epic out to 200 m (weather_detail).
+			float face_reach = mix(80.0, 200.0, clamp((weather_detail - 1.0) * 2.0, 0.0, 1.0));
+			float face_near = 1.0 - smoothstep(face_reach * .6, face_reach, length(world_pos - CAMERA_POSITION_WORLD));
+			if (steep > .3 && kind != 3 && face_near > 0.0 && weather_detail >= 1.0) {
+				// Water down the blasted faces along the fall line: wandering threads from the
+				// joints, darker wet streaks with a silvery core, pale where it surges.
+				// Rock sheds the rain at once: the faces run within minutes of heavy rain, and on
+				// while the ground above drains.
+				float pours = max(smoothstep(.2, .8, gw.w), smoothstep(.12, .6, gw.z)) * (kind == 2 ? .6 : 1.0) * mix(.75, 1.3, land_flow(world_pos.xz));
+				vec4 fw = land_face_flow(world_pos.xz, world_pos.y, n, pours, TIME, footprint);
+				float streak = fw.x * face_near * steep, core = fw.y * face_near * steep;
+				// Mostly darker-than-face wet streaks; the core a thin sheen, pale froth only close.
+				float close = 1.0 - smoothstep(15.0, 35.0, length(world_pos - CAMERA_POSITION_WORLD));
+				ALBEDO *= mix(1.0, .52, streak) * mix(1.0, .85, core);
+				ALBEDO = mix(ALBEDO, vec3(.36, .36, .34), fw.z * core * .45 * close);
+				ROUGHNESS = mix(mix(ROUGHNESS, .46, streak), .22, core);
+				SPECULAR = mix(mix(SPECULAR, .26, streak), .32, core);
+				// Close by (a side window, the cab passing), the cores are crisp silver: the sky
+				// caught in a moving film a few millimetres thick.
+				float core_close = core * (1.0 - smoothstep(10.0, 25.0, length(world_pos - CAMERA_POSITION_WORLD)));
+				ROUGHNESS = mix(ROUGHNESS, .07, core_close);
+				SPECULAR = mix(SPECULAR, .5, core_close);
+				vec3 across3 = vec3(side.x, 0.0, side.y);
+				NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(across3 * fw.w, 0.0)).xyz * core * .6);
+				water_now = streak;
+			}
+			if (drain_dir >= 1.0 && n.y > .9) {
+				// The drain floor: brown water rising over it and running along the cut.
+				float fill = max(smoothstep(.06, .35, gw.z), smoothstep(.3, .8, gw.w) * .8);
+				if (fill > 0.0) {
+					float ang = drain_dir - 2.0 - PI;
+					vec4 flow = weather_detail >= 1.0 ? land_runoff(world_pos.xz, vec2(cos(ang), sin(ang)), 1.0, .6 + 2.2 * fill, TIME, footprint) : vec4(0.0);
+					vec2 rings = wet_ripples_at(world_pos.xz, gw.w, TIME, footprint);
+					ALBEDO = mix(ALBEDO, land_muddy_water(flow.y * smoothstep(.3, .8, fill)), fill);
+					ROUGHNESS = mix(ROUGHNESS, .05 + .08 * fill, fill);
+					SPECULAR = mix(SPECULAR, .5, fill);
+					AO = min(AO, wet_puddle_ambient(fill));
+					vec2 tilt = (flow.zw * .5 + rings) * fill;
+					NORMAL = normalize(mix(NORMAL, wet_water_normal(vec2(0.0), VIEW_MATRIX), fill) + (VIEW_MATRIX * vec4(-tilt.x, 0.0, -tilt.y, 0.0)).xyz);
+					water_now = max(water_now, fill);
+				}
+			} else if (n.y > .97) {
+				// Puddles on the benches, the cut's top and the drains' lips.
+				vec2 water = land_puddle(world_pos.xz, (kind == 2 ? .1 : -.1) + land_gather(world_pos.xz), gw.z);
+				if (water.x > 0.0) {
+					vec2 slope = wet_ripples_at(world_pos.xz, gw.w, TIME, footprint) * water.x;
+					ALBEDO *= mix(1.0, .55, water.x);
+					ROUGHNESS = mix(ROUGHNESS, .04 + .05 * gw.w, water.x);
+					AO = min(AO, wet_puddle_ambient(water.x));
+					NORMAL = normalize(mix(NORMAL, wet_water_normal(vec2(0.0), VIEW_MATRIX), water.x) + (VIEW_MATRIX * vec4(-slope.x, 0.0, -slope.y, 0.0)).xyz);
+					water_now = max(water_now, water.x);
+				}
+			}
+		}
+		// Lamps and signals in the wet rock: only close by (the list's loop over every rock
+		// pixel of a cutting was most of this shader's cost in the wet).
+		float dist = length(world_pos - CAMERA_POSITION_WORLD);
+		if (dist < 90.0) EMISSION = max(wet, water_now) * (1.0 - smoothstep(60.0, 90.0, dist)) * wet_light_reflections(VERTEX, NORMAL, VIEW_MATRIX, ROUGHNESS);
 	}
 }

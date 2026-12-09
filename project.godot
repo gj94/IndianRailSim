@@ -38,6 +38,7 @@ enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+rendering_device/d3d12/max_resource_descriptors=262144
 driver/threads/thread_model.template=2
 
 lights_and_shadows/directional_shadow/size=8192.0
@@ -82,4 +83,40 @@ weather_wind={
 weather_lights={
 "type": "sampler2D",
 "value": ""
+}
+weather_ground_atlas={
+"type": "sampler2D",
+"value": ""
+}
+weather_ground_frame={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+weather_ground_far_frame={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+weather_ground_here={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+weather_land_atlas={
+"type": "sampler2D",
+"value": ""
+}
+weather_land_frame={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+weather_land_far_frame={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+weather_sun={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+weather_detail={
+"type": "float",
+"value": 1.0
 }

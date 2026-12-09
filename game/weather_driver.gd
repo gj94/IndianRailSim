@@ -47,6 +47,11 @@ var _settled := false
 var _look_dirty := true
 var _blend_wait := 0.0
 var _daylight_shown := -1.0
+## The depth haze handed the rain's share to the veil (weather_air.gd owns_rain); a switch to keep
+## the uniform rain haze (TRAIN_GAME_HAZE_HANDOVER=0) until the veil's pictures show the core of a
+## downpour as closed as the fixed level's (day and night).
+static var haze_handover:=OS.get_environment("TRAIN_GAME_HAZE_HANDOVER")!="0"
+var _haze_handing:=false
 ## Development: the cost of this node's frame on the main thread (µs), for --weather-ab.
 var cost_us := 0
 ## The field's sampling (a worker does the arithmetic; see FieldJob).
@@ -67,6 +72,8 @@ var _cells_wait := 0.0
 var _have_sample := false
 var _ever_sampled := false
 var _snap_on_sample := false
+## Grows with every jump asked to snap; a sampling carries the value it was started under.
+var _snap_gen := 0
 ## When the journey's first sampling was asked for (µs), -1 once it has come.
 var _first_asked := -1
 ## Development: how long the journey's first sampling took (ms) and whether it came while the
@@ -95,6 +102,7 @@ class FieldJob extends RefCounted:
 	var clock := 0.0
 	var want_ground := false
 	var want_cells := false
+	var snap_gen := 0
 	var rain := 0.0
 	var cloud := 0.0
 	var cover := 0.0
@@ -283,7 +291,7 @@ func restore(saved) -> void:
 	var field=WeatherState.field
 	if field!=null and int(field.seed)==_run_seed and field.preset==choice and field.tuning==_run_tuning:return
 	WeatherState.field=WeatherField.make(choice,_run_seed,_run_tuning)
-	_have_sample=false;_snap_on_sample=true
+	_have_sample=false;_snap_on_sample=true;_snap_gen+=1
 
 ## Jump straight to the weather of the choice (a journey's start, a level forced for A/B).
 func snap() -> void:
@@ -295,7 +303,7 @@ func snap() -> void:
 		if not _ever_sampled:
 			_neutral()
 			_first_asked=Time.get_ticks_usec()
-		_snap_on_sample=true
+		_snap_on_sample=true;_snap_gen+=1
 		_request(true)
 		return
 	var target:=_target_rain()
@@ -392,6 +400,7 @@ func _fill_job(ground: bool,cells: bool) -> void:
 	_job.clock=_clock()
 	_job.want_ground=ground
 	_job.want_cells=cells
+	_job.snap_gen=_snap_gen
 
 ## Takes a finished sampling's outputs.
 func _take_job() -> void:
@@ -411,8 +420,15 @@ func _take_job() -> void:
 		first_sample_loading=wv!=null and bool(wv.get("loading"))
 		_first_asked=-1
 		print("Weather field: first sample in %.0f ms on a worker%s" % [first_sample_ms," (behind the loading screen)" if first_sample_loading else ""])
-	if moved:_snap_on_sample=true
-	if _snap_on_sample and _have_sample:_snap_field()
+		preload("res://game/journey_load_log.gd").mark("weather field: first sample back from its worker after %.0f ms" % first_sample_ms)
+	if moved:_snap_on_sample=true;_snap_gen+=1
+	# Snap only on a sampling with the ground asked for after the jump (9 Dec 2026: a time skip
+	# that landed while a light sampling of the old clock was running snapped to that one's rain
+	# and the ground before the skip, then eased at the drying rates: puddles .35 for .97). A
+	# sampling started before is taken as usual and the jump's own is asked for at once.
+	if _snap_on_sample and _have_sample:
+		if _job.snap_gen==_snap_gen and _job.want_ground:_snap_field()
+		else:_task=-1;_request(true)
 
 ## Starts a sampling on a worker if none is running. `everything`: the ground and cells too.
 func _request(everything: bool) -> void:
@@ -435,9 +451,9 @@ func _finish_task(wait: bool) -> void:
 
 ## The camera's place on the map (the field's frame: the floating origin added back).
 func _eye_place() -> Vector2:
-	var cam: Camera3D=game.get("cam") if game!=null else null
+	var cam: Camera3D=game.get(&"cam") if game!=null else null
 	if cam!=null and cam.is_inside_tree():
-		var origin: Vector3=game.wv.coordinate_origin if game.get("wv")!=null and game.wv.get("coordinate_origin")!=null else Vector3.ZERO
+		var origin: Vector3=game.wv.coordinate_origin if game.get(&"wv")!=null and game.wv.get(&"coordinate_origin")!=null else Vector3.ZERO
 		var eye: Vector3=cam.global_position+origin
 		return Vector2(eye.x,eye.z)
 	if _have_eye:return Vector2(_last_eye.x,_last_eye.z)
@@ -467,15 +483,21 @@ func _exit_tree() -> void:
 	_finish_task(true)
 
 func _clock() -> float:
-	if game!=null and game.get("world")!=null:return game.world.clock_seconds()
+	if game!=null and game.get(&"world")!=null:return game.world.clock_seconds()
 	return 0.0
 
 func _process(delta: float) -> void:
 	var began:=Time.get_ticks_usec()
+	_spike_begin(began)
+	if _rs_probe:
+		# Tool only (TRAIN_GAME_RS_PROBE=1): a trivial renderer call first, to see whether a stall
+		# is the renderer's (it moves here) or the writer's own (it stays where it was).
+		RenderingServer.global_shader_parameter_set(&"weather_detail",preload("res://game/weather_ground.gd").detail)
+		_spike_mark("probe")
 	var real:=minf(delta,.1)
 	_wall+=real
-	var paused: bool=game!=null and bool(game.get("paused"))
-	var scale: float=float(game.get("time_scale")) if game!=null and game.get("time_scale")!=null else 1.0
+	var paused: bool=game!=null and bool(game.get(&"paused"))
+	var scale: float=float(game.get(&"time_scale")) if game!=null and game.get(&"time_scale")!=null else 1.0
 	var sim:=0.0 if paused else real*scale
 	# A time skip (or a load) moves the railway clock far in one frame: the weather is then
 	# in the stride it would have had, as at a journey's start.
@@ -486,10 +508,12 @@ func _process(delta: float) -> void:
 	if field:
 		# The field: pick up the worker's sampling, start the next one a few times a second.
 		_finish_task(false)
+		_spike_mark("take")
 		_sample_wait-=real;_ground_wait-=real;_cells_wait-=real
 		if _sample_wait<=0.0 and _task<0:
 			_sample_wait=SAMPLE_EVERY
 			_request(false)
+		_spike_mark("request")
 		_ease_field(real)
 	# Rain: a level change builds or eases off over about half a minute; the field's showers
 	# are followed closely (_ease_field).
@@ -519,11 +543,17 @@ func _process(delta: float) -> void:
 			_settled=true
 		_look_dirty=true
 	WeatherState.darkness=float(look.dark)
+	_spike_mark("ease and look")
 	_wind(real)
+	_spike_mark("wind")
 	_wet(sim,rain)
+	_spike_mark("wet")
 	_camera(real)
+	_spike_mark("camera")
 	_shelter(real)
+	_spike_mark("shelter")
 	_apply_look(false)
+	_spike_mark("apply look")
 	# With the field the rain view is made at the start, not when the first shower comes (a
 	# hitch as a cell came into range); dry, it costs nothing.
 	if rain_view==null and (rain>0.0 or target>0.0 or field):
@@ -531,6 +561,42 @@ func _process(delta: float) -> void:
 		rain_view.name="WeatherRain";rain_view.driver=self;rain_view.game=game
 		add_child(rain_view)
 	cost_us=Time.get_ticks_usec()-began
+	_spike_end()
+
+## Development: TRAIN_GAME_DRIVER_SPIKES=<ms> prints a DRIVERSPIKE line for every frame of this
+## node over that many milliseconds, with the time of each part (what ran in it).
+static var _rs_probe:=OS.get_environment("TRAIN_GAME_RS_PROBE")=="1"
+static var _spike_ms:=float(OS.get_environment("TRAIN_GAME_DRIVER_SPIKES")) if OS.has_environment("TRAIN_GAME_DRIVER_SPIKES") else -1.0
+var _spike_t:=0
+var _spike_parts:=""
+func _spike_begin(t: int) -> void:
+	if _spike_ms<0.0:return
+	_spike_t=t;_spike_parts=""
+func _spike_mark(part: String) -> void:
+	if _spike_ms<0.0:return
+	var now:=Time.get_ticks_usec()
+	_spike_parts+=" %s %.2f" % [part,(now-_spike_t)*.001]
+	_spike_t=now
+var _spike_prev:=PackedFloat64Array([0,0,0,0])
+var _spike_origin:=Vector3.ZERO
+func _spike_end() -> void:
+	if _spike_ms<0.0:return
+	_spike_mark("rest")
+	# What the rest of the game did since the last frame: objects made, buffer and texture memory
+	# uploaded, scenery nodes added (the streamer's chunks landing).
+	var wv=game.get(&"wv") if game!=null else null
+	if wv!=null and not bool(wv.get(&"collect_parts")):wv.set(&"collect_parts",true)
+	var origin: Vector3=wv.get(&"coordinate_origin") if wv!=null and wv.get(&"coordinate_origin")!=null else Vector3.ZERO
+	var rebased:=origin!=_spike_origin
+	_spike_origin=origin
+	var parts:=""
+	if wv!=null and wv.get(&"last_parts") is Dictionary:
+		for k in wv.last_parts:if float(wv.last_parts[k])>.5:parts+=" %s %.1f" % [k,float(wv.last_parts[k])]
+	var nodes:=float(wv.root.get_child_count()) if wv!=null and wv.get(&"root")!=null else 0.0
+	var now:=PackedFloat64Array([Performance.get_monitor(Performance.OBJECT_COUNT),Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED),Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED),nodes])
+	var d:=PackedFloat64Array([now[0]-_spike_prev[0],now[1]-_spike_prev[1],now[2]-_spike_prev[2],now[3]-_spike_prev[3]])
+	_spike_prev=now
+	if cost_us*.001>_spike_ms or absf(d[1])>2e6 or absf(d[3])>0.0 or rebased:print("DRIVERSPIKE %.2f ms at clock %.0f:%s | since last frame: objects %+d, buffers %+.1f MB, textures %+.1f MB, scenery nodes %+d%s | streamer:%s" % [cost_us*.001,_clock(),_spike_parts,int(d[0]),d[1]/1e6,d[2]/1e6,int(d[3])," | ORIGIN REBASED" if rebased else "",parts])
 
 ## Wind from the west-south-west, the south-west monsoon's direction on the Kerala coast
 ## (+x east, -z north), wandering 25 degrees either way over minutes. Gusts come and go
@@ -557,8 +623,13 @@ func _wind(real: float) -> void:
 	# always at an angle? It should fall straight down as well"): between blows it drops to
 	# nothing for a while and the rain falls plumb, about a quarter of the time.
 	var blow:=maxf(smoothstep(.27,.62,_noise(t/41.0+7.1)),held)
+	_spike_mark("w-calc")
 	WeatherState.wind=dir*mean*blow*(1.0+1.15*gust)
-	var phase: float=fmod(float(get_meta(&"wind_phase",0.0))+real*(.82+.12*float(look.wind)*(1.0+1.15*gust)),TAU*1000.0);set_meta(&"wind_phase",phase);RenderingServer.global_shader_parameter_set(&"weather_wind",Vector4(WeatherState.wind.x,WeatherState.wind.y,gust,phase)) # Vegetation sway (docs/weather.md "Wind in the vegetation"): x,z wind m/s, gust, a phase that runs with the wind (wraps at 1000 turns; shader rates are tenths)
+	_spike_mark("w-state")
+	var phase: float=fmod(float(get_meta(&"wind_phase",0.0))+real*(.82+.12*float(look.wind)*(1.0+1.15*gust)),TAU*1000.0);set_meta(&"wind_phase",phase)
+	_spike_mark("w-meta")
+	RenderingServer.global_shader_parameter_set(&"weather_wind",Vector4(WeatherState.wind.x,WeatherState.wind.y,gust,phase))
+	_spike_mark("w-global") # Vegetation sway (docs/weather.md "Wind in the vegetation"): x,z wind m/s, gust, a phase that runs with the wind (wraps at 1000 turns; shader rates are tenths)
 
 ## Smooth 1-D value noise, 0..1.
 static func _noise(x: float) -> float:
@@ -630,14 +701,14 @@ func _night() -> float:
 	return float(dn.state.get("night",0.0)) if dn!=null and not dn.state.is_empty() else 0.0
 
 func _day_night():
-	return game.wv.get("day_night") if game!=null and game.get("wv")!=null else null
+	return game.wv.get(&"day_night") if game!=null and game.get(&"wv")!=null else null
 
 ## The camera's velocity from its movement (corrected for the floating origin's jumps),
 ## smoothed over a few frames.
 func _camera(real: float) -> void:
-	var cam: Camera3D=game.get("cam") if game!=null else null
+	var cam: Camera3D=game.get(&"cam") if game!=null else null
 	if cam==null or not cam.is_inside_tree() or real<=0.0:return
-	var origin: Vector3=game.wv.coordinate_origin if game.get("wv")!=null and game.wv.get("coordinate_origin")!=null else Vector3.ZERO
+	var origin: Vector3=game.wv.coordinate_origin if game.get(&"wv")!=null and game.wv.get(&"coordinate_origin")!=null else Vector3.ZERO
 	var eye: Vector3=cam.global_position+origin
 	if _have_eye:
 		var v:=(eye-_last_eye)/real
@@ -658,7 +729,7 @@ func _in_tunnel() -> bool:
 	var p:=Vector2(_last_eye.x,_last_eye.z)
 	for box: Rect2 in Tunnels._boxes:
 		if box.grow(4.0).has_point(p):
-			var wv=game.get("wv") if game!=null else null
+			var wv=game.get(&"wv") if game!=null else null
 			if wv!=null and wv.has_method("terrain_height"):
 				var ground: float=wv.terrain_height(_last_eye.x-_last_origin.x,_last_eye.z-_last_origin.z)+_last_origin.y
 				return _last_eye.y<ground-3.0
@@ -674,6 +745,12 @@ func _apply_look(force: bool) -> void:
 	var dn=_day_night()
 	# The distance haze follows the look and the night (it closes in less at night); checked
 	# twice a second, and set only when it moves (graphics_options sets it on any change too).
+	# The veil (game/weather_air.gd) draws the rain along each view ray in field mode: while it
+	# owns the rain the depth haze keeps only the dry haze and says so (haze_released), so the rain
+	# is counted once, by direction. A change of hand-over is written at once.
+	var Air:=preload("res://game/weather_air.gd")
+	var handing:=haze_handover and _field_mode() and bool(Air.owns_rain)
+	if handing!=_haze_handing:force=true
 	if dn!=null and not haze.is_empty() and dn.environment!=null and (force or _wall-_haze_at>.5):
 		_haze_at=_wall
 		# At night only lamps show far off, and lamps carry through rain further than the dark
@@ -681,7 +758,8 @@ func _apply_look(force: bool) -> void:
 		# In rain the haze closes to the level's visibility (further at night, as above).
 		var night:=_night()
 		var f: float=lerpf(float(look.fog),sqrt(float(look.fog)),.75*night)
-		var r:=Weather.haze_range_for(haze,f,float(look.get("visibility",INF))*lerpf(1.0,1.5,night),float(look.rain))
+		var r:=Weather.haze_range_for(haze,f,INF,0.0) if handing else Weather.haze_range_for(haze,f,float(look.get("visibility",INF))*lerpf(1.0,1.5,night),float(look.rain))
+		_haze_handing=handing;Air.haze_released=handing
 		if force or absf(dn.environment.fog_depth_end-r.y)>1.0 or absf(dn.environment.fog_depth_begin-r.x)>1.0:
 			dn.environment.fog_depth_begin=r.x;dn.environment.fog_depth_end=r.y
 	# The volumetric haze in rain is cut at night: lit only by lamps and beams, the rain's
@@ -702,7 +780,7 @@ func _apply_look(force: bool) -> void:
 		dn.weather=_shown
 		# Paused (the Graphics menu), the clock stands and day_night would not redraw: a
 		# change made there shows as it eases in, at most twice a second.
-		var paused: bool=bool(game.get("paused"))
-		if game.get("world")!=null and (force or (paused and _wall-_forced_at>.5)):
+		var paused: bool=bool(game.get(&"paused"))
+		if game.get(&"world")!=null and (force or (paused and _wall-_forced_at>.5)):
 			_forced_at=_wall
 			dn.update(game.world.clock_seconds(),true)

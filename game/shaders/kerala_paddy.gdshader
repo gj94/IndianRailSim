@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode diffuse_burley;
 uniform sampler2D grass_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D soil_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
-#include "weather_wet.gdshaderinc"
+#include "res://game/shaders/weather_wet.gdshaderinc"
+#include "res://game/shaders/land_wet.gdshaderinc"
 varying vec3 world_pos;
 // Integer lattice hash: bit-identical for shared cell corners at any
 // coordinate size (sin-based hashes lose precision far from the origin).
@@ -47,6 +48,7 @@ void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1)).xyz;}
 void fragment(){
  // Absolute route UVs survive rebasing and cross 512 m streaming boundaries.
  vec2 p=UV*3.5;
+ float footprint=length(fwidth(world_pos.xz));
  vec4 plot=parcel(p);
  float edge=plot.x;float seed=plot.y;float stage=plot.w;
  float dist=distance(world_pos,CAMERA_POSITION_WORLD);
@@ -121,14 +123,118 @@ void fragment(){
  ALBEDO=albedo;
  ROUGHNESS=mix(mix(rough,.95,max(crown,flank)),.94,margin);
  SPECULAR=mix(mix(spec,.15,max(crown,flank)),.15,margin);
- // Rain on a flooded plot (docs/wet-weather.md): rings near the eye, a matte grey dimpled
- // sheet further off. Outside the crop-stage branches (it differentiates); only in the wet.
- if(weather_wetness>0.0 && weather_water.y>0.0){
-  vec4 rain=wet_rain_on_water(world_pos.xz,weather_water.y,TIME);
-  float open=flood*(1.0-max(crown,flank))*(1.0-margin);
-  NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(-rain.x,0.0,-rain.y,0.0)).xyz*open);
-  ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,rain.z),open);
-  ALBEDO=mix(ALBEDO,wet_rain_pale(ALBEDO,rain.w),open);
-  SPECULAR=mix(SPECULAR,.45,open*wet_rain_matte(weather_water.y));
+ // The fields in the monsoon (docs/wet-weather.md "The land in the rain"): the water in the
+ // bunded plots rises with the standing-water supply at the place over an hour of heavy rain,
+ // showing first in the low spots and between the rows, then over the stubble and the bund
+ // flanks, the verges standing in water; the crop and bunds darken and shine; rain rings on
+ // all of it near by, a matte grey dimpled sheet further off.
+ if(weather_ground_any()>0.0){
+  vec4 gw=land_water(world_pos.xz);
+  float wet=gw.x;
+  // The bunded plots hold the water: the level follows the standing water and, for hours
+  // after, the soaked soil (a kole field stays a sheet of water long after the rain).
+  // Each bunded plot its own: its floor a little higher or lower (its seed and the land's
+  // gather), so some plots are full, some only glistening mud, on the same afternoon.
+  // Most plots lie low and hold their water for hours (bunded paddy does); only a minority of
+  // higher plots shows mud within the hour.
+  float lift_seed=fract(seed*13.73);
+  float plot_lift=(lift_seed*lift_seed*lift_seed-.12)*.6-land_gather(world_pos.xz)*.15;
+  // A bunded plot catches all its rain and its banks' runoff: the low corners show water
+  // within minutes of heavy rain, the plots fill through the peak (the full sheet by about
+  // half an hour), and hold it for hours on the soaked soil.
+  float level=clamp(max(gw.z*2.2,gw.y*.75)-.05-plot_lift,0.0,1.0);
+  float low=noise(p*.11+vec2(seed*9.0))*.6+noise(p*.37)*.4;
+  float rows_near=rows*near_rows*row_aa+.5*(1.0-near_rows*row_aa);
+  float water=flood;
+  // As the level rises the plot fills from its low spots and the plots join into sheets
+  // mirroring the sky, the crop standing out of it in rows near by and as a green haze far off.
+  // Each plot has a low side (fixed by its seed): the water appears there first, spreads
+  // along the rows and joins into a sheet; it falls back the same way.
+  vec2 wq=warped(p);
+  vec2 in_plot=(wq-floor(wq/PLOT)*PLOT)/PLOT-.5;
+  float tilt=dot(in_plot,vec2(cos(seed*6.2832),sin(seed*6.2832)));
+  float sheet=smoothstep(.22,.62,level+tilt*.45+(low-.5)*.25);
+  // The plants: hills along each row (about 20 cm apart, gaps where hills failed), not
+  // continuous rows (they ruled the flooded field like corduroy); a haze far off.
+  float along_row=mix(p.y,p.x,step(.5,fract(seed*7.31)));
+  // Hand-planted hills standing out of the water: scattered clumps (one in each 30 cm cell
+  // at its own place and size, some missing), not a pegboard grid; only where a clump is
+  // more than a few pixels; beyond, the plants are a haze on the water.
+  vec2 hq=p*3.3;
+  vec2 hc=floor(hq);
+  float hh=hash(hc+vec2(seed*97.0,3.0));
+  vec2 hoff=vec2(hash(hc+vec2(11.0,seed*31.0)),hash(hc+vec2(seed*17.0,23.0)))*.6+.2;
+  // Only within a few metres (beyond, a lattice of clumps read as a printed dot pattern on the
+  // water); thinned out and jittered over two cell sizes so no grid shows even close by.
+  float hill_aa=(1.0-smoothstep(.12,.35,length(fwidth(hq))))*(1.0-smoothstep(4.0,9.0,dist));
+  // A clump is ragged (leaves splaying out), not a disc.
+  vec2 hd=fract(hq)-hoff;
+  float ragged=noise(hq*5.0+vec2(seed*9.0))-.5;
+  float hills=step(.55,hh)*step(.35,hash(floor(p*1.4)+vec2(seed*41.0,7.0)))*(1.0-smoothstep(.06+.08*hh,.16+.10*hh,length(hd)*(1.0+ragged*.9)));
+  float plant_near=hill_aa;
+  float row_wander=1.0;
+  float plants_near=hills*hill_aa;
+  if(stage<.07){
+   water=max(water,smoothstep(.0,.5,level)*(1.0-smoothstep(.80,.96,rows)*near_rows*row_aa*(1.0-level*.6)));
+  } else if(stage<.90){
+   // Seedlings show the water between every row first; a ripening crop hides more of it.
+   float hide=smoothstep(.07,.75,stage);
+   float gap=mix(1.0-rows_near,low,.45+.35*hide);
+   float line=mix(1.10,mix(.30,.62,hide),level);
+   // Rows of plants out of the water near by, broken (gaps, missing hills) so they do not
+   // stripe the sheet; a green haze over it far off.
+   float tuft=plants_near*mix(.75,.40,level)+(1.0-hill_aa)*mix(.35,.12,level)*smoothstep(.2,.8,noise(p*.4+vec2(seed*7.0)));
+   water=max(water,max(smoothstep(line,line+.08,gap),sheet*(1.0-tuft))*mix(1.0,.6,smoothstep(.42,.85,stage)));
+  } else {
+   // Stubble: the plot becomes a sheet of water with the straw standing out of it.
+   float line=mix(1.15,.10,level);
+   water=max(water,max(smoothstep(line,line+.10,low),sheet)*(1.0-smoothstep(.55,.85,texture_grass)*.35));
+  }
+  water*=1.0-crown;
+  // Mud and plants show at the plot's margins, where the floor rises to the bund.
+  // Ragged: grass and mud tongues along the bund, water lapping between them.
+  water*=smoothstep(.2,1.5,edge+(noise(p*1.1)-.5)*1.2+(noise(p*3.7+vec2(seed*5.0))-.5)*.9-(1.0-level)*1.2);
+  // The bund flanks go under from half full; the verges stand in water when it is high.
+  water=max(water,flank*smoothstep(.45,.85,level+(noise(p*.8)-.5)*.2));
+  float verge_water=margin*smoothstep(.75,.80,low*.6+noise(p*.9)*.4+level*.45-.15)*step(.55,level);
+  water=max(water*(1.0-margin),verge_water);
+  // Wet crop and bunds: darker, glossier; bund paths to mud.
+  float bunds=max(crown,flank);
+  ALBEDO*=mix(1.0,mix(.80,.62,bunds),wet);
+  ROUGHNESS=mix(ROUGHNESS,mix(.45,.28,bunds),wet);
+  SPECULAR=mix(SPECULAR,.42,wet);
+  // A plot not yet under water: glistening soaked mud between the plants.
+  float mud_gloss=(1.0-water)*(1.0-bunds)*(1.0-margin)*smoothstep(.05,.35,level)*wet;
+  ALBEDO*=mix(1.0,.8,mud_gloss);
+  ROUGHNESS=mix(ROUGHNESS,.22,mud_gloss*(1.0-plants_near));
+  if(water>0.0){
+   // Clear and dark where it stands still (the silt settles), browner where it is fresh.
+   vec3 murky=mix(vec3(.026,.030,.020),vec3(.060,.048,.030),smoothstep(.5,1.0,gw.z)*gw.a)*mix(.85,1.1,patch);
+   // Muddier along the bunds, where the water laps the earth.
+   murky=mix(murky,vec3(.095,.072,.045),(1.0-smoothstep(.6,3.5,edge))*.6);
+   float fresh=water-flood*(1.0-max(crown,flank))*(1.0-margin); // newly risen water (the flooded stage keeps its own colour)
+   ALBEDO=mix(ALBEDO,murky,clamp(fresh,0.0,1.0));
+   ROUGHNESS=mix(ROUGHNESS,.04,water);
+   SPECULAR=mix(SPECULAR,.42,water);
+   AO=min(AO,wet_puddle_ambient(water));
+  }
+  // The wind's ripples on the open water: short wavelets running downwind in gusty patches.
+  float wind_speed2=length(weather_wind.xy);
+  if(wind_speed2>.5 && water>0.0 && dist<300.0){
+   vec2 down2=weather_wind.xy/wind_speed2;
+   float along2=dot(p,down2);
+   float patchy=smoothstep(.3,.8,noise(vec2(along2*.05-weather_wind.w*.3,dot(p,vec2(-down2.y,down2.x))*.05)));
+   float wave=cos(along2*5.0-weather_wind.w*6.0+noise(p*.5)*4.0);
+   vec2 ws=down2*wave*min(wind_speed2*.012,.12)*(.4+.6*patchy)*water*(1.0-smoothstep(150.0,300.0,dist));
+   NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(-ws.x,0.0,-ws.y,0.0)).xyz);
+  }
+  if(gw.w>0.0 && water>0.0){
+   vec4 rain=wet_rain_on_water(world_pos.xz,gw.w,TIME);
+   NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(-rain.x,0.0,-rain.y,0.0)).xyz*water);
+   ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,rain.z),water);
+   ALBEDO=mix(ALBEDO,wet_rain_pale(ALBEDO,rain.w),water);
+   SPECULAR=mix(SPECULAR,.45,water*wet_rain_matte(gw.w));
+  }
+  if(dist<400.0) EMISSION=max(wet,water)*wet_light_reflections(VERTEX,NORMAL,VIEW_MATRIX,ROUGHNESS);
  }
 }

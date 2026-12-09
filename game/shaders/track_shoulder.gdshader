@@ -1,7 +1,8 @@
 shader_type spatial;
 global uniform float extreme_detail;
-#include "extreme_surface_detail.gdshaderinc"
+#include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
+#include "res://game/shaders/land_wet.gdshaderinc"
 // Cess path and formation edge beside the ballast. UV.x is metres outward of
 // the bed's outer track centre (2.3 under the ballast toe, 3.55 at the cess
 // edge, 4.45 at the buried foot of the formation slope); UV.y metres along.
@@ -34,6 +35,7 @@ vec3 spilled_ballast(vec3 gravel) {
 
 void fragment() {
 	float lateral = UV.x;
+	float footprint = length(fwidth(wpos.xz));
 	float n = texture(noise_tex, wpos.xz / 9.0).r;
 	// The outer cess is broken by the field's grass, which grows in to the path.
 	if (lateral > 3.0 + n * .9) {
@@ -64,24 +66,38 @@ void fragment() {
 		NORMAL_MAP = mix(NORMAL_MAP,soil_bump,strength);
 		ROUGHNESS = mix(ROUGHNESS,mix(.96,.89,spill_m),strength);
 	}
-	if(weather_wetness>0.0) {
-		// Rain (docs/wet-weather.md): the trodden murram soaks dark red-brown and slick;
-		// water stands in the path's hollows along the cess, ringing with the rain.
-		float wet = weather_wetness;
+	if(weather_ground_any()>0.0) {
+		// Rain (docs/wet-weather.md "The land in the rain"), from the ground water map here:
+		// the trodden murram darkens with the first drops in spots, soaks a deep red-brown and
+		// goes to slick mud as the soil saturates; water stands in the path's hollows along the
+		// cess, ringing with the rain. The spilled ballast only darkens.
+		vec4 gw = land_water(wpos.xz);
 		float spill_now = 1.0 - smoothstep(2.5, 2.95, lateral + (n - .5) * .5);
-		ALBEDO *= mix(1.0, mix(.52, .62, spill_now), wet);
+		float gather = (1.0-smoothstep(.0, .45, abs(lateral-3.05)))*.55 - spill_now*.6 + land_gather(wpos.xz)*.6;
+		float wet = land_wetness(wpos.xz, gw, gather, footprint);
+		ALBEDO *= mix(1.0, mix(.50, .62, spill_now), wet);
+		ALBEDO = mix(ALBEDO, ALBEDO*vec3(1.05,.95,.88), wet*(1.0-spill_now));
 		ROUGHNESS = mix(ROUGHNESS, mix(.32, .38, spill_now), wet);
 		SPECULAR = mix(SPECULAR, .45, wet);
-		if(weather_water.x>0.0) {
-			float gather = (1.0-smoothstep(.0, .45, abs(lateral-3.05)))*.55 - spill_now*.6;
-			vec2 water = wet_puddle(wpos.xz, gather, vec2(1.0));
-			vec2 slope = wet_ripples(wpos.xz, weather_water.y, TIME)*water.x;
-			ALBEDO *= mix(1.0, .55, water.y*.5+water.x*.5);
-			ROUGHNESS = mix(ROUGHNESS, .03+.05*weather_water.y, water.x);
-			AO = min(AO, wet_puddle_ambient(water.x));
-			NORMAL_MAP = mix(NORMAL_MAP, vec3(.5,.5,1.0), water.x);
-			NORMAL = normalize(mix(NORMAL, wet_water_normal(vec2(0.0), VIEW_MATRIX), water.x)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
+		float mud = (1.0-spill_now)*smoothstep(.35, .85, gw.y)*wet;
+		ROUGHNESS = mix(ROUGHNESS, .15, mud*.8);
+		ALBEDO *= mix(1.0, .85, mud);
+		float water_now = 0.0;
+		if(gw.z>.002) {
+			vec3 water = land_puddle_depth(wpos.xz, gather+mud*.3, gw.z);
+			if(water.x+water.y>0.0) {
+				vec2 slope = wet_ripples_at(wpos.xz, gw.w, TIME, footprint)*water.x;
+				// A soaked darker shore; the mirror only where the water is whole (no pale rim).
+				float whole = water.x*mix(.5, 1.0, water.z);
+				ALBEDO *= mix(1.0, .52, max(water.y*.75, water.x));
+				ALBEDO = mix(ALBEDO, land_muddy_water(0.0)*.8, water.z*smoothstep(.45,.95,gw.z)*.6);
+				ROUGHNESS = mix(mix(ROUGHNESS, .26, water.y), .03+.05*gw.w, whole);
+				AO = min(AO, wet_puddle_ambient(water.x));
+				NORMAL_MAP = mix(NORMAL_MAP, vec3(.5,.5,1.0), whole);
+				NORMAL = normalize(mix(NORMAL, wet_water_normal(vec2(0.0), VIEW_MATRIX), whole)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
+				water_now = water.x;
+			}
 		}
-		EMISSION = wet*wet_light_reflections(VERTEX, wet_mapped_normal(NORMAL, TANGENT, BINORMAL, NORMAL_MAP, NORMAL_MAP_DEPTH), VIEW_MATRIX, ROUGHNESS);
+		EMISSION = max(wet, water_now)*wet_light_reflections(VERTEX, wet_mapped_normal(NORMAL, TANGENT, BINORMAL, NORMAL_MAP, NORMAL_MAP_DEPTH), VIEW_MATRIX, ROUGHNESS);
 	}
 }

@@ -13,6 +13,10 @@ shader_type spatial;
 // measured side is a few millimetres off the model here and there (doors, window rubbers),
 // and a drop hidden in the paint would be wrong.
 render_mode blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+// Reads only the camera's wetness, never a place's: no ground or land map sampler bound.
+#ifndef WEATHER_GROUND_NO_MAPS
+#define WEATHER_GROUND_NO_MAPS
+#endif
 #include "res://game/shaders/weather_wet.gdshaderinc"
 #include "res://game/shaders/train_body_holes.gdshaderinc"
 

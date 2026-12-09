@@ -9,6 +9,7 @@ const HELP := """[b]DRIVING[/b]
 W / ↑ more power · S / ↓ less power / more brake · X coast
 Space emergency brake (again at a stand to release)
 C next signal's route desk · R change ends when stopped · H horn · L headlights off / dim / bright
+I cab lamps on / off (the instrument lamps stay lit at night)
 Z wipers: auto / off / intermittent / slow / fast (Shift+Z back; auto follows the rain, as the AI driver does)
 Tab cab / exterior · A selected train AI / manual
 O open / close the doors at a stop (with Assists → Automatic doors off, the default). The stop
