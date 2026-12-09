@@ -1,3 +1,14 @@
+## R121 — a crash at stations in rain fixed; the 475-service day (local, 9 December 2026)
+
+Local play folder only: `export/TrainGame-Kerala-Coast-R121-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R121-Windows`. At the user's word ("Yes, build commit and push"). Source `4ffa16d93`, no uncommitted changes.
+
+- **In it:** `docs/r121-release-notes.md`: R120's crash fixed (the published ground maps under a lock, 15cc3848c); the other PC's `route/junctions-and-kinks` 3eeccaa3 merged (halts day rules, stage 2's 475 services).
+- **The day:** re-made here with checkpoints (54 min, `.local/r121-make.sh`): normal 475/475, 0 events, longest wait 25.4 min, calls over 10 / 20 / 30 min 53 / 2 / 0; delayed (K1 held 10 min at 25620) 475/475, 0 events, 32.1 min (L161 at Kayamkulam), 52 / 4 / 1: the other PC's figures. Pack REPRODUCED; restore check passed (380 time states, 475 departure states); installed with the delayed audit, traffic sorts, a new replay proof (64 replays), verified.
+- **Benchmark arrival re-chosen:** V006 into Shoranur Junction at 15:20 (2.9 km out, in without a stop in 234 s, three trains standing). Reports made before R121 do not compare.
+- **Suite** (native): 2,090 passed, 0 failed. Built with `-SkipTests` straight after that run.
+- **Packaged check:** started on a scratch profile (`-- --dev-service=L228 --dev-time=14:30 --dev-view=headout --dev-weather=severe:42`, one of the new full-length locals): the journey loaded, the picture was saved, exit 0, no script or shader errors. The `p_image.is_null()` errors at startup are R118's.
+- **Not proven:** the crash fix in long play (one 7 min soak from the crash's autosave ran clean; the fault was a race). The other overnight workers were not all audited for the same fault.
+
 ## R120 — the land, stations, water and air answer the weather (local, 9 December 2026)
 
 Local play folder only: `export/TrainGame-Kerala-Coast-R120-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R120-Windows`. At the user's word ("Start work to ship a new build in the background"). Source `4a0ae16b5`, no uncommitted changes.

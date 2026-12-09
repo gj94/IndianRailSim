@@ -179,7 +179,7 @@ func _process(_delta: float) -> void:
 		# The road's water round the camera: pools dim and streaks grow on a wet road.
 		var wet: float=clampf(maxf(g.r,g.b),0.0,1.0)
 		# (With a map, a place out of view may be wet when the camera's is not: each vehicle asks.)
-		sim.wet_any=g.r>.02 or g.b>.02 or g.a>.02 or not preload("res://game/weather_ground.gd")._published.is_empty()
+		sim.wet_any=g.r>.02 or g.b>.02 or g.a>.02 or not preload("res://game/weather_ground.gd").published().is_empty()
 		for material: ShaderMaterial in [pool_material,streak_material]:material.set_shader_parameter("wet",wet)
 	sim.scene_offset=Vector2(-view.coordinate_origin.x,-view.coordinate_origin.z)
 	# Spray within 220 m from High up, less on lower presets (none on Performance).

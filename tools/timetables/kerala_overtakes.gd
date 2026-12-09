@@ -174,6 +174,9 @@ static var extra_pattern: Array = []
 ## extra rows and planned with them in phase 1: [category, label, stock, waypoints,
 ## stops, outward departures, return departures, first end's name, last end's name].
 static var routes: Array = []
+## Route rows from this index on are optional (the author tool's --capacity variants): with
+## path_planner.drop_optional a row that cannot be planned within the caps is left out.
+static var optional_from := 1 << 30
 ## Terminal platforms counted for route rows only (code -> most trains at once).
 static var general_terminals: Dictionary = {}
 ## Single legs across a junction ([code, code]) on which opposing trains are booked
@@ -269,7 +272,8 @@ static func definitions() -> Array:
 				rows.append({id=id, category=category, pattern=p[0], first=first, last=p[2], direction=direction,
 					origin=north if direction > 0 else south, destination=south if direction > 0 else north,
 					departure=departure, stock=stock, booked=booked, phase=0 if k < first_extra else 1})
-	for r: Array in routes:
+	for ri in routes.size():
+		var r: Array = routes[ri]
 		var category: String = r[0]
 		for i in r[5].size():
 			for direction in [1, -1]:
@@ -287,7 +291,7 @@ static func definitions() -> Array:
 				var ends: Array = [r[7] if not str(r[7]).is_empty() else str(r[3][0]).trim_prefix("~").trim_suffix("!"), r[8] if not str(r[8]).is_empty() else str(r[3][-1]).trim_prefix("~").trim_suffix("!")]
 				if direction < 0:ends.reverse()
 				rows.append({id="%s%03d" % [prefix, n], category=category, pattern="route", label=r[1], route=route, stops=r[4],
-					direction=direction, origin=ends[0], destination=ends[1], departure=departure, stock=stock, booked=booked, phase=1})
+					direction=direction, origin=ends[0], destination=ends[1], departure=departure, stock=stock, booked=booked, phase=1, optional=ri >= optional_from})
 	return rows
 
 static func world_stations(w) -> Array:
@@ -320,8 +324,19 @@ static func world_stations(w) -> Array:
 		var shared := false
 		for r in usable[1]:
 			if usable[-1].has(r):shared = true
-		out.append({code=st.code, s=st.s, roads=roads, faces=faces, loops=loops, total=total, shared=shared, refuge=_refuge(w, st), pass_loop=_dispatch_loop(w, st)})
+		out.append({code=st.code, s=st.s, roads=roads, faces=faces, loops=loops, total=total, shared=shared, refuge=_refuge(w, st), pass_loop=_dispatch_loop(w, st), kind=station_kind(w, st)})
 	return out
+
+## A station's kind for the caps on one booked stand (path_planner.gd stand_caps, 8 Dec
+## 2026; docs/timetable-realism.md): "major" where the railway marks the station major
+## (with the booker, plan() takes physics_booking.majors() instead), "halt" at a through
+## halt, "loop" where the dispatcher sidelines trains (_dispatch_loop), else "wayside"
+## (two roads, each a running main). A station with fewer than two roads is set "halt"
+## by plan().
+static func station_kind(w, st: Dictionary) -> String:
+	if bool(st.get("major", false)):return "major"
+	if bool(st.get("through_halt", false)) or bool(st.get("cabin", false)):return "halt"
+	return "loop" if _dispatch_loop(w, st) else "wayside"
 
 ## A station where the dispatcher sidelines a same-direction train for one behind it
 ## (priority_dispatch.next_loop: not a through halt, and three platform roads or more,
@@ -742,11 +757,20 @@ static func plan(w) -> Dictionary:
 			return {ok=false, reason="Running times from physics: the railway's model (tools/tt_builder/check/network.gd) is not of the railway planned on"}
 		booker = PhysicsBooking.new(w, model, float(booking.get("allowance", .07)))
 		booker.mode = str(booking.get("mode", "replace"))
+		# The recovery allowance placed as slack before major stations (physics_booking
+		# set_slack, docs/timetable-realism.md) when BOOKING names it.
+		if booking.has("slack"):booker.set_slack(booking.slack)
 		planner.booker = booker
 		# The planner's settings that go with it (path_planner.gd signal_headway, hold_once,
 		# leg_margin_out), then any trial setting on top.
 		for key in booking.get("planner", {}):planner.set(key, booking.planner[key])
 		for key in planner_tuning:planner.set(key, planner_tuning[key])
+		# The kinds of station for the caps: majors from the railway's road model.
+		var majors: Dictionary = PhysicsBooking.majors(model)
+		for st: Dictionary in planner.stations:
+			if majors.has(st.code):st.kind = "major"
+			elif st.kind == "major":st.kind = "loop" if bool(st.get("pass_loop", false)) else "wayside"
+			if st.kind == "wayside" and int(st.total) < 2:st.kind = "halt"
 	var entries := []
 	var later := []
 	for row in definitions():
@@ -770,6 +794,17 @@ static func plan(w) -> Dictionary:
 		# K1, the default playable service, is booked first among locals (R62).
 		if (a.row.id == "K1") != (b.row.id == "K1"):return a.row.id == "K1"
 		return Clock.parse_time(a.row.departure) < Clock.parse_time(b.row.departure)
+	# BOOKING "phase_precedence" (a priority, 8 Dec 2026): the new day's trains ranked at
+	# or above it are planned among the day's own by precedence, not after them. A mail
+	# planned after the day's own locals may not pass them (path_planner overtake_earlier)
+	# and was booked behind them: M132 75 min at Kadakavur, 101 min in all. 0: by phase.
+	var merge_from := int(booking.get("phase_precedence", 0))
+	if merge_from > 0:
+		var kept := []
+		for e in later:
+			if PRIORITIES[e.row.category] >= merge_from:entries.append(e)
+			else:kept.append(e)
+		later = kept
 	entries.sort_custom(order)
 	# The new day's trains (phase 1) are planned after the day's own, around them.
 	later.sort_custom(order)
@@ -777,6 +812,11 @@ static func plan(w) -> Dictionary:
 	var plans := {}
 	chosen_departures = {}
 	entries = entries.filter(func(e):return not cut.has(e.row.id))
+	# Optional rows (a capacity variant's added services) are planned after every other
+	# train, around them: the day's own plans are not moved by them.
+	var own_rows: Array = entries.filter(func(e):return not e.row.get("optional", false))
+	var optional_rows: Array = entries.filter(func(e):return e.row.get("optional", false))
+	entries = own_rows + optional_rows
 	for e in entries:
 		if e.row.pattern == "route":
 			var rr := _route_request(e, Clock.parse_time(e.row.departure))
@@ -784,7 +824,16 @@ static func plan(w) -> Dictionary:
 			if fixed_departures.has(e.row.id):
 				rr.departure = Clock.parse_time(fixed_departures[e.row.id]); rr.slots = [0]
 				if free.has(e.row.id):rr.slots = PINNED_SLOTS; rr.keep = true
+			if e.row.get("optional", false):
+				rr.optional = true
+				# BOOKING optional_slots: an added row keeps within half an hour of its time.
+				if bool(booking.get("optional_slots", false)):rr.slots = PINNED_SLOTS
 			plans[e.row.id] = planner.add(rr)
+			if plans[e.row.id].is_empty():
+				# An optional row the planner could not fit within the caps: left out.
+				dropped.append(e.row.id + ": over the caps (optional)")
+				plans.erase(e.row.id)
+				continue
 			chosen_departures[e.row.id] = rr.departure + plans[e.row.id].slot
 			continue
 		var request := {id=e.row.id, direction=e.row.direction, priority=PRIORITIES[e.row.category], pace=PACE[e.row.category], cap=SPEED_CAP[e.row.category] / 3.6, accel=.55 if e.row.category == "vb" else .28,
@@ -800,6 +849,7 @@ static func plan(w) -> Dictionary:
 		chosen_departures[e.row.id] = request.departure + plans[e.row.id].slot
 	# The single legs the plan does not carry: opposing trains booked apart (path_planner.gd).
 	planner.separate_legs()
+	entries = entries.filter(func(e):return plans.has(e.row.id))
 	return {planner=planner, entries=entries, plans=plans}
 
 static func pack(w, predictive: bool=true) -> Dictionary:
@@ -1157,7 +1207,10 @@ static func _route_entry(w, row: Dictionary) -> Dictionary:
 		var face: bool = st.passenger_open and st.platform_tracks.any(func(r):return st.platform_details[r].platform_width > 0 and w.graph.allows(r, dir_in) and Berth.capacity(w, r) >= t.length)
 		var forced: bool = (k == 0 and not entry_portal) or (k == seq.size() - 1 and not exit_portal) or (not wp.is_empty() and wp.call)
 		var passing: bool = not wp.is_empty() and not wp.call and not wp.portal
-		var call: bool = forced or (not passing and face and (row.stops is String and row.stops == "all" or st.code in wanted))
+		# "stations": every station but the railway's halts (a long local within the pack's
+		# 64 stops; 9 Dec 2026, the full-length locals).
+		var every: bool = row.stops is String and (row.stops == "all" or (row.stops == "stations" and not bool(st.get("halt", false)) and not bool(st.get("through_halt", false))))
+		var call: bool = forced or (not passing and face and (every or st.code in wanted))
 		if call and not face:
 			if forced:return {ok=false, reason=row.id + ": no platform for the train at " + str(st.code)}
 			call = false

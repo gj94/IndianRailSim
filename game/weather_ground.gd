@@ -50,6 +50,22 @@ const REPLAY := [[21600.0, 900.0], [10800.0, 300.0], [1200.0, 60.0]]
 
 ## The last published map, for at() (read on any thread; replaced whole, never changed after).
 static var _published: Dictionary = {}
+## Workers read the published maps (the eave water pick, the road traffic's step) while the
+## main thread replaces them. Taking a reference to a dictionary another thread is dropping
+## at that moment leaves a null one: R120 crashed on it in `_sheet_segments` (9 Dec 2026).
+## Every replacement and every reference taken off the main thread goes through this lock.
+static var _pub_lock := Mutex.new()
+static func _publish(pub: Dictionary) -> void:
+	_pub_lock.lock(); _published = pub; _pub_lock.unlock()
+static func _publish_land(pub: Dictionary) -> void:
+	_pub_lock.lock(); _land_published = pub; _pub_lock.unlock()
+## The published ground map, safe to take on any thread (never changed once published).
+static func published() -> Dictionary:
+	_pub_lock.lock(); var pub := _published; _pub_lock.unlock()
+	return pub
+static func published_land() -> Dictionary:
+	_pub_lock.lock(); var pub := _land_published; _pub_lock.unlock()
+	return pub
 ## The values at the camera (the shaders' fall-back), Color(r, g, b, a).
 static var here := Color(0, 0, 0, 0)
 ## map_ready: true when what the shaders read holds the weather's history at the camera's place and the
@@ -388,8 +404,8 @@ func _exit_tree() -> void:
 	if _land_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_land_task)
 		_land_task = -1
-	_land_published = {}
-	_published = {}
+	_publish_land({})
+	_publish({})
 
 func _origin() -> Vector3:
 	return wv.coordinate_origin if wv != null and wv.get(&"coordinate_origin") != null else Vector3.ZERO
@@ -475,7 +491,7 @@ func _step(real: float) -> void:
 		_stale = _task >= 0
 		_job = null
 		_field_was = field
-		_published = {}
+		_publish({})
 		ready_clock = -INF
 		_frames(Vector4.ZERO, Vector4.ZERO)
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
@@ -491,7 +507,7 @@ func _step(real: float) -> void:
 	# snapped it (never the old map, never dry).
 	var now_clock := _clock()
 	if _field_clock > -INF and absf(now_clock - _field_clock) > SKIP and not _published.is_empty():
-		_published = {}
+		_publish({})
 		ready_clock = -INF
 		_frames(Vector4(0, 0, 0, 1), Vector4(0, 0, 0, 1))
 	_field_clock = now_clock
@@ -535,7 +551,7 @@ func _take() -> void:
 	timing.near = j.ms_near; timing.far = j.ms_far; timing.replay = j.ms_replay
 	here = j.here
 	ready_clock = j.clock
-	_published = pub
+	_publish(pub)
 	_write_frames()
 	_write_here(here)
 
@@ -725,7 +741,7 @@ func _land_take() -> void:
 	else: _land_tex.update(img)
 	if _upload_log: print("GROUNDUPLOAD land atlas %.2f ms at clock %.0f" % [(Time.get_ticks_usec() - up0) * .001, _clock()])
 	_land_frames = {near = [_land.near.ix0, _land.near.iz0, _land.near.n, _land.near.texel], far = [_land.far.ix0, _land.far.iz0, _land.far.n, _land.far.texel]}
-	_land_published = {near = _land.near.bytes.duplicate(), far = _land.far.bytes.duplicate(), frames = _land_frames}
+	_publish_land({near = _land.near.bytes.duplicate(), far = _land.far.bytes.duplicate(), frames = _land_frames})
 	_land_written = {}
 	_land_write_frames()
 
@@ -748,7 +764,7 @@ func _land_write_frames() -> void:
 ## The four values at a place in the scene's (rebased) coordinates, as the shaders see them:
 ## Color(film, soil, standing water, rain now). Any thread.
 static func at(scene_xz: Vector2) -> Color:
-	var pub := _published
+	var pub := published()
 	if pub.is_empty(): return here
 	var origin: Vector2 = pub.origin
 	var p := scene_xz + origin
@@ -763,7 +779,7 @@ static func at(scene_xz: Vector2) -> Color:
 ## The shape of the land at a place (scene coordinates), as weather_land_raw() in the shader:
 ## Vector4(gather -1..1, flow 0..1, downhill x slope in x, z). Neutral beyond the maps. Any thread.
 static func land_at(scene_xz: Vector2) -> Vector4:
-	var pub := _land_published
+	var pub := published_land()
 	if pub.is_empty() or _published_origin_land == null: return Vector4.ZERO
 	var p: Vector2 = scene_xz + _published_origin_land
 	var out := Vector4(0, 0, 0, 0)

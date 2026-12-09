@@ -474,6 +474,13 @@ func _other_side_kept(w, t: Train, st: Dictionary, last: Dictionary) -> Dictiona
 			reachable = true
 			break
 	if not reachable: return {}
+	# Rule serving_side (8 Dec 2026): and only where a road of its own side could serve
+	# it at all, taken or not: long enough, faced where it calls, leading on to its next
+	# call. Shoranur (pack t4): a long Nilambur train off the Thrissur leg can use only
+	# road 1, the Down main (the Up side does not lead to the branch, roads 4 and 6 are
+	# too short); kept off it for a Down train that was itself kept off road 1 for it, it
+	# stood on the leg, which locked the leg for the trains waiting to leave over it.
+	if w.dispatcher().rules.get("serving_side", false) and not _own_side_serves(w, t, st, own): return {}
 	# Only while a train of that line is on its way here (within OTHER_SIDE_REACH).
 	var coming := false
 	for o: Train in w.active_trains():
@@ -499,6 +506,12 @@ func _other_side_kept(w, t: Train, st: Dictionary, last: Dictionary) -> Dictiona
 		if calls and float(st.platform_details.get(road, {}).get("platform_width", 0.0)) <= 0.0: continue
 		return {}
 	return {reason = "Expect a wait before %s: its last road on the other line's side is kept for that line's trains" % st.name, blockers = []}
+
+## Rule serving_side: some road of `lane` at st could receive t from where it is now
+## (receiving_berths.roads: fit, face, its way on), whether or not it is free now.
+func _own_side_serves(w, t: Train, st: Dictionary, lane: String) -> bool:
+	var roads: Array = st.platform_tracks.filter(func(r): return str(st.platform_details.get(r, {}).get("lane", "")) == lane and not st.platform_details.get(r, {}).get("storage", false))
+	return not _receiving_roads(w, t, st, t.path[0].edge, t.path[0].dir, roads).is_empty()
 
 ## Rule station_count (several lines only): a train enters a single line towards
 ## st only while the trains that will stand at st together - those on its roads or
@@ -735,6 +748,21 @@ func _booked_platform_ahead(w, t: Train, st: Dictionary, stop: Dictionary, optio
 		return true
 	return false
 
+## Rule section_release (8 Dec 2026): a train standing on a single line at the home
+## of the station it runs into holds that line for every train either way. Once it
+## has stood SECTION_RELEASE_AFTER there, the station's preferences (a road kept for
+## the other line's trains, another road that keeps those of the trains behind, exits
+## and escape roads kept) no longer keep it out. What stays: the roads of trains
+## admitted into other single lines (the matching), the interlocking, and candidates'
+## own refusals (a road too short, without a face, or not leading on to its next call).
+## A preference that waits for a train the standing train blocks is a stand-off.
+const SECTION_RELEASE_AFTER := 300.0
+func _section_release(w, t: Train, arrival: Dictionary) -> bool:
+	if not w.dispatcher().rules.get("section_release", false) or t.path.is_empty() or absf(t.speed) > .1: return false
+	var section: String = w.single_line_sections.get(t.path[0].edge, "")
+	if section.is_empty() or _exit_station(w, section, t.path[0].dir).get("code", "") != arrival.get("code", ""): return false
+	return w.dispatcher().waited_seconds(w, t) >= SECTION_RELEASE_AFTER
+
 func admission_reason(w, t: Train, option: Dictionary) -> Dictionary:
 	if not w.scenery.get("geographic", false): return {}
 	# A local depot entrance leaves the corridor before its next receiving
@@ -756,6 +784,8 @@ func admission_reason(w, t: Train, option: Dictionary) -> Dictionary:
 	var last: Dictionary=option.edges[-1]
 	var arrival: Dictionary=Policy.station(w,last.edge)
 	if not arrival.is_empty() and not arrival.get("through_halt",false):
+		# Rule section_release (below): a train standing on the single line into it.
+		var released:=_section_release(w,t,arrival)
 		# Admission into either approach already reserves compatible capacity.
 		# Assigning an individual road must preserve that matching: a through
 		# train cannot consume the last passenger face while leaving only a
@@ -772,7 +802,7 @@ func admission_reason(w, t: Train, option: Dictionary) -> Dictionary:
 			# off the Thrissur leg took the roads the third, behind them, was admitted for).
 			var several: bool=_network(w) and not old_coast_station(arrival)
 			if several and not _can_berth(claims+[{id=t.id,roads=[last.edge]}]):
-				if _another_road_keeps(w,t,arrival,claims,last.edge):
+				if not released and _another_road_keeps(w,t,arrival,claims,last.edge):
 					return {reason="Expect a wait: another road at "+arrival.name+" keeps the roads of the trains behind",
 						blockers=claims.map(func(c):return {train=c.id,kind="receiving_capacity",resource=arrival.code})}
 				claims=_not_following(w,t,arrival,claims)
@@ -790,9 +820,9 @@ func admission_reason(w, t: Train, option: Dictionary) -> Dictionary:
 			# with its road and its way on kept (keep_crossing_road); holding it at the
 			# home for the trains beyond only strands it in the section (Vaniyambalam).
 			var admitted: bool=several and _in_section_to(w,t,arrival)
-			var protected_exits:={} if admitted else _preserve_arrival_exits(w,t,arrival,[last.edge])
+			var protected_exits:={} if admitted or released else _preserve_arrival_exits(w,t,arrival,[last.edge])
 			if not protected_exits.is_empty():return protected_exits
-		var exit_check:={} if _network(w) and not old_coast_station(arrival) and _in_section_to(w,t,arrival) else _escape_capacity(w,t,arrival,Reversal.out_direction(t,arrival,last.dir),[last.edge])
+		var exit_check:={} if released or (_network(w) and not old_coast_station(arrival) and _in_section_to(w,t,arrival)) else _escape_capacity(w,t,arrival,Reversal.out_direction(t,arrival,last.dir),[last.edge])
 		if not exit_check.is_empty():return exit_check
 		# Several lines only: a train coming to a station from which it goes on
 		# into a single line keeps a road there for the trains coming off it,
@@ -809,7 +839,7 @@ func admission_reason(w, t: Train, option: Dictionary) -> Dictionary:
 					if a.section!=onward:continue
 					var turn:=_alternate(w,t,onward,-int(a.dir),arrival)
 					if not turn.is_empty():return turn
-		if _network(w) and not old_coast_station(arrival):
+		if _network(w) and not old_coast_station(arrival) and not released:
 			var side:=_other_side_kept(w,t,arrival,last)
 			if not side.is_empty():return side
 	# An empty rake out of a depot over a single line's access gives way there to the
@@ -1475,7 +1505,14 @@ func _vacating(w,t: Train,st: Dictionary,direction: int,here: Array) -> Dictiona
 	return result
 
 func _escape_capacity(w,t: Train,st: Dictionary,direction: int,own_roads: Array,proposed: Dictionary={},depth: int=0) -> Dictionary:
-	if own_roads.is_empty() or preload("res://sim/depot_workings.gd").active(t):return {}
+	if own_roads.is_empty():return {}
+	# An empty-stock working whose depot is at this station leaves the corridor here.
+	# Rule stock_escape (8 Dec 2026): one that runs on over the single line beyond to a
+	# depot further on is a train on that line like any other (y1, delayed day: an empty
+	# rake for the Nagercoil depot took Thiruvananthapuram South's second road beside a
+	# train for Balaramapuram, whose two roads held two trains coming the other way).
+	if preload("res://sim/depot_workings.gd").active(t):
+		if not w.dispatcher().rules.get("stock_escape",false) or str(t.depot.get("road","")).begins_with(str(st.code)+"_"):return {}
 	var future=w.dispatcher().future_clearances
 	if not future.assigned(t,st.code).is_empty():return {} # exclusive, checked escape transaction
 	# A terminating service clears to its local depot, not the next station.

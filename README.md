@@ -5,7 +5,7 @@ A 3D train simulation of the railways of Kerala and their neighbours, built with
 train from its cab, ride as a passenger, or run the dispatcher's desk. The map follows the real
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
 Coimbatore and along the Nilambur and Guruvayur branches. One operating day ships: **Kerala Round
-the Clock**, 448 services from midnight to midnight with long-distance mails, superfasts, Vande
+the Clock**, 475 services from midnight to midnight with long-distance mails, superfasts, Vande
 Bharats, MEMUs and locals, all running on signals, interlocking and a predictive dispatcher.
 
 Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is recommended).
@@ -37,7 +37,7 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 - **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
   with route indicators, speed restrictions and speed boards, level crossings whose barriers come
   down for trains, overhead wires, rail joints you hear and can show.
-- **A whole day of trains:** 448 services round the clock, booked from each train's own running
+- **A whole day of trains:** 475 services round the clock, booked from each train's own running
   performance, with overtakes, crossings on single line, reversals at Shoranur and Ernakulam and
   rakes that come from and return to depots. A predictive dispatcher keeps them moving; a late
   train stays late until it recovers the time.

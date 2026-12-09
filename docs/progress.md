@@ -1,3 +1,12 @@
+## 9 December 2026, 12:35-15:30 - main PC: R120's crash found and fixed; the other PC's 475-service day merged, re-made and installed; no build yet
+
+- **R120 crashed** 35 min into a journey (M129 standing at Varkala, Severe thunderstorms): a null dictionary read on a pool worker. The eave water pick (`game/weather_drips.gd` `_sheet_segments`) took `WeatherGround._published` while the main thread replaced it. Fixed with a lock on both published maps (`game/weather_ground.gd` `_pub_lock`, `published()`; 15cc3848c), `tests/test_weather_ground_threads.gd`. The bare pattern segfaults the engine in seconds. Dump and stack: `.local/crash-r120-73116.*`. One 7 min soak from the autosave ran clean. Not audited: every other overnight worker.
+- **Merged** `backup/route/junctions-and-kinks` 3eeccaa3 (stage 1 halts day rules and stage 2's 475 services, z16).
+- **Day re-made here** with checkpoints (`.local/r121-make.sh`, 54 min): normal 475/475, 0 events, longest 25.4 min, 53 / 2 / 0; delayed (K1 held 10 min at 25620) 475/475, 0 events, 32.1 min (L161 at Kayamkulam), 52 / 4 / 1: the other PC's figures. Pack REPRODUCED, restore check passed (380 time states, 475 departure states), installed with traffic and a new replay proof, verified.
+- **Suite** on the merge and the new day: 2,088 passed, 2 failed, both the day's: the benchmark arrival (now V006 into Shoranur Junction at 15:20: in without a stop in 234 s, three trains standing) and the late-rake list (now S006 alone, 14 s after its 14:35 departure at Thiruvananthapuram). Both pass; no full run since.
+- **R121 built** (local, `docs/builds.md`, `docs/r121-release-notes.md`): suite 2,090 passed; packaged check on L228 clean.
+- **Playtest (R121):** a long stand at a station in a storm (the crash's place: M129 at Varkala about 22:30, Severe thunderstorms); L228 or L229, the new full-length locals; a quiet-hour MEMU; the benchmark's new arrival at Shoranur.
+
 ## 9 December 2026, 10:30-11:50 - main PC: R120 built (local); camera hold, cab lamps, mix per locomotive, load log
 
 - **R120** is the overnight weather work plus this morning's changes (`docs/r120-release-notes.md`, `docs/builds.md`). Suite 2,077 passed. Not pushed.
@@ -19,6 +28,38 @@
 - **Not achieved:** the rain front as a visible line crossing land (the map's cells are 64 m; it shows on water and from 15 m up); rainbow, steam, mist; rivers rising visibly; an impact line where a curtain lands on the coping; the coping and plain concrete still wet from the camera's wetness; the red wash near signals at danger in the picture tool's cab films (R119 has it too, cause unknown).
 - **Pictures:** `.local/weather-ground/for-the-user/` (22 frames and a README); reviews `.local/weather-ground/review-0..4.md`.
 - **Playtest (from source):** Severe thunderstorms on an afternoon service through Kottayam (canopy curtains from the cab: are they too strong?), umbrellas at the open ends; the Vembanad bridge as a storm arrives (the wall, the line on the water, the downpour); the Guruvayur branch's kole fields before, in and after a storm; the Walayar cutting in a downpour; a night arrival after rain (wet platform under the lamps, nothing white in the headlight); frame rate under a storm core against R119; any hitch in a moving cab.
+## 9 December 2026, 00:50-08:30 - other PC: stage 2, more services and full-length locals - READY with noted exceptions (recommended); on top of stage 1
+On `next/physbook-capacity` (stage 1's `next/physbook` and the planner's `next/capacity-day` 86e241fc). Detail:
+`docs/new-day.md`, "More services and full-length locals" and "Stage 2: ... the verdict".
+- **The day z16**: 475 services (y4's 447 as before, 28 added: MEMUs in quiet hours and two full-length locals
+  by Kottayam, L228 Nagercoil Jn-Kozhikode 06:30 and L229 Kozhikode-Nagercoil Jn 08:07, 469 km); planned
+  overtakes 459 (439); booked holds 91.5 h at 722 calls (88.5 / 697), none over 45, 44 over the caps (45).
+  `--check` REPRODUCED; checks 0 / 0 / 4; suite 2049 passed, 1 failed (the installed day's availability).
+- **Trials** (shipping code), z16 against y4: normal 25.4 / 2 / 0 (26.8 / 3 / 0); delayed 32.1 / 4 / 1 (27.4 / 5 /
+  0); M014 25.4 / 4 / 0 (26.8 / 4 / 0); M012 35.5 / 3 / 1 (26.8 / 4 / 0); K1 15 and 20 27.8 / 3 / 0 (27.3 / 6 / 0);
+  475/475, 0 events every day; 43-45 % within 5 min; overtakes 443 / 439. z10 (477) rejected: K1 days 37.8.
+- **Verdict**: READY with noted exceptions: one wait over 30 on the delayed day (L161 32 min at its Kayamkulam
+  start) and on the M012 day (L166 36 min at Paravur, four expresses in turn). Ship stage 1 alone if no wait over
+  30 is wanted.
+- **For the main PC (if taken)**: as stage 1, with 475 services (registered here), K1 07:07, hold 25620.
+
+## 9 December 2026, 00:00-05:00 - other PC: the combined day, realistic halts and stand-offs - READY with noted exceptions (recommended); one hand-over
+On `next/physbook`, with `next/standfix` 813ad021 and R119 (00d165bc) merged. Detail: `docs/new-day.md`, "The
+combined day and verdict: halts and stand-offs" (and the sections before it). Replaces the interim list of the
+entry below.
+- **Ships**: the halts day y4 (447 services, K1 booked 07:07) with the dispatcher rules `overtake_loss`,
+  `crossing_outsider_wait`, `serving_side`, `section_release`, `stock_escape` on by default. Off by default:
+  `crossing_opponent_ready`, `crossing_queue` (they make R118's delayed day worse: 39.8 / 11 / 1 against 27.6 /
+  6 / 0; the first is the cause), `crossing_late_opponent`.
+- **Final set** (longest / over 20 / over 30): normal 26.8 / 3 / 0, delayed 27.4 / 5 / 0, M014 26.8 / 4 / 0, M012
+  26.8 / 4 / 0, K1 15 27.3 / 6 / 0, K1 20 27.3 / 6 / 0; 447/447, 0 events every day; 43-46 % within 5 min;
+  overtakes 438 / 423. R118's day on the same rules: normal 29.7 / 6 / 0 and delayed 27.6 / 6 / 0, as before to
+  the decimal.
+- **Paper**: booked holds 88.5 h at 697 calls (R118 122.1 at 782); longest 34 min; 45 over the research's caps
+  (242). `--check` REPRODUCED on the merged head; suite 2049 passed, 1 failed (test_operating_days's availability check: the installed day here is R118's 448 against the 447 registered; it passes once the day is re-made and installed).
+- **For the main PC**: merge; re-make with checkpoints (normal; delayed with K1 held 10 min at **25620** = 07:07;
+  expect 26.8 / 3 / 0 and 27.4 / 5 / 0); register **447** (done here); install with the delayed audit (the
+  script reads K1's clock from the pack); reseal (`--bootstrap --force`); suite; build.
 
 ## 9 December 2026, 00:00-02:30 - main PC: the weather for your journey, storm tuning, playtest fixes; R119 built
 - **The weather for your journey** (`game/weather_prompt*.gd` and the weather screen; `docs/weather.md` "The weather for your journey"): after Drive / Passenger a step with the forecast at each booked call and on the runs between, the route on the map, Y another weather map, X find a storm / rain / dry / mixed, six sliders (`WeatherField.tuning_keys()`), A starts (`weather_driver.hand_weather`); in the pause menu the rest of the service, and `set_run_weather` changes the running journey's weather without a jump. Preset, seed and sliders are in the save.
@@ -48,6 +89,35 @@ The user: "Can we improve the sound mix presentation in menu. A more intuitive w
 - **Tests:** `tests/test_sound_mix_panel.gd` (8: groups cover every sound, presses, held levels, layers, mute / standard / group row, switches and presets, saving and an old file, the live preview); sound_mixer, home_preferences, weather_audio, train_detail_sound, journey_hud pass. No full run (UI only), no reseal, no build. `tools/check_sound_menu_ui.gd` rewritten for the new screen (9 checks).
 - **Playtest (next build, or from source):** with the controller, Menu, Settings, Sound mixer. (1) Are the four groups where you would look for each sound? (2) Left / right on a row: is 1 dB a press right, and does a held level run at a speed you can stop where you want? (3) Press View: the train runs on under the AI with the mixer in the corner; change Rain, Traction and Rolling roar and hear each move. Is the corner panel small enough, and readable? (4) B from the live preview: you are back in the journey with the AI driving; hold X to take over. (5) If you were driving when you opened it, was the hand-over to the AI acceptable? (6) Home, Settings & controls, Sound mixer: the same screen; change a level, start a journey, and it is as you set it. (7) Your old mix: are the levels you had before still there?
 - **Not done:** the right stick does not look around during the live preview; clacks, squeals and thunder are heard in it only when the journey makes them.
+
+## 8 December 2026, 16:50-23:30 - other PC: realistic booked halts, and the Shoranur stand-off (four agents) - READY with noted exceptions (recommended)
+On `next/physbook` (from R118 = 23e65899), with `next/overtakes` (planner), `next/irslack` (research) and
+`next/standfix` (stand-offs) merged. Detail: `docs/timetable-realism.md` and `docs/new-day.md`, "Realistic halts:
+the planner", "Stand-offs at the ends of single lines", "Realistic halts: the day and the verdict".
+- **Research** (`docs/timetable-realism.md`): what Indian Railways books (1-5 min halts; precedence and crossings
+  hidden in the working timetable; slack lumped before major stations), the kinds of station (halt, wayside,
+  loop, major, derived from the railway), caps by kind and class (overtaken at a loop 15 / 10 / 5 min, at a major
+  20 / 15 / 10, at a halt or wayside 0); the slack setting `BOOKING.slack` (off: it breaks the checks on this
+  day's departures). Speed caps for passenger and MEMU trains researched and not recommended.
+- **Planner**: caps by kind (`stand_caps`), `cap_retime`, `cap_journey`, mails planned by precedence
+  (`phase_precedence`), `fresh_holds`, `shared_run_holds`, `caught_start`; L089 cut; K1 07:07.
+- **Stand-offs**: rules `serving_side` and `section_release` (`sim/dispatch_planner.gd`, on): the Shoranur
+  stand-off that stopped the planner's t4; silent on R118's pack and on this day.
+- **Lead**: `tools/day_holds.py` (booked halts on paper, by length, class, kind and against the caps; halts as
+  stood in a trial); `tools/day_trials.sh` holds K1, M014, M012 at their booked departures from the pack;
+  `tools/install_overtake_day.mjs` checks the hold clock against the pack.
+- **The day** (y4): 447 services, K1 07:07. Booked holds 122.1 h at 782 calls -> 88.5 h at 697; longest 75 -> 34
+  min; holds over 30 / 45 min 18 / 6 -> 1 / 0; over the research's caps 242 -> 45. `--check` REPRODUCED; checks
+  0 / 0 / 4. Trials (longest / over 20 / over 30), R118 -> the day: normal 29.7 / 6 / 0 -> 26.8 / 3 / 0; delayed
+  27.6 / 6 / 0 -> 27.4 / 5 / 0; M014 21.3 / 5 / 0 -> 26.8 / 4 / 0; M012 30.2 / 7 / 1 -> 26.8 / 4 / 0; K1 15 33.8 /
+  6 / 2 -> 27.3 / 6 / 0; K1 20 28.8 / 4 / 0 -> 27.3 / 6 / 0. 447/447, 0 events on every day; 43-46 % within 5 min;
+  overtakes 438 / 423 (544 / 532); unbooked waiting 71.9 h (83.2).
+- **Verdict: READY with noted exceptions**: 45 holds still over the caps (coast crossings up to 34 min; short
+  holds at waysides); M014's longest 5.5 min worse; K1 leaves 7 min late from 07:07 (Ernakulam Jn's ladder), so
+  K1 15 and K1 20 are the same day from 07:28; the slack before majors not yet in the day. Suite 1975 passed, 1 failed (the availability check of the installed day: 448 installed here, 447 registered; passes after the re-make).
+- **For the main PC** (interim: one hand-over with the stand-off rules, see the combined entry): merge; re-make with checkpoints (normal; delayed with K1 held at **25620** = 07:07; expect
+  26.8 / 3 / 0 and 27.4 / 5 / 0); register **447** (done in `persistence/operating_days.gd`); install with the
+  delayed audit (the script now reads K1's clock from the pack); reseal (`--bootstrap --force`); suite; build.
 
 ## 8 December 2026, 09:30-11:30 - main PC: the other PC's physics timetable merged, the day re-made, R118 built
 - **Pushed first:** R117 to the private backup (47412c89) and, filtered, to the code-only repo (local 47412c89 -> remote cda6ae90).

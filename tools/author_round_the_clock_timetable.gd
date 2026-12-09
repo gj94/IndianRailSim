@@ -4,6 +4,7 @@ extends SceneTree
 ## map by kerala_overtakes.gd's path planner in free mode, and print the plan.
 ## <godot> --headless --path . --script res://tools/author_round_the_clock_timetable.gd [-- --output=res://... --check --log --plan=res://...json]
 var PATH := "res://art/timetables/kerala-round-the-clock.json"
+var capacity := {}
 func _initialize() -> void:call_deferred("run")
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -22,6 +23,8 @@ func run() -> void:
 	# reports and trials (never for the pack).
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--refuge-road="):Gen.planner_tuning.refuge_road = arg.trim_prefix("--refuge-road=") == "on"
+		# --stand-caps: the day's STAND_CAPS as the planner's stand_caps (trials only).
+		if arg == "--stand-caps":Gen.planner_tuning.stand_caps = load("res://tools/timetables/kerala_round_the_clock.gd").STAND_CAPS
 		if arg.begins_with("--planner="):
 			var kv := arg.trim_prefix("--planner=").split("=")
 			Gen.planner_tuning[kv[0]] = (kv[1] == "on") if kv[1] in ["on", "off"] else float(kv[1])
@@ -33,6 +36,18 @@ func run() -> void:
 	if new_day:
 		Gen.extra_pattern = load("res://tools/timetables/kerala_round_the_clock.gd").EXTRA_PATTERN
 		Gen.routes = load("res://tools/timetables/kerala_round_the_clock.gd").ROUTES
+		# --capacity=<name>: a named variant of the day (kerala_round_the_clock.gd CAPACITY):
+		# route rows added after the day's own (their ids follow), moves, free and cut on top,
+		# BOOKING settings over the day's. Off (no argument): the day as defined.
+		# The day's own variant (kerala_round_the_clock.gd DAY_CAPACITY, "" none) unless
+		# --capacity names another ("--capacity=" none).
+		var variant: String = load("res://tools/timetables/kerala_round_the_clock.gd").DAY_CAPACITY
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--capacity="):variant = arg.trim_prefix("--capacity=")
+		if not variant.is_empty():
+			capacity = load("res://tools/timetables/kerala_round_the_clock.gd").CAPACITY[variant]
+			Gen.optional_from = Gen.routes.size()
+			Gen.routes = Gen.routes + Array(capacity.get("routes", []))
 		Gen.general_terminals = load("res://tools/timetables/kerala_round_the_clock.gd").GENERAL_TERMINALS
 		# The day's own 356 trains leave when they did on the R101 railway.
 		Gen.pinned_departures = JSON.parse_string(FileAccess.get_file_as_string("res://tools/timetables/round_the_clock_r101_departures.json"))
@@ -46,6 +61,7 @@ func run() -> void:
 			# there replaces the definitions' move of that train; free and cut add to theirs,
 			# uncut takes trains out of their cut. Inputs on
 			# top of the definitions, for trying move sets side by side (never for the pack).
+			moves.merge(capacity.get("moves", {}), true)
 			for arg in OS.get_cmdline_user_args():
 				if arg.begins_with("--trial="):
 					trial = JSON.parse_string(FileAccess.get_file_as_string(arg.trim_prefix("--trial=")))
@@ -62,7 +78,9 @@ func run() -> void:
 		# definitions; for trials (never for the pack) --physics=on|off,
 		# --allowance=<share of the minimum> and --booking-mode=replace|floor (which turn it
 		# on), and --no-booking-rules (the planner settings that go with it off).
-		Gen.booking = load("res://tools/timetables/kerala_round_the_clock.gd").BOOKING.duplicate()
+		Gen.booking = load("res://tools/timetables/kerala_round_the_clock.gd").BOOKING.duplicate(true)
+		for key in capacity.get("booking", {}):Gen.booking[key] = capacity.booking[key]
+		for key in capacity.get("planner", {}):Gen.booking.planner[key] = capacity.planner[key]
 		for arg in OS.get_cmdline_user_args():
 			if arg == "--physics=on" or arg.begins_with("--allowance="):Gen.booking.physics = true
 			if arg.begins_with("--allowance="):Gen.booking.allowance = float(arg.trim_prefix("--allowance="))
@@ -70,9 +88,14 @@ func run() -> void:
 				Gen.booking.physics = true
 				Gen.booking.mode = arg.trim_prefix("--booking-mode=")
 			if arg == "--no-booking-rules":Gen.booking.erase("planner")
+			# --booking=<key>=<number>: a BOOKING setting other than the planner's (trials only).
+			if arg.begins_with("--booking="):
+				var bkv := arg.trim_prefix("--booking=").split("=")
+				Gen.booking[bkv[0]] = float(bkv[1])
 			if arg == "--physics=off":Gen.booking = {}
-		Gen.free = load("res://tools/timetables/kerala_round_the_clock.gd").FREE.duplicate() + Array(trial.get("free", []))
-		Gen.cut = load("res://tools/timetables/kerala_round_the_clock.gd").CUT.duplicate() + Array(trial.get("cut", []))
+		Gen.free = load("res://tools/timetables/kerala_round_the_clock.gd").FREE.duplicate() + Array(trial.get("free", [])) + Array(capacity.get("free", []))
+		Gen.cut = load("res://tools/timetables/kerala_round_the_clock.gd").CUT.duplicate() + Array(trial.get("cut", [])) + Array(capacity.get("cut", []))
+		for id in Array(capacity.get("uncut", [])):Gen.cut.erase(id)
 		# A trial's "uncut" list restores trains the definitions cut (for trying them back).
 		for id in Array(trial.get("uncut", [])):Gen.cut.erase(id)
 	Gen.pinned = false

@@ -37,6 +37,17 @@ var allowance := .07
 ## speed): runs booked faster than the train can run them are lengthened to it, every
 ## other run keeps its old booking (path_planner.gd _floor_times).
 var mode := "replace"
+## Where the recovery allowance is booked (8 Dec 2026, docs/timetable-realism.md).
+## Empty (the default): `allowance` spread over every run in proportion to it.
+## {spread = share, major_seconds = s}: as the real railway books it, an allowance
+## of `spread` spread over every run (the engineering allowance), and `major_seconds`
+## more on every run that ends at a call at a major station (majors(); the traffic
+## recovery time before a junction or a terminal), all of it on the arrival there:
+## a train on time arrives that much before its booked arrival and waits for its
+## departure; a late one makes it up there.
+var slack := {}
+## Major stations by code (majors()), when `slack` is set.
+var major := {}
 ## The road-level model of the railway (network.gd).
 var m: Dictionary = {}
 ## Station codes by the planner's station index.
@@ -54,6 +65,12 @@ func _init(w, model: Dictionary, share: float) -> void:
 	m = model
 	codes = w.stations.map(func(s): return str(s.code))
 	allowance = share
+	# For trials (never for the pack): --slack=<spread share>,<seconds before a call at a
+	# major station>. A day books it with set_slack() from its BOOKING.slack.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--slack="):
+			var v := arg.trim_prefix("--slack=").split(",")
+			set_slack({"spread": float(v[0]), "major_seconds": float(v[1]) if v.size() > 1 else 0.0})
 
 ## The Train the sim runs for a service (sim/service_pack.gd build()): its stock and
 ## rake; a booked family's mass, power, adhesion and top speed; its speed cap.
@@ -82,7 +99,63 @@ static func train_key(t: Train) -> String:
 func booked(t: Train, key: String, stations: Array, stop_a: bool, stop_b: bool, clock: float) -> Array:
 	var minimum := minimum_run(t, key, stations, stop_a, stop_b, clock)
 	if minimum.is_empty():return []
-	return minimum.map(func(s): return float(s) * (1.0 + allowance))
+	var share := _share()
+	var out: Array = minimum.map(func(s): return float(s) * share)
+	if stop_b and is_major(stations[-1]):out[-1] = float(out[-1]) + float(slack.get("major_seconds", 0.0))
+	return out
+
+## 1 + the allowance spread over every run.
+func _share() -> float:
+	return 1.0 + (float(slack.get("spread", allowance)) if not slack.is_empty() else allowance)
+
+## Sets the slack placement (see `slack`); {} spreads the whole allowance again.
+func set_slack(settings: Dictionary) -> void:
+	slack = settings.duplicate()
+	major = majors(m) if not slack.is_empty() else {}
+
+## Whether the station of planner index `i` is a major one where slack is booked.
+func is_major(i: int) -> bool:
+	return not slack.is_empty() and i >= 0 and i < codes.size() and major.has(codes[i])
+
+## The railway's major stations by code, from the road-level model alone (no station
+## named): a station with three platform faces or more that is a junction of lines
+## (three neighbouring stations or more, a cabin between seen through) or the end of
+## the railway (one neighbouring station at most), or that has a depot (trains start
+## and end there), and any station with `BIG` platform faces or more.
+## docs/timetable-realism.md "Kinds of station".
+static func majors(model: Dictionary) -> Dictionary:
+	var out := {}
+	for code: String in model.get("stations", {}):
+		var st: Dictionary = model.stations[code]
+		if bool(st.get("halt", false)) or bool(st.get("cabin", false)):continue
+		var faces := 0
+		for r: String in st.roads:
+			if bool(model.roads.get(r, {}).get("face", false)):faces += 1
+		if faces < 3:continue
+		var near := neighbours(model, code)
+		if faces >= BIG or near.size() >= 3 or near.size() <= 1 or bool(st.get("depot", false)):out[code] = true
+	return out
+
+## Platform faces that make a station major by themselves (majors()).
+const BIG := 6
+
+## The stations next to `code` on the railway (by the model's links from its roads,
+## either way), cabins seen through to the stations beyond them.
+static func neighbours(model: Dictionary, code: String) -> Dictionary:
+	var out := {}
+	var seen := {code: true}
+	var todo := [code]
+	while not todo.is_empty():
+		var at: String = todo.pop_back()
+		for r: String in model.stations[at].roads:
+			for d in [1, -1]:
+				for link: Array in model.links.get(r + "|" + str(d), []):
+					var other := str(model.roads.get(str(link[0]), {}).get("station", ""))
+					if other.is_empty() or seen.has(other):continue
+					seen[other] = true
+					if bool(model.stations.get(other, {}).get("cabin", false)):todo.append(other)
+					else:out[other] = true
+	return out
 
 ## The block signals of the plain line the same run passes (as booked()), each
 ## [signal (its edge, direction and place), head, sighting, clear, j]: booked
@@ -93,7 +166,7 @@ func booked(t: Train, key: String, stations: Array, stop_a: bool, stop_b: bool, 
 ## (quick.gd _blocks and _headway_checks) compares these between trains.
 func signals(t: Train, key: String, stations: Array, stop_a: bool, stop_b: bool, clock: float) -> Array:
 	if minimum_run(t, key, stations, stop_a, stop_b, clock).is_empty():return []
-	var share := 1.0 + allowance
+	var share := _share()
 	return _signals[_key(key, stations, stop_a, stop_b, clock)].map(func(x): return [x[0], float(x[1]) * share, float(x[2]) * share, float(x[3]) * share if float(x[3]) >= 0.0 else -1.0, x[4]])
 
 func _key(key: String, stations: Array, stop_a: bool, stop_b: bool, clock: float) -> String:

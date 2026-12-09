@@ -1,4 +1,4 @@
-# Prepares the operating day the game ships (Kerala Round the Clock, 448 services) on this PC.
+# Prepares the operating day the game ships (Kerala Round the Clock, 475 services) on this PC.
 # The day's saved states (where every service starts, a state every five minutes for the time
 # browser) are not in the repository: they are about 5 GB and are made here from the timetable
 # pack (art/timetables/kerala-round-the-clock.json) by running the whole day once with the

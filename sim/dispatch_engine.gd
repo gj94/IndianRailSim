@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false}
+var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false

@@ -51,7 +51,9 @@ func test_states_before_a_depot_start_are_the_earlier_ones_latest_first():
 	var clocks:=func(spawned: float):return DepotStart.states_before(states,spawned).map(func(s):return s.clock)
 	return clocks.call(600.0)==[300,0] and clocks.call(601.0)==[600,300,0] and clocks.call(0.0)==[]
 
-const LATE_RAKES:=["M101","M077","S045","S037","M069"]
+## The 475-service day (9 Dec 2026, R121): the five Ernakulam rakes are out in time; S006's is
+## out at Thiruvananthapuram 14 s after its 14:35 departure.
+const LATE_RAKES:=["S006"]
 
 func test_shipped_facts_cover_every_service_and_depot_starts_leave_from_stations():
 	var day:=Days.definition("round_the_clock")
@@ -71,7 +73,7 @@ func test_shipped_facts_cover_every_service_and_depot_starts_leave_from_stations
 		# departure time and leave late, M101 by 24 minutes, the rest by ten or less (R106's
 		# 448-service day had eight, up to ten and a half). Known and listed; any other is a fault.
 		if facts[row.id].depot.spawned>=row.departure and row.id not in LATE_RAKES:return row.id+" rake out after departure"
-		if row.id in LATE_RAKES and (row.origin!="Ernakulam Junction" or facts[row.id].depot.spawned-row.departure>1500.0):return row.id+" rake out more than twenty-five minutes after departure"
+		if row.id in LATE_RAKES and facts[row.id].depot.spawned-row.departure>60.0:return row.id+" rake out more than a minute after departure"
 	return depots>200 and facts.K1.has("depot") and facts.K1.traffic>0
 
 ## The real thing: the made day run on from a five-minute state puts the rake on its

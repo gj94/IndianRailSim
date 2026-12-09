@@ -140,6 +140,14 @@ var leg_margin_out := 0.0
 ## the one coming in is in (its new times meet another planned train) is tried a minute
 ## later each time, up to LEG_GIVE_WAY (8 Dec 2026). Off: that one time only.
 var leg_start_search := false
+## Seconds a train running in over a single leg follows one that ran out over it, after
+## that one reached the far end (8 Dec 2026). LEG_MARGIN as before; the timetable checks
+## count the meet until the other's tail is off the single line, 1-2 min more for a
+## long train (M052 into Ernakulam Jn 88 s inside M103's tail).
+var leg_margin_in := LEG_MARGIN
+## separate_legs may also stand a train that runs on beyond the leg's station (its new
+## times from the stand on must still meet no planned train). Off: only one ending there.
+var leg_stand_through := false
 ## Seconds a single-line block stays protected for the opposing train after a train has
 ## left it (crossings). BLOCK_MARGIN (60 s) as before; more gives a crossing the time a
 ## train can be late by before the other has to wait for it (7 Dec 2026).
@@ -194,6 +202,50 @@ const CAUGHT_START_MAX := 1200.0
 ## applied to every train the changed plans of the expresses moved K1). 0: off, holds
 ## only grow.
 var fresh_holds := 0.0
+## Caps on one booked stand by kind of station (8 Dec 2026, the halts pass; seconds, 0:
+## no cap): a station's `kind` (kerala_overtakes.world_stations: "major", "loop" or
+## "wayside"). A hold that would make a stand longer than its station's cap is booked at
+## the next place back that can take it (an earlier passing place, an earlier call, or a
+## later start, never for a fixed train such as K1); where none can, where it was.
+var cap_wayside := 0.0
+## The caps as a table (minutes of hold beyond the dwell): kind -> [local, mail,
+## superfast and Vande Bharat]; a kind not listed has no cap. When given it replaces
+## cap_wayside, cap_loop and cap_major (docs/timetable-realism.md).
+var stand_caps := {}
+## A capped plan is kept only if it resolves and waits at most this many seconds more in
+## all than the train's plan without the caps (else the plan without them).
+var cap_tolerance := 600.0
+var cap_loop := 0.0
+var cap_major := 0.0
+## The longest later start the caps may book instead of a stand (seconds).
+var cap_start := 1200.0
+## The caps may start a fixed train (K1) later too (8 Dec 2026: the user lets K1 move).
+var caps_move_fixed := false
+## A train with a fixed departure still booked over a cap is tried RETIME_SLOTS minutes
+## earlier or later (8 Dec 2026): the departure with the least waiting beyond the caps.
+var cap_retime := false
+const RETIME_SLOTS := [5, -5, 10, -10, 15, -15, 20, -20, 30, -30]
+## cap_retime_wide: 45 and 60 min either way too.
+var cap_retime_wide := false
+## _cap_excess also counts a journey's holds over 10 min beyond its two longest
+## (docs/timetable-realism.md: at most two holds over 10 min a journey).
+var cap_journey := false
+## Weight of the waiting beyond the caps in the cost that ranks a train's departure slots
+## (_choose; trains with slots to choose from, such as new route rows). 0: not counted.
+var cap_cost := 0.0
+## Leave out an optional train (request `optional`) planned over the caps or unresolved.
+var drop_optional := false
+var dropped_optional: Array = []
+## cap_retime: seconds beyond the caps one planned pass is worth (0: passes not counted).
+var cap_retime_passes := 0.0
+## Seconds of journey per hold over 10 min it may book (cap_journey; at least two). 0:
+## two in every journey.
+var cap_journey_per := 0.0
+const RETIME_WIDE := [45, -45, 60, -60]
+## The attempt's holds and start shift so far, for the caps (_over_cap).
+var _holds_now := {}
+var _shift_now := 0.0
+var _caps_off := false
 var _fresh := false
 ## Nodes of the attempt in hand where dispatch_loops fell back on a station that is not
 ## the dispatcher's loop (no loop of its was found before the conflict).
@@ -237,7 +289,48 @@ func add(train: Dictionary) -> Dictionary:
 		# Only with the same departure: a later start takes a terminal's platform and
 		# road from the trains planned after it.
 		if best.cost > kept.cost or best.shift != kept.shift:best = kept
+	if _capping() and cap_retime and _cap_excess(train, best) > 0.0 and train.get("slots", []) == [0] and (not bool(train.get("fixed", false)) or caps_move_fixed):
+		# Still over a cap: tried a little earlier or later (RETIME_SLOTS), the one with
+		# the least waiting beyond the caps kept, if it resolves and waits little more.
+		var keep := best
+		var excess := _cap_excess(train, best)
+		if cap_retime_passes > 0.0:excess -= cap_retime_passes * _passes_of(train, best)
+		for slot in RETIME_SLOTS + (RETIME_WIDE if cap_retime_wide else []):
+			var moved: float = float(train.departure) + slot * 60.0
+			if moved < 0.0 or moved >= 86400.0:continue
+			var a := _attempt(train, slot * 60.0, budget(train.get("priority", 0)) * 180.0)
+			if a.is_empty() or not a.resolved:continue
+			var e := _cap_excess(train, a)
+			# cap_retime_passes: each planned pass is worth that many seconds beyond the caps,
+			# so the departure that keeps clean overtakes wins (and every slot is tried).
+			if cap_retime_passes > 0.0:e -= cap_retime_passes * _passes_of(train, a)
+			if e < excess and a.waited <= best.waited + cap_tolerance:
+				a.passes = 0; a.cost = 0.0
+				keep = a; excess = e
+				if e <= 0.0 and cap_retime_passes <= 0.0:break
+		if keep != best:
+			best = keep
+			best.log.append({train=train.id, kind="cap_retime", at="", where="", other="", delay=best.slot / 60.0})
+	if _capping():
+		# Planned without the caps as well: the capped plan is kept if it resolves and
+		# waits little more in all (spreading a wait costs a clearance each time).
+		_caps_off = true
+		var free := _choose(train)
+		_caps_off = false
+		if free.resolved and (not best.resolved or best.waited > free.waited + cap_tolerance):
+			best = free
+			best.log.append({train=train.id, kind="caps_off", at="", where="", other="", delay=0.0})
+	_fresh = false
+	if drop_optional and train.get("optional", false) and (not best.resolved or _cap_excess(train, best) > 0.0):
+		# An optional train (a capacity variant's added service) that cannot be planned
+		# within the caps is not planned at all.
+		dropped_optional.append(train.id)
+		return {}
 	return _store(train, best)
+
+## stand_caps in force for the train in hand.
+func _capping() -> bool:
+	return not _caps_off and (cap_wayside > 0.0 or cap_loop > 0.0 or cap_major > 0.0 or not stand_caps.is_empty())
 
 ## Trains planned without the refuge road rule (it left them unresolved).
 var refuge_off: Array = []
@@ -261,7 +354,7 @@ func _choose(train: Dictionary) -> Dictionary:
 		# sidelining should feel like a wait for a train, not an abandonment.
 		var long_stand := 0.0
 		for h in attempt.holds.values():long_stand += maxf(0.0, h - LONG_STAND)
-		attempt.cost = attempt.waited + 4.0 * maxf(0.0, attempt.waited - limit) + 4.0 * long_stand + absf(slot) * 60.0 * .5 - 900.0 * attempt.passes + (0.0 if attempt.resolved else 1e9)
+		attempt.cost = attempt.waited + (cap_cost * _cap_excess(train, attempt) if cap_cost > 0.0 and _capping() else 0.0) + 4.0 * maxf(0.0, attempt.waited - limit) + 4.0 * long_stand + absf(slot) * 60.0 * .5 - 900.0 * attempt.passes + (0.0 if attempt.resolved else 1e9)
 		# A train keeping its departure (`keep`, the new day's own trains): a move
 		# costs two minutes of waiting a minute and earns nothing for passes.
 		if train.get("keep", false):attempt.cost += absf(slot) * 60.0 * 1.5 + 900.0 * attempt.passes
@@ -459,6 +552,8 @@ func _attempt(train: Dictionary, slot: float, give_up: float) -> Dictionary:
 		conflict = _first_conflict(train, nodes, plan)
 		if conflict.is_empty():break
 		var key := "%s|%d|%d" % [conflict.kind, conflict.node, int(conflict.delay)]
+		_holds_now = holds
+		_shift_now = shift - slot
 		var at := _hold_node(train, nodes, plan, conflict)
 		if (at < 0 or tried.get(key, 0) > 6) and conflict.has("waive"):
 			# A refuge-road conflict this train cannot be planned around: booked as
@@ -790,6 +885,57 @@ func _holdable(station: int, direction: int, at: int = -1) -> bool:
 	if dispatch_loops and not bool(stations[station].get("pass_loop", true)) and not _pass_fallback.has(at):return false
 	return _roads(station, direction) >= 2 and stations[station].loops[direction] >= 1
 
+## stand_caps: a hold of `add` seconds more at node i would make the stand there longer
+## than its kind of station takes (or, at the start, would move a fixed train).
+func _over_cap(train: Dictionary, nodes: Array, i: int, add: float) -> bool:
+	if not _capping():return false
+	if i == 0:return (bool(train.get("fixed", false)) and not caps_move_fixed) or _shift_now + ceilf(maxf(add, 60.0) / 60.0) * 60.0 > cap_start + 1.0
+	var st: int = nodes[i].station
+	if st < 0:return false
+	var kind := str(stations[st].get("kind", "loop"))
+	var cap := -1.0
+	if not stand_caps.is_empty():
+		# Minutes beyond the dwell, by kind and class (local, mail, superfast and up).
+		if not stand_caps.has(kind):return false
+		var row: Array = stand_caps[kind]
+		var p := int(train.get("priority", 0))
+		cap = float(row[0 if p < 50 else (1 if p < 70 else 2)]) * 60.0
+		return float(_holds_now.get(i, 0.0)) + ceilf(maxf(add, 60.0) / 60.0) * 60.0 > cap + 1.0
+	cap = {"major": cap_major, "loop": cap_loop, "wayside": cap_wayside, "halt": cap_wayside}.get(kind, cap_loop)
+	if cap <= 0.0:return false
+	return float(_holds_now.get(i, 0.0)) + float(nodes[i].get("dwell", 0.0)) + ceilf(maxf(add, 60.0) / 60.0) * 60.0 > cap + 1.0
+
+## Seconds a plan's holds stand beyond the caps (stand_caps only; 0 without them).
+func _cap_excess(train: Dictionary, attempt: Dictionary) -> float:
+	if stand_caps.is_empty():return 0.0
+	var out := 0.0
+	var p := int(train.get("priority", 0))
+	for i in attempt.holds:
+		if int(i) <= 0:continue
+		var st: int = attempt.nodes[int(i)].station
+		if st < 0:continue
+		var kind := str(stations[st].get("kind", "loop"))
+		if not stand_caps.has(kind):continue
+		var cap := float(stand_caps[kind][0 if p < 50 else (1 if p < 70 else 2)]) * 60.0
+		out += maxf(0.0, float(attempt.holds[i]) - cap)
+	if cap_journey:
+		# At most two holds over 10 min in a journey: the rest count beyond 10 min.
+		var long := []
+		for i in attempt.holds:
+			if int(i) > 0 and float(attempt.holds[i]) > 600.0:long.append(float(attempt.holds[i]))
+		long.sort()
+		var allowed := 2
+		if cap_journey_per > 0.0 and attempt.has("plan") and not attempt.plan.arr.is_empty():
+			# A long journey may stand a little more often: one more per cap_journey_per
+			# seconds of the journey beyond the first two such spans.
+			allowed = maxi(2, int((float(attempt.plan.arr[-1]) - float(attempt.plan.dep[0])) / cap_journey_per))
+		for k in range(0, maxi(0, long.size() - allowed)):out += long[k] - 600.0
+	return out
+
+## Planned trains that pass this attempt (_passes or _passes_general).
+func _passes_of(train: Dictionary, attempt: Dictionary) -> int:
+	return _passes_general(train, attempt.nodes, attempt.plan) if train.get("general", false) else _passes(train.direction, attempt.nodes, attempt.plan)
+
 ## _holdable without dispatch_loops.
 func _holdable_plain(station: int, direction: int) -> bool:
 	return station >= 0 and _roads(station, direction) >= 2 and stations[station].loops[direction] >= 1
@@ -1034,6 +1180,7 @@ func _hold_node(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dic
 		var blocked := -1; var blocked_need := 0.0
 		var seen := -1
 		var fallback := -1
+		var capped := -1; var capped_need := 0.0
 		for i in range(limit, -1, -1):
 			var n: Dictionary = nodes[i]
 			if shared_run_holds and n.station >= 0 and not other.is_empty():
@@ -1057,11 +1204,23 @@ func _hold_node(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dic
 				if blocked < 0:
 					blocked = i; blocked_need = need
 				continue
+			if need > 0 and _over_cap(train, nodes, i, need):
+				# stand_caps: longer than its kind of station takes; kept in case no
+				# earlier place can take it.
+				if capped < 0:
+					capped = i; capped_need = need
+				continue
 			if need > 0:
 				conflict.delay = need
 				if not n.call:
 					n.call = true; n.technical = true; n.dwell = 0.0
 				return i
+		if capped >= 0:
+			conflict.delay = capped_need
+			var c: Dictionary = nodes[capped]
+			if not c.call:
+				c.call = true; c.technical = true; c.dwell = 0.0
+			return capped
 		if fallback >= 0 and blocked < 0:
 			# dispatch_loops found no loop of the dispatcher's: passed where it was before.
 			var o: int = other.index.get(nodes[fallback].station, -1)
@@ -1086,7 +1245,8 @@ func _hold_node(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dic
 				var k: int = other.index.get(nodes[f].station, -1) if nodes[f].station >= 0 else -1
 				if k < 0 or _dir(train, nodes[f]) != int(other.nodes[k].get("dir", other.direction)):continue
 				var sneed: float = other.dep[k] + _gap(int(train.get("priority", 0)), int(other.get("priority", 0))) - plan.arr[f]
-				if sneed <= 0.0 or sneed > CAUGHT_START_MAX:break
+				# CAUGHT_START_MAX bounds the start's move in all, not each time.
+				if sneed <= 0.0 or _shift_now + sneed > CAUGHT_START_MAX:break
 				conflict.delay = sneed
 				return 0
 		return -1
@@ -1095,10 +1255,15 @@ func _hold_node(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dic
 	# held for one ahead does not stop where it is not booked to.
 	if conflict.kind == "signal" or (hold_once and conflict.kind == "headway"):
 		var last := maxi(0, limit - 1) if conflict.get("arrival", false) else limit
+		var first_call := -1
 		for i in range(mini(last, nodes.size() - 2), -1, -1):
-			if i == 0:return 0 if nodes[0].call else -1
-			if nodes[i].station >= 0 and nodes[i].call:return i
-		return -1
+			if i == 0:
+				if nodes[0].call and (first_call < 0 or not _over_cap(train, nodes, 0, float(conflict.delay))):return 0
+				return first_call
+			if nodes[i].station >= 0 and nodes[i].call:
+				if not _over_cap(train, nodes, i, float(conflict.delay)):return i
+				if first_call < 0:first_call = i
+		return first_call
 	# A full terminal at the first call: start later (the departure moves).
 	if conflict.kind == "capacity" and limit == 0:return 0 if nodes[0].call else -1
 	if conflict.kind == "capacity":limit -= 1
@@ -1109,16 +1274,28 @@ func _hold_node(train: Dictionary, nodes: Array, plan: Dictionary, conflict: Dic
 		if before >= 0:return before
 	# Prefer a call with a loop, so a waiting train never blocks the main line.
 	var fallback := -1
+	var capped := -1
 	for i in range(limit, -1, -1):
 		var n: Dictionary = nodes[i]
-		if i == 0:return 0 if n.call else -1
+		if i == 0:
+			if n.call and (capped < 0 or not _over_cap(train, nodes, 0, float(conflict.delay))):return 0
+			if capped < 0:return -1
+			break
 		if n.station < 0 or i >= nodes.size() - 1:continue
 		if _can_wait(n.station, _dir(train, n)):
+			if _over_cap(train, nodes, i, float(conflict.delay)):
+				if capped < 0:capped = i
+				continue
 			# Technical halt for a crossing or headway, as on Indian single lines.
 			if not n.call:
 				n.call = true; n.technical = true; n.dwell = 0.0
 			return i
 		if n.call and fallback < 0:fallback = i
+	if capped >= 0:
+		var c: Dictionary = nodes[capped]
+		if not c.call:
+			c.call = true; c.technical = true; c.dwell = 0.0
+		return capped
 	return fallback
 
 ## This train's runs over the single legs: {leg, way (1: from the leg's first
@@ -1138,7 +1315,7 @@ func _leg_uses(nodes: Array, plan: Dictionary) -> Array:
 ## arrives.
 func _legs_meet(x: Dictionary, y: Dictionary) -> bool:
 	if x.leg != y.leg or x.way == y.way:return false
-	return x.start < y.end + (LEG_MARGIN if y.way == 1 else leg_margin_out) and y.start < x.end + (LEG_MARGIN if x.way == 1 else leg_margin_out)
+	return x.start < y.end + (leg_margin_in if y.way == 1 else leg_margin_out) and y.start < x.end + (leg_margin_in if x.way == 1 else leg_margin_out)
 
 ## The check and adjust step for the single legs, after every train is planned
 ## (the new day, 6 Dec 2026). The planner books the Ernakulam Jn-D cabin leg as
@@ -1189,7 +1366,9 @@ func separate_legs() -> Array:
 			moved = true
 			break
 		if not moved:
-			for pair in pairs:legs_left.append({leg=pair.use.leg, into=pair.into.id, out=pair.out.id, time=pair.time})
+			for pair in pairs:
+				legs_left.append({leg=pair.use.leg, into=pair.into.id, out=pair.out.id, time=pair.time})
+				log.append({train=pair.into.id, kind="leg_left", at="", where="", other=pair.out.id, delay=0.0})
 			break
 	log.append_array(booked)
 	return booked
@@ -1197,14 +1376,14 @@ func separate_legs() -> Array:
 ## separate_legs: `into` (its run `use` into the leg's station) stands at its last
 ## call before the leg until `out` has run out over it. {} when it may not.
 func _leg_stand(into: Dictionary, use: Dictionary, out: Dictionary, other: Dictionary, runs: Array) -> Dictionary:
-	if not into.has("train") or use.entry + 1 != into.nodes.size() - 1:return {}
+	if not into.has("train") or (use.entry + 1 != into.nodes.size() - 1 and not leg_stand_through):return {}
 	var at := -1
 	for i in range(use.entry, 0, -1):
 		var n: Dictionary = into.nodes[i]
 		if n.station >= 0 and n.call and _can_wait(n.station, _dir(into.train, n)):
 			at = i; break
 	if at < 0:return {}
-	var delay: float = ceilf((other.end + LEG_MARGIN - use.start) / 60.0) * 60.0
+	var delay: float = ceilf((other.end + leg_margin_in - use.start) / 60.0) * 60.0
 	if delay <= 0.0 or delay > LEG_GIVE_WAY:return {}
 	var holds: Dictionary = into.holds.duplicate()
 	holds[at] = holds.get(at, 0.0) + delay

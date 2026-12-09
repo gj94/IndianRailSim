@@ -11,7 +11,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const variants=[
   // Only the latest day ships (Nov 2026, station crossovers): lively overtake-led
   // day, complete and safe, waits recorded not gated. Older days are retired.
-  {id:'round_the_clock',folder:'data/timetables/round_the_clock',count:448,mode:'predictive',pack:ROUND_THE_CLOCK_PACK,lively:true},
+  {id:'round_the_clock',folder:'data/timetables/round_the_clock',count:475,mode:'predictive',pack:ROUND_THE_CLOCK_PACK,lively:true},
   // Candidate days (Job C, 1 Dec 2026): installed locally for checking only, never
   // listed in persistence/operating_days.gd. Checked when asked for by --day=.
   {id:'job_c_stage1',folder:'data/timetables/candidates/job_c_stage1',count:256,mode:'predictive',pack:OVERTAKE_PACK,lively:true,candidate:true},

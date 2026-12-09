@@ -30,9 +30,13 @@ export function assertCompleteDay(report,pack,packSha,delay){
   assert.equal(a.wait_policy,'lively');assert.equal(a.ok,true,'Run did not complete safely');
   assert.equal(a.pack_sha256,packSha,'Run used a different pack');
   assert.equal(a.delay,delay);assert.deepEqual(a.events,[]);
-  // K1 held at its booked departure, 06:50 (24600 s): its rake stands at the platform whatever
-  // else has moved. The earlier 07:30 (27000) caught K1 running on later code, and held nothing.
-  if(delay){assert.equal(a.delay_service,'K1');assert.equal(a.delay_at,24600);}
+  // K1 held at its booked departure (06:50 = 24600 s until R118, 07:07 = 25620 since the halts
+  // pass), read from the pack: its rake stands at the platform whatever else has moved. The earlier
+  // 07:30 (27000) caught K1 running on later code, and held nothing.
+  if(delay){
+    const k1=pack.services.find(s=>s.id==='K1');const [h,m]=k1.departure.split(':').map(Number);
+    assert.equal(a.delay_service,'K1');assert.equal(a.delay_at,h*3600+m*60,'K1 not held at its booked departure');
+  }
   const ids=pack.services.map(s=>s.id).sort();
   assert.equal(a.total,ids.length);assert.equal(a.finished,ids.length);
   assert.deepEqual(Object.keys(report.services).sort(),ids);

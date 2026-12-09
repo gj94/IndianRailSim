@@ -454,3 +454,63 @@ func test_shared_run_holds_stop_where_the_ways_part():
 		if not on and at != 0:return "Without the rule the hold is at the start (rework this test), got %d" % at
 		if on and at >= 0:return "With the rule no hold before the ways part, got node %d" % at
 	return true
+
+## Caps by kind of station (cap_loop here): no stand at a call longer than the cap where
+## an earlier place (or a later start) can take the wait; without the cap the wait is
+## booked in one stand.
+func test_stand_cap_moves_a_long_wait_to_an_earlier_place():
+	var plain := _line(false)
+	plain.add(_train("E1", 1, 800.0, false, 75))
+	plain.add(_train("E2", 1, 1000.0, false, 75))
+	var request := _train("LOC", 1, 600.0, true, 30)
+	request.slots = [0]
+	request.fixed = false
+	var one: Dictionary = plain.add(request.duplicate(true))
+	var longest := 0.0
+	for k in one.holds:longest = maxf(longest, one.holds[k])
+	if longest + 60.0 <= 420.0:return "The wait without a cap is only %.0f s (rework this test)" % longest
+	var p := _line(false)
+	p.cap_loop = 420.0
+	p.add(_train("E1", 1, 800.0, false, 75))
+	p.add(_train("E2", 1, 1000.0, false, 75))
+	var capped: Dictionary = p.add(request.duplicate(true))
+	if not p.unresolved.is_empty():return "Unresolved: " + str(p.unresolved)
+	for k in capped.holds:
+		if int(k) > 0 and float(capped.holds[k]) + 60.0 > 420.0 + 1.0:return "A stand of %.0f s at node %d" % [capped.holds[k] + 60.0, k]
+	return true
+
+## cap_retime: a train with a fixed departure still booked over a cap (stand_caps) is
+## tried a little earlier or later, and leaves where its waits beyond the caps are least.
+func test_cap_retime_moves_a_departure_to_keep_within_the_caps():
+	var excess := []
+	for on in [false, true]:
+		var p := _line(false)
+		p.stand_caps = {"loop": [5, 5, 5]}
+		p.cap_retime = on
+		p.cap_tolerance = 3600.0
+		p.cap_start = 0.0
+		p.add(_train("E1", 1, 800.0, false, 75))
+		p.add(_train("E2", 1, 1000.0, false, 75))
+		var request := _train("LOC", 1, 600.0, true, 30)
+		request.slots = [0]
+		request.fixed = false
+		var local := p.add(request)
+		if not p.unresolved.is_empty():return "Unresolved: " + str(p.unresolved)
+		var e := 0.0
+		for k in local.holds:
+			if int(k) > 0:e += maxf(0.0, float(local.holds[k]) - 300.0)
+		excess.append(e)
+		if on and e < excess[0] and local.slot == 0.0:return "Less beyond the caps without a move"
+	if excess[0] <= 0.0:return "Nothing over the cap without the rule (rework this test)"
+	return excess[1] < excess[0]
+
+## cap_journey: a journey's third and later holds over 10 min count against the caps
+## (_cap_excess), its two longest do not.
+func test_cap_journey_counts_a_third_long_hold():
+	var p := _line(false)
+	p.stand_caps = {"loop": [60, 60, 60]}
+	var attempt := {holds={1: 900.0, 2: 700.0, 3: 800.0}, nodes=[{station=0}, {station=1}, {station=2}, {station=3}, {station=4}]}
+	var train := {priority=30}
+	if p._cap_excess(train, attempt) != 0.0:return "Counted without the rule"
+	p.cap_journey = true
+	return is_equal_approx(p._cap_excess(train, attempt), 100.0)

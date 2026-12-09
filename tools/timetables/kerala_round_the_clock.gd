@@ -38,6 +38,11 @@ const TERMINALS := {"TVC": 3, "ERS": 4}
 ## on the coast line K1's ten-minute delay at 07:30 was absorbed at Ezhupunna,
 ## so the delayed day was the normal day again from 08:58.
 const HOLDS_AS_SLACK := {"coast_line": false, "nagercoil_line": false, "double_line": false}
+## Caps on one booked hold by kind of station and class of train (minutes beyond the
+## dwell: local, mail, superfast and Vande Bharat), from docs/timetable-realism.md
+## (being overtaken: loop 15/10/5, major 20/15/10; never held at a halt or a wayside
+## station). Used by the planner's stand_caps when BOOKING.planner names them.
+const STAND_CAPS := {"halt": [0, 0, 0], "wayside": [0, 0, 0], "loop": [15, 10, 5], "major": [20, 15, 10]}
 ## Running times (7 Dec 2026, docs/new-day.md, "Running times from physics"): each
 ## run from one stop to the next booked at the train's technical minimum running
 ## time (the sim's own physics and driver, as the timetable checks work it out,
@@ -49,7 +54,96 @@ const HOLDS_AS_SLACK := {"coast_line": false, "nagercoil_line": false, "double_l
 ## lets a train run out over a single leg two minutes after one has come in
 ## (leg_margin_out). Empty: the share of line speed of kerala_overtakes.gd
 ## RUNNING_SHARE, as before.
-const BOOKING := {"physics": true, "allowance": .07, "planner": {"signal_headway": true, "hold_once": true, "leg_margin_out": 120.0}}
+## The halts pass (8 Dec 2026, docs/new-day.md "Realistic halts"): the new day's mails and
+## superfasts planned among the day's own by precedence (phase_precedence), each hold under
+## the caps of its kind of station (stand_caps, STAND_CAPS), a train still over a cap tried
+## up to 30 min earlier or later (cap_retime), stale holds dropped for locals (fresh_holds),
+## holds only where two trains' ways have met (shared_run_holds), and a train caught before
+## any loop started behind the other (caught_start).
+const BOOKING := {"physics": true, "allowance": .07, "phase_precedence": 50,
+	"planner": {"signal_headway": true, "hold_once": true, "leg_margin_out": 120.0,
+		"stand_caps": STAND_CAPS, "cap_retime": true, "cap_journey": true, "fresh_holds": 50.0, "shared_run_holds": true, "caught_start": true}}
+## Named variants of the day (8-9 Dec 2026, the capacity pass; the author tool's
+## --capacity=<name>, never the pack until adopted): route rows added after the day's own
+## (ids follow theirs), moves / free / cut on top of the day's, BOOKING and planner
+## settings over the day's.
+## Full-length locals: the map's two farthest termini a local's stock can run between,
+## from the stations' own kilometres: Coimbatore Jn to Nagercoil Jn via Shoranur (where it
+## changes ends) and Alappuzha, 482 km; Kozhikode to Nagercoil Jn via Kottayam, 469 km.
+## They call at every station but the railway's halts (the pack takes 64 stops a train),
+## and at Mannanur and Kaniyapuram, where the checks find no through route from the
+## call before (the road it is received on there).
+const FULL_LENGTH := [
+	["local","Passenger","icf",["CBE","PGT","MNY","SRR!","TCR","ERS","ALLP","KYJ","KXP","TVC","NCJ"],"stations",["04:40"],["05:10"],"",""],
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["05:20"],["06:00"],"",""]]
+## More services where the line is quiet (y4's trains an hour at each station, both ways,
+## by hour): Ernakulam-Thrissur 3-6 from 10:00 to 17:00, Kozhikode-Shoranur 2-6 at
+## Tirur, the Palakkad line 0-3 at Palakkad.
+const QUIET_GAPS := [
+	["local","MEMU","memu3",["ERS","TCR"],"all",["11:40","13:20","15:00"],["12:50","14:30","16:10"],"",""],
+	["local","MEMU","memu3",["CLT","SRR"],"all",["09:40","13:40"],["11:50","15:50"],"",""],
+	["local","MEMU","memu3",["SRR","PGT"],"all",["08:30","16:20"],["09:40","17:30"],"",""]]
+## The Coimbatore pair by Kottayam too: by Alappuzha the coast single line booked it
+## 125 min of crossings northbound (z3).
+const FULL_LENGTH_K := [
+	["local","Passenger","icf",["CBE","PGT","MNY","SRR!","TCR","ERN","KTYM","KYJ","KXP","TVC","NCJ"],"stations",["04:40"],["05:10"],"",""],
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["05:20"],["06:00"],"",""]]
+## Kozhikode-Nagercoil Jn both ways round (no change of ends): by Alappuzha and by Kottayam.
+## The Coimbatore pair changes ends at Shoranur and is then received at two stations on a
+## road the checks find no way on from (no_route).
+const FULL_LENGTH_CLT := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERS","ALLP","KYJ","TVC","NCJ"],"stations",["04:40"],["05:10"],"",""],
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["05:20"],["06:00"],"",""]]
+## The same with more candidate departures: drop_optional keeps those that fit the caps.
+const FULL_LENGTH_TRY := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERS","ALLP","KYJ","TVC","NCJ"],"stations",["04:40","10:40"],["05:10","11:10"],"",""],
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["05:20","09:20","12:20"],["06:00","10:00","13:00"],"",""]]
+## More candidates for quiet hours (left out by drop_optional where they do not fit).
+const QUIET_MORE := [
+	["local","Passenger","icf",["TCR","GUV"],"all",["10:30","15:30"],["11:30","16:30"],"",""],
+	["local","MEMU","memu3",["SRR","NIL"],"all",["11:30"],["13:00"],"",""],
+	["local","MEMU","memu3",["CLT","SRR"],"all",["07:30","18:30"],["08:20","19:40"],"",""],
+	["local","MEMU","memu3",["ERS","TCR"],"all",["19:30"],["20:40"],"",""],
+	["local","MEMU","memu3",["PGT","CBE"],"all",["11:00"],["12:30"],"",""],
+	["local","MEMU","memu3",["KYJ","QLN"],"all",["13:10"],["14:20"],"",""]]
+## The variant the day is authored with ("": none, the day as above).
+const DAY_CAPACITY := "z16"
+## z10's full-length locals by Kottayam with the northbound one moved off the morning at
+## the south end (z6/z10's delayed days: from Nagercoil at 06:20 it met the morning's
+## starters at the Central and Kollam, and the expresses it delayed there held L015 30 min
+## at Varkala); southbound as z10.
+const FULL_LENGTH_A := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["05:20","09:20","12:20"],["05:00","",""],"",""]]
+const FULL_LENGTH_B := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["05:20","09:20","12:20"],["07:30","",""],"",""]]
+## QUIET_MORE without the evening Ernakulam Jn-Thrissur MEMU (z10's K1-held days: its depot
+## run at Ernakulam Jn crossed L087's start route at 19:20, 35 min).
+const QUIET_MORE_B := [
+	["local","Passenger","icf",["TCR","GUV"],"all",["10:30","15:30"],["11:30","16:30"],"",""],
+	["local","MEMU","memu3",["SRR","NIL"],"all",["11:30"],["13:00"],"",""],
+	["local","MEMU","memu3",["CLT","SRR"],"all",["07:30","18:30"],["08:20","19:40"],"",""],
+	["local","MEMU","memu3",["PGT","CBE"],"all",["11:00"],["12:30"],"",""],
+	["local","MEMU","memu3",["KYJ","QLN"],"all",["13:10"],["14:20"],"",""]]
+const CAPACITY := {
+	"z1": {"routes": FULL_LENGTH, "planner": {"cap_journey_per": 10800.0}},
+	"z2": {"routes": FULL_LENGTH + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0}},
+	"z3": {"routes": FULL_LENGTH, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0}},
+	"z4": {"routes": FULL_LENGTH + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0}},
+	"z6": {"routes": FULL_LENGTH_K + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z7": {"routes": FULL_LENGTH_CLT + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z8": {"routes": FULL_LENGTH_TRY + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z9": {"routes": FULL_LENGTH_TRY + QUIET_GAPS + QUIET_MORE, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z10": {"routes": FULL_LENGTH_TRY + QUIET_GAPS + QUIET_MORE, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z11": {"routes": FULL_LENGTH_TRY + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z12": {"routes": FULL_LENGTH_TRY + QUIET_GAPS + QUIET_MORE, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true, "cap_retime_passes": 120.0}},
+	"z13": {"routes": FULL_LENGTH_TRY + QUIET_GAPS + QUIET_MORE, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true, "cap_retime_passes": 30.0}},
+	"z14": {"routes": FULL_LENGTH_A + QUIET_GAPS + QUIET_MORE, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z15": {"routes": FULL_LENGTH_B + QUIET_GAPS + QUIET_MORE, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z16": {"routes": FULL_LENGTH_B + QUIET_GAPS + QUIET_MORE_B, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z17": {"routes": FULL_LENGTH_A + QUIET_GAPS + QUIET_MORE_B, "booking": {"optional_slots": true}, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z18": {"routes": FULL_LENGTH_B + QUIET_GAPS + QUIET_MORE_B, "booking": {"optional_slots": true}, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+	"z5": {"routes": FULL_LENGTH + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
+}
 ## Planner settings for this day, set by name on the path planner
 ## (kerala_overtakes.gd planner_tuning), e.g. {"face_limits": true} to count
 ## every booked stop, technical ones included, against the platform faces.
@@ -176,6 +270,9 @@ const GENERAL_TERMINALS := {"SRR": 5, "PGT": 3, "CBE": 4, "NIL": 2, "GUV": 2}
 ## move of that train alone); MOVES shifts a train from there by whole minutes,
 ## its holds re-planned. Each move is for a wait named in docs/new-day.md.
 const MOVES := {
+	# The halts pass (8 Dec 2026): the Ernakulam Jn-D cabin leg (M093, M057, M136, M041;
+	# L115 above) and Shoranur (M145, back near its R118 time: the B cabin stand-off).
+	"M093": -4, "M057": -10, "M136": 8, "M041": -9, "M145": 35,
 	# Four locals left Thrissur southbound within 21 min (20:39-21:00) ahead of five
 	# expresses; L196 stood 61 min at Aluva. (L226, the fourth, ended at Thrissur
 	# from then until the retiming pass: see its row in ROUTES and below.)
@@ -301,7 +398,7 @@ const MOVES := {
 	"S043": -3,
 	"M101": 8,
 	"S029": 10,
-	"L115": 10,
+	"L115": 22,
 	# S048 (Kerala Express, New Delhi-Thiruvananthapuram Central) ran 2 min ahead of
 	# S007 from Thrissur to Aluva (it caught S048, 44-50 s inside the block signals'
 	# headway); 10 min earlier it is clear of it. S049 (Thiruvananthapuram North-Chennai
@@ -352,7 +449,10 @@ const FREE := [
 	# L153 from Thrissur, 55 min booked at Thrissur and Chalakudi; S050 alongside S005
 	# from Thrissur to Aluva; M126 a minute ahead of M107 over the Kottayam line; M149
 	# out of Ernakulam Town with L142), and S049 (above).
-	"S052", "S049", "S050", "M126", "M149"]
+	"S052", "S049", "S050", "M126", "M149",
+	# The halts pass (8 Dec 2026): planned among the day's own by precedence, M143 and
+	# M015 met only faster trains with no loop between; L158 at the Central's platforms.
+	"M143", "M015", "L158"]
 ## Trains left out of the day where the line is overloaded (ids keep their numbers).
 const CUT := [
 	# Northbound out of Ernakulam 17:15-18:25 ran four locals among six expresses;
@@ -370,4 +470,7 @@ const CUT := [
 	# yards"): alone on the yards' code the normal day went from 15 / 3 waits over
 	# 20 / 30 min to 13 / 1, nothing near them; with the moves both days were better
 	# than the baseline. 448 services again.
-	]
+	# The halts pass (8 Dec 2026): L089 (Ernakulam-Alappuzha, the coast single line's
+	# evening: 125 min of booked holds in R118, and with the caps it could not be pathed
+	# without meets). 447 services.
+	"L089"]

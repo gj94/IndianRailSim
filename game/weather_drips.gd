@@ -186,7 +186,7 @@ func update(delta: float, rain: float, wet: float, wind: Vector2) -> void:
 		_log_at = Time.get_ticks_msec() + 2000
 		var cam3 := get_viewport().get_camera_3d() if is_inside_tree() else null
 		if cam3 != null: print("STATIONLOG ground at the camera %s" % [WeatherGround.at(Vector2(cam3.global_position.x, cam3.global_position.z))])
-		print("STATIONLOG rain %.2f runoff %.2f sheet water %.2f scanned %.2f sheets %d drips %d detail %.2f map %s clock %.0f" % [rain, _runoff, _sheet_water, _sheet_scanned, sheet_count, static_count, WeatherGround.detail, not WeatherGround._published.is_empty(), _clock_was])
+		print("STATIONLOG rain %.2f runoff %.2f sheet water %.2f scanned %.2f sheets %d drips %d detail %.2f map %s clock %.0f" % [rain, _runoff, _sheet_water, _sheet_scanned, sheet_count, static_count, WeatherGround.detail, not WeatherGround.published().is_empty(), _clock_was])
 	if _log and spent > 1000:
 		print("STATIONSLOW %.2f ms (umbrellas %.2f, sheets %d/%d written, lanes %d/%d, pick running %s)" % [spent * .001, _umbrella_us * .001, _sheet_written, _sheet_pending.size(), _written_static, _pending.size(), _task >= 0])
 	# Nothing to show: the nodes hidden outright, not only drawing no instances (review: a dry
@@ -386,7 +386,7 @@ func _sheet_segments(job: Dictionary) -> Array:
 	for edge: Array in found:
 		var kind: int = edge[4]
 		var load := water
-		if not WeatherGround._published.is_empty():
+		if not WeatherGround.published().is_empty():
 			var local: float = WeatherGround.at(Vector2(edge[0].x - origin.x, edge[0].z - origin.z)).a
 			load = clampf(water + (local - here_rain) * .9, 0.0, 1.0)
 		var custom := sheet_data(kind, load, float(edge[5]) if edge.size() > 5 else 0.0)

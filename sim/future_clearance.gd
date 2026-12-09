@@ -40,6 +40,10 @@ func update(w, engine, discover: bool) -> void:
 			continue
 		p.received = p.received or _contained(w.trains[p.incoming],p.future_road)
 		p.opponent_received = p.opponent_received or _contained(w.trains[p.opponent],p.opponent_road)
+		# (crossing_opponent_ready: or on any road of the station: it has come through.)
+		if engine.rules.get("crossing_opponent_ready",false) and not p.opponent_received:
+			var o: Train=w.trains[p.opponent]
+			p.opponent_received=o.path.size()==1 and str(o.path[0].edge).get_slice("_P",0)==p.station and str(o.path[0].edge).get_slice("_P",1).is_valid_int()
 		p.escaped = p.escaped or _contained(w.trains[p.vacater],p.escape_road)
 		# A completed/replaced working cannot fulfil an outstanding arrival.
 		# Withdraw only the planning promise; physical routes and occupation
@@ -62,6 +66,18 @@ func update(w, engine, discover: bool) -> void:
 			engine._record(w,"crossing_complete",p.incoming,"Planned platform succession completed at "+p.station)
 			plans.erase(p)
 			continue
+		if engine.rules.get("crossing_opponent_ready",false) and not p.opponent_received and _opponent_late(w,p,OPPONENT_OVERDUE):
+			engine._record(w,"crossing_cancelled",p.incoming,"Planned crossing at "+p.station+" withdrawn: "+p.opponent+" more than %d min past when it was due" % roundi(OPPONENT_OVERDUE/60.0))
+			plans.erase(p)
+			continue
+		# Rule crossing_queue: and withdrawn when such a train has come to the station since.
+		if engine.rules.get("crossing_queue",false) and not p.escaped:
+			var here: Dictionary=preload("res://sim/line_frames.gd").by_code(w,p.station)
+			var v: Train=w.trains[p.vacater]
+			if not here.is_empty() and not v.path.is_empty() and _queued_departure(w,here,[p.incoming,p.opponent,p.vacater],v.path[0].dir,p.escape_section):
+				engine._record(w,"crossing_cancelled",p.incoming,"Planned crossing at "+p.station+" withdrawn: another train there is to leave over the escape section")
+				plans.erase(p)
+				continue
 		if engine.rules.get("crossing_outsider_wait",false):
 			var held:=_outsider_held(w,engine,p)
 			if not held.is_empty():
@@ -147,6 +163,7 @@ func propose(w, engine, t: Train) -> Dictionary:
 			# Do not monopolise it while another platform occupant is already
 			# due to leave that way. Ordinary admission can serve that queue.
 			if _waiting_departure(w,st,actors,v.path[0].dir):continue
+			if engine.rules.get("crossing_queue",false) and _queued_departure(w,st,actors,v.path[0].dir,escape.section):continue
 			var sections: Array=[approach.section,escape.section]
 			if Planner._network(w) and not (Planner.old_coast_section(w,approach.section) and Planner.old_coast_section(w,escape.section)):continue
 			if not _exclusive(w,sections,actors):continue
@@ -166,6 +183,9 @@ func propose(w, engine, t: Train) -> Dictionary:
 			if engine.rules.get("crossing_wait_cap",false):
 				var opponent_ready: float=opposing_eta+preload("res://sim/priority_dispatch.gd").dwell_left(w,o,st)
 				if incoming_eta+_call_being_made(w,t)>opponent_ready+MAX_OPPONENT_WAIT:continue
+			# Rule crossing_opponent_ready (below): nor when the opponent stands at a call booked
+			# to leave that long after the vacater could go.
+			if engine.rules.get("crossing_opponent_ready",false) and _opponent_booked_later(w,o,release):continue
 			return {station=st.code,escape_station=escape.station.code,incoming=t.id,opponent=o.id,vacater=v.id,
 				future_road=road,opponent_road=other_roads[0],escape_road=available_escape[0],
 				approach_section=approach.section,escape_section=escape.section,direction=t.path[0].dir,
@@ -187,6 +207,19 @@ func _waiting_departure(w,st: Dictionary,actors: Array,direction: int) -> bool:
 		if other.id in actors or other.path[0].dir!=direction:continue
 		if other.timetable==null or not other.timetable.at_stop or other.timetable.release_time()>w.clock_seconds():continue
 		if other.path.any(func(seg):return seg.edge in st.platform_tracks):return true
+	return false
+
+## Rule crossing_queue (8 Dec 2026): nor while another train at the station, not yet
+## ready, is to leave the same way over the escape section within HORIZON: the plan sends
+## its vacater first into the escape station's last road and leaves that train behind it
+## with nowhere to go (Alappuzha, pack t4: V002 stood 35 min behind S002, the vacater, which
+## took Tumboli's last face beside K1).
+func _queued_departure(w,st: Dictionary,actors: Array,direction: int,section: String) -> bool:
+	for other: Train in w.active_trains():
+		if other.id in actors or other.path.is_empty() or other.path[0].dir!=direction:continue
+		if other.timetable==null or not other.timetable.at_stop or other.timetable.release_time()>w.clock_seconds()+HORIZON:continue
+		if not other.path.any(func(seg):return seg.edge in st.platform_tracks):continue
+		if _planner.onward_section(w,other,st)==section:return true
 	return false
 
 func _arrival_fixed(w,t: Train,st: Dictionary) -> bool:
@@ -281,6 +314,25 @@ func _outsider_waiting(w,engine,sections: Array,actors: Array) -> bool:
 			if option.edges.any(func(entry):return w.single_line_sections.get(entry.edge,"") in sections):return true
 	return false
 
+## Rule crossing_opponent_ready (8 Dec 2026, evening): a plan holds its vacater at the
+## station until the opponent has come through the escape section, and the incoming
+## train outside until the vacater has gone. It is not made when the opponent stands at a
+## call booked to leave more than MAX_OPPONENT_WAIT after the vacater could go (Thiruvananthapuram
+## South, pack t4: L066 stood 30 min for L067, a train booked to leave the Central 14 min
+## after the plan was made, with S018 and M064 queued behind and then the Central full:
+## K1 85 min there). And a plan whose opponent is more than OPPONENT_OVERDUE past when it
+## was due, and not on or routed into the escape section, is withdrawn as a whole (the
+## vacater, the incoming train and the sections are all released, not only the vacater's
+## hold). An opponent standing on any road of the station has come through.
+const OPPONENT_OVERDUE := 300.0
+## crossing_opponent_ready: the opponent stands at a call of its own (its origin or a
+## booked stop) and is booked to leave it more than MAX_OPPONENT_WAIT after the vacater's
+## release (`release`, seconds from now). Not a running opponent: a plan for one that is
+## late on the way is the usual crossing (the R118 delayed day's order at Tumboli).
+func _opponent_booked_later(w,o: Train,release: float) -> bool:
+	if o.timetable==null or not o.timetable.at_stop:return false
+	return o.timetable.release_time()-w.clock_seconds()>release+MAX_OPPONENT_WAIT
+
 ## Rule crossing_late_opponent (8 Dec 2026): the vacater waits for the opponent to come
 ## through the escape section first only while the opponent keeps to the time the plan was
 ## made on. A's longest wait, Kalavur: M068 (vacater) stood 24 min for K1 (opponent, 19 min
@@ -290,8 +342,8 @@ func _outsider_waiting(w,engine,sections: Array,actors: Array) -> bool:
 ## its own reserved escape road, which is free; the line's direction lock then holds the
 ## opponent back until the vacater is through, and the opponent's road here stays reserved.
 ## Plans made before the rule carry no due time and are left as they are.
-func _opponent_late(w,p: Dictionary) -> bool:
-	if not p.has("opponent_due") or w.time<=float(p.opponent_due)+MAX_OPPONENT_WAIT:return false
+func _opponent_late(w,p: Dictionary,limit: float=MAX_OPPONENT_WAIT) -> bool:
+	if not p.has("opponent_due") or w.time<=float(p.opponent_due)+limit:return false
 	var o: Train=w.trains[p.opponent]
 	if o.path.any(func(seg):return w.single_line_sections.get(seg.edge,"")==p.escape_section):return false
 	return not _departure_committed(w,o,p.escape_section)

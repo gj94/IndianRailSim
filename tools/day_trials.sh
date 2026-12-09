@@ -11,9 +11,13 @@
 #   bash tools/day_trials.sh run <name> <pack> <kind>...
 #       a full day of <pack> (res:// path) for each kind, all in the background at once:
 #         normal   as booked
-#         delayed  K1 held 10 min at its booked 06:50 departure (--delay=600 --delay-at=24600)
-#         m014     M014 held 10 min at 19:15;  m012  M012 held 10 min at 16:30
-#         k15, k20 K1 held 15 / 20 min at 06:50
+#         delayed  K1 held 10 min at its booked departure (06:50 in R118: --delay=600 --delay-at=24600)
+#         m014     M014 held 10 min at its booked departure (19:15 in R118)
+#         m012     M012 held 10 min at its booked departure (16:30 in R118)
+#         k15, k20 K1 held 15 / 20 min at its booked departure
+#       The hold clocks are read from the pack (each train's first departure), so a re-timed
+#       K1, M014 or M012 is held at its new time; the run's log says which ("HOLD ...").
+
 #       into .local/runs/<name>-<kind> (audit.json, traffic.jsonl), log .local/runs/logs/<name>-<kind>.log.
 #       Each run takes one core for 50-90 min; mind how many run at once.
 #       TRIAL_ARGS adds arguments to every run (e.g. TRIAL_ARGS=--enable-rule=<rule>).
@@ -32,14 +36,19 @@ godot="${GODOT:-$root/.local/godot/Godot_v4.7.2-stable_win64_console.exe}"
 export TRAIN_GAME_NATIVE_CORE=1
 mkdir -p "$root/.local/trials" "$root/.local/runs/logs" "$root/.local/appdata"
 
+# A train's first booked departure in the pack, in seconds from midnight.
+departure_of() {
+	python -I -c "import json,sys; d=[s['departure'] for s in json.load(open(sys.argv[1],encoding='utf-8'))['services'] if s['id']==sys.argv[2]][0]; h,m=d.split(':'); print(int(h)*3600+int(m)*60)" "$root/${2#res://}" "$1"
+}
+
 kind_args() {
 	case "$1" in
 		normal) echo "";;
-		delayed) echo "--delay=600 --delay-at=24600";;
-		m014) echo "--delay=600 --delay-at=69300 --delay-service=M014";;
-		m012) echo "--delay=600 --delay-at=59400 --delay-service=M012";;
-		k15) echo "--delay=900 --delay-at=24600";;
-		k20) echo "--delay=1200 --delay-at=24600";;
+		delayed) echo "--delay=600 --delay-at=$(departure_of K1 "$2")";;
+		m014) echo "--delay=600 --delay-at=$(departure_of M014 "$2") --delay-service=M014";;
+		m012) echo "--delay=600 --delay-at=$(departure_of M012 "$2") --delay-service=M012";;
+		k15) echo "--delay=900 --delay-at=$(departure_of K1 "$2")";;
+		k20) echo "--delay=1200 --delay-at=$(departure_of K1 "$2")";;
 		*) echo "unknown kind $1" >&2; return 1;;
 	esac
 }
@@ -60,16 +69,17 @@ case "${1:-}" in
 	run)
 		name=$2; pack=$3; shift 3
 		for kind in "$@"; do
-			extra=$(kind_args "$kind") || exit 1
+			extra=$(kind_args "$kind" "$pack") || exit 1
 			run="$name-$kind"
 			(
 				export APPDATA="$root/.local/appdata/$run"; mkdir -p "$APPDATA"
+				echo "HOLD $kind: $extra" > "$root/.local/runs/logs/$run.log"
 				"$godot" --headless --path "$root" --script res://tools/prepare_timetable_variant.gd -- \
 					--pack=$pack --predictive --network --lively --native-core --output="$root/.local/runs/$run" $extra ${TRIAL_ARGS:-} \
-					> "$root/.local/runs/logs/$run.log" 2>&1
+					>> "$root/.local/runs/logs/$run.log" 2>&1
 				echo "EXIT $?" >> "$root/.local/runs/logs/$run.log"
 			) &
-			echo "started $run"
+			echo "started $run $extra"
 		done
 		;;
 	wait)
@@ -80,5 +90,5 @@ case "${1:-}" in
 		done
 		;;
 	*)
-		sed -n '2,33p' "$0"; exit 2;;
+		sed -n '2,36p' "$0"; exit 2;;
 esac
