@@ -973,8 +973,18 @@ static func _mast(batch,base: Vector3,toward: Vector3,forward: Vector3,height: f
 	batch.box("concrete",base-Vector3.UP*.35,Vector3(.6,1.3,.6),Color.WHITE,basis)
 	var tall:=height-.3
 	var mid:=base+Vector3.UP*(.3+tall*.5)
-	for side in [-1,1]:batch.box("ohe_steel",mid+z*side*.1,Vector3(.2,tall,.02),Color.WHITE,basis)
-	batch.box("ohe_steel",mid,Vector3(.012,tall,.2),Color.WHITE,basis)
+	if tall>2.0 and preload("res://game/track_wear.gd").on():
+		# Track wear (docs/track-wear.md): the galvanising has gone to rust-brown over the
+		# foot, where rain splashes off the ballast and the cess, and dull grey above it.
+		var foot:=.45+.45*fposmod(base.x*.37+base.z*.91,1.0)
+		var sections:=[[.3,foot,Color(.95,.62,.42)],[.3+foot,.45,Color(.86,.80,.74)],[.75+foot,tall-foot-.45,Color.WHITE]]
+		for part: Array in sections:
+			var centre:=base+Vector3.UP*(float(part[0])+float(part[1])*.5)
+			for side in [-1,1]:batch.box("ohe_steel",centre+z*side*.1,Vector3(.2,part[1],.02),part[2],basis)
+			batch.box("ohe_steel",centre,Vector3(.012,part[1],.2),part[2],basis)
+	else:
+		for side in [-1,1]:batch.box("ohe_steel",mid+z*side*.1,Vector3(.2,tall,.02),Color.WHITE,basis)
+		batch.box("ohe_steel",mid,Vector3(.012,tall,.2),Color.WHITE,basis)
 	batch.box("ohe_steel",base+Vector3.UP*.33,Vector3(.32,.06,.32),Color.WHITE,basis)
 	batch.box("ohe_steel",base+Vector3.UP*(height+.02),Vector3(.24,.04,.24),Color.WHITE,basis)
 

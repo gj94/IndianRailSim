@@ -3,12 +3,26 @@ extends RefCounted
 const WIDTH := 5.6
 const HEIGHT := 1.5
 static var _font: SystemFont
+## Station builders run on worker threads and measure with this one font: its glyph
+## cache is not safe to use from two threads at once (the thread audit of 10 December
+## 2026 killed the process in 4 s that way), so the font is made and measured under a lock.
+static var _font_lock := Mutex.new()
 static func font() -> SystemFont:
+	_font_lock.lock()
 	if _font == null:
-		_font=SystemFont.new()
-		_font.font_weight=700
-		_font.font_names=PackedStringArray(["Nirmala UI","Noto Sans Malayalam","Noto Sans Tamil","Arial"])
+		var made:=SystemFont.new()
+		made.font_weight=700
+		made.font_names=PackedStringArray(["Nirmala UI","Noto Sans Malayalam","Noto Sans Tamil","Arial"])
+		_font=made
+	_font_lock.unlock()
 	return _font
+## Width of `text` and the font's line height at `size`, measured under the lock: (width, height).
+static func measure(text: String, size: int=96) -> Vector2:
+	var f:=font()
+	_font_lock.lock()
+	var out:=Vector2(f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x,f.get_height(size))
+	_font_lock.unlock()
+	return out
 ## Hindi rows whose sealed sign data was saved double-encoded (the Guruvayur
 ## branch's line file shows mojibake there; data/routes is sealed, so the right
 ## spelling lives here, keyed by station code).
@@ -30,9 +44,10 @@ static func add(root: Node3D,station: Dictionary,position: Vector3,basis: Basis)
 			var label:=Label3D.new()
 			label.name="StationName_"+str(face)+"_"+str(index)
 			label.font=font();label.font_size=96;label.text=rows[index]
-			var measured:=maxf(1,font().get_string_size(rows[index],HORIZONTAL_ALIGNMENT_LEFT,-1,96).x)
+			var m:=measure(rows[index])
+			var measured:=maxf(1,m.x)
 			var row_height:=.40 if rows.size()==3 else .53
-			label.pixel_size=minf(row_height/font().get_height(96),(WIDTH-.42)/measured)
+			label.pixel_size=minf(row_height/m.y,(WIDTH-.42)/measured)
 			label.modulate=Color(.035,.035,.025);label.outline_size=0
 			label.no_depth_test=false;label.double_sided=false
 			var step:=.44 if rows.size()==3 else .58

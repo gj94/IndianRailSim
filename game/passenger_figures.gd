@@ -11,7 +11,7 @@ const RIDERS := 6
 ## Passenger id -> rider; an even mix of men and women.
 const STYLE := [0, 3, 1, 4, 2, 3, 5, 4]
 ## Full mesh to LOD_NEAR metres, about 2800 triangles to LOD_MID, about 700 beyond, nothing past LOD_END.
-const LOD_NEAR := 25.0
+const LOD_NEAR := 16.0
 const LOD_MID := 70.0
 const LOD_END := 240.0
 ## A person changes level a little later than they changed the other way, so nobody flickers.
@@ -37,6 +37,28 @@ const PALETTES := {
 	woman_sari = [SARIS, LEGGINGS], woman_churidar = [KURTAS, LEGGINGS], elder_mundu = [ELDER_SHIRTS, ELDER_MUNDUS],
 	school_boy = [UNIFORM_SHIRTS, UNIFORM_TROUSERS], woman_bag = [KURTAS, LEGGINGS], man_office = [OFFICE_SHIRTS, TROUSERS]}
 
+## The skin tone each figure was baked at (sRGB 0-255; tools/blender/build_mpfb_passengers.py
+## PEOPLE `tone`, also in the manifest once a figure is rebuilt).
+const TONES := {man_mundu = [150, 104, 78], man_trousers = [160, 112, 84], man_phone = [170, 122, 92], woman_sari = [150, 103, 78], woman_churidar = [162, 112, 84],
+	elder_mundu = [140, 98, 74], school_boy = [158, 110, 82], woman_bag = [166, 116, 86], man_office = [146, 102, 76]}
+
+## Share of each figure's people who wear spectacles, and a wristwatch (the shader picks them by seed).
+## and who have a folded paper in the hand to fan themselves with.
+## and (men in a mundu) who carry a thorthu over the shoulder.
+const WEARS := {man_mundu = [.16, .5, .08, .4], man_trousers = [.16, .55, .06, 0.0], man_phone = [.12, .45, 0.0, 0.0], woman_sari = [.14, .3, .08, 0.0], woman_churidar = [.1, .35, .05, 0.0],
+	elder_mundu = [.6, .5, .12, .5], school_boy = [.07, .12, 0.0, 0.0], woman_bag = [.14, .4, .04, 0.0], man_office = [.42, .7, .1, 0.0]}
+## TRAIN_GAME_PLAIN_PEOPLE=1: the people as they were on 9 December 2026 where a switch can do it
+## (nobody in spectacles or a watch, no returned light on unlit faces, the old setting-off gait).
+static var plain := OS.get_environment("TRAIN_GAME_PLAIN_PEOPLE") == "1"
+
+## People holding an umbrella up (game/weather_umbrellas.gd): their ids -> how far up the
+## arm is, 1..7; the crowds give them the arm for it. The version changes whenever any does.
+static var holding := {}
+static var holding_version := 0
+## As the shader's hold_pose: shoulder flexion and elbow flexion, standing and seated.
+const HOLD := [.3, 1.95]
+const HOLD_SEATED := [.1, 1.0]
+
 static var _figures := {}
 static var _manifest := {}
 static var _lock := Mutex.new()
@@ -46,6 +68,10 @@ static var detail := 1.0
 ## crowd that draws keeps it from the wall clock (tools/look.gd).
 static var game_clock := false
 static var _clock_frame := -1
+## TRAIN_GAME_PEOPLE_NEAR=<factor> scales the distance to which the full mesh is drawn (for measuring what it costs).
+static var near_scale := maxf(.1, float(OS.get_environment("TRAIN_GAME_PEOPLE_NEAR"))) if OS.get_environment("TRAIN_GAME_PEOPLE_NEAR") != "" else 1.0
+## The gait as it was before 10 December 2026 (feet slid while setting off and stopping); for comparing.
+static var legacy_gait := OS.get_environment("TRAIN_GAME_OLD_GAIT") == "1" or OS.get_environment("TRAIN_GAME_PLAIN_PEOPLE") == "1"
 
 static func kind(person: String, is_seated: bool) -> String:
 	return ("pax_seated_" if is_seated else "pax_") + person
@@ -79,6 +105,16 @@ static func figure(kind_name: String) -> Dictionary:
 		for surface in mesh.get_surface_count(): mesh.surface_set_material(surface, material)
 		meshes.append(mesh)
 	found = {meshes = meshes, material = material, pose = full.transform, info = info}
+	# Arm joints of the hand that would hold an umbrella (mesh space), for hold_point().
+	var right: bool = not info.get("arm_r_held", false)
+	var side := "R" if right else "L"
+	var pivots: Dictionary = info.get("pivots", {})
+	var to_mesh: Transform3D = full.transform.affine_inverse()
+	var arm := []
+	for key in ["shoulder_", "elbow_", "wrist_"]:
+		var v: Array = pivots.get(key + side, [(.2 if right else -.2), [1.4, 1.1, .85][arm.size()], 0.0])
+		arm.append(to_mesh * Vector3(v[0], v[1], v[2]))
+	found.arm = arm
 	_lock.lock()
 	_figures[kind_name] = found
 	_lock.unlock()
@@ -116,6 +152,13 @@ static func _configure(material: ShaderMaterial, kind_name: String, info: Dictio
 	material.set_shader_parameter("arm_free", Vector2(0.0 if carry == "office_bag" else 1.0, 0.0 if info.get("arm_r_held", false) else 1.0))
 	material.set_shader_parameter("head_down", .3 if info.get("arm_r_held", false) else 0.0)
 	var person: String = kind_name.trim_prefix("pax_seated_").trim_prefix("pax_")
+	var tone: Array = info.get("tone", TONES.get(person, [155, 108, 80]))
+	material.set_shader_parameter("skin_reference", Vector3(pow(tone[0] / 255.0, 2.2), pow(tone[1] / 255.0, 2.2), pow(tone[2] / 255.0, 2.2)))
+	var wears: Array = [0.0, 0.0, 0.0, 0.0] if plain else WEARS.get(person, [.14, .4, .05, 0.0])
+	material.set_shader_parameter("wears", Vector4(wears[0], wears[1], wears[2], wears[3]))
+	material.set_shader_parameter("fill_light", 0.0 if plain else .14)
+	material.set_shader_parameter("border_lower", person in ["man_mundu", "elder_mundu"])
+	material.set_shader_parameter("skirted", wears_skirt(person))
 	var palettes: Array = PALETTES.get(person, [SHIRTS, TROUSERS])
 	var reference: Array = info.get("reference", [])
 	material.set_shader_parameter("upper_palette", tints(palettes[0], reference))
@@ -134,7 +177,7 @@ static func tints(colours: Array, reference: Array) -> PackedVector3Array:
 ## 0 full mesh, 1 mid, 2 low, 3 not drawn. `previous` (-1 none) gives hysteresis.
 static func lod_for(distance: float, previous: int = -1) -> int:
 	var d := distance / maxf(detail, .25)
-	var bounds := [LOD_NEAR, LOD_MID, LOD_END]
+	var bounds := [LOD_NEAR * near_scale, LOD_MID, LOD_END]
 	for level in 3:
 		var limit: float = bounds[level]
 		# Staying at a finer level is allowed a little further out than entering it.
@@ -156,10 +199,48 @@ static func step_length(speed: float, person_seed: float, skirt: bool) -> float:
 static func gait_cycles(distance: float, step: float) -> float:
 	return distance / (2.0 * maxf(step, .05))
 
+## One frame of somebody walking freely (platform walkers, tools): `state` is last frame's
+## result ({} to begin), `moved` the metres covered this frame at `pace` m/s. Returns
+## {step, walk, cycles} for custom(). Setting off and stopping, the stride grows and
+## shrinks with the pace at an even cadence, and the phase advances by the distance over
+## the stride actually drawn, so the foot on the ground stays on its spot throughout.
+static func stride(state: Dictionary, moved: float, pace: float, delta: float, person_seed: float, skirt: bool) -> Dictionary:
+	var step := step_length(maxf(pace, .3), person_seed, skirt)
+	var walk: float = clampf(pace / .5, 0, 1) if moved > .0005 else move_toward(float(state.get("walk", 0.0)), 0.0, delta * 3.0)
+	var cycles: float = float(state.get("cycles", 0.0)) + gait_cycles(moved, step if legacy_gait else maxf(step * walk, .04))
+	return {step = step, walk = walk, cycles = cycles}
+
 ## Instance data for the shader: seed, step length (0 standing; `walk` 0..1 eases it in and
 ## out), gait phase in cycles, fade and whether the person attends to something.
-static func custom(person_seed: float, step: float, walk: float, cycles: float, fade: float = 1.0, attends: bool = false) -> Color:
-	return Color(person_seed, step * clampf(walk, 0, 1), fposmod(cycles + person_seed, 1.0), clampf(fade, 0, 1) + (2.0 if attends else 0.0))
+## `talks` 1 or 2 for the two of a pair talking to each other; `cycles` is then the pair's phase.
+## `holds` 0..7: how far up the arm is that holds an umbrella.
+static func custom(person_seed: float, step: float, walk: float, cycles: float, fade: float = 1.0, attends: bool = false, holds: int = 0, talks: int = 0) -> Color:
+	return Color(person_seed, step * clampf(walk, 0, 1), fposmod(cycles + (person_seed if talks == 0 else 0.0), 1.0), clampf(fade, 0, 1) + (2.0 if attends else 0.0) + 4.0 * clampi(holds, 0, 7) + 32.0 * talks)
+
+## Where the hand that holds an umbrella is, and the top of the head, for the person of
+## `kind_name` with this seed: {hand: Vector3, head: float}, in the person's own space (feet
+## at the origin, facing -Z). The shader's arm for it, done here on the three arm joints.
+static func hold_point(kind_name: String, person_seed: float) -> Dictionary:
+	var f: Dictionary = figure(kind_name)
+	var is_seated: bool = f.info.get("seated", false)
+	var angles: Array = HOLD_SEATED if is_seated else HOLD
+	var shoulder: Vector3 = f.arm[0]; var elbow: Vector3 = f.arm[1]; var wrist: Vector3 = f.arm[2]
+	# The grip is in the fist, a little beyond the wrist.
+	var p: Vector3 = wrist + (wrist - elbow).normalized() * .075
+	p = _turn_x(p, elbow, angles[1])
+	p = _turn_x(p, shoulder, angles[0])
+	var build := .97 + .07 * fposmod(person_seed * 29.9 + .3, 1.0)
+	var tall := 1.0 if is_seated else .965 + .065 * fposmod(person_seed * 71.13 + .37, 1.0)
+	var grow := Vector3(build, tall, build)
+	var top: float = f.info.get("godot_max", [0, 1.7 if not is_seated else 1.3, 0])[1]
+	var hanging: Vector3 = wrist + (wrist - elbow).normalized() * .075
+	return {hand = f.pose * (p * grow), down = f.pose * (hanging * grow), head = top * tall}
+
+## The shader's turn_x: about the X axis through `pivot`, positive swings a hanging limb forward (-Z).
+static func _turn_x(p: Vector3, pivot: Vector3, angle: float) -> Vector3:
+	var c := cos(angle); var s := sin(angle)
+	var y := p.y - pivot.y; var z := p.z - pivot.z
+	return Vector3(p.x, pivot.y + c * y - s * z, pivot.z + s * y + c * z)
 
 ## The figure a passenger id rides and walks as.
 static func rider(id: int) -> String:

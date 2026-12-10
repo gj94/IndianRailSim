@@ -396,8 +396,17 @@ static func _bus(s: Shape, f: Shape, private: bool) -> void:
 	s.face([Vector3(-w+.15,sill+.15,l+.01),Vector3(w-.15,sill+.15,l+.01),Vector3(w-.15,head-.05,l+.01),Vector3(-w+.15,head-.05,l+.01)],Color.WHITE,GLASS,Vector3(0,1.5,0))
 	s.box(Vector3(0,.36,l+.04),Vector3(w*2,.20,.10),DARK,FIXED)
 	for side in [-1.0,1.0]:
-		s.wheel(side*(w-.16),.50,front_axle,.50,.28,12)
-		s.wheel(side*(w-.22),.50,rear_axle,.50,.46,12)
+		# The tyres stand just proud of the body side, in front of their arches
+		# (house_wear.gd's switch gives back the old bus exactly).
+		var arches:=preload("res://game/house_wear.gd").enabled()
+		s.wheel(side*(w-(.11 if arches else .16)),.50,front_axle,.50,.28,12)
+		s.wheel(side*(w-(.20 if arches else .22)),.50,rear_axle,.50,.46,12)
+		if not arches:continue
+		# Wheel arches: the dark well each wheel turns in, and the black rubber skirt
+		# along the sill between them (docs/house-weathering.md).
+		for z_arch in [front_axle,rear_axle]:
+			s.face([Vector3(side*(w-.012),floor_y,z_arch-.62),Vector3(side*(w-.012),floor_y,z_arch+.62),Vector3(side*(w-.012),1.08,z_arch+.48),Vector3(side*(w-.012),1.08,z_arch-.48)],Color(.035,.035,.035),FIXED,Vector3(0,.8,z_arch))
+		s.box(Vector3(side*(w+.006),floor_y+.05,(front_axle+rear_axle)*.5),Vector3(.02,.10,rear_axle-front_axle-1.3),Color(.06,.06,.06),FIXED,12)
 	# Far.
 	f.box(Vector3(0,(floor_y+sill)*.5,0),Vector3(w*2,sill-floor_y,l*2),Color.WHITE,PAINT)
 	f.box(Vector3(0,(sill+head)*.5,0),Vector3(w*2-.04,head-sill,l*2-.04),Color.WHITE,LIT_GLASS)

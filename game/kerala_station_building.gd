@@ -578,8 +578,9 @@ static func _board(d: Drawer,root: Node3D,station: Dictionary,centre: Vector3,al
 		var label:=Label3D.new()
 		label.name="BuildingName_"+str(index)
 		label.font=font;label.font_size=96;label.text=rows[index]
-		var measured:=maxf(1,font.get_string_size(rows[index],HORIZONTAL_ALIGNMENT_LEFT,-1,96).x)
-		label.pixel_size=minf(row_height/font.get_height(96),(width-.6)/measured)
+		var m: Vector2=Nameboard.measure(rows[index])
+		var measured:=maxf(1,m.x)
+		label.pixel_size=minf(row_height/m.y,(width-.6)/measured)
 		label.modulate=Color(.035,.035,.025);label.outline_size=0
 		label.double_sided=false
 		label.position=d.xf*(centre+out*.11+Vector3.UP*((rows.size()-1)*step*.5-index*step))

@@ -38,6 +38,7 @@ static func prepare(library) -> void:
 		mat.set_shader_parameter("view_count",float(entry.get("views",8)))
 		mat.set_shader_parameter("atlas_columns",float(entry.get("columns",4)))
 		mat.set_shader_parameter("blend_views",true) # 8-view atlases snapped 45 degrees at a time
+		if kind.begins_with("tf3_BLD_"):mat.set_shader_parameter("building_wear",preload("res://game/house_wear.gd").strength()) # the near kit houses' wear, on average (docs/house-weathering.md)
 		var name: String=kind.trim_prefix("tf3_")
 		mat.set_shader_parameter("colour_atlas",load(ROOT+"impostors/"+name+"_albedo.png"))
 		mat.set_shader_parameter("normal_atlas",load(ROOT+"impostors/"+name+"_normal.png"))

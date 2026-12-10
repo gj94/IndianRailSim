@@ -21,11 +21,16 @@ static var _cache: Array = []
 static var _loaded := false
 static var _boxes: Array[Rect2] = [] # absolute xz bounds of each bore, set by build()
 
+static var _load_lock := Mutex.new()
+## Two start-up lanes call this first at the same moment: under a lock, and the list is in
+## place before it counts as loaded (one caller used to get [] and lose the tunnels' cover).
 static func all() -> Array:
+	_load_lock.lock()
 	if not _loaded:
-		_loaded = true
 		if FileAccess.file_exists(PATH):
 			_cache = JSON.parse_string(FileAccess.get_file_as_string(PATH)).get("tunnels", [])
+		_loaded = true
+	_load_lock.unlock()
 	return _cache
 
 ## Tunnel containing chainage s, widened by `margin` at both ends.

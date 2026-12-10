@@ -18,6 +18,7 @@ extends RefCounted
 ## Render only: nothing here changes how trains run.
 const PATH := "res://data/terrain/level_crossings.json"
 const Batch := preload("res://game/geographic_mesh.gd")
+const Dressing := preload("res://game/crossing_dressing.gd")
 const CLEAR := 4.2           # barrier this far beyond the outermost track centre (map span only)
 ## fit(): every post and the closed boom keep this far from any track centre (the
 ## loading gauge's half width, 1.6 m, and room to stand), and no track lies beyond them.
@@ -56,8 +57,10 @@ static func sites_path() -> String:
 	var other:=OS.get_environment("TRAIN_GAME_LEVEL_CROSSINGS")
 	return other if other!="" else PATH
 
-## Gate sites as lineside jobs.
+## Gate sites as lineside jobs. Called on the main thread before the builders start
+## (lineside_furniture_view.gd), so it also makes the materials the builders share.
 static func jobs() -> Array:
+	prepare()
 	var out:=[]
 	var path:=sites_path()
 	if not FileAccess.file_exists(path):return out
@@ -68,7 +71,8 @@ static func jobs() -> Array:
 		number+=1
 		out.append({id=str(row.id),kind="lineside",item="level_crossing",point=Vector3(row.point[0],row.point[1],row.point[2]),
 			road=Vector2(row.road[0],row.road[1]),track=Vector2(row.track[0],row.track[1]),span=float(row.span),number=int(row.get("number",number)),
-			width=float(row.width),lodge=row.get("lodge",[]),forward=Vector3(row.road[0],0,row.road[1]),rail_y=float(row.point[1]),rails=row.get("rails",[]),approaches=row.get("approaches",[])})
+			width=float(row.width),lodge=row.get("lodge",[]),forward=Vector3(row.road[0],0,row.road[1]),rail_y=float(row.point[1]),rails=row.get("rails",[]),approaches=row.get("approaches",[]),
+			highway=str(row.get("highway",""))})
 		# Gate lines fitted to the tracks by fit_row() when the file was written.
 		if row.has("gates"):
 			out[-1].gates=(row.gates as Array).map(func(g):return {z=float(g[0]),x=float(g[1]),swing=float(g[2])})
@@ -220,6 +224,7 @@ class Deck:
 	var lo:=-3.0                 # deck edges, across track 0 from p0 (u)
 	var hi:=3.0
 	var ramps:={}                # side (+1: +Z) -> {length, edge}
+	var finish:="concrete"       # "concrete" panels or "brick" pavers (game/crossing_dressing.gd)
 	var paths:={}                # side -> [Vector2] the road's centre line outwards (local plan), from the map
 	var profiles:={}             # side -> [float] the ground's height (local) at each of those points
 
@@ -358,19 +363,35 @@ static func build(assembly: Node3D, batch, job: Dictionary, ground: Callable=Cal
 		var length:=width+1.4
 		var boom:=Batch.new()
 		var bands:=maxi(4,roundi(length/.9))
+		var paint:=Dressing.boom_paint(job)
 		for i in bands:
 			var x0:=length*i/bands;var x1:=length*(i+1)/bands
-			boom.box("lc_red" if i%2==0 else "lc_white",Vector3((x0+x1)*.5*spot.swing,0,0),Vector3(x1-x0,.11,.09))
+			boom.box(paint.a if i%2==0 else paint.b,Vector3((x0+x1)*.5*spot.swing,0,0),Vector3(x1-x0,.11,.09),paint.ca if i%2==0 else paint.cb)
 		for face in [-1.0,1.0]:
 			_disc(boom,"lc_white",Vector3(length*.5*spot.swing,0,face*.05),.2,face,.01)
 			_disc(boom,"lc_disc",Vector3(length*.5*spot.swing,0,face*.058),.16,face,.01)
 		boom.box("lc_shade",Vector3(-spot.swing*.35,0,0),Vector3(.7,.08,.08))
-		boom.box("concrete",Vector3(-spot.swing*.62,0,0),Vector3(.34,.3,.24))
+		if Dressing.enabled():
+			# A cast counterweight box on the short arm, as heavy as it looks.
+			boom.box("lc_shade",Vector3(-spot.swing*.72,-.04,0),Vector3(.5,.42,.3))
+			boom.box("black",Vector3(-spot.swing*.72,.19,0),Vector3(.52,.04,.32))
+			Dressing.skirt(pivot,length,spot.swing,paint.skirt)
+		else:boom.box("concrete",Vector3(-spot.swing*.62,0,0),Vector3(.34,.3,.24))
 		pivot.set_meta("batch",boom)
 		pivots.append(pivot)
 		later.append(func(b):_approach(assembly,b,deck,z,side))
+		if Dressing.enabled():
+			var post_at:=post
+			later.append(func(b):
+				Dressing.winch(b,deck,post_at,side)
+				Dressing.stop_look(assembly,b,deck,deck.frame(int(side),absf(z)+5.5),side))
 	assembly.set_meta("lamps",lamps)
 	later.append(func(b):_lodge(assembly,b,deck,job))
+	if Dressing.enabled():
+		var avoid:=[]
+		if Dressing.busy(job) and (job.get("lodge",[]) as Array).size()>=2:
+			avoid.append(Rect2(Vector2(float(job.lodge[0]),float(job.lodge[1]))-Vector2(2.6,2.3),Vector2(5.2,4.6)))
+		later.append(func(b):Dressing.fences(b,deck,gate_spots(job),str(job.get("id","")),avoid))
 	# The road furniture and the lodge follow a refresh or two later, a piece at a time
 	# (finish_later()), so a crossing streaming in costs the frame only its deck and gates.
 	assembly.set_meta("later",later)
@@ -379,11 +400,10 @@ static func build(assembly: Node3D, batch, job: Dictionary, ground: Callable=Cal
 ## Rain standing in the flangeways (docs/wet-weather.md "Roads"): a sheet under the panels that
 ## game/shaders/crossing_water.gdshader raises with the water at the crossing (hidden when dry).
 static var _groove_material: ShaderMaterial
+static var _prepare_lock:=Mutex.new()
 static func _groove_water(assembly: Node3D,deck: Deck) -> void:
 	if deck.grooves.is_empty():return
-	if _groove_material==null:
-		var m:=ShaderMaterial.new();m.shader=preload("res://game/shaders/crossing_water.gdshader")
-		_groove_material=m
+	prepare()   # made already by jobs() on the main thread; this only reads it under the lock
 	var water:=Batch.new()
 	var drawn:=0
 	for part: PackedVector2Array in deck.grooves:
@@ -418,6 +438,7 @@ static func _deck(job: Dictionary,ground: Callable) -> Deck:
 	deck.corner=Vector2(point.x,point.z);deck.ex=Vector2(basis.x.x,basis.x.z);deck.ez=Vector2(basis.z.x,basis.z.z)
 	deck.ground=ground
 	deck.road=float(job.width)*.5;deck.half=deck.road+.35
+	deck.finish=Dressing.finish(job)
 	var rails: Array=job.get("rails",[])
 	if rails.is_empty():
 		var t: Vector2=job.get("track",Vector2.ZERO)
@@ -473,14 +494,31 @@ static func _lay_deck(batch,deck: Deck) -> void:
 			for u in [-PANEL_OUTER,PANEL_OUTER]:
 				var s: float=(x-p.x-n.x*u)/a.x
 				s_lo=minf(s_lo,s);s_hi=maxf(s_hi,s)
+		var brick:=deck.finish=="brick"
+		# Paver blocks (frame 27): 0.5 m along the track, two or three rows across each band.
+		var length:=.5 if brick else PANEL_LENGTH
+		var gap:=.02 if brick else .012
 		for range_u in [[-CHECK_INNER,CHECK_INNER],[RAIL_OUTER,PANEL_OUTER],[-PANEL_OUTER,-RAIL_OUTER]]:
-			var s:=floorf(s_lo/PANEL_LENGTH)*PANEL_LENGTH
-			while s<s_hi:
-				number+=1
-				var tone:=.9+.12*fposmod(sin(number*12.9898)*43758.5453,1.0)
-				for part in Geometry2D.intersect_polygons(strip.call(range_u[0],range_u[1],s+.012,s+PANEL_LENGTH-.012),band):
-					deck.flat(batch,"lc_panel",part,DECK_TOP,Color(tone,tone,tone),2.0)
-				s+=PANEL_LENGTH
+			var rows:=1
+			if brick:rows=3 if range_u[0]<0 and range_u[1]>0 else 2
+			for row in rows:
+				var u0: float=lerpf(range_u[0],range_u[1],float(row)/rows);var u1: float=lerpf(range_u[0],range_u[1],float(row+1)/rows)
+				if brick and row>0:u0+=gap*.5
+				if brick and row<rows-1:u1-=gap*.5
+				# Stretcher bond: each row starts half a block on.
+				var s:=floorf(s_lo/length)*length-(length*.5 if row%2==1 else 0.0)
+				while s<s_hi:
+					number+=1
+					var tone:=.9+.12*fposmod(sin(number*12.9898)*43758.5453,1.0)
+					var colour:=Dressing.paver_tone(number) if brick else Color(tone,tone,tone)
+					for part in Geometry2D.intersect_polygons(strip.call(u0,u1,s+gap,s+length-gap),band):
+						deck.flat(batch,"lc_panel",part,DECK_TOP,colour,2.0)
+					s+=length
+		# A worn, tar-filled line where the road's asphalt meets the deck's outer edges.
+		if Dressing.enabled():
+			for sign in [-1.0,1.0]:
+				for part in Geometry2D.intersect_polygons(strip.call(sign*PANEL_OUTER-.05,sign*PANEL_OUTER+.07),band):
+					deck.flat(batch,"lc_groove",part,DECK_TOP+.004,Color(.75,.75,.75))
 		# Check rails (their flangeway face too), and the panels' faces down into the flangeways.
 		for sign in [-1.0,1.0]:
 			for part in Geometry2D.intersect_polygons(strip.call(sign*CHECK_INNER,sign*CHECK_OUTER),band):deck.flat(batch,"lc_steel",part,CHECK_TOP)
@@ -638,6 +676,10 @@ static func _lodge(assembly: Node3D,batch,deck: Deck,job: Dictionary) -> void:
 		at=Vector2(-float(spots[0].x)-signf(float(spots[0].x))*2.6,float(spots[0].z)-6.0)
 	var across:=signf(at.x) if not is_zero_approx(at.x) else 1.0   # away from the road
 	var along:=signf(at.y) if not is_zero_approx(at.y) else 1.0    # away from the tracks
+	if not Dressing.busy(job):
+		# A quiet gate (game/crossing_dressing.gd): no lodge, only the crossing's lamp posts.
+		_lamp_posts(assembly,batch,deck,job,at,across,along)
+		return
 	var y:=deck.ground_y(at)
 	var front:=at.x-across*1.2           # the body's road face
 	var back:=at.x+across*1.2
@@ -676,12 +718,19 @@ static func _lodge(assembly: Node3D,batch,deck: Deck,job: Dictionary) -> void:
 		batch.triangle("lc_lodge",Vector3(front,eave,z),Vector3(back,eave,z),Vector3(mid,ridge-.08,z),Vector3(0,0,out))
 		batch.box("lc_lodge",Vector3(at.x,eave-.1,z),Vector3(2.4,.22,.02))
 	batch.box("lc_glow",Vector3(porch+across*.5,eave-.15,at.y),Vector3(.12,.1,.3))
-	# Lamp posts at the road's edge, one beyond the lodge and one diagonally opposite
-	# beyond the other barrier, each with its arm and lamp over the road.
+	_lamp_posts(assembly,batch,deck,job,at,across,along)
+
+## Lamp posts at the road's edge, one beyond the lodge's corner and one diagonally opposite
+## beyond the other barrier, each with its arm and lamp over the road.
+static func _lamp_posts(assembly: Node3D,batch,deck: Deck,job: Dictionary,at: Vector2,across: float,along: float) -> void:
 	var spots: Array=gate_spots(job)
 	var other: float=absf(float(spots[0 if along>0 else 1].z))
-	var lights:=[_lamp_post(assembly,batch,deck,Vector2(across*(deck.half+.55),at.y+along*2.4),across),
-		_lamp_post(assembly,batch,deck,Vector2(-across*(deck.half+.55),-along*(other+3.5)),-across)]
+	var posts:=[Vector2(across*(deck.half+.55),at.y+along*2.4),Vector2(-across*(deck.half+.55),-along*(other+3.5))]
+	if Dressing.enabled():
+		# Off the mapped road where it bends or widens past the gates (game/crossing_dressing.gd).
+		posts=[Dressing.off_road(deck,posts[0],Vector2(across,0),deck.road+.6),Dressing.off_road(deck,posts[1],Vector2(-across,0),deck.road+.6)]
+	var lights:=[_lamp_post(assembly,batch,deck,posts[0],across),
+		_lamp_post(assembly,batch,deck,posts[1],-across)]
 	assembly.set_meta("light",lights[0]);assembly.set_meta("lights",lights)
 
 ## A lamp post at `post` (local plan) on the road's edge, its arm reaching over the road
@@ -769,10 +818,14 @@ static func refresh(crossings: Dictionary, world: RailWorld) -> void:
 			if world.time-float(entry.closing_since)<HOLD_SECONDS:closed=false
 		if not (entry.get("later",[]) as Array).is_empty():finish_later(entry)
 		var down:=0.0
+		# First sight of a crossing (just built or taken from a builder): the barriers stand
+		# where the trains put them, not swinging there from open.
+		var first:=not entry.has("down")
 		for pivot: Node3D in entry.pivots:
 			var open: float=float(pivot.get_meta("open"))
 			var target: float=0.0 if closed else open
-			pivot.rotation.z=move_toward(pivot.rotation.z,target,SPEED)
+			pivot.rotation.z=target if first else move_toward(pivot.rotation.z,target,SPEED)
+			Dressing.follow(pivot)
 			if not is_zero_approx(open):down=maxf(down,1.0-pivot.rotation.z/open)
 		entry.down=down
 		# The twin road lamps flash alternately from the warning until the barriers are up.
@@ -799,8 +852,54 @@ static func finish_later(entry: Dictionary) -> void:
 	assembly.add_child(holder)
 	batch.finish(holder,entry.materials,"LevelCrossing")
 	for child in holder.get_children():
-		if child is GeometryInstance3D:child.visibility_range_end=700
+		if child is GeometryInstance3D:
+			child.visibility_range_end=700
+			# Small props (game/crossing_dressing.gd: fences, winches, boards) cast no shadow.
+			if batch.has_meta("no_shadow") and not child is Label3D:child.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	entry.lights=assembly.get_meta("lights",entry.get("lights",[]))
+
+## --- Built on a builder thread (lcbuild, 10 Dec 2026) -----------------------------------
+## A crossing cost the main thread 21-28 ms as it streamed in (V011, .local/night/perf), most
+## of it ~300 terrain samples (geo.ground_at, ~50 µs each) under its ramps and furniture, the
+## rest GDScript mesh building. It is now built whole by one of the world's builders on that
+## builder's own map data (game/geographic_world.gd _worker), deferred pieces included, and
+## put in the world by the staged activation like any tile; the main thread only registers
+## it (arrive()). TRAIN_GAME_LC_MAIN_THREAD=1 builds it on the main thread as before (to
+## measure against). Thread rules (docs/thread-audit.md): the builder writes only to the
+## nodes and dictionaries it made; every material it uses exists before the builders start
+## (prepare(), from jobs()); the label font is made under its own lock.
+static func off_thread(job: Dictionary) -> bool:
+	return job.get("item","")=="level_crossing" and OS.get_environment("TRAIN_GAME_LC_MAIN_THREAD")!="1"
+
+## Materials, the skirt's box template and the label font, made once on the main thread
+## before any builder asks (jobs() calls it); later calls only read them.
+static func prepare() -> void:
+	_prepare_lock.lock()
+	if _groove_material==null:
+		var m:=ShaderMaterial.new();m.shader=preload("res://game/shaders/crossing_water.gdshader")
+		_groove_material=m
+	_prepare_lock.unlock()
+	Dressing.skirt_material()
+	Dressing._box_template()
+	preload("res://game/geographic_railway_chunk.gd").label_font()
+
+## A builder thread: the whole crossing (lineside_furniture_view.gd build()) and then every
+## deferred piece (finish_later()), so nothing of it is left for the main thread to build.
+## `lineside`: the world's lineside view (its materials are only read); `data`: this
+## builder's own map data (its terrain samples are its own).
+static func build_on_worker(lineside, job: Dictionary, data) -> Dictionary:
+	var result: Dictionary=lineside.build(job,data)
+	if result.has("crossing"):
+		var entry: Dictionary=result.crossing
+		while not (entry.get("later",[]) as Array).is_empty():finish_later(entry)
+		entry.built_off_thread=true
+	return result
+
+## Main thread, when a builder's crossing is taken: the barriers, lamps and lamp posts set
+## to the trains now (no swing from open while hidden), before it is first drawn.
+static func arrive(entry: Dictionary, world: RailWorld) -> void:
+	if world==null:return
+	refresh({arriving=entry},world)
 
 ## How dark it is (0 day, 1 night) at the railway's clock, as the lighting has it
 ## (sim/daylight.gd, game/day_night.gd), worked out once a second.

@@ -1,6 +1,10 @@
 extends RefCounted
 ## Dense nearby cover with finite distance/cell culling, generated once per tile.
 static func groundcover(chunk) -> void:
+	# The verge's rank growth first (game/verge_growth.gd, docs/verge-scenery.md): its
+	# cards cover the railway's land, and the blade patches keep out of the 4 m cells it
+	# holds (after drawing their random numbers, so the sequence is unchanged).
+	var verge: Dictionary=preload("res://game/verge_growth.gd").add(chunk)
 	var spacing:=2.8
 	var count:=floori(512/spacing)
 	var rail_cells:={}
@@ -31,4 +35,6 @@ static func groundcover(chunk) -> void:
 				if chunk.rng.randf()<.35*float(w.tn):continue
 				if chunk.rng.randf()<dry*.9:grass="dry_grass"
 				if float(w.forest)>.3 and rail.distance<float(w.clearance)+2.0:scale.y*=.4
-			chunk.library.place(grass,p,chunk.rng.randf()*TAU,scale)
+			var turn: float=chunk.rng.randf()*TAU
+			if verge.has(Vector2i(floori(p.x/4.0),floori(p.z/4.0))):continue
+			chunk.library.place(grass,p,turn,scale)

@@ -111,16 +111,16 @@ func test_people_in_the_open_put_umbrellas_up_and_fold_them_under_cover():
 	var counts := Vector2i.ZERO
 	# In the first second nobody has an umbrella up yet; they open one after another.
 	counts = Vector2i.ZERO
-	for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, false, .1, false, counts.x, counts.y)
+	for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, false, .1, false, counts.x, counts.y, id % 9, id)
 	if counts.x > 0: return "Umbrellas up at once as the rain came (%d)" % counts.x
 	for id in range(1, 41): u._since[id * 7919] = -100.0
 	for i in 120:
 		counts = Vector2i.ZERO
-		for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, false, .1, false, counts.x, counts.y)
+		for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, false, .1, false, counts.x, counts.y, id % 9, id)
 	var open_rain := counts
 	for i in 120:
 		counts = Vector2i.ZERO
-		for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, true, .1, false, counts.x, counts.y)
+		for id in range(1, 41): counts = u._hold(id * 7919, Vector3(id, 0, 0), 0.0, .6, true, .1, false, counts.x, counts.y, id % 9, id)
 	var covered := counts
 	u.free()
 	if open_rain.x < 20: return "Only %d of 40 people in the open put an umbrella up" % open_rain.x

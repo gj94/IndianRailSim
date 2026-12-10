@@ -589,3 +589,17 @@ No imagery, map tiles or third-party artwork were added. See `docs/rest-of-map.m
   Malayalam and English, drawn by `tools/make_village_sign_atlas.gd` with Godot's text server in the
   Windows system fonts (Nirmala UI, Arial; no font file shipped). No brands, logos or parties.
   See `docs/village-scenery.md`.
+
+## Lineside rank growth (agent verge, 2026-12-10)
+- `assets/textures/verge/verge_atlas.png` (1024 x 1024 RGBA): made here. Eight side views of Kerala
+  lineside growth (rank grass, yellowing and dry grass, weed bush, creeper mound, low cess weeds,
+  taro, sedge and fern) painted from code by `tools/blender/scenery_verge.py` (numpy in background
+  Blender: Bezier blade strokes and analytic leaf shapes). No photographs, no downloads.
+  See `docs/verge-scenery.md`.
+
+## Station forecourts (agent forecourt, 2026-12-10)
+- `assets/models/scenery/forecourt_*.glb` (9 models; masters in `art/scenery/`): original geometry
+  from `tools/blender/scenery_forecourt.py` (background Blender). No textures, no downloads. The
+  ground skin (`game/shaders/station_forecourt_ground.gdshader`) uses the registered Poly Haven
+  `red_laterite_soil_stones`, `leafy_grass` and `aerial_asphalt_01` sets; the boards use
+  `assets/textures/village_signs.png`. See `docs/station-forecourt.md`.

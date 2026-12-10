@@ -64,7 +64,10 @@ platform navigation avoids the existing furniture. Queues and departures are
 local platform activity, not a complete town/station pedestrian network. Crowd
 speech and announcements are not included; existing train audio is unchanged.
 The waiting crowd on the platforms (`game/platform_crowd_plan.gd`, drawn by
-`game/platform_crowd_view.gd`) uses the same figures.
+`game/platform_crowd_view.gd`) uses the same figures. Since 10 December 2026 the feet
+stay planted while a walk sets off and stops as well, the heading turns through the
+corners of a boarding path, and some people wear spectacles or a watch, fan themselves,
+or stand talking in pairs (people.md "Second pass").
 
 Door openings adapt the original closed geometry with a platform-side shader
 aperture and animated replacement leaves (hinged ICF/LHB, sliding VB). Only the

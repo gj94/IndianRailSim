@@ -11,6 +11,9 @@
 #define WEATHER_GROUND_NO_MAPS
 #endif
 #include "res://game/shaders/weather_wet.gdshaderinc"
+// Service wear (brake dust, streaks, soot, dusty glass: docs/stock-weathering.md), drawn
+// first so the rain wets the grime as it wets the paint.
+#include "res://game/shaders/stock_wear.gdshaderinc"
 
 // Bump from a height field by screen derivatives (any space; p is the view position).
 vec3 train_wet_bump(vec3 n, vec3 p, float h, float strength) {
@@ -74,9 +77,19 @@ vec2 train_water_drops(float run, float height, float rain, float px) {
  return best;
 }
 
-float train_wet_visibility(vec2 visibility, inout vec3 albedo, inout float roughness, inout float specular, inout vec3 normal,
-		inout vec3 emission, vec3 author_pos, vec3 author_n, vec3 view_pos, mat4 view_matrix, mat3 author_from_world) {
+float train_wet_visibility(vec2 visibility, inout vec3 albedo, inout float roughness, inout float specular, inout float metallic, inout vec3 normal,
+		inout vec3 emission, vec3 author_pos, vec3 author_n, vec3 view_pos, mat4 view_matrix, mat3 author_from_world, bool onboard) {
  float ao=train_sky_visibility(visibility);
+ if(stock_age>0.0 && stock_part!=0 && train_wet_outside) {
+  // Only what sees the sky (the baked visibility): never the saloon behind the shell.
+  // The running gear sits in the bogies' shade and is worn all over.
+  vec3 a0=albedo; float r0=roughness, s0=specular, m0=metallic;
+  float spx=max(length(dFdx(view_pos)),length(dFdy(view_pos)));
+  vec3 sp=(stock_frame*vec4(author_pos,1.0)).xyz, sn=normalize(mat3(stock_frame)*author_n);
+  stock_wear_apply(albedo,roughness,specular,metallic,sp,sn,spx,onboard);
+  float shown=(stock_part==1 || stock_part==5 || stock_part==6) ? stock_wear_outside(sp,sn) : 1.0;
+  albedo=mix(a0,albedo,shown); roughness=mix(r0,roughness,shown); specular=mix(s0,specular,shown); metallic=mix(m0,metallic,shown);
+ }
  if(weather_wetness<=0.0 || !train_wet_outside) return ao;
  float exposed=smoothstep(.50,.85,visibility.g);
  // (Glass and polished metal keep their own finish, but water runs down them as down the paint.)

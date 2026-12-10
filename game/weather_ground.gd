@@ -82,6 +82,9 @@ var game
 var override := Vector3(-1, -1, -1)
 var _job: Job
 var _task := -1
+## The job the running task belongs to: held until the task is waited for, so a job dropped
+## for another weather is not freed while its task is still queued (thread audit, 10 Dec 2026).
+var _task_job: Job
 var _wait := 0.0
 var _far_wait := 0.0
 var _ground_tex: ImageTexture
@@ -497,6 +500,7 @@ func _step(real: float) -> void:
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		_task_job = null
 		if not _stale and _job != null: _take()
 		_stale = false
 	if field == null or game == null:
@@ -527,6 +531,7 @@ func _step(real: float) -> void:
 		_job.sun = _sun.w if _sun_known else -1.0
 		_job.do_far = _far_wait <= 0.0 or _job.far == null
 		if _job.do_far: _far_wait = FAR_EVERY
+		_task_job = _job
 		_task = WorkerThreadPool.add_task(_job.run, false, "weather ground")
 	# The floating origin moves the scene's coordinates: the frames follow it.
 	if not _published.is_empty() and _origin() != _frames_origin: _write_frames()

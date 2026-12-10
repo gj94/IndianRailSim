@@ -273,8 +273,12 @@ func lines() -> Array:
 	# The game.
 	if game != null and game.get("world") != null:
 		out.append(_head("Game"))
-		out.append(_row("clock", "%s   x%d   %s" % [game.world.clock_text(), int(game.time_scale), state]))
-		var train = game.get("train")
+		# While a time skip runs its worker steps the railway: nothing of it is read here
+		# (thread audit, 10 December 2026).
+		var skipping: bool = game.get("time_skip") != null and game.time_skip.running()
+		if skipping: out.append(_row("clock", "time skip running"))
+		else: out.append(_row("clock", "%s   x%d   %s" % [game.world.clock_text(), int(game.time_scale), state]))
+		var train = null if skipping else game.get("train")
 		if train != null:
 			var edge := str(train.path[0].edge) if not train.path.is_empty() else "?"
 			out.append(_row("train", "%s   %s km/h   %s   on %s at %s m" % [train.id, _n(absf(train.speed) * 3.6, 1), "AI" if train.automatic else "manual", edge, _n(train.head_s, 0)]))

@@ -44,10 +44,15 @@ static func _from_model(model: Node3D, mesh: Node3D) -> Transform3D:
 		at = at.get_parent()
 	return t
 
-static func apply(model: Node3D, modern: bool = false, lit: bool = false) -> Dictionary:
+static func apply(model: Node3D, modern: bool = false, lit: bool = false, stock_model: String = "") -> Dictionary:
 	if model.find_child("CABV02_1_Rear_door_hinge", true, false) != null:
 		return preload("res://game/wap7_detail.gd").apply(model)
 	var stats := {paint=0, metal=0, glass=0}
+	# Service wear (docs/stock-weathering.md), measured only when a material is made.
+	var Wear := preload("res://game/stock_wear.gd")
+	var wear_scale := Wear.strength()
+	var wear_frame := {}
+	var model_name := stock_model if stock_model != "" else str(model.name)
 	for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		var node_path := _within(model, mesh)
 		var wheel_part := "axle" in node_path or "wheelset" in node_path or "_wheel" in node_path
@@ -56,7 +61,14 @@ static func apply(model: Node3D, modern: bool = false, lit: bool = false) -> Dic
 			var source := mesh.get_active_material(surface) as StandardMaterial3D
 			if source==null: continue
 			var name := source.resource_name.to_lower()
-			if source.emission_enabled or source.albedo_texture!=null: continue
+			if source.emission_enabled: continue
+			# The gj94 bodies' textured paint is worn too (docs/stock-weathering.md); with the
+			# wear off it stays the authored standard material, as before.
+			var textured_part := 0
+			if source.albedo_texture!=null:
+				if wear_scale > 0.0 and source.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					textured_part = Wear.gj94_part(source.resource_name)
+				if textured_part == 0: continue
 			var made: Dictionary = _finished.get(source, {})
 			var key := "%s|%d|%s|%s" % [node_path, surface, modern, lit]
 			if made.has(key):
@@ -66,6 +78,16 @@ static func apply(model: Node3D, modern: bool = false, lit: bool = false) -> Dic
 				else:
 					var finish := int((kept as ShaderMaterial).get_meta("finish", 0))
 					stats.paint += int(finish==0); stats.metal += int(finish!=0)
+				continue
+			if textured_part != 0:
+				var worn := _worn_textured(source)
+				if worn == null: continue
+				if wear_frame.is_empty(): wear_frame = Wear.frame(model, model_name)
+				Wear.dress(worn, model_name, textured_part, wear_frame.from_model * _from_model(model, mesh), wear_frame.box, wear_scale)
+				worn.set_meta("finish", 2 if textured_part == Wear.GEAR else 0)
+				mesh.set_surface_override_material(surface, worn)
+				made[key] = worn; _finished[source] = made
+				stats.paint += int(textured_part != Wear.GEAR); stats.metal += int(textured_part == Wear.GEAR)
 				continue
 			if "glass" in name or "glazing" in name:
 				if "headlamp" in name or "lens" in name: continue
@@ -104,12 +126,38 @@ static func apply(model: Node3D, modern: bool = false, lit: bool = false) -> Dic
 			m.set_shader_parameter("wheel_part",wheel_part)
 			m.set_shader_parameter("vehicle_from_mesh",_from_model(model,mesh))
 			m.set_meta("finish",kind)
+			if wear_scale > 0.0:
+				if wear_frame.is_empty(): wear_frame = Wear.frame(model, model_name)
+				Wear.dress(m, model_name, Wear.fleet_part(kind, gear_part), wear_frame.from_model, wear_frame.box, wear_scale)
 			mesh.set_surface_override_material(surface,m)
 			made[key] = m; _finished[source] = made
 			stats.paint += int(kind==0)
 			stats.metal += int(kind!=0)
 	model.set_meta("surface_finish",stats)
 	return stats
+
+## A gj94 textured paint as the door cut-out body shader (passenger_portals.gd
+## as_shader_material makes the same, for the doorways it cuts) with the wear's parameters:
+## a material of its own for each place in the model, as the frame is per mesh. Null for a
+## material that shader cannot draw.
+const _WORN_BODY := preload("res://game/shaders/door_cut_body.gdshader")
+static func _worn_textured(source: StandardMaterial3D) -> ShaderMaterial:
+	if source.uv1_triplanar or source.detail_enabled or source.heightmap_enabled or source.roughness_texture!=null 		or source.metallic_texture!=null or source.emission_texture!=null or source.uv1_scale!=Vector3.ONE or source.uv1_offset!=Vector3.ZERO:
+		return null
+	var out := ShaderMaterial.new()
+	out.resource_name = source.resource_name
+	out.shader = _WORN_BODY
+	out.set_shader_parameter("albedo", source.albedo_color)
+	out.set_shader_parameter("use_albedo_texture", true)
+	out.set_shader_parameter("texture_albedo", source.albedo_texture)
+	out.set_shader_parameter("roughness", source.roughness)
+	out.set_shader_parameter("metallic", source.metallic)
+	out.set_shader_parameter("specular", source.metallic_specular)
+	out.set_shader_parameter("use_normal", source.normal_enabled and source.normal_texture!=null)
+	if source.normal_enabled and source.normal_texture!=null:
+		out.set_shader_parameter("texture_normal", source.normal_texture)
+		out.set_shader_parameter("normal_scale", source.normal_scale)
+	return out
 
 static func _kind(name: String) -> int:
 	for protected in ["letter","flag","signs","sign_","control","gauge","desk","cab_","cab ","headlamp","tail","marker","warning","screen","display","diffuser","instrument","upholstery","seat","interior","liner","laminate","headrest"]:

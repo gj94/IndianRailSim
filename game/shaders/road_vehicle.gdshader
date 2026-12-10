@@ -21,6 +21,19 @@ const vec3 ACCENTS[16] = vec3[16](vec3(.035,.035,.035), vec3(.93,.72,.07), vec3(
 varying flat float surface;
 varying flat float braking;
 varying vec3 tone;
+// Road grime (docs/house-weathering.md): dust thrown up from the road on the lower
+// body, rain runs under the windows, a dusty roof and faded paint; buses' open windows
+// with some canvas shutters let down. 0 is the clean look (TRAIN_GAME_NO_HOUSE_WEAR=1).
+uniform float grime = 1.0;
+varying vec3 body_pos;
+varying vec3 body_normal;
+varying flat float grime_seed;
+varying flat vec3 body_paint;
+float g_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float g_noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+	return mix(mix(g_hash(i), g_hash(i + vec2(1, 0)), f.x), mix(g_hash(i + vec2(0, 1)), g_hash(i + vec2(1)), f.x), f.y);
+}
 
 void vertex() {
 	surface = floor(COLOR.a * 15.0 + .5);
@@ -34,6 +47,10 @@ void vertex() {
 		colour *= ACCENTS[accent];
 	}
 	tone = colour;
+	body_pos = VERTEX;
+	body_normal = NORMAL;
+	grime_seed = fract(dot(INSTANCE_CUSTOM.rgb, vec3(12.989, 78.233, 37.719)) * 43.758);
+	body_paint = INSTANCE_CUSTOM.rgb;
 }
 
 void fragment() {
@@ -76,6 +93,42 @@ void fragment() {
 		rough = .08;
 		spec = .8;
 		glow = vec3(.75, .88, .80) * night * .55;
+		if (grime > 0. && abs(body_normal.x) > .7) {
+			// Kerala buses run with their side windows open: seat backs in the lower
+			// part, and a canvas shutter let down here and there.
+			float bay = floor((body_pos.z + 20.) / 1.10);
+			float shutter = step(g_hash(vec2(bay, sign(body_pos.x) + grime_seed * 7.)), .22);
+			float seat = step(fract((body_pos.y - 1.38) / .98), .34);
+			albedo = mix(albedo, vec3(.16, .05, .05) * (.8 + .4 * g_hash(vec2(bay, 3.))), seat * grime);
+			// The shutters are the body's colour (aluminium, painted), duller.
+			albedo = mix(albedo, body_paint * .55 * (.85 + .3 * g_noise(body_pos.zy * 6.)) * (.8 + .2 * step(.5, fract(body_pos.y * 9.))), shutter * grime);
+			rough = mix(rough, .7, max(seat, shutter) * grime);
+			spec = mix(spec, .3, max(seat, shutter) * grime);
+			glow *= 1. - shutter * grime;
+		}
+	}
+	if (grime > 0. && surface != 4. && surface != 5. && surface != 9. && surface != 10.) {
+		float dirty = mix(.35, 1., grime_seed) * grime;
+		// Dust thrown up from the road, thickest low down, in blotches.
+		float low = 1. - smoothstep(.12, 1.05, body_pos.y);
+		float dust = low * (.65 + .35 * g_noise(body_pos.zy * vec2(2.2, 5.))) * dirty;
+		// Mud splashed up behind the wheels along the sill.
+		float splash = (1. - smoothstep(.10, .80, body_pos.y)) * (.6 + .4 * g_noise(body_pos.zy * vec2(3.0, 8.))) * dirty;
+		// Rain runs and dust tide marks down the painted sides.
+		float runs = smoothstep(.62, .85, g_noise(vec2(body_pos.z * 7., body_pos.y * .6))) * step(.4, body_pos.y);
+		float top = smoothstep(.6, .9, body_normal.y);
+		if (surface == 1. || surface == 2.) {
+			// Sun-faded paint: chalkier and greyer.
+			float lum = dot(albedo, vec3(.3, .59, .11));
+			albedo = mix(albedo, vec3(lum) * 1.05, .22 * dirty);
+			albedo = mix(albedo, albedo * vec3(.62, .60, .55), runs * .45 * dirty);
+			rough = mix(rough, .62, dirty * .6);
+		}
+		albedo = mix(albedo, vec3(.40, .34, .26), clamp(dust * .85 + top * .30 * dirty, 0., .8));
+		albedo = mix(albedo, vec3(.20, .16, .12), splash * .5);
+		rough = mix(rough, .9, dust);
+		spec = mix(spec, .3, dust);
+		if (surface == 3.) albedo = mix(albedo, vec3(.30, .27, .22), top * .4 * dirty);
 	}
 	if (weather_wetness > 0.0 && surface != 4. && surface != 5.) {
 		// Rain (docs/wet-weather.md): wet paint and glass glossier, tyres and grime darker.

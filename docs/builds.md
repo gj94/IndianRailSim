@@ -1,3 +1,14 @@
+## R123 — the line, stations, trains and people look lived in (local, 10 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R123-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R123-Windows` (pack audit: 479 service starts, 382 time states, 13,451 map tiles). At the user's word ("Build"). Source `b89782929`, no uncommitted changes. **Not pushed.**
+
+- **In it:** `docs/r123-release-notes.md`: the overnight fleet's work (`docs/progress.md`, 10 December): verge, track wear, building weathering, station dressing and forecourts, bridges and crossings (crossings now built off the main thread), stock weathering, people's second pass with luggage and rain, and the thread audit's fixes.
+- **The day:** unchanged (R122's). Nothing under `sim/` or `tools/native/` changed since R122, so no reseal.
+- **Suite** (native): 2,220 passed, 0 failed on the final tree. Built with `-SkipTests` after that (two commits later: stray logs removed, release notes).
+- **Cost:** `docs/progress.md`, 10 December: V011's first four minutes show no difference that repeats; standing views within 0.25 ms either way except a crossing (+0.3 ms) and open line (-0.5 ms).
+- **Packaged check:** started three times on a scratch profile: Ernakulam Jn's platform at 09:22, L007's cab in heavy rain at 11:59 between Ezhupunna and Thuravur, Ezhupunna's platform at 21:30 in heavy rain: each loaded, saved its picture, exit 0, no script, shader or read-only errors.
+- **Not proven:** nobody has heard the announcements (none came due in the platform checks); the new work in long play; wet clothes on people in a real downpour; driving cost after the track, stock and forecourt work (measured in standing views only).
+
 ## R122 — announcements, people who walk, a busier lineside; the 479-service day (local, 10 December 2026)
 
 Local play folder: `export/TrainGame-Kerala-Coast-R122-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R122-Windows` (pack audit: 479 service starts, 382 time states, 13,451 map tiles). At the user's word ("Ship a new build with this", then "Push"). Source `b1ba49acf`, no uncommitted changes.

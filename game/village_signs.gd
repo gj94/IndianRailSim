@@ -58,5 +58,5 @@ static func material() -> Material:
 	if not ResourceLoader.exists(ATLAS):return null
 	var m := ShaderMaterial.new()
 	m.shader = load("res://game/shaders/village_sign.gdshader")
-	m.set_shader_parameter("atlas", load(ATLAS))
+	m.set_shader_parameter("sign_atlas", load(ATLAS))
 	return m

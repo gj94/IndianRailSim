@@ -145,6 +145,9 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	assets.meshes["coastal_grass_far"]=[{mesh=preload("res://game/coastal_groundcover.gd").mesh(assets.material("grass"),24,4.0),transform=Transform3D.IDENTITY}]
 	assets.prepare_impostors()
 	preload("res://game/trackside_assets.gd").prepare(assets)
+	preload("res://game/verge_growth.gd").prepare() # agent verge: clump mesh + material before the builders (docs/verge-scenery.md)
+	preload("res://game/platform_luggage.gd").prepare() # agent bags: luggage models + material before the station builders (docs/people.md)
+	Library.tune_foliage(assets.impostors) # on the main thread, before night windows bind the same materials (thread audit, 10 Dec 2026)
 	StartupTrace.mark("scenery: model library")
 	_make_materials()
 	day_night.bind_scenery(assets,[materials.architecture])
@@ -194,6 +197,9 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	StartupTrace.mark("scenery: yards")
 	if DisplayServer.get_name()!="headless":road_traffic=preload("res://game/geographic_road_traffic.gd").new();road_traffic.setup(self)
 	performance=preload("res://game/performance_profile.gd").settings()
+	# The builders read these tables with no lock: from here on nothing may add to them
+	# (a kind left out of the preload fails loudly instead of racing; docs/thread-audit.md).
+	assets.meshes.make_read_only();assets.finishes.make_read_only()
 	for i in performance.workers:
 		# Each builder makes its own copy of the route data on its first job
 		# (_worker): eight copies took most of a second here.
@@ -367,6 +373,7 @@ func _make_materials() -> void:
 	materials.bridge_steel_dark.metallic=.4
 	materials.bridge_steel_dark.roughness=.7
 	materials.bridge_masonry=pbr("stone_block_wall",2.4,Color(.92,.88,.82))
+	materials.merge(preload("res://game/crossing_dressing_bridges.gd").materials()) # bridge railings' paint, water stains
 	materials.siding_steel=mat(Color(.27,.22,.18))
 	materials.siding_steel.metallic=.55
 	materials.siding_steel.roughness=.72
@@ -580,6 +587,7 @@ func _worker(job: Dictionary,index: int) -> Dictionary:
 		"station": return RailwayChunk.new(world,data,materials,assets).build_station(job.index)
 		"ohe": return RailwayChunk.new(world,data,materials,assets).build_ohe(job.edge,job.start,job.end,ohe_layout)
 		"track": return TrackChunk.new(track_template,world.graph).build(job.edge,job.start,job.end,job.nodes)
+		"lineside": return LevelCrossingView.build_on_worker(lineside,job,data)   # level crossings only (_on_main())
 	return {}
 
 func _prepare_station(job: Dictionary) -> Dictionary:
@@ -814,6 +822,10 @@ func _builders_allowed() -> int:
 
 const MAIN_KINDS := ["signal","speed_board","lineside"]
 const MAIN_BUILDS_A_FRAME := 1
+## Level crossings are lineside jobs built by a builder thread (level_crossing_view.gd off_thread()).
+const LevelCrossingView := preload("res://game/level_crossing_view.gd")
+func _on_main(job: Dictionary) -> bool:
+	return job.kind in MAIN_KINDS and not LevelCrossingView.off_thread(job)
 func _stream_step() -> void:
 	if hang_watch!=null:hang_watch.at("stream_take")
 	var prepared: Dictionary=_asset_worker.take()
@@ -840,12 +852,13 @@ func _stream_step() -> void:
 			if not result.is_empty():
 				if wanted.has(id):
 					_stage(id,result)
+					if result.has("crossing"):level_crossings[id]=result.crossing;LevelCrossingView.arrive(result.crossing,world)
 				else: result.node.free()
 		if not finished.is_empty():busy-=1
 		if worker.runner.job.is_empty() and not queue.is_empty() and busy<_builders_allowed() and _activating.size()<(LOADING_BACKLOG if loading else workers.size()*2):
-			if not loading and main_builds>=MAIN_BUILDS_A_FRAME and queue[0].kind in MAIN_KINDS:continue
+			if not loading and main_builds>=MAIN_BUILDS_A_FRAME and _on_main(queue[0]):continue
 			var job: Dictionary=_next_job()
-			if job.kind in MAIN_KINDS:
+			if _on_main(job):
 				main_builds+=1
 				if hang_watch!=null:hang_watch.at("stream_build",job.id)
 				var build_began:=Time.get_ticks_usec()
@@ -1003,6 +1016,10 @@ func _shutdown() -> void:
 	closing=true
 	if _underpass_task>=0:
 		WorkerThreadPool.wait_for_task_completion(_underpass_task);_underpass_task=-1
+	# Thread audit, 10 December 2026: the signal sides and the sky cells' task are joined too.
+	if _signal_sides_task>=0:
+		WorkerThreadPool.wait_for_task_completion(_signal_sides_task);_signal_sides_task=-1
+	if day_night!=null:day_night.sky_cells.finish()
 	_loading_render(false)
 	if _asset_worker!=null:_asset_worker.close()
 	for worker in workers:

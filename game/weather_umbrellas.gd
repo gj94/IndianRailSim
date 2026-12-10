@@ -15,6 +15,8 @@ const Plan := preload("res://game/platform_crowd_plan.gd")
 const Bands := preload("res://game/station_platform_bands.gd")
 const Civil := preload("res://game/station_platform_civil.gd")
 const WeatherGround := preload("res://game/weather_ground.gd")
+const Figures := preload("res://game/passenger_figures.gd")
+const CrowdView := preload("res://game/platform_crowd_view.gd")
 const MAX_UMBRELLAS := 160
 const MAX_TOWELS := 48
 const REACH := 110.0
@@ -26,12 +28,15 @@ var umbrella_mm: MultiMesh
 var towel_mm: MultiMesh
 ## id -> how far up its umbrella is 0..1 (eased).
 var _open := {}
+var _grips := {}           # figure and person -> Figures.hold_point (that person's hand and head)
 var _stations := {}        # station code -> [{at: Vector3 absolute, covered: bool, id: int, angle: float, seated: bool}]
 var _wait := 0.0
 var _people: Array = []    # this round's people near the camera: [at (absolute), id, covered, angle]
 var timing := 0.0
 ## Walking passengers this frame (passenger_crowd.gd fills it): [Transform3D (scene), id].
 static var walkers: Array = []
+## Everybody in the rain has their umbrella up at once (tools that take one picture).
+static var hurry := false
 
 func _ready() -> void:
 	name = "WeatherUmbrellas"
@@ -150,6 +155,7 @@ func _crowd_of(station: Dictionary) -> Array:
 		var runs_cache := {}
 		var n := 0
 		for eid in plan:
+			var road_hash := hash(code + eid)
 			var detail: Dictionary = Bands.face(station, eid)
 			var side: float = detail.platform_side
 			for item in plan[eid]:
@@ -159,7 +165,16 @@ func _crowd_of(station: Dictionary) -> Array:
 				var lateral: float = 2.02 + detail.platform_width * .5 + item.across
 				var at: Vector3 = graph.position(eid, item.s) + out_dir * lateral + Vector3.UP * 1.27
 				var facing: Vector3 = forward * cos(item.angle) + out_dir * sin(item.angle)
-				out.append({at = at, id = hash(code) + n * 7919, covered = covered(graph, station, eid, item.s, lateral, runs_cache), angle = atan2(facing.x, facing.z), seated = item.get("seated", false)})
+				# The id the station's builder gives this person (game/geographic_railway_chunk.gd), so
+				# the umbrella knows whose hand and head it goes with. Seated people face the bench's way.
+				var is_seated: bool = item.get("seated", false)
+				if is_seated: facing = (-out_dir if item.get("facing_track", false) else -forward.cross(Vector3.UP))
+				out.append({at = at, id = road_hash + (n - 1) * 7919, covered = covered(graph, station, eid, item.s, lateral, runs_cache), angle = atan2(-facing.x, -facing.z), seated = is_seated})
+	# People talking in pairs have turned to each other (game/platform_crowd_view.gd).
+	var spots := []
+	for p: Dictionary in out: spots.append([p.at, p.seated, p.id, CrowdView.figure_of(p.id, p.seated)])
+	var pairs := CrowdView.talkers(spots)
+	for i: int in pairs: out[i].angle = atan2(-pairs[i].facing.x, -pairs[i].facing.z)
 	return out
 
 ## Is a roof over this place on a face (road `eid`, `s` along it, `lateral` from its track centre)?
@@ -222,11 +237,13 @@ func update(delta: float, rain: float) -> void:
 		var su := 0; var st_n := 0
 		var seen := _walker_ids
 		for p: Dictionary in _people:
-			var res := _hold(p.id, p.at - origin, p.angle, float(p.get("rain", rain)), p.covered, _static_dt, p.seated, su, st_n)
+			var res := _hold(p.id, p.at - origin, p.angle, float(p.get("rain", rain)), p.covered, _static_dt, p.seated, su, st_n, CrowdView.figure_of(p.id, p.seated), p.id)
 			su = res.x; st_n = res.y
 			seen[p.id] = true
 		for id in _open.keys():
-			if not seen.has(id): _open.erase(id)
+			if not seen.has(id):
+				_open.erase(id)
+				_let_go(id)
 		_walker_ids = {}
 		_static_nu = su; _static_nt = st_n; _static_dt = 0.0
 		_pushed_round = true
@@ -242,7 +259,7 @@ func update(delta: float, rain: float) -> void:
 		else:
 			cov = _walker_covered(abs_at)
 			_walker_cache[id] = cov
-		var res := _hold(id, xf.origin, atan2(-xf.basis.z.x, -xf.basis.z.z), rain, cov, delta, false, nu, nt)
+		var res := _hold(id, xf.origin, atan2(xf.basis.z.x, xf.basis.z.z), rain, cov, delta, false, nu, nt, Figures.STYLE[posmod(int(w[1]), Figures.STYLE.size())], int(w[1]))
 		nu = res.x; nt = res.y
 		_walker_ids[id] = true
 	if _since.size() > 4000: _since.clear()
@@ -262,6 +279,7 @@ func update(delta: float, rain: float) -> void:
 	timing = maxf(timing, (Time.get_ticks_usec() - t0) * .001)
 
 func _place_rain(at: Vector3, rain: float) -> float:
+	if hurry: return rain
 	var g := WeatherGround.at(Vector2(at.x, at.z))
 	return maxf(g.a, rain * .0) if g != Color(0, 0, 0, 0) else rain
 
@@ -305,8 +323,20 @@ func _put(umbrella: bool, i: int, xf: Transform3D, c: Color) -> void:
 	else:
 		for k in 16: _tbuf[o + k] = v[k]
 
+## The arm comes up when the umbrella is far enough open to be worth holding, and goes down after.
+func _take(id: int, level: int) -> void:
+	if Figures.holding.get(id, 0) != level:
+		Figures.holding[id] = level
+		Figures.holding_version += 1
+
+func _let_go(id: int) -> void:
+	if Figures.holding.erase(id): Figures.holding_version += 1
+
 ## Eases one person's umbrella (or towel) towards up or folded and draws it. Returns the counts.
-func _hold(id: int, at: Vector3, angle: float, rain_here: float, is_covered: bool, delta: float, seated: bool, nu: int, nt: int) -> Vector2i:
+## `angle` is the way the person faces (their -Z). `figure` (index into Figures.PEOPLE) and
+## `person` (the id their seed comes from) say whose hand holds it and how tall they are: a
+## schoolboy's umbrella is not a tall man's.
+func _hold(id: int, at: Vector3, angle: float, rain_here: float, is_covered: bool, delta: float, seated: bool, nu: int, nt: int, figure: int, person: int) -> Vector2i:
 	var h := absi(id)
 	var pick := float(h % 1000) / 1000.0
 	# Who goes for what: most an umbrella, some a towel or a bag, a few just get wet.
@@ -320,25 +350,45 @@ func _hold(id: int, at: Vector3, angle: float, rain_here: float, is_covered: boo
 	if raining:
 		if not _since.has(id): _since[id] = now
 	else: _since.erase(id)
-	var wants := raining and now - float(_since[id]) > 2.0 + keen * 28.0
+	var wants := raining and (hurry or now - float(_since[id]) > 2.0 + keen * 28.0)
 	var open: float = _open.get(id, 0.0)
 	var target := 1.0 if wants else 0.0
-	open = move_toward(open, target, delta * (.5 if wants else .25) * (1.0 + keen))
+	open = move_toward(open, target, delta * (.5 if wants else .25) * (1.0 + keen) * (20.0 if hurry else 1.0))
 	if open <= .001:
 		_open.erase(id)
+		_let_go(id)
 		return Vector2i(nu, nt)
 	_open[id] = open
 	var basis := Basis(Vector3.UP, angle)
+	var grip_key := figure * 2 + (1 if seated else 0) + person * 64
+	if not _grips.has(grip_key):
+		if _grips.size() > 4000: _grips.clear()
+		_grips[grip_key] = Figures.hold_point(Figures.kind(Figures.PEOPLE[figure], seated and figure < Figures.RIDERS), Figures.seed_of(person))
+	var grip: Dictionary = _grips[grip_key]
 	if carries == 0 and nu < MAX_UMBRELLAS:
-		# Held in the right hand, a little forward and over the head; it opens from a furled stick.
-		var hand := at + basis * Vector3(.16, (.72 if seated else 1.12), -.10)
-		var opening := smoothstep(0.0, 1.0, open)
-		var tilt := Basis(basis * Vector3.RIGHT, -.10)
-		var scale := Vector3(maxf(opening, .08), lerpf(.85, 1.0, opening), maxf(opening, .08))
-		_put(true, nu, Transform3D(tilt * basis * Basis.from_scale(scale), hand), COLOURS[h % COLOURS.size()])
+		# In the raised hand, leaning back over the holder's own head and a hand's breadth
+		# above it; it opens from a furled stick.
+		# (The arm comes up over the first third of the opening, in eight steps.)
+		var arm := clampi(ceili(clampf(open * 3.0, 0.0, 1.0) * 7.0), 1, 7)
+		_take(id, arm)
+		var raised := smoothstep(0.0, 1.0, float(arm) / 7.0)
+		var hand: Vector3 = at + basis * (grip.down as Vector3).lerp(grip.hand, raised)
+		var opening := smoothstep(0.0, 1.0, clampf(open * 1.5 - .5, 0.0, 1.0))
+		# The shaft leans from the hand to a point over the holder's own head, so the canopy
+		# covers them and not the platform beside them.
+		var grip_at: Vector3 = grip.hand
+		var over := Vector3(grip_at.x * .55, float(grip.head) + .22, grip_at.z * .5)
+		var shaft: Vector3 = over - grip_at
+		var up := shaft.normalized()
+		var right := Vector3.RIGHT.slide(up).normalized()
+		var tilt := Basis(right, up, right.cross(up))
+		var reach: float = clampf(shaft.length() / .98, .4, 1.15)
+		var scale := Vector3(maxf(opening, .08), reach * lerpf(.85, 1.0, opening), maxf(opening, .08))
+		_put(true, nu, Transform3D(basis * tilt * Basis.from_scale(scale), hand), COLOURS[h % COLOURS.size()])
 		return Vector2i(nu + 1, nt)
+	_let_go(id)
 	if carries == 1 and nt < MAX_TOWELS:
-		var head := at + Vector3.UP * ((1.25 if seated else 1.72) + (1.0 - open) * -.4)
+		var head: Vector3 = at + Vector3.UP * (float(grip.head) + .02 + (1.0 - open) * -.4)
 		var cloth: Color = [Color(.75, .72, .62), Color(.55, .12, .10), Color(.20, .30, .55), Color(.85, .85, .80)][h % 4]
 		_put(false, nt, Transform3D(basis * Basis.from_scale(Vector3.ONE * maxf(open, .2)), head), cloth)
 		return Vector2i(nu, nt + 1)

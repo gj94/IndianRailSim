@@ -69,6 +69,7 @@ func setup(v) -> void:
 	for i in BUILDERS:_free_slots.append(i)
 	Lanes.crossings()
 	body_material=ShaderMaterial.new();body_material.shader=load("res://game/shaders/road_vehicle.gdshader")
+	body_material.set_shader_parameter("grime",preload("res://game/house_wear.gd").strength()) # road dirt; TRAIN_GAME_NO_HOUSE_WEAR=1 turns it off
 	glow_material=ShaderMaterial.new();glow_material.shader=load("res://game/shaders/road_vehicle_glow.gdshader")
 	pool_material=ShaderMaterial.new();pool_material.shader=glow_material.shader;pool_material.set_shader_parameter("pool",true)
 	for kind: String in Vehicles.ORDER:
@@ -144,6 +145,7 @@ func _process(_delta: float) -> void:
 		if DEBUG:_parts[0]=maxi(_parts[0],Time.get_ticks_usec()-mark)
 		_build_wanted()
 		_hold_barriers()
+		_note_pending()
 	var camera:=get_viewport().get_camera_3d()
 	if camera==null:return
 	var origin: Vector3=view.coordinate_origin
@@ -192,6 +194,9 @@ func _process(_delta: float) -> void:
 		if DEBUG:_worst_usec=maxi(_worst_usec,update_usec)
 		return
 	_stepped_at=at;_stepped_amount=amount
+	_note_pending()
+	# What the debug line prints, read before the step owns the sim (it replaces its lists).
+	var counts:=[sim.lanes.size(),sim.cars.size(),sim.tiles.size(),sim.asked.size(),sim.step_usec,sim.warmed] if DEBUG else []
 	var mark_task:=Time.get_ticks_usec()
 	_step=WorkerThreadPool.add_task(sim.step.bind(dt),true,"Road traffic")
 	if DEBUG:
@@ -201,7 +206,7 @@ func _process(_delta: float) -> void:
 		_worst_usec=maxi(_worst_usec,update_usec)
 		if Time.get_ticks_msec()-_debug_read>2000:
 			_debug_read=Time.get_ticks_msec()
-			print("TRAFFIC lanes %d cars %d tiles %d asked %d builds %d step %.2f ms main %.3f ms (worst %.3f: upload %.3f states %.3f task %.3f) warmed %s" % [sim.lanes.size(),sim.cars.size(),sim.tiles.size(),sim.asked.size(),_builds.size(),sim.step_usec*.001,update_usec*.001,_worst_usec*.001,_parts[0]*.001,_parts[1]*.001,_parts[2]*.001,sim.warmed])
+			print("TRAFFIC lanes %d cars %d tiles %d asked %d builds %d step %.2f ms main %.3f ms (worst %.3f: upload %.3f states %.3f task %.3f) warmed %s" % [counts[0],counts[1],counts[2],counts[3],_builds.size(),counts[4]*.001,update_usec*.001,_worst_usec*.001,_parts[0]*.001,_parts[1]*.001,_parts[2]*.001,counts[5]])
 			_worst_usec=0;_parts=[0,0,0]
 
 ## One buffer each for the MultiMeshes; capacities only grow (the sim keeps to them).
@@ -297,9 +302,14 @@ func _build(key: Vector2i,slot: int) -> void:
 	sim.deliver(key,Lanes.build(_geos[slot],key))
 
 ## Lanes still being built round the camera, or the roads not filled yet (tools wait for it).
+## The sim's own lists are read only on the main thread while no step runs (`_note_pending`):
+## the step task replaces `sim.lanes` (thread audit, 10 December 2026).
 func pending() -> bool:
 	if closing or AMOUNT.get(level,1.0)<=0.0:return false
-	return not _builds.is_empty() or not sim.asked.is_empty() or (not sim.warmed and not sim.lanes.is_empty())
+	return not _builds.is_empty() or _sim_pending
+var _sim_pending:=false
+func _note_pending() -> void:
+	_sim_pending=not sim.asked.is_empty() or (not sim.warmed and not sim.lanes.is_empty())
 
 func _shutdown() -> void:
 	closing=true

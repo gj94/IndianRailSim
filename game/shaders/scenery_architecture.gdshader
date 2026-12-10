@@ -19,6 +19,7 @@ varying vec3 local_pos;
 varying vec3 local_normal;
 varying vec3 world_pos;
 varying vec4 variation;
+varying vec3 world_normal;
 // Integer lattice hash: bit-identical for shared cell corners at any
 // coordinate size (sin-based hashes lose precision far from the origin).
 float hash(vec2 p) {
@@ -31,6 +32,7 @@ float noise(vec2 p) {
  vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
+#include "res://game/shaders/house_wear.gdshaderinc"
 vec3 mapped_normal(vec3 n,vec3 p,vec2 uv,vec3 bump) {
  vec3 p2=cross(dFdy(p),n),p1=cross(n,dFdx(p));
  vec2 a=dFdx(uv),b=dFdy(uv);
@@ -41,10 +43,17 @@ vec3 mapped_normal(vec3 n,vec3 p,vec2 uv,vec3 bump) {
 void vertex() {
  local_pos=VERTEX; local_normal=NORMAL;
  world_pos=(MODEL_MATRIX*vec4(VERTEX,1)).xyz;
+ world_normal=normalize((MODEL_MATRIX*vec4(NORMAL,0)).xyz);
  variation=INSTANCE_CUSTOM;
 }
 void fragment() {
  int category=int(floor(COLOR.a*15.0+.5));
+ // Mapped buildings' walls (category 11) are plain walls when the wear is off.
+ if(category==11 && house_wear<=0.0) category=1;
+ // The building's own seed and the height above its floor, for the weathering.
+ float wear_seed=instanced_palette ? variation.x : hash(floor(world_pos.xz/11.0));
+ float wear_height=instanced_palette ? local_pos.y : -100.0;
+ if(category==11) { wear_seed=fract(floor(UV.x/256.0)*.6180339); wear_height=UV.y; }
  vec3 n=abs(normalize(local_normal));
  vec2 uv=local_pos.xy;
  if(n.y>n.x && n.y>n.z) uv=local_pos.xz;
@@ -108,6 +117,56 @@ void fragment() {
   // Dark backing and uneven blinds give windows depth, without transparent sorting.
   float blind=step(.58,room)*smoothstep(.38,.5,fract(local_pos.y/3.15));
   paint=mix(paint,vec3(.21,.18,.12)*(.75+.25*sin(uv.x*68.0)),blind*.66);
+  // Some windows behind closed timber shutters, varnished or painted, planked.
+  float closed=step(hash(floor(vec2(uv.x/3.2,local_pos.y/3.15))+vec2(41.0,floor(home_seed*331.0))),.17*house_wear);
+  vec3 leaf=mix(vec3(.26,.15,.075),vec3(.17,.30,.28),step(.55,fract(home_seed*9.1)));
+  paint=mix(paint,leaf*(.82+.18*step(.5,fract(uv.x/.17))),closed);
+  EMISSION*=1.0-closed;
+  // Barred windows (house_wear.gdshaderinc): the bars cut the lit room at night too.
+  float grill=house_grill(uv,local_pos.y,home_seed);
+  // Bars finer than the pixels: their average cover instead of a moire.
+  grill=mix(.18*house_wear*step(.25,hw_pick(home_seed,7.0)),grill,1.0-smoothstep(.008,.025,house_mpp(world_pos)));
+  vec3 grill_paint=mix(vec3(.11,.12,.11),vec3(.20,.31,.33),step(.6,fract(home_seed*3.3)));
+  paint=mix(paint,grill_paint,grill);
+  EMISSION*=1.0-grill*.9;
+ } else if(category==11) {
+  // A mapped building's wall (geographic_scenery_chunk.gd, house_wear.gd): UV.x is
+  // 256 per building plus the window-column coordinate (whole numbers on the column
+  // lines), UV.y the height above its floor. An exposed concrete frame of columns and
+  // floor beams, painted plaster between, brick infill left bare on some.
+  float u=mod(UV.x,256.0),v=UV.y;
+  float style=floor(wear_seed*9.0);
+  vec3 wall=vec3(.84,.82,.74);
+  if(style<1.0) wall=vec3(.82,.58,.62);
+  else if(style<2.0) wall=vec3(.62,.77,.58);
+  else if(style<3.0) wall=vec3(.58,.70,.82);
+  else if(style<4.0) wall=vec3(.88,.77,.45);
+  else if(style<5.0) wall=vec3(.68,.62,.80);
+  else if(style<6.0) wall=vec3(.86,.64,.52);
+  else if(style<7.0) wall=vec3(.53,.52,.48);
+  // About one in five never painted: grey cement plaster.
+  if(fract(wear_seed*5.3)<.12) wall=vec3(.56,.55,.51);
+  float grain=dot(texture(wall_albedo,uv/2.0).rgb,vec3(.333));
+  paint=wall*(.38+.70*grain)*mix(.90,1.04,noise(uv*.3+wear_seed*17.0));
+  float column=1.0-smoothstep(.030,.045,abs(fract(u+.5)-.5));
+  float level=mod(v,3.1);
+  float beam=v>1.0 ? max(step(2.86,level),1.0-step(.07,level)) : 0.0;
+  float frame=max(column,beam);
+  vec3 trim=fract(wear_seed*7.0)<.5 ? vec3(.86,.85,.80) : wall*.80;
+  if(style>=6.0 && style<7.0) trim=vec3(.50,.49,.45);
+  // Some buildings were never finished: brick between the frame, upper floors first.
+  float bare_cell=hash(vec2(floor(u),floor(v/3.1))+floor(wear_seed*733.0));
+  float unfinished=step(fract(wear_seed*13.7),.24)*step(.45,bare_cell)*step(3.0,v);
+  float along=dot(world_pos.xz,normalize(vec2(-world_normal.z,world_normal.x)+vec2(.0001)));
+  float course=floor(v/.09);
+  float brick=fract(along/.24+mod(course,2.0)*.5);
+  float mortar=max(step(.90,brick),step(.80,fract(v/.09)));
+  vec3 bricks=vec3(.55,.29,.19)*mix(.75,1.15,hash(vec2(floor(along/.24+mod(course,2.0)*.5),course)));
+  paint=mix(paint,mix(bricks,vec3(.52,.50,.45),mortar),unfinished*(1.0-frame));
+  paint=mix(paint,trim*(.70+.40*grain),frame);
+  normal=texture(wall_normal,uv/2.0).rgb;
+  normal_depth=.8;
+  rough=.88; weather=.45;
  } else if(category==8) {
   rough=.66; weather=.10;
  } else if(category==10) {
@@ -124,6 +183,11 @@ void fragment() {
  float streak=noise(vec2(world_pos.x+world_pos.z,world_pos.y*.07)*4.0);
  float dirt=weather*(rising*.65+(1.0-age)*.32+smoothstep(.50,.86,streak)*.32);
  if(category==1) dirt+=(1.0-smoothstep(.01,.55,mod(3.28-local_pos.y,3.15)))*noise(world_pos.xz*2.1)*.20;
+ // Monsoon wear (house_wear.gdshaderinc); the older dirt above then counts for less.
+ if(house_wear>0.0) {
+  house_weather(category,world_pos,world_normal,wear_height,wear_seed,category==11 ? 3.1 : 3.15,house_mpp(world_pos),paint,rough);
+  dirt*=mix(1.0,.6,house_wear);
+ }
  ALBEDO=paint*(.93+variation.x*.14)*mix(vec3(1),vec3(.53,.49,.39),clamp(dirt,0.0,.55));
  vec3 bump=normal*2.0-1.0; bump.xy*=normal_depth;
  NORMAL=mapped_normal(NORMAL,VERTEX,uv,normalize(bump));

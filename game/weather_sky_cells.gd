@@ -55,6 +55,10 @@ var cost_mean_us := 0.0
 
 var _image: Image
 var _task := -1
+## This object, held while its task may run: the task's Callable holds only the object's id,
+## so an owner dropping it at journey end would free it under the task (thread audit,
+## 10 December 2026). Let go when the task is waited for (tick, finish).
+var _task_self: RefCounted
 var _last_start := -10000000
 # Written by the worker only while its task runs; read on the main thread after it is done.
 var _bytes := PackedByteArray()
@@ -84,7 +88,7 @@ func tick(clock: float) -> bool:
 	if _task>=0:
 		if not WorkerThreadPool.is_task_completed(_task):
 			_cost(began);return false
-		WorkerThreadPool.wait_for_task_completion(_task);_task=-1
+		WorkerThreadPool.wait_for_task_completion(_task);_task=-1;_task_self=null
 		_image.set_data(WIDTH,ROWS,false,Image.FORMAT_RGBAF,_bytes)
 		texture.update(_image)
 		count=_count_next;storms=_storms_next;strike_rate=_rate_next;storms_clock=_clock_next;anchor=_anchor_next
@@ -93,6 +97,7 @@ func tick(clock: float) -> bool:
 	if (cells.is_empty() and _live.is_empty() and count==0) or began-_last_start<PACK_USEC:
 		_cost(began);return changed
 	_last_start=began
+	_task_self=self
 	_task=WorkerThreadPool.add_task(_work.bind(cells,WeatherState.cells_clock,WeatherState.place,clock,began*1e-6),false,"Weather sky cells")
 	_cost(began)
 	return changed
@@ -100,6 +105,7 @@ func tick(clock: float) -> bool:
 ## Wait for the worker (closing, tests).
 func finish() -> void:
 	if _task>=0:WorkerThreadPool.wait_for_task_completion(_task);_task=-1
+	_task_self=null
 
 func _cost(began: int) -> void:
 	cost_us=Time.get_ticks_usec()-began

@@ -47,6 +47,10 @@ static func _bundle(model: Node3D,key: String,portals: bool=false) -> Dictionary
 		meshes[str(part.name).trim_prefix("Shadow_")]=part.mesh
 	instance.free()
 	var materials:={}
+	# Service wear (docs/stock-weathering.md): the vehicle's frame from its own geometry.
+	var Wear:=preload("res://game/stock_wear.gd")
+	var wear_scale:=0.0 if key.begins_with("station_") else Wear.strength()
+	var wear_frame:=Wear.frame(model,key) if wear_scale>0.0 else {}
 	for mesh in model.find_children("*","MeshInstance3D",true,false):
 		var frame: Array=index.frames[str(mesh.name)]
 		var transform:=Transform3D(Basis(
@@ -78,5 +82,8 @@ static func _bundle(model: Node3D,key: String,portals: bool=false) -> Dictionary
 				# Passenger glazing lights up at night (global train_night_glow).
 				material.set_shader_parameter("window_glow",bool(entry.glass) and not key.begins_with("wap7"))
 				preload("res://game/train_material_finish.gd").apply(material,key)
+				if wear_scale>0.0:
+					Wear.dress(material,key,Wear.part(original.resource_name,bool(entry.glass)),
+						wear_frame.from_model*Wear.model_from(model,mesh)*transform.affine_inverse(),wear_frame.box,wear_scale)
 				materials[identity]=material
 	return _cache.publish(key,{materials=materials,shadows=meshes})

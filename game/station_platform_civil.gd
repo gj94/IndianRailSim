@@ -22,6 +22,7 @@ const TRUSS_GREY:=Color(.56,.58,.58)
 const FASCIA_BROWN:=Color(.36,.19,.11)
 const SHEET_UNDERSIDE:=Color(.60,.61,.60)
 const Drips:=preload("res://game/weather_drip_edges.gd")
+const Dressing:=preload("res://game/station_dressing.gd")
 const COPING_STYLE:={id=3.0,tint=Color(.70,.69,.65)}
 ## Paint colours above are sRGB; vertex colours reach the shaders as linear.
 static func lin(c: Color) -> Color:
@@ -86,18 +87,27 @@ static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector
 	var toward:=-(ra+rb).normalized()
 	# Face wall, darker towards its foot in the track bed.
 	var foot:=-.18;var under:=1.26-.12
-	_painted(batch,at.call(a,ra,EDGE+LIP,foot),at.call(b,rb,EDGE+LIP,foot),at.call(b,rb,EDGE+LIP,under),at.call(a,ra,EDGE+LIP,under),toward,lin(FACE_PAINT),Vector2(0,under-foot))
+	var dressed:=Dressing.on()
+	_painted(batch,at.call(a,ra,EDGE+LIP,foot),at.call(b,rb,EDGE+LIP,foot),at.call(b,rb,EDGE+LIP,under),at.call(a,ra,EDGE+LIP,under),toward,Dressing.face_paint(station) if dressed else lin(FACE_PAINT),Vector2(0,under-foot),Dressing.face_peel(station) if dressed else 0.0)
 	# Coping: nose, underside, yellow strip, bare top.
 	batch.quad("concrete",at.call(a,ra,EDGE,under),at.call(b,rb,EDGE,under),at.call(b,rb,EDGE,1.26),at.call(a,ra,EDGE,1.26),toward)
 	batch.quad("concrete",at.call(a,ra,EDGE,under),at.call(b,rb,EDGE,under),at.call(b,rb,EDGE+LIP,under),at.call(a,ra,EDGE+LIP,under),Vector3.DOWN)
-	batch.quad("furniture",at.call(a,ra,EDGE,1.262),at.call(b,rb,EDGE,1.262),at.call(b,rb,EDGE+STRIP,1.262),at.call(a,ra,EDGE+STRIP,1.262),Vector3.UP,lin(YELLOW))
+	batch.quad("furniture",at.call(a,ra,EDGE,1.262),at.call(b,rb,EDGE,1.262),at.call(b,rb,EDGE+STRIP,1.262),at.call(a,ra,EDGE+STRIP,1.262),Vector3.UP,lin(Dressing.nose_paint(station) if dressed else YELLOW))
 	# The coping's top in the platform finish (style 3: precast concrete slabs), so it wets from
 	# the ground water map under the same roof mask as the floor (station_surface.gdshader).
 	floor_quad(batch,at.call(a,ra,EDGE+STRIP,1.26),at.call(b,rb,EDGE+STRIP,1.26),at.call(b,rb,EDGE+COPING,1.26),at.call(a,ra,EDGE+COPING,1.26),COPING_STYLE,[Vector2(EDGE+STRIP,s_a),Vector2(EDGE+STRIP,s_b),Vector2(EDGE+COPING,s_b),Vector2(EDGE+COPING,s_a)],[shade_at(sheds,s_a),shade_at(sheds,s_b),shade_at(sheds,s_b),shade_at(sheds,s_a)],eaves_code(station,face),column_phase(sheds))
 	# Floor, in four steps along the piece so the shade under a shed end stays crisp.
-	var style:=floor_style(station)
+	var style:=Dressing.main_floor(station) if dressed else floor_style(station)
 	var far:=EDGE+width
 	if far<=EDGE+COPING+.01:return
+	# Bands across the floor: (from, to, style). Dressed: the red paver or tile band and
+	# the tactile line behind the coping (station_dressing.gd bands()).
+	var strips:=[]
+	var from:=EDGE+COPING
+	if dressed:
+		for band: Dictionary in Dressing.bands(station,far-from):
+			strips.append([from,from+float(band.width),band.style]);from+=float(band.width)
+	strips.append([from,far,style])
 	var pieces:=4
 	for i in pieces:
 		var t0:=float(i)/pieces;var t1:=float(i+1)/pieces
@@ -105,8 +115,10 @@ static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector
 		var r0:=ra.lerp(rb,t0).normalized();var r1:=ra.lerp(rb,t1).normalized()
 		var shade0:=shade_at(sheds,lerpf(s_a,s_b,t0));var shade1:=shade_at(sheds,lerpf(s_a,s_b,t1))
 		var sa:=lerpf(s_a,s_b,t0);var sb:=lerpf(s_a,s_b,t1)
-		var uv:=[Vector2(EDGE+COPING,sa),Vector2(EDGE+COPING,sb),Vector2(far,sb),Vector2(far,sa)]
-		floor_quad(batch,at.call(p0,r0,EDGE+COPING,1.26),at.call(p1,r1,EDGE+COPING,1.26),at.call(p1,r1,far,1.26),at.call(p0,r0,far,1.26),style,uv,[shade0,shade1,shade1,shade0],eaves_code(station,face),column_phase(sheds))
+		for strip: Array in strips:
+			var l0: float=strip[0];var l1: float=strip[1]
+			var uv:=[Vector2(l0,sa),Vector2(l0,sb),Vector2(l1,sb),Vector2(l1,sa)]
+			floor_quad(batch,at.call(p0,r0,l0,1.26),at.call(p1,r1,l0,1.26),at.call(p1,r1,l1,1.26),at.call(p0,r0,l1,1.26),strip[2],uv,[shade0,shade1,shade1,shade0],eaves_code(station,face),column_phase(sheds))
 
 ## A floor quad in the "platform" finish: UV2 = (floor style, sky shade 0..1)
 ## (station_surface.gdshader kind 1; style 0 = the old pavers elsewhere).
@@ -140,13 +152,13 @@ static func column_phase(sheds: Array) -> float:
 
 ## A painted masonry quad (station_boundary.gdshader): UV2.x = height over the
 ## wall's foot at each corner, for the splash and grime.
-static func _painted(batch,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal: Vector3,colour: Color,heights: Vector2) -> void:
+static func _painted(batch,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal: Vector3,colour: Color,heights: Vector2,peel: float=0.0) -> void:
 	var h:=[heights.x,heights.x,heights.y,heights.y]
 	var pts:=[a,b,c,d]
 	var uv:=[]
 	for p: Vector3 in pts:uv.append(Vector2(p.x+p.z,p.y))
-	batch.triangle("station_boundary",a,b,c,normal,colour,[uv[0],uv[1],uv[2]],[Vector2(h[0],0),Vector2(h[1],0),Vector2(h[2],0)])
-	batch.triangle("station_boundary",a,c,d,normal,colour,[uv[0],uv[2],uv[3]],[Vector2(h[0],0),Vector2(h[2],0),Vector2(h[3],0)])
+	batch.triangle("station_boundary",a,b,c,normal,colour,[uv[0],uv[1],uv[2]],[Vector2(h[0],peel),Vector2(h[1],peel),Vector2(h[2],peel)])
+	batch.triangle("station_boundary",a,c,d,normal,colour,[uv[0],uv[2],uv[3]],[Vector2(h[0],peel),Vector2(h[2],peel),Vector2(h[3],peel)])
 
 ## Floor finish by station: polished grey granite tiles at the big stations,
 ## Kota stone at town stations, cement concrete (or red oxide) at small ones.
@@ -190,7 +202,8 @@ static func ramp(batch,geo,graph: TrackGraph,road: String,s: float,direction: fl
 		g=minf(g,p.y+.1)
 		var h:=lerpf(p.y+1.26,g+.04,t)
 		near.append(Vector3(n.x,h,n.z));far.append(Vector3(f.x,h,f.z));ground.append(minf(g-.2,p.y-.18))
-	var style:=floor_style(station)
+	var dressed:=Dressing.on() and not station.is_empty()
+	var style:=Dressing.main_floor(station) if dressed else floor_style(station)
 	for i in steps:
 		var n0:=Vector2(EDGE+LIP,along[i]);var n1:=Vector2(EDGE+LIP,along[i+1])
 		var f0:=Vector2(EDGE+width,along[i]);var f1:=Vector2(EDGE+width,along[i+1])
@@ -203,7 +216,7 @@ static func ramp(batch,geo,graph: TrackGraph,road: String,s: float,direction: fl
 			var a: Vector3=line[i];var b: Vector3=line[i+1]
 			var normal: Vector3=(b-a).cross(Vector3.UP).normalized()*pair[1]*direction*side
 			if pair[1]<0:
-				_painted(batch,Vector3(a.x,ground[i],a.z),Vector3(b.x,ground[i+1],b.z),b,a,normal,lin(FACE_PAINT),Vector2(0,1.2))
+				_painted(batch,Vector3(a.x,ground[i],a.z),Vector3(b.x,ground[i+1],b.z),b,a,normal,Dressing.face_paint(station) if dressed else lin(FACE_PAINT),Vector2(0,1.2),Dressing.face_peel(station) if dressed else 0.0)
 			else:
 				batch.quad("concrete",Vector3(a.x,ground[i],a.z),Vector3(b.x,ground[i+1],b.z),b,a,normal)
 	# Low toe where the ramp meets the ground.
@@ -362,6 +375,7 @@ static func shade_at(runs: Array,s: float) -> float:
 ## Sheet colour of a station's sheds: aluminium at the big stations, otherwise
 ## galvanised grey or a colour-coated sheet (brick red, slate blue).
 static func roof_colour(station: Dictionary) -> Color:
+	if Dressing.on():return Dressing.roof_colour(station)
 	if shed_tier(station)=="major":return Color(.56,.58,.58)
 	match posmod(hash(String(station.get("code",""))+"roof"),4):
 		0:return Color(.52,.20,.15)
@@ -398,6 +412,12 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 	var rise:=minf(half*(.24 if curved else .2),.9)
 	var profile:=_profile(half,rise,curved)
 	var sheet:=lin(roof_colour(station))
+	var dressed:=Dressing.on()
+	var truss:=lin(Dressing.TRUSS_WHITE if dressed else TRUSS_GREY)
+	var fascia:=lin(Dressing.VALANCE if dressed else FASCIA_BROWN)
+	var underside:=lin(roof_colour(station).lerp(Color(.66,.67,.66),.55) if dressed else SHEET_UNDERSIDE)
+	var mid_s: float=graph.edges[road].length*.5
+	var tier:=shed_tier(station)
 	# Runners at TIE under the column line and, on an island, under each half's middle.
 	var runners:=[0.0]
 	if face.island:runners=[-width*.5,0.0,width*.5]
@@ -427,12 +447,13 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 				var u0:=slope;var u1:=slope+run_length;slope=u1
 				var lift:=Vector3.UP*.05
 				_sheet(batch,a0+lift,a1+lift,b1+lift,b0+lift,normal,sheet,[Vector2(u0,A.s),Vector2(u1,A.s),Vector2(u1,B.s),Vector2(u0,B.s)])
-				_sheet(batch,a0,a1,b1,b0,-normal,lin(SHEET_UNDERSIDE),[Vector2(u0,A.s),Vector2(u1,A.s),Vector2(u1,B.s),Vector2(u0,B.s)])
+				_sheet(batch,a0,a1,b1,b0,-normal,underside,[Vector2(u0,A.s),Vector2(u1,A.s),Vector2(u1,B.s),Vector2(u0,B.s)])
 			# Fascia boards along both eaves.
 			for x in [-half,half]:
 				var out_a: Vector3=A.r*signf(x);var out_b: Vector3=B.r*signf(x)
 				var ea: Vector3=A.p+A.r*x;var eb: Vector3=B.p+B.r*x
-				batch.quad("furniture",ea+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE+.09),ea+Vector3.UP*(TIE+.09),(out_a+out_b).normalized(),lin(FASCIA_BROWN))
+				batch.quad("furniture",ea+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE+.09),ea+Vector3.UP*(TIE+.09),(out_a+out_b).normalized(),fascia)
+				if dressed and not curved:Dressing.gutter(batch,ea,eb,(out_a+out_b).normalized())
 				# Rain off this eave (game/weather_drip_edges.gd): onto the floor, or past
 				# the coping onto the track bed (the ballast's top, .3 m over the datum).
 				# The big stations' sheets have gutters: they brim over in heavy rain, and
@@ -445,11 +466,11 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 					Drips.add("station:"+String(station.code),corner,corner,(out_a+out_b),(TIE-1.51) if on_floor else TIE-.55,Drips.SPOUT)
 			# Longitudinal runners and eaves beams.
 			for x: float in runners:
-				batch.beam("furniture",A.p+A.r*x+Vector3.UP*(TIE-.08),B.p+B.r*x+Vector3.UP*(TIE-.08),.14,lin(TRUSS_GREY),.16)
+				batch.beam("furniture",A.p+A.r*x+Vector3.UP*(TIE-.08),B.p+B.r*x+Vector3.UP*(TIE-.08),.14,truss,.16)
 			for x in [-(half-.3),half-.3]:
 				var h: float=_rise_at(profile,x)
-				batch.beam("furniture",A.p+A.r*x+Vector3.UP*(TIE+h-.06),B.p+B.r*x+Vector3.UP*(TIE+h-.06),.09,lin(TRUSS_GREY),.12)
-			batch.beam("furniture",A.p+Vector3.UP*(TIE+rise-.07),B.p+Vector3.UP*(TIE+rise-.07),.10,lin(TRUSS_GREY),.12)
+				batch.beam("furniture",A.p+A.r*x+Vector3.UP*(TIE+h-.06),B.p+B.r*x+Vector3.UP*(TIE+h-.06),.09,truss,.12)
+			batch.beam("furniture",A.p+Vector3.UP*(TIE+rise-.07),B.p+Vector3.UP*(TIE+rise-.07),.10,truss,.12)
 		# Barge boards across both ends.
 		for end in [0,count]:
 			var E: Dictionary=samples[end]
@@ -457,7 +478,7 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 			for j in profile.size()-1:
 				var x0: Vector2=profile[j];var x1: Vector2=profile[j+1]
 				var p0: Vector3=E.p+E.r*x0.x+Vector3.UP*(TIE+x0.y);var p1: Vector3=E.p+E.r*x1.x+Vector3.UP*(TIE+x1.y)
-				batch.quad("furniture",p0-Vector3.UP*.14,p1-Vector3.UP*.14,p1+Vector3.UP*.09,p0+Vector3.UP*.09,f,lin(FASCIA_BROWN))
+				batch.quad("furniture",p0-Vector3.UP*.14,p1-Vector3.UP*.14,p1+Vector3.UP*.09,p0+Vector3.UP*.09,f,fascia)
 		# Columns and trusses.
 		for s: float in run:
 			var p:=graph.position_relative(road,s,origin)
@@ -466,17 +487,22 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 			var centre: Vector3=p+r*lateral
 			var basis:=Basis.looking_at(f)
 			var top: float=TIE+rise-.1
-			batch.box("furniture",centre+Vector3.UP*((1.26+top)*.5),Vector3(.20,top-1.26,.20),lin(COLUMN_CREAM),basis)
-			batch.box("furniture",centre+Vector3.UP*(1.26+.6),Vector3(.23,1.2,.23),lin(COLUMN_BROWN),basis)
-			batch.beam("furniture",centre-r*(half-.2)+Vector3.UP*(TIE-.06),centre+r*(half-.2)+Vector3.UP*(TIE-.06),.10,lin(TRUSS_GREY),.14)
+			if dressed:
+				Dressing.column(batch,centre,top,basis)
+				Dressing.column_fittings(batch,centre,f,r,s,mid_s,tier)
+				if not curved and posmod(roundi(s),36)>=24:Dressing.downpipe(batch,centre,f,r,half)
+			else:
+				batch.box("furniture",centre+Vector3.UP*((1.26+top)*.5),Vector3(.20,top-1.26,.20),lin(COLUMN_CREAM),basis)
+				batch.box("furniture",centre+Vector3.UP*(1.26+.6),Vector3(.23,1.2,.23),lin(COLUMN_BROWN),basis)
+			batch.beam("furniture",centre-r*(half-.2)+Vector3.UP*(TIE-.06),centre+r*(half-.2)+Vector3.UP*(TIE-.06),.10,truss,.14)
 			for j in profile.size()-1:
 				var x0: Vector2=profile[j];var x1: Vector2=profile[j+1]
-				batch.beam("furniture",centre+r*x0.x+Vector3.UP*(TIE+x0.y-.06),centre+r*x1.x+Vector3.UP*(TIE+x1.y-.06),.09,lin(TRUSS_GREY),.11)
+				batch.beam("furniture",centre+r*x0.x+Vector3.UP*(TIE+x0.y-.06),centre+r*x1.x+Vector3.UP*(TIE+x1.y-.06),.09,truss,.11)
 			for x in [-half*.5,half*.5]:
-				batch.beam("furniture",centre+r*x+Vector3.UP*(TIE-.06),centre+r*x+Vector3.UP*(TIE+_rise_at(profile,x)-.08),.06,lin(TRUSS_GREY))
+				batch.beam("furniture",centre+r*x+Vector3.UP*(TIE-.06),centre+r*x+Vector3.UP*(TIE+_rise_at(profile,x)-.08),.06,truss)
 			# Knee braces from the column to the tie.
 			for x in [-1.1,1.1]:
-				batch.beam("furniture",centre+Vector3.UP*(TIE-1.0),centre+r*x+Vector3.UP*(TIE-.1),.07,lin(TRUSS_GREY))
+				batch.beam("furniture",centre+Vector3.UP*(TIE-1.0),centre+r*x+Vector3.UP*(TIE-.1),.07,truss)
 			if curved and posmod(roundi(s),36)>=12:
 				# A downpipe: the gutters of both eaves led under the tie to the column and down
 				# it to a shoe just over the floor, which pours along the platform in the rain
@@ -493,12 +519,27 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 				# for that (Varkala's and Mayyanad's, 1.6-1.9 m) it runs along it, and keeps
 				# SEAT_CLEAR from the tracks either side (docs/lineside-clearance.md).
 				var room_across: float=lateral-SEAT_CLEAR
-				if room_across>=1.05:
+				if dressed and room_across>=.26:
+					# The concrete seat at the column's foot (Kollam, frame 05 of the reference).
+					Dressing.column_seat(batch,centre,r if room_across>=1.05 else f,station)
+				elif room_across>=1.05:
 					batch.box("metal",centre+Vector3.UP*1.85,Vector3(2.1,.09,.48),Color.WHITE,basis)
 					for x in [-.8,.8]: batch.box("metal",centre+r*x+Vector3.UP*1.54,Vector3(.07,.50,.38),Color.WHITE,basis)
 				elif room_across>=.26:
 					batch.box("metal",centre+Vector3.UP*1.85,Vector3(.48,.09,2.1),Color.WHITE,basis)
 					for x in [-.8,.8]: batch.box("metal",centre+f*x+Vector3.UP*1.54,Vector3(.38,.50,.07),Color.WHITE,basis)
+	if dressed and tier!="halt":
+		# Ceiling fans from the tie beams, in every other bay clear of the hanging boards
+		# and screens, up to .9 m behind the column line, in bays clear of the lamps (station_dressing.gd).
+		var hung:=shed_hangings(graph,station,face)
+		var taken: Array=hung.boards+hung.screens
+		var k:=0
+		for s: float in shed_bays(graph,station,face):
+			k+=1
+			if k%2==1 or taken.any(func(x):return absf(float(x)-s)<1.0) or near_bridge(graph,station,road,s,-20,32):continue
+			var p:=graph.position_relative(road,s,origin)
+			var r:=graph.tangent(road,s,1).cross(Vector3.UP)*side
+			Dressing.ceiling_fan(batch,p+r*(lateral+maxf(0.0,minf(.9,(width*2.0 if face.island else width)*.5-.8)))+Vector3.UP*(TIE-.06),s)
 	batch.surface("roof").set_uv2(Vector2.ZERO) # later unstyled vertices stay legacy
 
 static func _rise_at(profile: Array,x: float) -> float:
@@ -612,7 +653,7 @@ static func _island_partner_of(station: Dictionary,road: String,other: String) -
 		if face.edge==road and face.island and face.partner==other:return true
 	return false
 
-static func bridge(batch,world: RailWorld,station: Dictionary,origin: Vector3) -> void:
+static func bridge(batch,world: RailWorld,station: Dictionary,origin: Vector3,root: Node3D=null) -> void:
 	var plan:=bridge_plan(world.graph,station)
 	if plan.is_empty():return
 	var f: Vector3=plan.f
@@ -638,11 +679,14 @@ static func bridge(batch,world: RailWorld,station: Dictionary,origin: Vector3) -
 	# Rain drips off both edges of the deck (game/weather_drip_edges.gd).
 	for signum in [-1,1]:
 		Drips.add("bridge:"+String(station.code),start+f*signum*1.6+Vector3.UP*(deck-.32)+origin,end+f*signum*1.6+Vector3.UP*(deck-.32)+origin,f*signum,deck-.32-1.26,Drips.EDGE)
-	for signum in [-1,1]:
-		batch.beam("station_fence",start+f*signum*1.52+Vector3.UP*(deck+1.05),end+f*signum*1.52+Vector3.UP*(deck+1.05),.055)
-		for i in range(ceili(start.distance_to(end)/.32)+1):
-			var at: Vector3=start.lerp(end,minf(1,i*.32/maxf(.01,start.distance_to(end))))+f*signum*1.52
-			batch.box("station_fence",at+Vector3.UP*(deck+.52),Vector3(.026,1.05,.026))
+	var dressed:=Dressing.on()
+	if dressed:Dressing.footbridge_sides(batch,start,end,f,deck)
+	else:
+		for signum in [-1,1]:
+			batch.beam("station_fence",start+f*signum*1.52+Vector3.UP*(deck+1.05),end+f*signum*1.52+Vector3.UP*(deck+1.05),.055)
+			for i in range(ceili(start.distance_to(end)/.32)+1):
+				var at: Vector3=start.lerp(end,minf(1,i*.32/maxf(.01,start.distance_to(end))))+f*signum*1.52
+				batch.box("station_fence",at+Vector3.UP*(deck+.52),Vector3(.026,1.05,.026))
 	for base: Vector3 in landings:
 		var basis:=Basis.looking_at(f)
 		for signum in [-1,1]:
@@ -655,6 +699,10 @@ static func bridge(batch,world: RailWorld,station: Dictionary,origin: Vector3) -
 			var centre: Vector3=base+f*(1.6+(i+.5)*.29)
 			batch.box("concrete",centre+Vector3.UP*(top-.065),Vector3(2.12,.13,.30),Color.WHITE,basis)
 			batch.box("concrete",centre-f*.14+Vector3.UP*(top+rise*.5),Vector3(2.12,rise,.07),Color.WHITE,basis)
+		if dressed:
+			Dressing.footbridge_stair(batch,base,f,r,deck,steps)
+			if root!=null:Dressing.fob_board(batch,root,base,f,r,deck,steps)
+			continue
 		for signum in [-1,1]:
 			var top: Vector3=base+f*1.6+r*signum*1.1+Vector3.UP*(deck+.98)
 			var bottom: Vector3=base+f*(1.6+steps*.29)+r*signum*1.1+Vector3.UP*(1.26+.98)

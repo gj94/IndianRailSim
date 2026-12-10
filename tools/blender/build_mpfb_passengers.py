@@ -11,8 +11,9 @@ garment (shirts, trousers, mundu, sari, churidar) is generated here as a shell
 of the body or a convex drape around the posed legs. Each figure is posed,
 merged, reduced and baked into one RGBA atlas. Vertex colour carries the data
 the runtime shader (game/shaders/passenger_real.gdshader) needs:
-  R  what the surface is: 0 skin, .25 hair, .5 fixed colour (eyes, borders, bags),
-     .75 lower garment, 1 upper garment (the shader recolours garments per person)
+  R  what the surface is: 0 skin, .25 hair, .4 worn or held by some only (spectacles, a wristwatch, a folded paper:
+     the shader draws them for the people whose seed says so), .5 fixed colour (eyes,
+     borders, bags), .75 lower garment, 1 upper garment (the shader recolours garments)
   G  limb: 0 none, .2 left leg, .4 right leg, .6 left arm, .8 right arm, 1 skirt
   B  how far the vertex follows the hip or shoulder joint (0..1, smooth across it)
   A  how far it follows the knee or elbow (0..1, smooth across it)
@@ -50,16 +51,16 @@ PEOPLE = {
     'man_phone': dict(gender=1, age=.4, weight=.4, muscle=.5, height=.6, skin='young_african_male', tone=(170,122,92),
         hair='short01', hair_colour='black', moustache=False, outfit='tee_jeans', shirt=(36,52,86), pattern='plain', sleeve=.5, trousers=(58,74,104), phone=True),
     'woman_sari': dict(gender=0, age=.5, weight=.6, muscle=.45, height=.4, skin='cutoff3d_indian_female_skin', tone=(150,103,78),
-        hair='braid01', hair_colour='black', outfit='sari', sari=(128,22,48), border=(204,156,56), blouse=(128,22,48)),
+        hair='braid01', hair_colour='black', pottu=((168, 20, 30), .0045), earrings=True, jasmine=True, outfit='sari', sari=(128,22,48), border=(204,156,56), blouse=(128,22,48)),
     'woman_churidar': dict(gender=0, age=.42, weight=.45, muscle=.45, height=.5, skin='cutoff3d_indian_female_skin', tone=(162,112,84),
-        hair='ponytail01', hair_colour='black', outfit='churidar', kurta=(30,118,122), leggings=(226,214,190), pattern='plain', sleeve=1.25),
+        hair='ponytail01', hair_colour='black', crown=True, pottu=((26, 16, 16), .003), earrings=True, outfit='churidar', kurta=(30,118,122), leggings=(226,214,190), pattern='plain', sleeve=1.25),
     'elder_mundu': dict(gender=1, age=.88, weight=.5, muscle=.35, height=.4, skin='old_african_male', tone=(140,98,74),
-        hair='short02', hair_colour='grey', moustache=True, outfit='shirt_mundu', shirt=(238,236,228), pattern='plain', sleeve=.55, mundu=(238,234,222), border=(205,190,150)),
+        hair='short02', hair_colour='grey', thin=True, moustache=True, outfit='shirt_mundu', shirt=(238,236,228), pattern='plain', sleeve=.55, mundu=(238,234,222), border=(205,190,150)),
     # Standing only (the platform waiting crowd): people a Kerala platform obviously has.
     'school_boy': dict(gender=1, age=.27, weight=.4, muscle=.4, height=.45, skin='young_african_male', tone=(158,110,82), standing_only=True,
         hair='short01', hair_colour='black', moustache=False, outfit='shirt_trousers', shirt=(232,236,240), pattern='plain', sleeve=.55, trousers=(34,44,84), carry='backpack'),
     'woman_bag': dict(gender=0, age=.36, weight=.5, muscle=.45, height=.45, skin='cutoff3d_indian_female_skin', tone=(166,116,86), standing_only=True,
-        hair='long01', hair_colour='black', outfit='churidar', kurta=(176,88,40), leggings=(232,226,208), pattern='plain', sleeve=.55, carry='shoulder_bag'),
+        hair='long01', hair_colour='black', earrings=True, outfit='churidar', kurta=(176,88,40), leggings=(232,226,208), pattern='plain', sleeve=.55, carry='shoulder_bag'),
     'man_office': dict(gender=1, age=.66, weight=.78, muscle=.4, height=.5, skin='middleage_african_male', tone=(146,102,76), standing_only=True,
         hair='short03', hair_colour='salt', moustache=True, outfit='shirt_trousers', shirt=(222,228,236), pattern='stripe', sleeve=.55, trousers=(70,66,60), carry='office_bag'),
 }
@@ -262,6 +263,34 @@ def shell(body, region, keep, offset, name, colour_fn, pattern='plain', thicknes
         so = ob.modifiers.new('thick', 'SOLIDIFY'); so.thickness = thickness * scale; so.offset = -1
     return ob
 
+def collar(ob, neck):
+    """A shirt's turned-down collar: the neckline's edge folded out and down, deepest at the
+    two points either side of the opening at the throat, nothing at the opening itself."""
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    w = ob.matrix_world; inv = w.inverted()
+    edge = [e for e in bm.edges if e.is_boundary and all((w @ v.co).z > neck - .075 and abs((w @ v.co).x) < .1 for v in e.verts)]
+    if len(edge) < 6:
+        bm.free(); return
+    ring = {v for e in edge for v in e.verts}
+    cy = sum((w @ v.co).y for v in ring) / len(ring)
+    made = {}
+    for v in ring:
+        q = w @ v.co
+        out = Vector((q.x, q.y - cy, 0))
+        front = max(0.0, -out.y / max(out.length, 1e-4))            # 1 at the throat, 0 at the sides
+        gap = smooth(.004, .022, abs(q.x)) if q.y < cy else 1.0      # the opening
+        depth = (.03 + .028 * front * smooth(.0, .05, abs(q.x))) * gap
+        if depth < .003: continue
+        tip = q + out.normalized() * (.008 + .012 * (1 - front)) + Vector((0, -.004 * front, -depth))
+        made[v] = bm.verts.new(inv @ tip, v)
+    for e in edge:
+        a, b = e.verts
+        if a in made and b in made: bm.faces.new((a, b, made[b], made[a]))
+        elif a in made: bm.faces.new((a, b, made[a]))
+        elif b in made: bm.faces.new((a, b, made[b]))
+    bm.normal_update()
+    bm.to_mesh(ob.data); bm.free()
+
 def colour_point(v):
     """Where a vertex takes its colour: on an open edge, from the faces it belongs to."""
     if v.is_boundary and v.link_faces:
@@ -284,7 +313,7 @@ def split_at(ob, z):
     bmesh.ops.split_edges(bm, edges=[e for e in cut['geom_cut'] if isinstance(e, bmesh.types.BMEdge)])
     bm.to_mesh(ob.data); bm.free()
 
-def drape(name, points, colour_fn, pattern, voxel=.014, pleats=None):
+def drape(name, points, colour_fn, pattern, voxel=.014, pleats=None, fold_top=None, shape=None):
     """Convex cloth around posed leg points (mundu, sari skirt, kurta skirt)."""
     me = bpy.data.meshes.new(name); ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
     hulls = []
@@ -304,7 +333,8 @@ def drape(name, points, colour_fn, pattern, voxel=.014, pleats=None):
     if pleats:
         for v in me.vertices:
             v.co += pleats(v.co)
-    me.materials.append(garment_material(name, pattern))
+    if shape: shape(ob)
+    me.materials.append(garment_material(name, pattern, fold_top))
     paint(ob, colour_fn)
     return ob
 
@@ -314,7 +344,7 @@ def apply_modifiers(ob):
     old = ob.data; ob.modifiers.clear(); ob.data = me
     if old.users == 0: bpy.data.meshes.remove(old)
 
-def garment_material(name, pattern):
+def garment_material(name, pattern, fold_top=None):
     """Bake-time cloth: painted colour times a woven, checked or striped pattern."""
     mat = bpy.data.materials.new('cloth_' + name); mat.use_nodes = True
     nt = mat.node_tree; n = nt.nodes; l = nt.links
@@ -338,6 +368,13 @@ def garment_material(name, pattern):
         fr.inputs['To Min'].default_value = .8; fr.inputs['To Max'].default_value = 1.05
         l.new(fold.outputs['Fac'], fr.inputs['Value'])
         fm = n.new('ShaderNodeMix'); fm.data_type = 'RGBA'; fm.blend_type = 'MULTIPLY'; fm.inputs['Factor'].default_value = 1
+        if fold_top is not None:
+            # No folds where the cloth leaves the garment above it: the two must meet in one colour.
+            sz = n.new('ShaderNodeSeparateXYZ'); l.new(tex.outputs['Object'], sz.inputs[0])
+            fade = n.new('ShaderNodeMapRange'); fade.interpolation_type = 'SMOOTHSTEP'
+            fade.inputs['From Min'].default_value = fold_top - .26; fade.inputs['From Max'].default_value = fold_top - .04
+            fade.inputs['To Min'].default_value = 1; fade.inputs['To Max'].default_value = 0
+            l.new(sz.outputs[2], fade.inputs['Value']); l.new(fade.outputs['Result'], fm.inputs['Factor'])
         l.new(out, fm.inputs[6]); l.new(fr.outputs['Result'], fm.inputs[7]); out = fm.outputs[2]
     if pattern in ['check', 'stripe']:
         sep = n.new('ShaderNodeSeparateXYZ'); l.new(tex.outputs['Object'], sep.inputs[0])
@@ -386,11 +423,13 @@ def outfit(key, p, body, region, rig, m):
                 if (co - Vector(point)).dot(Vector(normal)) > -margin: return False
             return True
         return test
-    def torso_cuts(lo, sleeve, collar=.015, drop=0.0):
+    def torso_cuts(lo, sleeve, collar=.015, drop=0.0, whole=False):
         cuts = [(Vector((0, 0, lo)), Vector((0, 0, -1)), None), (Vector((0, 0, neck + collar)), Vector((0, 0, 1)), None)]
         if drop:
-            # Front neckline: a plane tilted down towards the chest.
-            cuts.append((Vector((0, -.06, neck + collar - drop)), Vector((0, -1, 1.4)).normalized(), {'torso', 'head'}))
+            # Front neckline: a plane tilted down towards the chest. `whole` cuts every face it
+            # meets: limited to the trunk it left a notch where the shoulder's faces begin.
+            # (Whole, it is steeper: it must come out through the top of the collar before it reaches the shoulders.)
+            cuts.append((Vector((0, -.06, neck + collar - drop)), Vector((0, -1, 1.0 if whole else 1.4)).normalized(), None if whole else {'torso', 'head'}))
         return cuts + sleeve_cuts(m, sleeve)
     if p['outfit'] in ['shirt_mundu', 'shirt_trousers', 'tee_jeans']:
         lo = hip - .13 if p['outfit'] == 'shirt_mundu' else hip - .035
@@ -404,6 +443,7 @@ def outfit(key, p, body, region, rig, m):
             return shirt
         cuts = torso_cuts(lo, p['sleeve'], .02, .0 if p['outfit'] == 'tee_jeans' else .03)
         made.append(shell(body, region, keep, off, 'shirt', col, p['pattern'], cuts=cuts))
+        if p['outfit'] != 'tee_jeans': collar(made[-1], neck)
         covers.append(lambda co, r, keep=keep, ins=inside(cuts): keep(co, r) and ins(co, r))
     if p['outfit'] in ['shirt_trousers', 'tee_jeans']:
         def keep(co, r): return co.z < waist + .05 and co.z > m['ankle'] - .02 and r not in ['armL', 'armR', 'head'] and (r != 'torso' or abs(co.x) < reach)
@@ -415,7 +455,7 @@ def outfit(key, p, body, region, rig, m):
         # from the hips instead of ballooning out under a shell cut at the hip.
         lo = hip - .1 if p.get('_seated') else waist - .02
         keep = torso_shell(lo, p['sleeve'], .07)
-        cuts = torso_cuts(lo, p['sleeve'], .01, .05)
+        cuts = torso_cuts(lo, p['sleeve'], .01, .04, True)
         made.append(shell(body, region, keep, lambda co: .01 + .012 * max(0, min(1, (chest - co.z) / (chest - lo))), 'kurta', lambda co: p['kurta'], p['pattern'], cuts=cuts))
         covers.append(lambda co, r, keep=keep, ins=inside(cuts): keep(co, r) and ins(co, r))
         def keep_l(co, r): return co.z < waist + .04 and co.z > m['ankle'] - .02 and r not in ['armL', 'armR', 'head'] and (r != 'torso' or abs(co.x) < reach)
@@ -426,8 +466,8 @@ def outfit(key, p, body, region, rig, m):
         # Blouse: short sleeves, cropped below the bust.
         lo = chest - .09
         keep = torso_shell(lo, .5, .09)
-        cuts = torso_cuts(lo, .5, .005, .07)
-        made.append(shell(body, region, keep, lambda co: .01, 'blouse', lambda co: p['blouse'], cuts=cuts))
+        cuts = torso_cuts(lo, .5, -.012, .04, True)
+        made.append(shell(body, region, keep, lambda co: .01 + .006 * smooth(-.02, .05, co.y), 'blouse', lambda co: p['blouse'], cuts=cuts))
         covers.append(lambda co, r, keep=keep, ins=inside(cuts): keep(co, r) and ins(co, r))
         # Pallu: diagonal from the left shoulder to the right hip, front and back.
         sw = abs(m['shoulderL'].x)
@@ -437,12 +477,12 @@ def outfit(key, p, body, region, rig, m):
         n = Vector((-k, 0, 1)).normalized(); p0 = Vector((0, 0, z0))
         def pallu_keep(co, r):
             if r in ['armL', 'armR'] and arm_t(co, m, r[-1]) > .32: return False
-            if r == 'head' or co.z > neck + .02 or co.z < base_z: return False
+            if r == 'head' or co.z > neck + .02 or co.z < base_z - .05: return False
             return (co - p0).dot(n) < .05
         def pallu_col(co):
             return p['border'] if (co - p0).dot(n) > -.047 else p['sari']
         made.append(shell(body, region, pallu_keep, lambda co: .017 + .01 * max(0, min(1, (chest - co.z) / .2)), 'pallu', pallu_col, thickness=.003,
-            cuts=[(p0, n, None), (p0 - n * .045, n, None, 'split')] + sleeve_cuts(m, .3)))
+            cuts=[(p0, n, None), (p0 - n * .045, n, None, 'split'), (Vector((0, 0, base_z)), Vector((0, 0, -1)), None)] + sleeve_cuts(m, .3)))
     return made, covers
 
 def leg_points(body, region, m, lo, hi, z_override=None):
@@ -456,7 +496,28 @@ def leg_points(body, region, m, lo, hi, z_override=None):
     ev.to_mesh_clear()
     return pts
 
-def drapes(key, p, body, region, m, seated):
+def hug(ob, target, z_lo, z_hi, lift=.0025, grow=None):
+    """Draws the top of a drape in onto the garment it hangs from (from nothing at z_lo to
+    all the way at z_hi), so the two are one surface there instead of a ledge round the hips.
+    With `grow` (height -> lift) the drape is only ever let out to meet the garment, never
+    drawn in: a mundu swells a few millimetres to close the gap under a shirt's hem."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get(); ev = target.evaluated_get(dg); me = ev.to_mesh()
+    tree = BVHTree.FromPolygons([ev.matrix_world @ v.co for v in me.vertices], [tuple(q.vertices) for q in me.polygons])
+    ev.to_mesh_clear()
+    cx = sum(v.co.x for v in ob.data.vertices) / len(ob.data.vertices); cy = sum(v.co.y for v in ob.data.vertices) / len(ob.data.vertices)
+    for v in ob.data.vertices:
+        w = smooth(z_lo, z_hi, v.co.z)
+        if w <= 0: continue
+        hit, normal, _, dist = tree.find_nearest(v.co)
+        if hit is None: continue
+        out = Vector((v.co.x - cx, v.co.y - cy, 0))
+        if out.length < 1e-4: continue
+        at = hit + out.normalized() * (lift if grow is None else grow(v.co.z))
+        if grow is not None and Vector((at.x - v.co.x, at.y - v.co.y, 0)).dot(out) <= 0: continue
+        v.co.x += (at.x - v.co.x) * w; v.co.y += (at.y - v.co.y) * w
+
+def drapes(key, p, body, region, m, seated, garments=()):
     made = []
     def slab(lo, hi): return leg_points(body, region, m, lo, hi)
     if p['outfit'] in ['shirt_mundu', 'sari']:
@@ -473,7 +534,17 @@ def drapes(key, p, body, region, m, seated):
             def pleats(co):
                 if co.y > -.05 or abs(co.x) > .12 or co.z > m['hip'] - .05: return Vector()
                 return Vector((0, -abs(math.sin(co.x * 70)) * .01, 0))
-        made.append(drape('skirt', groups, col, 'drape', pleats=pleats))
+        # A sari's skirt is drawn in under the cloth across the body, so the two are one
+        # garment at the hips and not a skirt with a ledge round its top.
+        pallu = next((g for g in garments if g.name.startswith('pallu')), None)
+        shape = (lambda ob: hug(ob, pallu, m['waist'] - .17, m['waist'] - .045, .007)) if pallu is not None and not seated else None
+        shirt = next((g for g in garments if g.name.startswith('shirt')), None)
+        if shirt is not None and not seated:
+            # Under the hem of the shirt the mundu comes out to meet it: the hem stood off the
+            # cloth below like a shelf, and showed as a white sliver at the hip.
+            hem = m['hip'] - .13
+            shape = lambda ob: hug(ob, shirt, hem - .11, hem - .004, grow=lambda z: -(.003 + .6 * max(0.0, z - hem)))
+        made.append(drape('skirt', groups, col, 'drape', pleats=pleats, fold_top=m['waist'] if pallu is not None and shape else None, shape=shape))
         cut_floor(made[-1], bottom if not seated else .012)
         hem = min(v.co.z for v in made[-1].data.vertices)
         base = p['mundu'] if p['outfit'] == 'shirt_mundu' else p['sari']
@@ -484,7 +555,9 @@ def drapes(key, p, body, region, m, seated):
         top = m['hip'] - .07 if seated else m['waist'] + .01
         groups = [slab(m['knee'] - .04, top)] if seated else [slab(m['knee'] - .08, top)]
         groups = [inflate(g, .02) for g in groups if len(g) > 4]
-        made.append(drape('kurta_skirt', groups, lambda co: p['kurta'], 'drape'))
+        kurta = next((g for g in garments if g.name.startswith('kurta')), None)
+        shape = (lambda ob: hug(ob, kurta, m['waist'] - .15, m['waist'] - .025)) if kurta is not None and not seated else None
+        made.append(drape('kurta_skirt', groups, lambda co: p['kurta'], 'drape', fold_top=None if seated else m['waist'], shape=shape))
     return made
 
 def inflate(points, d):
@@ -522,7 +595,7 @@ def hide_skirt_legs(body, region, m, top):
 
 REST_MW = {}
 
-def soften_body(body, m):
+def soften_body(body, m, passes=3):
     """Clothes are derived from the body, so first relax the anatomy they would
     otherwise print (nipples, crotch). This body surface is hidden under cloth."""
     bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
@@ -542,7 +615,7 @@ def soften_body(body, m):
     # Spatial (not topological) smoothing: the mesh is very dense at the
     # nipples, so neighbour averaging would barely move them.
     from mathutils.kdtree import KDTree
-    for _ in range(3):
+    for _ in range(passes):
         tree = KDTree(len(bm.verts))
         for v in bm.verts: tree.insert(v.co, v.index)
         tree.balance()
@@ -647,7 +720,7 @@ def gain_for(mat, tone):
     target = np.array(srgb(tone))
     return tuple(np.clip(target / np.maximum(lin, 1e-3), .3, 4))
 
-def recolour(mat, gain=None, hair=None, moustache=None, cap=None):
+def recolour(mat, gain=None, hair=None, moustache=None, cap=None, dots=(), strands=False, bald=None, crown=None, scalp=None):
     nt = mat.node_tree; n = nt.nodes; l = nt.links
     bsdf = next((x for x in n if x.type == 'BSDF_PRINCIPLED'), None)
     if bsdf is None or not bsdf.inputs['Base Color'].is_linked: return
@@ -662,24 +735,132 @@ def recolour(mat, gain=None, hair=None, moustache=None, cap=None):
         src = dk.outputs[2]
     if hair is not None:
         bw = n.new('ShaderNodeRGBToBW'); l.new(src, bw.inputs[0])
+        level = bw.outputs[0]
+        if strands:
+            # Locks and strands keep their light and dark (it was one flat black cap).
+            lv = n.new('ShaderNodeMapRange'); lv.inputs['From Min'].default_value = .08; lv.inputs['From Max'].default_value = .42
+            lv.inputs['To Min'].default_value = .1; lv.inputs['To Max'].default_value = .5; lv.clamp = True
+            l.new(bw.outputs[0], lv.inputs['Value']); level = lv.outputs['Result']
         mul = n.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs['Factor'].default_value = 1
-        l.new(bw.outputs[0], mul.inputs[6]); mul.inputs[7].default_value = (*hair, 1)
+        l.new(level, mul.inputs[6]); mul.inputs[7].default_value = (*hair, 1)
         src = mul.outputs[2]
+    if (strands or bald is not None or crown is not None) and bsdf.inputs['Alpha'].is_linked:
+        # The edge of the hair: fine streaks running down eat into its soft border, so the
+        # hairline, the fringe and the nape end in strands and not in one smooth line.
+        alpha = bsdf.inputs['Alpha'].links[0].from_socket
+        geo = n.new('ShaderNodeNewGeometry')
+        if strands:
+            mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (780, 780, 30)
+            l.new(geo.outputs['Position'], mp.inputs['Vector'])
+            noise = n.new('ShaderNodeTexNoise'); noise.inputs['Scale'].default_value = 1; noise.inputs['Detail'].default_value = 1
+            l.new(mp.outputs['Vector'], noise.inputs['Vector'])
+            st = n.new('ShaderNodeMapRange'); st.inputs['From Min'].default_value = .36; st.inputs['From Max'].default_value = .64
+            st.inputs['To Min'].default_value = .5; st.inputs['To Max'].default_value = 1.0; st.clamp = True
+            l.new(noise.outputs['Fac'], st.inputs['Value'])
+            # Only where the hair's own alpha is already giving out: the body of the hair stays whole.
+            edge = n.new('ShaderNodeMapRange'); edge.inputs['From Min'].default_value = .72; edge.inputs['From Max'].default_value = .96
+            edge.inputs['To Min'].default_value = 1; edge.inputs['To Max'].default_value = 0
+            l.new(alpha, edge.inputs['Value'])
+            eat = n.new('ShaderNodeMix'); eat.data_type = 'FLOAT'; l.new(edge.outputs['Result'], eat.inputs[0]); eat.inputs[2].default_value = 1.0; l.new(st.outputs['Result'], eat.inputs[3])
+            am = n.new('ShaderNodeMath'); am.operation = 'MULTIPLY'; l.new(alpha, am.inputs[0]); l.new(eat.outputs[0], am.inputs[1])
+            alpha = am.outputs[0]
+        if bald is not None:
+            # Thin on top: towards a point on the crown the hair is fewer and fewer strands over
+            # the scalp (never a hole: the shader's soft edge leaves single hairs of it).
+            point, inner, outer = bald
+            dist = n.new('ShaderNodeVectorMath'); dist.operation = 'DISTANCE'; dist.inputs[1].default_value = point
+            l.new(geo.outputs['Position'], dist.inputs[0])
+            th = n.new('ShaderNodeMapRange'); th.inputs['From Min'].default_value = inner; th.inputs['From Max'].default_value = outer
+            th.inputs['To Min'].default_value = .18; th.inputs['To Max'].default_value = 1
+            l.new(dist.outputs['Value'], th.inputs['Value'])
+            mp2 = n.new('ShaderNodeMapping'); mp2.inputs['Scale'].default_value = (1300, 240, 1300)
+            l.new(geo.outputs['Position'], mp2.inputs['Vector'])
+            fine = n.new('ShaderNodeTexNoise'); fine.inputs['Scale'].default_value = 1; fine.inputs['Detail'].default_value = 0
+            l.new(mp2.outputs['Vector'], fine.inputs['Vector'])
+            sparse = n.new('ShaderNodeMapRange'); sparse.inputs['From Min'].default_value = .42; sparse.inputs['From Max'].default_value = .62
+            sparse.inputs['To Min'].default_value = 0; sparse.inputs['To Max'].default_value = 1.6
+            l.new(fine.outputs['Fac'], sparse.inputs['Value'])
+            # strands x how much hair is left here, never above the hair's own alpha
+            few = n.new('ShaderNodeMath'); few.operation = 'MULTIPLY'; few.use_clamp = True; l.new(sparse.outputs['Result'], few.inputs[0]); l.new(th.outputs['Result'], few.inputs[1])
+            keep = n.new('ShaderNodeMath'); keep.operation = 'MAXIMUM'; l.new(few.outputs[0], keep.inputs[0])
+            full = n.new('ShaderNodeMapRange'); full.inputs['From Min'].default_value = outer * .8; full.inputs['From Max'].default_value = outer
+            full.inputs['To Min'].default_value = 0; full.inputs['To Max'].default_value = 1
+            l.new(dist.outputs['Value'], full.inputs['Value']); l.new(full.outputs['Result'], keep.inputs[1])
+            bm_ = n.new('ShaderNodeMath'); bm_.operation = 'MULTIPLY'; l.new(alpha, bm_.inputs[0]); l.new(keep.outputs[0], bm_.inputs[1])
+            alpha = bm_.outputs[0]
+        if crown is not None:
+            # Hair drawn back into a ponytail leaves no gap on the crown.
+            point, radius = crown
+            dist = n.new('ShaderNodeVectorMath'); dist.operation = 'DISTANCE'; dist.inputs[1].default_value = point
+            l.new(geo.outputs['Position'], dist.inputs[0])
+            fill = n.new('ShaderNodeMapRange'); fill.inputs['From Min'].default_value = radius * .6; fill.inputs['From Max'].default_value = radius
+            fill.inputs['To Min'].default_value = 1; fill.inputs['To Max'].default_value = 0
+            l.new(dist.outputs['Value'], fill.inputs['Value'])
+            mx = n.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'; l.new(alpha, mx.inputs[0]); l.new(fill.outputs['Result'], mx.inputs[1])
+            alpha = mx.outputs[0]
+        l.new(alpha, bsdf.inputs['Alpha'])
+    if scalp is not None:
+        # Under the hair the skin is the hair's colour (cropped roots), above the hairline and
+        # behind the ears: where the hair's edge thins to strands, or parts, it is dark
+        # beneath and not a patch of bare scalp.
+        z_front, y_back, z_nape, colour = scalp
+        geo = n.new('ShaderNodeNewGeometry'); sep = n.new('ShaderNodeSeparateXYZ'); l.new(geo.outputs['Position'], sep.inputs[0])
+        top = n.new('ShaderNodeMapRange'); top.inputs['From Min'].default_value = z_front - .008; top.inputs['From Max'].default_value = z_front + .008
+        top.inputs['To Min'].default_value = 0; top.inputs['To Max'].default_value = 1; l.new(sep.outputs[2], top.inputs['Value'])
+        behind = n.new('ShaderNodeMapRange'); behind.inputs['From Min'].default_value = y_back - .008; behind.inputs['From Max'].default_value = y_back + .008
+        behind.inputs['To Min'].default_value = 1; behind.inputs['To Max'].default_value = 0; l.new(sep.outputs[1], behind.inputs['Value'])
+        above = n.new('ShaderNodeMapRange'); above.inputs['From Min'].default_value = z_nape - .008; above.inputs['From Max'].default_value = z_nape + .008
+        above.inputs['To Min'].default_value = 0; above.inputs['To Max'].default_value = 1; l.new(sep.outputs[2], above.inputs['Value'])
+        back = n.new('ShaderNodeMath'); back.operation = 'MULTIPLY'; l.new(behind.outputs['Result'], back.inputs[0]); l.new(above.outputs['Result'], back.inputs[1])
+        either = n.new('ShaderNodeMath'); either.operation = 'MAXIMUM'; l.new(top.outputs['Result'], either.inputs[0]); l.new(back.outputs[0], either.inputs[1])
+        amount = n.new('ShaderNodeMath'); amount.operation = 'MULTIPLY'; amount.inputs[1].default_value = .92; l.new(either.outputs[0], amount.inputs[0])
+        mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; l.new(amount.outputs[0], mix.inputs['Factor'])
+        l.new(src, mix.inputs[6]); mix.inputs[7].default_value = (*colour, 1)
+        src = mix.outputs[2]
+    for point, radius, colour in dots:
+        # A round mark on the skin (a pottu), from its place in the finished figure.
+        geo = n.new('ShaderNodeNewGeometry')
+        dist = n.new('ShaderNodeVectorMath'); dist.operation = 'DISTANCE'; dist.inputs[1].default_value = point
+        l.new(geo.outputs['Position'], dist.inputs[0])
+        r = n.new('ShaderNodeMapRange'); r.inputs['From Min'].default_value = radius * .8; r.inputs['From Max'].default_value = radius * 1.1
+        r.inputs['To Min'].default_value = 1; r.inputs['To Max'].default_value = 0; l.new(dist.outputs['Value'], r.inputs['Value'])
+        mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; l.new(r.outputs['Result'], mix.inputs['Factor'])
+        l.new(src, mix.inputs[6]); mix.inputs[7].default_value = (*srgb(colour), 1)
+        src = mix.outputs[2]
     if moustache is not None:
         # Dark upper-lip hair painted from object-space position.
         geo = n.new('ShaderNodeNewGeometry'); sep = n.new('ShaderNodeSeparateXYZ'); l.new(geo.outputs['Position'], sep.inputs[0])
-        cx, cz, front, _ = moustache
+        cx, cz, front = moustache[:3]
         def win(axis, c, half, soft):
             a = n.new('ShaderNodeMath'); a.operation = 'SUBTRACT'; a.inputs[1].default_value = c; l.new(sep.outputs[axis], a.inputs[0])
             b = n.new('ShaderNodeMath'); b.operation = 'ABSOLUTE'; l.new(a.outputs[0], b.inputs[0])
             r = n.new('ShaderNodeMapRange'); r.inputs['From Min'].default_value = half; r.inputs['From Max'].default_value = half + soft
             r.inputs['To Min'].default_value = 1; r.inputs['To Max'].default_value = 0; l.new(b.outputs[0], r.inputs['Value'])
             return r.outputs['Result']
-        fx = win(0, 0, .02, .008); fz = win(2, cz, .0035, .005)
+        # Full over the lip, drooping and thinning to the corners of the mouth.
+        half = moustache[4] if len(moustache) > 4 else .0035
+        ax = n.new('ShaderNodeMath'); ax.operation = 'ABSOLUTE'; l.new(sep.outputs[0], ax.inputs[0])
+        hup = n.new('ShaderNodeVectorMath'); hup.operation = 'DOT_PRODUCT'; hup.inputs[1].default_value = moustache[5] if len(moustache) > 5 else (0, 0, 1)
+        l.new(geo.outputs['Position'], hup.inputs[0])
+        droop = n.new('ShaderNodeMath'); droop.operation = 'MULTIPLY_ADD'; droop.inputs[1].default_value = .22; l.new(ax.outputs[0], droop.inputs[0]); l.new(hup.outputs['Value'], droop.inputs[2])
+        fx = win(0, 0, .021, .009)
+        dz = n.new('ShaderNodeMath'); dz.operation = 'SUBTRACT'; dz.inputs[1].default_value = cz; l.new(droop.outputs[0], dz.inputs[0])
+        az = n.new('ShaderNodeMath'); az.operation = 'ABSOLUTE'; l.new(dz.outputs[0], az.inputs[0])
+        rz = n.new('ShaderNodeMapRange'); rz.inputs['From Min'].default_value = half * .55; rz.inputs['From Max'].default_value = half * 1.25
+        rz.inputs['To Min'].default_value = 1; rz.inputs['To Max'].default_value = 0; l.new(az.outputs[0], rz.inputs['Value'])
+        fz = rz.outputs['Result']
         fy = n.new('ShaderNodeMath'); fy.operation = 'GREATER_THAN'; fy.inputs[1].default_value = front; l.new(sep.outputs[1], fy.inputs[0])
         m1 = n.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; l.new(fx, m1.inputs[0]); l.new(fz, m1.inputs[1])
         m2 = n.new('ShaderNodeMath'); m2.operation = 'MULTIPLY'; l.new(m1.outputs[0], m2.inputs[0]); l.new(fy.outputs[0], m2.inputs[1])
-        m3 = n.new('ShaderNodeMath'); m3.operation = 'MULTIPLY'; m3.inputs[1].default_value = .8; l.new(m2.outputs[0], m3.inputs[0])
+        # Hairs, not paint: streaks down it let a little skin through.
+        mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1100, 300, 260)
+        l.new(geo.outputs['Position'], mp.inputs['Vector'])
+        hn = n.new('ShaderNodeTexNoise'); hn.inputs['Scale'].default_value = 1; hn.inputs['Detail'].default_value = 1
+        l.new(mp.outputs['Vector'], hn.inputs['Vector'])
+        hr = n.new('ShaderNodeMapRange'); hr.inputs['From Min'].default_value = .3; hr.inputs['From Max'].default_value = .62
+        hr.inputs['To Min'].default_value = .5; hr.inputs['To Max'].default_value = .97
+        l.new(hn.outputs['Fac'], hr.inputs['Value'])
+        m3 = n.new('ShaderNodeMath'); m3.operation = 'MULTIPLY'; l.new(hr.outputs['Result'], m3.inputs[1]); l.new(m2.outputs[0], m3.inputs[0])
         mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; l.new(m3.outputs[0], mix.inputs['Factor'])
         l.new(src, mix.inputs[6]); mix.inputs[7].default_value = (*moustache[3], 1)
         src = mix.outputs[2]
@@ -688,11 +869,277 @@ def recolour(mat, gain=None, hair=None, moustache=None, cap=None):
 HAIR = {'black': (.05, .04, .032), 'grey': (.55, .54, .52), 'salt': (.2, .19, .18)}
 
 def eyes_brown(eye_obj):
+    """Dark brown eyes: the stock brown iris reads red at a few metres and the veined white
+    reads pink. Whites become a quiet off-white, the iris nearly black-brown with a darker
+    rim, and each eye gets a small catch-light beside the pupil."""
     path = AS.find_asset_absolute_path('brown_eye.png', asset_subdir='eyes/materials') or str(Path(AS.find_asset_absolute_path('brown.mhmat', asset_subdir='eyes/materials')).parent / 'brown_eye.png')
+    img = bpy.data.images.get('eye_dark')
+    if img is None:
+        src = bpy.data.images.load(path, check_existing=True)
+        w, h = src.size
+        px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
+        rgb = px[..., :3]; lum = rgb @ np.array([.3, .5, .2], dtype=np.float32)
+        iris = ((rgb[..., 0] > rgb[..., 1] * 1.3) & (lum < .5)) | (lum < .14)
+        white = np.clip(lum / .74, .72, 1.04)[..., None] * np.array([.79, .77, .74], dtype=np.float32)
+        dark = np.clip(lum / .22, .25, 1.5)[..., None] * np.array([.2, .125, .08], dtype=np.float32)
+        out = np.where(iris[..., None], dark, white)
+        ys, xs = np.nonzero(iris)
+        if len(xs):
+            first = xs - ys > np.median(xs - ys)
+            yy, xx = np.mgrid[0:h, 0:w]
+            for pick in (first, ~first):
+                if not pick.any(): continue
+                cx, cy = xs[pick].mean(), ys[pick].mean(); r = math.sqrt(pick.sum() / math.pi)
+                # A darker ring round the iris, then the catch-light up and to one side of the pupil.
+                d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+                ring = np.clip(1 - np.abs(d - r * .97) / (r * .08), 0, 1)[..., None]
+                out = out * (1 - .4 * ring)
+                glint = np.exp(-(((xx - (cx - r * .3)) ** 2 + (yy - (cy + r * .32)) ** 2) / (r * .25) ** 2))[..., None]
+                out = out * (1 - glint) + np.array([.96, .96, .94], dtype=np.float32) * glint
+        px[..., :3] = out
+        img = bpy.data.images.new('eye_dark', w, h, alpha=True)
+        img.pixels[:] = px.ravel()
     for mat in eye_obj.data.materials:
         for node in mat.node_tree.nodes:
             if node.type == 'TEX_IMAGE' and node.image and 'eye' in node.image.name.lower():
-                node.image = bpy.data.images.load(path, check_existing=True)
+                node.image = img
+
+def bolder(mat, radius, gain=2.2):
+    """Grows the drawn hairs of an eyebrow (alpha) by `radius` pixels: the stock brows are a
+    pencil line that the atlas loses altogether."""
+    for node in mat.node_tree.nodes:
+        if node.type != 'TEX_IMAGE' or node.image is None: continue
+        src = node.image; w, h = src.size
+        if w * h == 0: continue
+        px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
+        a = px[..., 3].copy()
+        if a.min() > .98: a = 1 - px[..., :3].mean(2)      # no alpha: dark strokes on white
+        for _ in range(radius):
+            g = a.copy()
+            g[1:, :] = np.maximum(g[1:, :], a[:-1, :]); g[:-1, :] = np.maximum(g[:-1, :], a[1:, :])
+            g[:, 1:] = np.maximum(g[:, 1:], a[:, :-1]); g[:, :-1] = np.maximum(g[:, :-1], a[:, 1:])
+            a = g * .97
+        px[..., 3] = np.clip(a * gain, 0, 1)
+        px[..., :3] = 1.0      # (the strokes are black on black: the hair colour could not tint them)
+        img = bpy.data.images.new(src.name + '_bold', w, h, alpha=True)
+        img.pixels[:] = px.ravel()
+        node.image = img
+
+def widen_brows(part, k):
+    """The stock eyebrow is a ribbon two millimetres high: a pencil line. Each side is made
+    `k` times as high about its own middle line (and stays on the slope of the brow)."""
+    w = part.matrix_world; inv = w.inverted()
+    at = [w @ v.co for v in part.data.vertices]
+    for i, q in enumerate(at):
+        near = [o for o in at if (o.x > 0) == (q.x > 0) and abs(o.x - q.x) < .0045]
+        cz = sum(o.z for o in near) / len(near); cy = sum(o.y for o in near) / len(near)
+        part.data.vertices[i].co = inv @ Vector((q.x, cy + (q.y - cy) * k - .0008, cz + (q.z - cz) * k))
+    part.data.update()
+
+def posed_points(ob):
+    dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); me = ev.to_mesh()
+    pts = [ev.matrix_world @ v.co for v in me.vertices]
+    ev.to_mesh_clear()
+    return pts
+
+def face_landmarks(pts, region, J, up):
+    """Where things are on the posed face (front is -Y here), read off the profile down its
+    middle in the head's own frame (`up` along the head, `fwd` out of the face; the head is
+    seldom held plumb): nose tip, foot of the nose, top of the upper lip, the ears.
+    `h` values are heights along `up` from the world origin, as the bake's paint uses them."""
+    head = [q for q, r in zip(pts, region) if r == 'head' and q.z > J['neck'].z + .03]
+    up = Vector((0, up.y, up.z)).normalized()
+    fwd = Vector((0, -up.z, up.y))
+    if fwd.y > 0: fwd = -fwd
+    hs = [q.dot(up) for q in head]; lo = min(hs); hi = max(hs); H = hi - lo
+    prof = {}; where = {}
+    for q in head:
+        if abs(q.x) > .007: continue
+        k = round(q.dot(up) / .002)
+        if k not in prof or q.dot(fwd) > prof[k]: prof[k] = q.dot(fwd); where[k] = q
+    keys = sorted(prof)
+    near = lambda h: min(keys, key=lambda k: abs(k * .002 - h))
+    mid = [k for k in keys if lo + .25 * H < k * .002 < lo + .7 * H]
+    tip = max(mid, key=lambda k: prof[k])
+    sm = lambda k: (prof.get(k - 1, prof[k]) + prof[k] + prof.get(k + 1, prof[k])) / 3
+    # Down from the tip: the profile falls back to the foot of the nose, comes forward to the
+    # upper lip, falls back into the mouth.
+    sub = tip - 7
+    for k in range(tip - 3, tip - 16, -1):
+        if k - 1 in prof and k in prof and sm(k - 1) > sm(k) + .0002: sub = k; break
+    lip = sub - 6
+    for k in range(sub - 2, sub - 14, -1):
+        if k - 1 in prof and k in prof and sm(k - 1) < sm(k) - .0002: lip = k; break
+    out = dict(tip_h=tip * .002, sub_h=sub * .002, lip_h=lip * .002, lip_f=prof[lip], up=up, fwd=fwd, top=max(q.z for q in head), ears={},
+        at=lambda h: where[near(h)], tip=where[tip])
+    for s in (1, -1):
+        side = [q for q in head if q.x * s > 0 and out['sub_h'] - .03 < q.dot(up) < out['tip_h'] + .06]
+        if not side: continue
+        far = max(abs(q.x) for q in side)
+        ear = [q for q in side if abs(q.x) > far - .016]
+        ey = sum(q.y for q in ear) / len(ear)
+        ear = [q for q in side if abs(q.x) > far - .024 and abs(q.y - ey) < .028]
+        low = sorted(ear, key=lambda q: q.z)[:4]
+        out['ears'][s] = dict(lobe=sum(low, Vector()) / len(low), y=ey, x=far * s, top=max(q.z for q in ear))
+    print('PAX_FACE', 'tip', round(out['tip_h'], 4), 'sub', round(out['sub_h'], 4), 'lip', round(out['lip_h'], 4), 'up', tuple(round(v, 3) for v in up), 'head', round(lo, 3), round(hi, 3), flush=True)
+    return out
+
+def solid(name, verts, faces, colour):
+    me = bpy.data.meshes.new(name); ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in verts]
+    for f in faces:
+        try: bm.faces.new([vs[i] for i in f])
+        except ValueError: pass
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me); bm.free()
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*srgb(colour), 1)
+    me.materials.append(mat)
+    return ob
+
+def beam(name, a, b, width, height, colour, up=Vector((0, 0, 1))):
+    """A bar of rectangular section from a to b."""
+    a = Vector(a); b = Vector(b); t = (b - a).normalized()
+    w = t.cross(up); w = w.normalized() if w.length > 1e-5 else Vector((1, 0, 0))
+    h = w.cross(t).normalized()
+    c = [a + w * sx * width / 2 + h * sz * height / 2 for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    d = [q + (b - a) for q in c]
+    return solid(name, c + d, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], colour)
+
+def ribbon(name, points, width, thick, colour, centre):
+    """A strap along a path, lying on the body: flat side towards `centre(point)`."""
+    pts = [Vector(q) for q in points]
+    for _ in range(2):   # round the corners
+        nxt = [pts[0]]
+        for a, b in zip(pts, pts[1:]): nxt += [a.lerp(b, .25), a.lerp(b, .75)]
+        pts = nxt + [pts[-1]]
+    verts = []; faces = []
+    for i, q in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        r = q - centre(q); r = (r - t * r.dot(t)).normalized()
+        w = t.cross(r).normalized()
+        verts += [q - w * width / 2, q + w * width / 2, q + w * width / 2 + r * thick, q - w * width / 2 + r * thick]
+        if i:
+            o = (i - 1) * 4
+            faces += [(o + k, o + (k + 1) % 4, o + 4 + (k + 1) % 4, o + 4 + k) for k in range(4)]
+    return solid(name, verts, faces, colour)
+
+def spectacles(eyes, face, colour=(26, 24, 24)):
+    """Frames on the nose and ears (front is -Y): two rims, a bridge, two sides. No lenses."""
+    out = []
+    left = [q for q in eyes if q.x > 0]; right = [q for q in eyes if q.x <= 0]
+    if len(left) < 4 or len(right) < 4 or len(face['ears']) < 2: return out
+    centres = [sum(g, Vector()) / len(g) for g in (left, right)]
+    eye_front = min(q.y for q in eyes); ez = (centres[0].z + centres[1].z) / 2
+    yf = min(eye_front - .009, face['at'](Vector((0, eyes[0].y, ez + .004)).dot(face['up'])).y - .004)
+    rx, rz, t, depth, n = .0235, .0185, .0026, .0035, 16
+    for c in centres:
+        verts = []; faces = []
+        cx = c.x * 1.04
+        for i in range(n):
+            a = math.tau * i / n
+            ux = math.copysign(abs(math.cos(a)) ** .72, math.cos(a)); uz = math.copysign(abs(math.sin(a)) ** .72, math.sin(a))
+            for grow in (t / 2, -t / 2):
+                for y in (yf, yf + depth):
+                    verts.append(Vector((cx + ux * (rx + grow), y, ez - .002 + uz * (rz + grow))))
+        for i in range(n):
+            o = i * 4; q = ((i + 1) % n) * 4
+            faces += [(o, q, q + 2, o + 2), (o + 1, o + 3, q + 3, q + 1), (o, o + 1, q + 1, q), (o + 2, q + 2, q + 3, o + 3)]
+        out.append(solid('rim', verts, faces, colour))
+        s = 1 if c.x > 0 else -1
+        ear = face['ears'][s]
+        hinge = Vector((cx + s * (rx + .001), yf + depth / 2, ez + .006))
+        out.append(beam('side', hinge, Vector((ear['x'] - s * .012, ear['y'] + .006, ez + .008)), .0045, .0022, colour, Vector((s, 0, 0))))
+    bx = abs(centres[0].x * 1.04) - rx
+    out.append(beam('bridge', Vector((-bx, yf + depth / 2, ez + .005)), Vector((bx, yf + depth / 2, ez + .005)), .003, .004, colour, Vector((0, 0, 1))))
+    return out
+
+def folded_paper(J):
+    """A newspaper folded long, in the right hand: some people fan themselves with it
+    (the shader gives it to them and moves the arm)."""
+    wr = J['wristR']; d = (wr - J['elbowR']).normalized()
+    grip = wr + d * .075
+    x = Vector((1, 0, 0))
+    flat = d.cross(x).normalized()
+    out = [beam('paper', grip - d * .035 + flat * .012, grip + d * .17 + flat * .012, .007, .105, (196, 191, 176), x)]
+    for k, shade in ((.04, (120, 118, 112)), (.085, (160, 158, 150)), (.125, (150, 148, 142))):
+        out.append(beam('paper_print', grip + d * k + flat * .0165, grip + d * (k + .028) + flat * .0165, .002, .085, shade, x))
+    return out
+
+def shoulder_towel(torso, J, depth):
+    """A thorthu over the left shoulder, as half the men in a mundu carry one: a band of thin
+    white cotton from the chest over the shoulder and down the back, a coloured line near
+    each end. (Some have it: the shader picks them.)"""
+    sh = J['shoulderL']; front, back = depth
+    x = sh.x * .66
+    mid_y = (front + back) / 2
+    gap = .03     # over the shirt
+    path = [on_front(torso, x, sh.z - d, gap, front, .04) for d in (.3, .24, .18, .12, .06)] + list(reversed(over_shoulder(torso, x, gap - .006, sh.z))) + [on_back(torso, x, sh.z - d, gap, back, .04) for d in (.05, .1, .15, .2, .25)]
+    centre = lambda q: Vector((q.x * .25, mid_y, min(q.z, sh.z - .08)))
+    out = [ribbon('towel', path, .115, .005, (236, 234, 224), centre)]
+    for a, b in ((0, 1), (len(path) - 1, len(path) - 2)):
+        p0 = path[a].lerp(path[b], .3); p1 = path[a].lerp(path[b], .55)
+        out.append(ribbon('towel_line', [p0, p1], .117, .0065, (150, 44, 40), centre))
+    return out
+
+def jasmine(hair_pts, colour=(232, 224, 196)):
+    """A short garland of jasmine tucked in where the plait begins: three close rows of small
+    buds, a centimetre each, a little yellowed."""
+    top = max(q.z for q in hair_pts)
+    upper = [q for q in hair_pts if q.z > top - .12]
+    mid_y = sum(q.y for q in upper) / max(1, len(upper))
+    me = bpy.data.meshes.new('jasmine'); ob = bpy.data.objects.new('jasmine', me); bpy.context.collection.objects.link(ob)
+    bm = bmesh.new()
+    count = 0
+    for row in range(3):
+        z = top - .175 - row * .009
+        band = [q for q in hair_pts if abs(q.z - z) < .012 and q.y > mid_y + .02 and abs(q.x) < .05]
+        if len(band) < 6: continue
+        for k in range(13):
+            x = -.042 + k * .007 + (.0035 if row % 2 else 0)
+            near = [q for q in band if abs(q.x - x) < .012]
+            if not near: continue
+            q = max(near, key=lambda q: q.y)
+            h = math.sin(k * 12.9898 + row * 78.233) * 43758.5453; h -= math.floor(h)
+            c = Vector((x, q.y + .0015, z + .003 * (h - .5)))
+            # A bud: a small double pyramid, longer than it is wide, tipped at random.
+            r = .0033; long = .0058
+            axis = Vector((h - .5, .6, .8 + .4 * h)).normalized()
+            u = axis.cross(Vector((1, 0, 0))).normalized(); v = axis.cross(u)
+            ring = [bm.verts.new(c + (u * math.cos(a) + v * math.sin(a)) * r) for a in (0, math.tau / 3, 2 * math.tau / 3)]
+            tips = [bm.verts.new(c + axis * long), bm.verts.new(c - axis * long * .6)]
+            for i in range(3):
+                bm.faces.new((ring[i], ring[(i + 1) % 3], tips[0])); bm.faces.new((ring[(i + 1) % 3], ring[i], tips[1]))
+            count += 1
+    if count < 8:
+        bm.free(); bpy.data.objects.remove(ob); return []
+    bm.to_mesh(me); bm.free()
+    mat = bpy.data.materials.new('jasmine'); mat.use_nodes = True
+    mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*srgb(colour), 1)
+    me.materials.append(mat)
+    return [ob]
+
+def wristwatch(pts, region, J, seated):
+    """A watch on the left wrist: a strap round it and a round-cornered case on its back."""
+    wr = J['wristL']; el = J['elbowL']; axis = (wr - el).normalized()
+    ring = [q for q, r in zip(pts, region) if r == 'armL' and -.034 < (q - wr).dot(axis) < -.012 and (q - wr).length < .07]
+    if len(ring) < 8: return []
+    def radial(q):
+        r = (q - wr) - axis * (q - wr).dot(axis)
+        return r
+    band = [q + radial(q).normalized() * .0028 for q in ring if radial(q).length > 1e-4]
+    strap = hull('watch_strap', band, (38, 28, 22))
+    want = Vector((0, 0, 1)) if seated else Vector((1, -.25, 0))
+    out = (want - axis * want.dot(axis)).normalized()
+    reach = max(radial(q).dot(out) for q in ring)
+    mid = wr - axis * .023 + out * (reach + .0035)
+    side = axis.cross(out).normalized()
+    pts8 = [mid + axis * a * .014 + side * b * .014 + out * c for a in (-1, 1) for b in (-1, 1) for c in (-.004, .0035)]
+    case = hull('watch_case', pts8, (150, 148, 140))
+    face8 = [mid + axis * a * .0105 + side * b * .0105 + out * c for a in (-1, 1) for b in (-1, 1) for c in (.003, .0045)]
+    dial = hull('watch_dial', face8, (232, 230, 220))
+    return [strap, case, dial]
 
 # ---------------------------------------------------------------- merge, reduce, bake
 def freeze(obj):
@@ -704,6 +1151,7 @@ def freeze(obj):
 
 LIMB = {'legL': .2, 'legR': .4, 'armL': .6, 'armR': .8}
 SKIN, HAIRC, FIXED, LOWER, UPPER = 0.0, .25, .5, .75, 1.0
+OPTIONAL = .4  # spectacles, a wristwatch: in every figure, drawn by the shader for some people only
 BORDER = .56   # a garment's border: fixed colour to the shader, but known as cloth to the reduced meshes
 REF = (235, 235, 235)
 GARMENT_KEYS = ['shirt', 'kurta', 'sari', 'blouse', 'trousers', 'leggings', 'mundu']
@@ -780,7 +1228,7 @@ def write_tags(ob, src):
     attr = ob.data.color_attributes.get('Col') or ob.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     for i, (_, colour) in enumerate(src): attr.data[i].color = colour
 
-def reduce(ob, target, protect=False):
+def reduce(ob, target, protect=False, keep=None):
     """Collapse to about `target` triangles; `protect` keeps open edges (cuffs, hems,
     necklines, border lines) from being eaten into a saw edge."""
     tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
@@ -793,6 +1241,11 @@ def reduce(ob, target, protect=False):
             # The modifier collapses high weights first: everything 1, open edges 0.
             group = ob.vertex_groups.new(name='keep_edges')
             group.add(list(range(len(ob.data.vertices))), 1.0, 'REPLACE')
+            if keep:
+                # Hands and faces are looked at: they give up far fewer of their triangles.
+                for i, v in enumerate(ob.data.vertices):
+                    k = keep(v.co)
+                    if k < 1: group.add([i], k, 'REPLACE')
             if edge: group.add(edge, 0.0, 'REPLACE')
             md.vertex_group = group.name; md.vertex_group_factor = 20.0
         apply_modifiers(ob)
@@ -808,14 +1261,22 @@ def build(key, seated, preview=None):
     upper = worn.get('shirt') or worn.get('kurta') or worn.get('sari'); lower = worn.get('mundu') or worn.get('trousers') or worn.get('leggings') or upper
     name = ('pax_seated_' if seated else 'pax_') + key
     base, rig, parts = make_person(key, p)
+    if parts[1] is not None: widen_brows(parts[1], p.get('brow', 2.3 if p['gender'] > .5 else 1.35))
     body = rest_body(base, rig)
+    if p.get('crown'):
+        w_ = body.matrix_world; inv_ = w_.inverted()
+        top_ = max((w_ @ v.co).z for v in body.data.vertices)
+        for v in body.data.vertices:
+            q = w_ @ v.co
+            if q.z > top_ - .06:
+                q.z -= .012 * smooth(top_ - .06, top_ - .02, q.z); v.co = inv_ @ q
     m = measure(rig)
     region = classify_geo(body, m)
     ghost = body.copy(); ghost.data = body.data.copy(); bpy.context.collection.objects.link(ghost)
     ghost_region = list(region)
     soften_body(body, m)
     garments, covers = outfit(key, p, body, region, rig, m)
-    if p['outfit'] in ['shirt_mundu', 'sari']: covers.append(lambda co, r: r in ['legL', 'legR', 'torso'] and m['ankle'] + .08 < co.z < m['hip'] - .02)
+    if p['outfit'] in ['shirt_mundu', 'sari']: covers.append(lambda co, r: r in ['legL', 'legR', 'torso'] and m['ankle'] + (.08 if seated else .03) < co.z < m['hip'] - .02)
     cover_body(body, region, covers)
     region = classify_geo(body, m)
     bind(body, rig); bind(ghost, rig)
@@ -826,32 +1287,83 @@ def build(key, seated, preview=None):
         settle_feet(rig, ghost, ghost_region)
     if not seated:
         rig.location.z += SOLE; bpy.context.view_layer.update()
-    skirts = drapes(key, p, ghost, ghost_region, m, seated)
+    skirts = drapes(key, p, ghost, ghost_region, m, seated, garments)
     footwear = sandals(ghost, ghost_region, m, seated)
     # Chest front and back (posed), for what is worn on the back.
     chest_pts = [q for q in leg_points(ghost, ghost_region, m, m['chest'] - .04, m['chest'] + .1) if abs(q.x) < .1]
     depth = (min(q.y for q in chest_pts), max(q.y for q in chest_pts)) if chest_pts else (-.1, .1)
     J = joints(rig)
     pivots = walk_pivots(J)
+    ghost_pts = posed_points(ghost)
+    head_bone = bones(rig)['head']
+    face = face_landmarks(ghost_pts, ghost_region, J, head_bone[1] - head_bone[0])
+    face_mid_y = sum(q.y for q, r in zip(ghost_pts, ghost_region) if r == 'head') / max(1, sum(1 for r in ghost_region if r == 'head'))
+    eye_pts = posed_points(parts[0]) if parts[0] is not None else []
+    brow_pts = posed_points(parts[1]) if parts[1] is not None else []
+    hair_pts = posed_points(parts[2]) if parts[2] is not None else []
+    torso_pts = [q for q, r in zip(ghost_pts, ghost_region) if r == 'torso' or (r in ('armL', 'armR') and q.z > J['chest'].z)]
+    extras = [(ob, OPTIONAL, 0) for ob in spectacles(eye_pts, face)] + [(ob, OPTIONAL, LIMB['armL']) for ob in wristwatch(ghost_pts, ghost_region, J, seated)]
+    if not p.get('phone'):
+        extras += [(ob, OPTIONAL, LIMB['armR']) for ob in folded_paper(J)]
+    if p['outfit'] == 'shirt_mundu':
+        # (Marked with the left leg's code, which nothing optional else uses: the shader knows it as the towel.)
+        extras += [(ob, OPTIONAL, LIMB['legL']) for ob in shoulder_towel(torso_pts, J, depth)]
+    if p.get('jasmine') and hair_pts:
+        extras += [(ob, FIXED, 0) for ob in jasmine(hair_pts)]
+    if p.get('earrings'):
+        for s_ in face['ears']:
+            lobe = face['ears'][s_]['lobe']
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.0036, location=lobe + Vector((s_ * .0025, -.001, .001)))
+            stud = bpy.context.active_object; stud.name = 'stud'
+            gold = bpy.data.materials.new('gold'); gold.use_nodes = True
+            gold.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*srgb((224, 178, 62)), 1)
+            stud.data.materials.append(gold)
+            extras.append((stud, FIXED, 0))
     bpy.data.objects.remove(ghost, do_unlink=True)
     # Materials for the bake.
     tint_skin(body, p)
-    mouth = bones(rig)
+    # Marks on the skin, at their places in the finished figure (after the final half turn: front = +Y).
+    dots = []
+    if p.get('pottu') and brow_pts:
+        brow = sum(brow_pts, Vector()) / len(brow_pts)
+        spot = face['at'](brow.dot(face['up']) + .006)
+        dots.append(((-spot.x, -spot.y, spot.z), p['pottu'][1], p['pottu'][0]))
+    tash = None
     if p.get('moustache'):
-        # Bake-time world position after the final 180 degree turn (front = +Y).
-        lip = mouth['oris01'][0]
-        front = -min(b[0].y for n, b in mouth.items() if n.startswith('oris')) - .025
-        for mat in body.data.materials:
-            if mat: recolour(mat, moustache=(0, lip.z + .011, front, tuple(v * .7 for v in HAIR[p['hair_colour']])))
+        # From the foot of the nose to the top of the lip.
+        # (Heights along the head's own axis, which the half turn leaves as (0, -up.y, up.z).)
+        tash = (0, (face['sub_h'] + face['lip_h']) / 2 + .001, -face['at'](face['lip_h']).y - .03, (.15, .15, .16) if p['hair_colour'] == 'grey' else tuple(v * .75 for v in HAIR[p['hair_colour']]), (face['sub_h'] - face['lip_h']) / 2 + .0008, (0, -face['up'].y, face['up'].z))
+    scalp = None
+    # (Tried and left off: with a cap under the hair it only drew a grey band along the hairline.)
+    if p.get('paint_scalp') and brow_pts and len(face['ears']) == 2 and not p.get('thin'):
+        brow_z = sum(q.z for q in brow_pts) / len(brow_pts)
+        ear_y = sum(e['y'] for e in face['ears'].values()) / 2; lobe_z = sum(e['lobe'].z for e in face['ears'].values()) / 2
+        scalp = (brow_z + p.get('hairline', .5) * (face['top'] - brow_z), -(ear_y + .016), lobe_z + .012, tuple(v * 1.6 for v in HAIR[p['hair_colour']]))
+    print('PAX_SCALP', scalp, len(brow_pts), list(face['ears'].keys()), [m_.name for m_ in body.data.materials if m_], flush=True)
+    for mat in body.data.materials:
+        if mat and (tash or dots or scalp): recolour(mat, moustache=tash, dots=dots, scalp=scalp)
+    bald = None
+    if p.get('thin') and hair_pts:
+        top = max(q.z for q in hair_pts); crown = [q for q in hair_pts if q.z > top - .03]
+        cx = sum(q.x for q in crown) / len(crown); cy = sum(q.y for q in crown) / len(crown)
+        bald = ((-cx, -(cy + .025), top - .006), .02, .085)
+    crown = None
+    if p.get('crown') and hair_pts:
+        top = max(q.z for q in hair_pts); high = [q for q in hair_pts if q.z > top - .03]
+        crown = ((-sum(q.x for q in high) / len(high), -sum(q.y for q in high) / len(high), top - .01), .075)
+    if parts[0] is not None: eyes_brown(parts[0])
     for part in parts:
         if part is None: continue
         kind = part.get('mpfb_asset_type', '') if hasattr(part, 'get') else ''
         for mat in part.data.materials:
             if mat is None: continue
             lname = (part.name + mat.name).lower()
-            if 'eyebrow' in lname or any(h in lname for h in ['short0', 'braid', 'ponytail', 'bob', 'long', 'afro']):
-                recolour(mat, hair=HAIR['black' if 'eyebrow' in lname and p['hair_colour'] == 'salt' else p['hair_colour']])
-        if 'eye' in part.name.lower() and 'brow' not in part.name.lower(): eyes_brown(part)
+            if 'eyebrow' in lname:
+                bolder(mat, 2 if p['gender'] > .5 else 1)
+                recolour(mat, hair=HAIR['black' if p['hair_colour'] == 'salt' else p['hair_colour']])
+            elif any(h in lname for h in ['short0', 'braid', 'ponytail', 'bob', 'long', 'afro']):
+                recolour(mat, hair=HAIR[p['hair_colour']], strands=True, bald=bald, crown=crown)
+
     phone = None
     if p.get('phone'):
         b = bones(rig)['wrist.R']
@@ -869,7 +1381,7 @@ def build(key, seated, preview=None):
         render_preview(preview / (name + '_close.png'), seated, (b['head'][0] + b['wrist.R'][0]) / 2)
     # Freeze everything into world space and merge.
     frozen = []
-    def add(obj, fn, budget, protect=False, cloth_kind=None):
+    def add(obj, fn, budget, protect=False, cloth_kind=None, keep=None):
         f = freeze(obj)
         for uv in f.data.uv_layers: uv.name = 'orig'
         if not f.data.uv_layers: f.data.uv_layers.new(name='orig')
@@ -878,7 +1390,7 @@ def build(key, seated, preview=None):
         rest = [rw @ v.co for v in obj.data.vertices]
         src = [(v.co.copy(), fn(i, v.co, cloth.data[i].color if cloth else None, rest[i % n0])) for i, v in enumerate(f.data.vertices)]
         write_tags(f, src)
-        if budget: reduce(f, budget, protect)
+        if budget: reduce(f, budget, protect, keep)
         retag(f, src)
         if cloth_kind is not None and f.data.color_attributes.get('cloth'):
             # Border or cloth from the very colours the bake will use on this reduced mesh,
@@ -894,18 +1406,37 @@ def build(key, seated, preview=None):
     rest_region = region
     # Region per frozen body vertex: recompute from the rest copy's order (topology unchanged by armature).
     body_raw = RAW.get(body.name, rest_region)
-    add(body, lambda i, co, c, q: (SKIN, *limb_tag(anim_region(rest_region[i], body_raw[i], q, m) if i < len(rest_region) else 'torso', co, J)), 4800, True)
+    def looked_at(co):
+        for side in 'LR':
+            wr = J['wrist' + side]; el = J['elbow' + side]
+            if (co - wr).length < .2 and (co - wr).dot((wr - el).normalized()) > -.03: return .06
+        if co.z > J['head'].z - .1 and co.y < face_mid_y: return .15
+        return 1.0
+    add(body, lambda i, co, c, q: (SKIN, *limb_tag(anim_region(rest_region[i], body_raw[i], q, m) if i < len(rest_region) else 'torso', co, J)), 6300 if p['outfit'] in ('sari', 'shirt_mundu') else 7000, True, keep=looked_at)
+    # There is no scalp under the hair, and reducing the body left a few long triangles
+    # spanning that hole: skin sails standing out of the hair at a temple or the crown.
+    bm = bmesh.new(); bm.from_mesh(frozen[-1].data)
+    sails = [f_ for f_ in bm.faces if min(v.co.z for v in f_.verts) > J['head'].z + .03 and max(e.calc_length() for e in f_.edges) > .024]
+    if sails:
+        bmesh.ops.delete(bm, geom=sails, context='FACES')
+        bm.to_mesh(frozen[-1].data)
+    print('PAX_SAILS', len(sails), flush=True)
+    bm.free()
     for g in garments:
         greg = classify_geo(g, m); graw = RAW[g.name]
         lower_garment = g.name.split('.')[0] in ['trousers', 'leggings']
-        def garment_fn(i, co, c, q, greg=greg, graw=graw, lower_garment=lower_garment):
+        def garment_fn(i, co, c, q, greg=greg, graw=graw, lower_garment=lower_garment, pallu_cloth=g.name.startswith('pallu')):
             code, b, a = limb_tag(anim_region(greg[i % len(greg)], graw[i % len(graw)], q, m), co, J)
             # A shirt or kurta tail hangs like the skirt or mundu below it: between the legs.
             if not lower_garment and code in (LIMB['legL'], LIMB['legR']): code, b, a = skirt_tag(co, J, seated)
+            # The cloth across the shoulder lies on the trunk: tied to the arm it crumpled whenever the arm was posed.
+            if pallu_cloth: code, b, a = 0, 0, 0
             return (BORDER if is_border(c, REF) else (LOWER if lower_garment else UPPER), code, b, a)
         # The pallu keeps full density: decimation would saw its straight border.
         # The blouse keeps every vertex: its neckline went ragged when reduced.
-        add(g, garment_fn, 1500 if g.name.startswith('pallu') else (0 if g.name.startswith('blouse') else 1300), True, LOWER if lower_garment else UPPER)
+        # A collar is all edges: nothing near the neck of a shirt is collapsed.
+        at_neck = (lambda co: .0 if co.z > J['neck'].z - .075 and abs(co.x - J['neck'].x) < .12 else 1.0) if g.name.startswith('shirt') else None
+        add(g, garment_fn, 1500 if g.name.startswith('pallu') else (0 if g.name.startswith('blouse') else 1300), True, LOWER if lower_garment else UPPER, keep=at_neck)
     for s in skirts:
         kind = LOWER if p['outfit'] == 'shirt_mundu' else UPPER
         add(s, lambda i, co, c, q, kind=kind: (BORDER if is_border(c, REF) else kind, *skirt_tag(co, J, seated)), 1600, True, kind)
@@ -913,9 +1444,32 @@ def build(key, seated, preview=None):
         if part is not None:
             add(part, lambda i, co, c, q, k=(HAIRC if index == 2 else FIXED): (k, 0, 0, 0), 0)
             print('PAX_PART', part.name, sum(len(q.vertices) - 2 for q in frozen[-1].data.polygons), flush=True)
+    if parts[2] is not None:
+        # MPFB leaves no scalp under a hair mesh, and the stock hair has gaps (a crown, a
+        # parting, the edge of a ponytail) through which one saw into the head. A cap under
+        # it: the hair's own shape over the skull, drawn in a little and much reduced; the
+        # colour of the roots, or of skin where the hair is thin.
+        cap_ob = parts[2].copy(); cap_ob.data = parts[2].data.copy(); cap_ob.name = 'scalp'; bpy.context.collection.objects.link(cap_ob)
+        posed = posed_points(cap_ob)
+        bm = bmesh.new(); bm.from_mesh(cap_ob.data); bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if posed[v.index].z < J['head'].z + .035], context='VERTS')
+        if len(bm.verts) > 12:
+            mid = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+            for v in bm.verts: v.co = mid + (v.co - mid) * .95
+            bm.to_mesh(cap_ob.data); bm.free()
+            cap_mat = bpy.data.materials.new('scalp'); cap_mat.use_nodes = True
+            cap_mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*(srgb(p['tone']) if p.get('thin') else tuple(v * .3 for v in HAIR[p['hair_colour']])), 1)
+            cap_ob.data.materials.clear(); cap_ob.data.materials.append(cap_mat)
+            add(cap_ob, lambda i, co, c, q, k=(SKIN if p.get('thin') else HAIRC): (k, 0, 0, 0), 320)
+        else:
+            bm.free()
     if phone: add(phone, lambda i, co, c, q: (FIXED, LIMB['armR'], 1, 1), 0)
-    for ob, limb in carried(p, J, depth) + footwear:
-        add(ob, lambda i, co, c, q, limb=limb: (FIXED, limb, 1 if limb else 0, 1 if limb else 0), 0)
+    for ob, limb in carried(p, J, depth, torso_pts) + footwear:
+        kind = LOWER if ob.name.startswith('bag_body') else FIXED
+        add(ob, lambda i, co, c, q, limb=limb, kind=kind: (kind, limb, 1 if limb else 0, 1 if limb else 0), 0)
+    for ob, kind, limb in extras:
+        moves = limb in (LIMB['armL'], LIMB['armR'])
+        add(ob, lambda i, co, c, q, limb=limb, kind=kind, moves=moves: (kind, limb, 1 if moves else 0, 1 if moves else 0), 0)
     for o in list(bpy.data.objects):
         if o not in frozen: bpy.data.objects.remove(o, do_unlink=True)
     bpy.ops.object.select_all(action='DESELECT')
@@ -925,12 +1479,17 @@ def build(key, seated, preview=None):
     fig = bpy.context.active_object; fig.name = name
     fig.data.transform(Matrix.Rotation(math.pi, 4, 'Z'))   # face +Y = Godot -Z
     for poly in fig.data.polygons: poly.use_smooth = True
+    HANDS.clear()
+    for s_ in 'LR':
+        q = J['wrist' + s_] + (J['wrist' + s_] - J['elbow' + s_]).normalized() * .08
+        HANDS.append(Vector((-q.x, -q.y, q.z)))
     info = bake_and_export(fig, name, seated)
     info['pivots'] = pivots
     c01 = lambda c: [round(v / 255, 4) for v in c]
     info['upper'] = c01(upper); info['lower'] = c01(lower); info['outfit'] = p['outfit']; info['reference'] = c01(REF)
     if p.get('phone'): info['arm_r_held'] = True
     if p.get('carry'): info['carry'] = p['carry']
+    info['tone'] = list(p['tone'])
     return info
 
 def box(name, size, location, colour, rotation=(0, 0, 0)):
@@ -978,27 +1537,101 @@ def sandals(ghost, ghost_region, m, seated):
             out.append((hull('strap' + side, strap, (70, 46, 30)), LIMB['leg' + side]))
     return out
 
-def carried(p, J, depth):
+def pillow(name, size, location, colour, taper=0.0, round_=6.0, cuts=4):
+    """A stuffed bag: a box with every corner rounded, narrower and thinner towards the top."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=2.0)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
+    for v in bm.verts:
+        q = v.co
+        k = (abs(q.x) ** round_ + abs(q.y) ** round_ + abs(q.z) ** round_) ** (1 / round_)
+        q /= max(k, 1e-6)
+        up = max(0.0, q.z)
+        v.co = Vector((q.x * size[0] / 2 * (1 - taper * up * up), q.y * size[1] / 2 * (1 - 1.6 * taper * up * up), q.z * size[2] / 2))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); ob.location = location
+    for poly in me.polygons: poly.use_smooth = True
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*srgb(colour), 1)
+    me.materials.append(mat)
+    return ob
+
+def on_front(torso, x, z, gap, fallback, reach=.035):
+    """A point `gap` in front of the posed body at (x, z) (front is -Y here)."""
+    near = [q.y for q in torso if abs(q.x - x) < reach and abs(q.z - z) < reach]
+    return Vector((x, (min(near) if near else fallback) - gap, z))
+
+def on_back(torso, x, z, gap, fallback, reach=.035):
+    near = [q.y for q in torso if abs(q.x - x) < reach and abs(q.z - z) < reach]
+    return Vector((x, (max(near) if near else fallback) + gap, z))
+
+def over_shoulder(torso, x, gap, fallback_z, count=7):
+    """Points from the back of the shoulder at `x` over its top to the front, `gap` above
+    the body all the way (a strap lies on a shoulder; it does not bridge it)."""
+    column = [q for q in torso if abs(q.x - x) < .03 and q.z > fallback_z - .09]
+    if len(column) < 6: return [Vector((x, 0, fallback_z + gap))]
+    y0 = min(q.y for q in column); y1 = max(q.y for q in column)
+    out = []
+    for k in range(count):
+        y = y1 + (y0 - y1) * (k + .5) / count
+        near = [q.z for q in column if abs(q.y - y) < .022]
+        if not near: continue
+        out.append(Vector((x, y, max(near) + gap)))
+    return out
+
+def carried(p, J, depth, torso=()):
     """Things people carry, as simple original geometry: [(object, limb code that moves it)]."""
     kind = p.get('carry'); out = []
     if kind == 'backpack':
+        # A school bag: a stuffed body (it takes the trousers' colour, so bags differ), a front
+        # pocket, a grab loop, and two straps that go over the shoulders, down the chest and
+        # back under the arms to the bottom of the bag.
         sh = (J['shoulderL'] + J['shoulderR']) / 2
         front, back = depth
-        out.append((box('bag', (.25, .12, .31), Vector((0, back + .055, sh.z - .2)), (38, 66, 124)), 0))
-        out.append((box('bag_pocket', (.18, .035, .14), Vector((0, back + .125, sh.z - .27)), (28, 50, 96)), 0))
+        def skin(x, z, reach=.035):
+            near = [q.y for q in torso if abs(q.x - x) < reach and abs(q.z - z) < reach]
+            return (min(near), max(near)) if near else (front, back)
+        def top(x, y):
+            near = [q.z for q in torso if abs(q.x - x) < .03 and abs(q.y - y) < .05]
+            return max(near) if near else sh.z + .02
+        mid_y = (front + back) / 2
+        bz = sh.z - .2
+        out.append((pillow('bag_body', (.27, .135, .36), Vector((0, back + .082, bz)), REF, taper=.22), 0))
+        out.append((pillow('bag_pocket', (.2, .06, .17), Vector((0, back + .15, bz - .075)), (52, 54, 60), taper=.1, cuts=3), 0))
+        out.append((beam('bag_zip', Vector((-.105, back + .149, bz + .06)), Vector((.105, back + .149, bz + .06)), .008, .006, (24, 24, 28), Vector((0, 1, 0))), 0))
+        out.append((ribbon('bag_loop', [Vector((-.03, back + .07, bz + .17)), Vector((-.02, back + .07, bz + .205)), Vector((.02, back + .07, bz + .205)), Vector((.03, back + .07, bz + .17))], .018, .006, (30, 30, 34), lambda q: Vector((0, back + .07, bz + .15))), 0))
         for s in 'LR':
-            x = J['shoulder' + s].x * .62
-            out.append((box('strap' + s, (.035, .01, .27), Vector((x, front - .004, sh.z - .11)), (24, 26, 34), (math.radians(4), 0, 0)), 0))
-            out.append((box('strap_top' + s, (.035, back - front + .02, .01), Vector((x, (front + back) / 2, sh.z + .034)), (24, 26, 34)), 0))
+            x = J['shoulder' + s].x * .6
+            over = over_shoulder(torso, x, .017, sh.z)
+            path = [Vector((x, back + .03, sh.z - .05))] + over
+            path += [on_front(torso, x * k, sh.z - d, .021, front) for d, k in ((.04, 1.0), (.09, 1.0), (.14, 1.03), (.19, 1.1), (.24, 1.22))]
+            path += [Vector((x * 1.62, mid_y - .01, sh.z - .3)), Vector((x * 1.3, back + .03, sh.z - .345))]
+            out.append((ribbon('strap' + s, path, .034, .006, (30, 30, 34), lambda q: Vector((q.x * .25, mid_y, min(q.z, sh.z - .06)))), 0))
     if kind == 'shoulder_bag':
-        sh = J['shoulderR']; hip = J['hipR']
-        x = sh.x * 1.02
-        out.append((box('bag', (.07, .24, .17), Vector((x * 1.14, sh.y + .11, hip.z + .07)), (92, 54, 30)), 0))
-        out.append((box('strap', (.01, .03, sh.z - hip.z - .12), Vector((x * 1.08, sh.y + .08, (sh.z + hip.z) / 2 + .1)), (70, 40, 24)), 0))
+        # A soft bag behind the right hip on a strap worn across the body from the left
+        # shoulder: it lies on the chest and the back and never has to pass an arm.
+        shl = J['shoulderL']; shr = J['shoulderR']; hip = J['hipR']
+        front, back = depth
+        mid_y = (front + back) / 2
+        bag = Vector((shr.x * 1.16, mid_y + .085, hip.z + .05))
+        out.append((pillow('bag', (.085, .25, .2), bag, (96, 56, 32), taper=.12, cuts=3), 0))
+        out.append((pillow('bag_flap', (.092, .252, .1), bag + Vector((0, 0, .055)), (78, 44, 26), taper=.0, cuts=2), 0))
+        x0 = shl.x * .72
+        over = over_shoulder(torso, x0, .015, shl.z)
+        z0 = shl.z - .04; z1 = bag.z + .1; x1 = shr.x * .92
+        down = lambda fn, gap: [fn(torso, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, gap, front if fn is on_front else back, .045) for t in (0.0, .17, .34, .5, .67, .84, 1.0)]
+        path = [Vector((bag.x - .01, bag.y + .06, bag.z + .095))] + list(reversed(down(on_back, .018))) + over + down(on_front, .018) + [Vector((bag.x - .02, mid_y - .02, z1 - .01)), Vector((bag.x - .01, bag.y - .07, bag.z + .095))]
+        out.append((ribbon('strap', path, .028, .006, (70, 40, 24), lambda q: Vector((q.x * .2, mid_y, min(q.z, shl.z - .06)))), 0))
     if kind == 'office_bag':
+        # A soft-sided office bag: a full body, a flap down the front, two handles to the hand.
         w = J['wristL']
-        out.append((box('bag', (.085, .36, .26), Vector((w.x, w.y - .01, w.z - .25)), (40, 34, 30)), LIMB['armL']))
-        out.append((box('handle', (.02, .12, .05), Vector((w.x, w.y - .01, w.z - .105)), (26, 22, 20)), LIMB['armL']))
+        c = Vector((w.x, w.y - .01, w.z - .26))
+        out.append((pillow('bag', (.095, .38, .27), c, (40, 34, 30), taper=.08, round_=8.0, cuts=3), LIMB['armL']))
+        out.append((pillow('bag_flap', (.103, .385, .15), c + Vector((0, 0, .062)), (30, 26, 24), taper=.0, round_=8.0, cuts=2), LIMB['armL']))
+        out.append((beam('bag_clasp', c + Vector((math.copysign(.053, w.x), 0, -.005)), c + Vector((math.copysign(.053, w.x), 0, .02)), .03, .006, (150, 140, 110), Vector((0, 1, 0))), LIMB['armL']))
+        for dy in (-.07, .07):
+            grip = [c + Vector((0, dy, .125)), c + Vector((0, dy * .75, .17)), c + Vector((0, 0, .2)), c + Vector((0, -dy * .75, .17)) if False else c + Vector((0, dy * .2, .2))]
+            out.append((ribbon('handle', [c + Vector((0, dy, .125)), c + Vector((0, dy * .8, .175)), c + Vector((0, dy * .25, .2)), c + Vector((0, 0, .2))], .014, .008, (24, 20, 18), lambda q: c), LIMB['armL']))
     for ob, _ in out: apply_modifiers(ob)
     return out
 
@@ -1016,6 +1649,7 @@ def render_preview(path, seated, focus=None):
     bpy.data.objects.remove(cam); bpy.data.objects.remove(sun)
 
 ATLAS = 2048
+HANDS = []   # the wrists of the figure being baked (finished figure's coordinates)
 LODS = [('_lod1', 2800), ('_lod2', 700)]
 
 def bake_and_export(fig, name, seated):
@@ -1025,13 +1659,34 @@ def bake_and_export(fig, name, seated):
     me.uv_layers['orig'].active_render = True
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004, scale_to_bounds=False)
-    # Faces and hands get more texels than trouser legs.
+    # Faces and hands get more texels than trouser legs: whole islands at a time (scaling
+    # face by face tore every island that crossed the line, and its texture with it).
     bm = bmesh.from_edit_mesh(me); uv = bm.loops.layers.uv['atlas']
+    bm.faces.index_update()
     top = max(v.co.z for v in bm.verts)
-    for f in bm.faces:
-        z = sum(v.co.z for v in f.verts) / len(f.verts)
-        if z > top - .27:
-            for loop in f.loops: loop[uv].uv *= 2.4
+    seen = set()
+    for first in bm.faces:
+        if first.index in seen: continue
+        seen.add(first.index); stack = [first]; island = []
+        while stack:
+            f = stack.pop(); island.append(f)
+            for loop in f.loops:
+                a1 = loop[uv].uv; a2 = loop.link_loop_next[uv].uv
+                for other in loop.link_loops:
+                    g = other.face
+                    if g.index in seen: continue
+                    b1 = other.link_loop_next[uv].uv if other.vert != loop.vert else other[uv].uv
+                    b2 = other[uv].uv if other.vert != loop.vert else other.link_loop_next[uv].uv
+                    if (a1 - b1).length < 1e-5 and (a2 - b2).length < 1e-5: seen.add(g.index); stack.append(g)
+        head = 0; hands = 0
+        for f in island:
+            c = f.calc_center_median()
+            if c.z > top - .27: head += 1
+            elif HANDS and min((c - h).length for h in HANDS) < .13: hands += 1
+        grow = 2.4 if head * 2 > len(island) else (1.7 if hands * 2 > len(island) else 1.0)
+        if grow != 1.0:
+            for f in island:
+                for loop in f.loops: loop[uv].uv *= grow
     bmesh.update_edit_mesh(me)
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.pack_islands(rotate=True, margin=.003)
@@ -1067,7 +1722,8 @@ def bake_and_export(fig, name, seated):
     wire('a'); bpy.ops.object.bake(type='EMIT')
     rgba = np.array(colour.pixels[:]).reshape(-1, 4)
     a = np.array(alpha.pixels[:]).reshape(-1, 4)[:, 0]
-    rgba[:, 3] = np.where(a > .5, 1.0, 0.0)
+    # Soft where the hair's edge is soft (the shader breaks that edge into strands); everything else is in or out.
+    rgba[:, 3] = np.clip((a - .05) / .9, 0.0, 1.0)
     out_img = bpy.data.images.new(name, ATLAS, ATLAS, alpha=True)
     out_img.pixels[:] = rgba.ravel()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -1090,7 +1746,27 @@ def bake_and_export(fig, name, seated):
     lods = []
     for suffix, target in LODS:
         d = fig.copy(); d.data = me.copy(); d.name = name + suffix; d.data.name = name + suffix; bpy.context.collection.objects.link(d)
-        reduce(d, target); retag(d, src, True)
+        # Nobody reads spectacles, a watch or a paper at this distance; a white towel over a
+        # shoulder they do, so the first reduced mesh keeps it (whole: it is all edges).
+        towel = lambda colour: abs(colour[0] - OPTIONAL) < .03 and abs(colour[1] - LIMB['legL']) < .05
+        gone = lambda colour: abs(colour[0] - OPTIONAL) < .03 and not (suffix == '_lod1' and towel(colour))
+        bm = bmesh.new(); bm.from_mesh(d.data)
+        kinds = bm.verts.layers.float_color.get('Col') or bm.verts.layers.color.get('Col')
+        if kinds is not None:
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if gone(v[kinds])], context='VERTS')
+            bm.to_mesh(d.data)
+        bm.free()
+        col = d.data.color_attributes['Col']
+        held = {i for i in range(len(d.data.vertices)) if towel(col.data[i].color)}
+        tris = sum(len(q.vertices) - 2 for q in d.data.polygons)
+        if tris > target:
+            md = d.modifiers.new('reduce', 'DECIMATE'); md.ratio = target / tris; md.use_collapse_triangulate = True
+            if held:
+                group = d.vertex_groups.new(name='keep_towel')
+                group.add(list(range(len(d.data.vertices))), 1.0, 'REPLACE'); group.add(list(held), 0.0, 'REPLACE')
+                md.vertex_group = group.name; md.vertex_group_factor = 20.0
+            apply_modifiers(d)
+        retag(d, [q for q in src if not gone(q[1])], True)
         for c in list(d.data.color_attributes):
             if c.name != 'Col': d.data.color_attributes.remove(c)
         d.data.color_attributes.active_color = d.data.color_attributes['Col']

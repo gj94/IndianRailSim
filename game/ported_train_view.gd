@@ -102,7 +102,7 @@ static func apply_materials(model: Node3D,model_name: String,spec: Dictionary) -
 	if model_name != "wap7" and spec.get("detailed_materials",false):
 		preload("res://game/authored_vehicle_materials.gd").apply(model,model_name,not spec.passengers.is_empty())
 	else:
-		preload("res://game/fleet_surface.gd").apply(model, model_name.begins_with("vb_") or Stock.gj94(model_name), model_name not in Stock.LOCOMOTIVES and not model_name.begins_with("wag"))
+		preload("res://game/fleet_surface.gd").apply(model, model_name.begins_with("vb_") or Stock.gj94(model_name), model_name not in Stock.LOCOMOTIVES and not model_name.begins_with("wag"), model_name)
 
 ## The same step on a throwaway copy, run on a worker thread ahead of assembly
 ## (train_build_queue.gd). It leaves the model's materials and compiled shaders
@@ -154,6 +154,9 @@ func build_next_car() -> bool:
 	passenger_portals.append(preload("res://game/passenger_portals.gd").new(model,entry.model,spec,preload("res://game/gangway_connection.gd").connected_ends(formation,cars.size()-1)))
 	preload("res://game/coach_ends.gd").dress(model,entry.model,formation,cars.size()-1)
 	preload("res://game/coach_route_boards.gd").dress(model,entry.model,t)
+	# Its own service wear (docs/stock-weathering.md): a seed per car, no material copied.
+	if preload("res://game/stock_wear.gd").strength()>0.0:
+		preload("res://game/stock_wear.gd").mark(model,preload("res://game/stock_wear.gd").seed(t.id,cars.size()-1))
 	var _t4:=Time.get_ticks_usec()
 	var car_bogies := []
 	for pivot in spec.bogies:

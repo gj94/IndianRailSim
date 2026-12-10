@@ -147,6 +147,9 @@ func build_station(index: int) -> Dictionary:
 		for ramp_end in [0,1]:
 			preload("res://game/station_platform_civil.gd").ramp(batch,geo,graph,road,float(ceili(start)) if ramp_end==0 else end,-1.0 if ramp_end==0 else 1.0,side,detail.platform_width,origin,station)
 		preload("res://game/station_platform_civil.gd").shelters(batch,graph,station,face,origin)
+		if preload("res://game/station_dressing.gd").on():
+			preload("res://game/station_dressing.gd").platform_end(batch,root,world,station,face,origin)
+			preload("res://game/station_dressing.gd").stop_markers(batch,root,world,face,origin)
 	# The yellow nameboards (nameboards(): on the platform span, clear of every track).
 	for board: Dictionary in nameboards(world,station):
 		var position: Vector3=board.position-origin;var basis: Basis=board.basis
@@ -173,6 +176,7 @@ func build_station(index: int) -> Dictionary:
 		position=site.position;f=site.forward;right=site.right;basis=Basis(f,Vector3.UP,right)
 	if preload("res://game/kerala_station_building.gd").replaces(station.code):
 		preload("res://game/kerala_station_building.gd").build(batch,geo,world,station,origin,root)
+		if preload("res://game/station_dressing.gd").on():preload("res://game/station_dressing.gd").building_wall(batch,root,world,station,origin)
 	elif preload("res://game/authored_station.gd").available(station.code):
 		var assembly:=preload("res://game/authored_station.gd").add_building(root,station.code,position,f,right)
 		preload("res://game/geographic_station_foundation.gd").draw(batch,geo,assembly.position,assembly.basis,assembly.footprint,origin)
@@ -197,10 +201,11 @@ func build_station(index: int) -> Dictionary:
 			batch.box("architecture",position+f*x-right*4.03+Vector3.UP*1.8,Vector3(1.3,1.8,.06),Color(.1,.16,.17,4.0/15.0),basis)
 	if station.get("through_halt",false):
 		preload("res://game/station_precinct_view.gd").halt_boundary(batch,geo,station,origin)
+		preload("res://game/station_dressing.gd").finish_unshadowed(batch,root,materials)
 		batch.finish(root,materials,"Railway")
 		return {node=root,origin=origin}
 	_add_authored_annexes(station,p,f,right,right_extent)
-	preload("res://game/station_platform_civil.gd").bridge(batch,world,station,origin)
+	preload("res://game/station_platform_civil.gd").bridge(batch,world,station,origin,root)
 	preload("res://game/station_furniture.gd").footbridge_roof(batch,world,station,origin)
 
 	var context:=Context.new(); context.root=root
@@ -210,22 +215,37 @@ func build_station(index: int) -> Dictionary:
 	var crowd: Dictionary=preload("res://game/platform_crowd_plan.gd").plan(graph,station)
 	var waiting=null if OS.get_environment("TRAIN_GAME_OLD_CROWD")=="1" else preload("res://game/platform_crowd_view.gd").new()
 	if waiting!=null:root.add_child(waiting)
+	# Luggage (agent bags): real pieces in the planned boxes (platform_luggage.gd); who and what
+	# stands under open sky gets wet in rain (the umbrellas' own roof test).
+	var Luggage:=preload("res://game/platform_luggage.gd")
+	var plain_bags:=Luggage.plain()
+	var luggage:=[]
+	var runs_cache:={}
 	for eid in crowd:
 		var detail: Dictionary=preload("res://game/station_platform_bands.gd").face(station,eid)
 		var side: float=detail.platform_side
 		for item in crowd[eid]:
+			var lateral: float=2.02+detail.platform_width*.5+item.across
+			var open_sky: bool=not preload("res://game/weather_umbrellas.gd").covered(graph,station,eid,item.s,lateral,runs_cache)
 			var forward:=graph.tangent(eid,item.s,1)
 			var across_dir:=forward.cross(Vector3.UP)
 			var out:=across_dir*side
 			var at: Vector3=graph.position_relative(eid,item.s,origin)+out*(2.02+detail.platform_width*.5+item.across)+Vector3.UP*1.27
 			var d: Vector3=(-out if item.get("facing_track",false) else -across_dir) if item.get("seated",false) else forward*cos(item.angle)+out*sin(item.angle)
 			# The MPFB figures, sorted by distance into levels of detail (platform_crowd_view.gd).
-			if waiting!=null:waiting.add(Transform3D(Basis.looking_at(Vector3(d.x,0,d.z).normalized()),at),hash(station.code+eid)+waiting.people.size()*7919,item.get("seated",false))
+			if waiting!=null:waiting.add(Transform3D(Basis.looking_at(Vector3(d.x,0,d.z).normalized()),at),hash(station.code+eid)+waiting.people.size()*7919,item.get("seated",false),open_sky)
 			else:props.place(item.kind,at+(Vector3.UP*.0 if not item.get("seated",false) else Vector3.UP*-.02),atan2(d.x,d.z)+PI)
 			for bag in item.bags:
 				var bf:=graph.tangent(eid,bag.s,1)
 				var bp: Vector3=graph.position_relative(eid,bag.s,origin)+bf.cross(Vector3.UP)*side*(2.02+detail.platform_width*.5+bag.across)+Vector3.UP*(1.27+bag.size.y*.5)
-				preload("res://game/station_furniture.gd").luggage(batch,bp,bag.size,bag.colour,Basis.looking_at(bf))
+				if plain_bags:
+					preload("res://game/station_furniture.gd").luggage(batch,bp,bag.size,bag.colour,Basis.looking_at(bf))
+					continue
+				# The bag's frame: x along the road (the plan's s, as the navigation reads it), z across.
+				var along:=Vector3(bf.x,0,bf.z).normalized()
+				var bag_open: bool=not preload("res://game/weather_umbrellas.gd").covered(graph,station,eid,bag.s,2.02+detail.platform_width*.5+bag.across,runs_cache)
+				luggage.append([Transform3D(Basis(along,Vector3.UP,along.cross(Vector3.UP)),bp-Vector3.UP*bag.size.y*.5),bag,bag_open])
+	Luggage.build(root,luggage)
 	for eid in station.platform_tracks:
 		var edge: Dictionary=graph.edges[eid]
 		var detail: Dictionary=station.platform_details[eid]
@@ -237,6 +257,7 @@ func build_station(index: int) -> Dictionary:
 			props.place("tea_kiosk",at+forward.cross(Vector3.UP)*side*(2.02+detail.platform_width*.6)+Vector3.UP*1.27,atan2(forward.x,forward.z))
 	preload("res://game/station_precinct_view.gd").draw(batch,geo,world,station,origin,props)
 	props.flush()
+	preload("res://game/station_dressing.gd").finish_unshadowed(batch,root,materials)
 	batch.finish(root,materials,"Railway")
 	return {node=root,origin=origin}
 
@@ -303,4 +324,5 @@ func build_ohe(eid: String,start: float,end: float,ohe_layout) -> Dictionary:
 	preload("res://game/geographic_bridges.gd").draw(batch,graph,geo,ohe_layout,eid,start,end,origin)
 
 	batch.finish(root,materials,"OHE")
+	preload("res://game/crossing_dressing_bridges.gd").attach_labels(batch,root) # bridge boards' words
 	return {node=root,origin=origin}

@@ -101,7 +101,13 @@ func _init(w: RailWorld,parent: Node3D) -> void:
 	housings=_instances("StationLightHousings",box,metal,MAX_FIXTURES)
 	box=BoxMesh.new();box.size=Vector3(.21,.025,1.03)
 	lenses=_instances("StationLightLenses",box,lens_material,MAX_FIXTURES)
-	posts=_instances("StationLampPosts",_post_mesh(),galvanised,MAX_FIXTURES)
+	if preload("res://game/station_dressing.gd").on():
+		# Station dressing: the posts painted black and white at the foot, as at Kollam
+		# (docs/station-dressing.md); the colours ride on the vertices.
+		galvanised.albedo_color=Color.WHITE;galvanised.vertex_color_use_as_albedo=true;galvanised.metallic=.35;galvanised.roughness=.55
+		posts=_instances("StationLampPosts",_banded_post_mesh(),galvanised,MAX_FIXTURES)
+	else:
+		posts=_instances("StationLampPosts",_post_mesh(),galvanised,MAX_FIXTURES)
 	post_lenses=_instances("StationLampPostLenses",_post_lens_mesh(),lens_material,MAX_FIXTURES)
 	glow_material=ShaderMaterial.new();glow_material.shader=preload("res://game/shaders/night_point_glow.gdshader")
 	var quad:=QuadMesh.new();quad.size=Vector2(1,1)
@@ -161,6 +167,35 @@ static func _post_mesh() -> ArrayMesh:
 	for x in [-ARM,ARM]:
 		var head:=BoxMesh.new();head.size=Vector3(.32,.09,.52)
 		st.append_from(head,0,Transform3D(Basis(Vector3.FORWARD,x*.12),Vector3(x,.12,0)))
+	return st.commit()
+
+## The lamp post with its foot in black and white bands (station dressing): the same
+## shape as _post_mesh(), each piece in its own colour.
+static func _banded_post_mesh() -> ArrayMesh:
+	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var add:=func(mesh: PrimitiveMesh,xf: Transform3D,colour: Color)->void:
+		var arrays:=mesh.get_mesh_arrays()
+		var verts: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		var index: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+		for i in index:
+			st.set_color(colour.srgb_to_linear());st.set_normal((xf.basis*normals[i]).normalized());st.add_vertex(xf*verts[i])
+	var grey:=Color(.55,.57,.56)
+	var foot:=-POST_HEIGHT+.35
+	var bands:=6;var band:=.32
+	var upper:=.23-(foot+bands*band)
+	var pole:=CylinderMesh.new();pole.top_radius=.055;pole.bottom_radius=.066;pole.height=upper;pole.radial_segments=10;pole.rings=1
+	add.call(pole,Transform3D(Basis.IDENTITY,Vector3(0,.23-upper*.5,0)),grey)
+	for i in bands:
+		var piece:=CylinderMesh.new();piece.top_radius=.068;piece.bottom_radius=.072;piece.height=band;piece.radial_segments=10;piece.rings=1
+		add.call(piece,Transform3D(Basis.IDENTITY,Vector3(0,foot+band*(i+.5),0)),Color(.07,.07,.07) if i%2==0 else Color(.92,.92,.90))
+	var plinth:=CylinderMesh.new();plinth.top_radius=.16;plinth.bottom_radius=.19;plinth.height=.35;plinth.radial_segments=10;plinth.rings=1
+	add.call(plinth,Transform3D(Basis.IDENTITY,Vector3(0,-POST_HEIGHT+.17,0)),Color(.62,.61,.58))
+	var arm:=BoxMesh.new();arm.size=Vector3(ARM*2+.1,.06,.06)
+	add.call(arm,Transform3D(Basis.IDENTITY,Vector3(0,.18,0)),grey)
+	for x in [-ARM,ARM]:
+		var head:=BoxMesh.new();head.size=Vector3(.32,.09,.52)
+		add.call(head,Transform3D(Basis(Vector3.FORWARD,x*.12),Vector3(x,.12,0)),Color(.88,.88,.86))
 	return st.commit()
 
 static func _post_lens_mesh() -> ArrayMesh:

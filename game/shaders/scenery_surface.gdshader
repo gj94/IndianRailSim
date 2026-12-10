@@ -16,6 +16,11 @@ varying vec3 local_pos;
 varying vec3 local_normal;
 varying vec3 world_pos;
 varying vec4 variation;
+// Monsoon wear for building materials (house_wear.gdshaderinc; scenery_library.gd sets
+// 1 masonry, 2 roof, 3 metal, 9 wood; 0 is none).
+uniform int wear_category = 0;
+varying vec3 world_normal;
+varying flat float wear_seed;
 // Integer lattice hash: bit-identical for shared cell corners at any
 // coordinate size (sin-based hashes lose precision far from the origin).
 float hash(vec2 p) {
@@ -28,10 +33,13 @@ float noise(vec2 p) {
  vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
+#include "res://game/shaders/house_wear.gdshaderinc"
 void vertex() {
  local_pos=VERTEX; local_normal=NORMAL;
  world_pos=(MODEL_MATRIX*vec4(VERTEX,1)).xyz;
  variation=INSTANCE_CUSTOM;
+ world_normal=normalize((MODEL_MATRIX*vec4(NORMAL,0)).xyz);
+ wear_seed=fract(variation.x+hash(floor(MODEL_MATRIX[3].xz*.5)));
 }
 void fragment() {
  vec3 n=abs(normalize(local_normal));
@@ -70,7 +78,15 @@ void fragment() {
   base*=mix(.40,1.28,fissure)*mix(.78,1.12,pores);
   rough=.95;
  }
- ALBEDO=paint*base*tone*mix(vec3(1),vec3(.53,.49,.39),clamp(dirt,0.0,.55));
+ // Painted walls: the photographed plaster's grain is a speckle under distemper, not
+ // a pattern (house weathering paints the wall's real wear on top).
+ if(wear_category==1 && house_wear>0.0) base=mix(base,mix(vec3(dot(base,vec3(.333))),vec3(.60),.55),.55*min(house_wear,1.0));
+ vec3 albedo=paint*base*tone;
+ if(wear_category>0 && house_wear>0.0) {
+  house_weather(wear_category,world_pos,world_normal,local_pos.y,wear_seed,3.15,house_mpp(world_pos),albedo,rough);
+  dirt*=mix(1.0,.6,house_wear);
+ }
+ ALBEDO=albedo*mix(vec3(1),vec3(.53,.49,.39),clamp(dirt,0.0,.55));
  ROUGHNESS=clamp(rough+dirt*.10,.22,1.0);
  METALLIC=metallic_value;
  SPECULAR=.35;

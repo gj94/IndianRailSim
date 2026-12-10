@@ -57,11 +57,12 @@ func actors(now: float, origin: Vector3, camera: Vector3) -> Array:
 		person.point=next;person.updated=now
 		var position: Vector3=nav.point(next,origin)
 		var forward: Vector3=person.get("forward",nav.graph.tangent(nav.edge,next.x,1)*direction)
-		var step:=Figures.step_length(maxf(person.pace,.3),Figures.seed_of(person.id),person.skirt)
+		var moved:=next.distance_to(point) if elapsed>0 else 0.0
+		# Stride and phase by the distance covered (the foot on the ground stays put, setting off and stopping too).
+		var gait:=Figures.stride({walk=person.walk,cycles=person.cycles},moved,person.pace,elapsed,Figures.seed_of(person.id),person.skirt)
+		var step: float=gait.step
 		if elapsed>0:
-			var moved:=next.distance_to(point)
-			person.walk=clampf(person.pace/.5,0,1) if moved>.0005 else move_toward(person.walk,0.0,elapsed*3.0)
-			person.cycles+=Figures.gait_cycles(moved,step)
+			person.walk=gait.walk;person.cycles=gait.cycles
 			if moved>.0005:
 				var along: Vector3=nav.point(next,origin)-nav.point(point,origin)
 				# Turn into the new heading over a few steps instead of snapping to it.

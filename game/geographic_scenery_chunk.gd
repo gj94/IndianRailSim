@@ -29,6 +29,7 @@ var mapped_road_clearance:=preload("res://game/geographic_scenery_occupancy.gd")
 var library
 var occupancy:=preload("res://game/geographic_scenery_occupancy.gd").new()
 const BuildingLayout:=preload("res://game/geographic_building_layout.gd")
+const HouseWear:=preload("res://game/house_wear.gd") # mapped buildings' facades (docs/house-weathering.md)
 const Kerala:=preload("res://game/kerala_scenery.gd")
 const Budget:=preload("res://game/railway_render_budget.gd")
 const ShoreCells:=preload("res://game/geographic_shore_cells.gd")
@@ -602,7 +603,7 @@ func _building(feature: Dictionary) -> void:
 			var a:=Vector3(ring[i].x,y,ring[i].y); var b:=Vector3(ring[(i+1)%ring.size()].x,y,ring[(i+1)%ring.size()].y)
 			var along: Vector3=(b-a).normalized()
 			var normal: Vector3=along.cross(Vector3.UP)*(1.0 if reversed else -1.0)
-			batch.quad("architecture",a,b,b+Vector3.UP*height,a+Vector3.UP*height,normal,color)
+			HouseWear.wall(batch,a,b,height,normal,color,seed_value)
 			var span:=a.distance_to(b)
 			if span<2.6: continue
 			var columns:=maxi(1,floori(span/3.0))
@@ -610,6 +611,9 @@ func _building(feature: Dictionary) -> void:
 				for column in columns:
 					var p:=a.lerp(b,(column+.5)/columns)+Vector3.UP*(floor_index*3.1+1.65)+normal*.035
 					var right:=along*minf(.68,span/columns*.31)
+					if rail.distance<=420 and HouseWear.door_here(seed_value,i,floor_index,column,columns,normal,front):
+						HouseWear.door(batch,p,along,normal,seed_value,span/columns,front);continue
+					if rail.distance<=420 and HouseWear.balcony_here(seed_value,i,floor_index,column,columns,normal,front):HouseWear.balcony(batch,p,along,normal,span/columns,color)
 					var up:=Vector3.UP*.68
 					var room_seed:=float(posmod(seed_value+floor_index*37+column*17+i*11,127))/126.0
 					var glass:=Color(room_seed,.17,.18,4.0/15.0)
@@ -637,7 +641,7 @@ func _building(feature: Dictionary) -> void:
 				var a:=Vector3(ring[i].x,y+height+.30,ring[i].y)
 				var b:=Vector3(ring[(i+1)%ring.size()].x,y+height+.30,ring[(i+1)%ring.size()].y)
 				batch.beam("architecture",a,b,.14,roof_color,.6)
-			if seed_value%2==0: batch.box("architecture",Vector3(centre.x,y+height+.65,centre.y),Vector3(1.2,1.3,1.2),Color(.045,.055,.05,0))
+			HouseWear.roof_top(batch,ring,centre,y+height,levels,seed_value)
 
 func _mapped_rail(feature: Dictionary) -> void:
 	if feature.tags.get("railway")!="rail": return

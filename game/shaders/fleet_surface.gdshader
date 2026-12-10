@@ -14,6 +14,8 @@ instance uniform vec4 train_air : instance_index(14);
 #define WEATHER_GROUND_NO_MAPS
 #endif
 #include "res://game/shaders/weather_wet.gdshaderinc"
+// Service wear (docs/stock-weathering.md): stock_frame maps vehicle_pos to the vehicle frame.
+#include "res://game/shaders/stock_wear.gdshaderinc"
 varying vec3 rest_pos;
 varying vec3 vehicle_pos;
 varying vec3 vehicle_normal;
@@ -75,6 +77,12 @@ void fragment() {
 			AO_LIGHT_AFFECT=.2;
 		}
 	}
+	float spec=.5;
+	if(stock_age>0.0 && stock_part!=0) {
+		float spx=max(length(dFdx(VERTEX)),length(dFdy(VERTEX)));
+		stock_wear_apply(color,rough,spec,metal,(stock_frame*vec4(vehicle_pos,1.0)).xyz,normalize(mat3(stock_frame)*vehicle_normal),spx,false);
+	}
+	SPECULAR=spec;
 	float rough_floor=.2;
 	float wet_glint=0.0;
 	if(weather_wetness>0.0 && finish!=2) {

@@ -12,7 +12,7 @@ extends RefCounted
 ## and only on the separate render thread). With every glyph drawn before play there
 ## is nothing left to draw into a picture the renderer holds, and no glyph is drawn on
 ## the main thread in play either.
-const SIZES := [36,40,48,64,72,96,112]   # every font size a Label3D in game/ uses
+const SIZES := [28,32,36,40,48,64,72,96,112]   # every font size a Label3D in game/ uses
 ## Labels with an outline keep a second atlas for it, and it is those that trip the
 ## engine: the label's glyphs and their outlines are drawn turn about while the first
 ## picture is already with the renderer. [font size, outline]: coach letters on the

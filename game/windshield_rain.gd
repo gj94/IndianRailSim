@@ -255,6 +255,7 @@ func _take_shots() -> void:
 
 func _save(path: String) -> void:
 	await RenderingServer.frame_post_draw
+	if preload("res://game/render_thread.gd").separate(): await get_tree().process_frame # back on the main thread (thread audit, 10 Dec 2026)
 	get_viewport().get_texture().get_image().save_png(path)
 	print("GLASS picture saved: %s (rain %.2f, wipers %s %.2f, drops %d, %.0f km/h)" % [path, rain_now(), wipers.mode, wipers.phase,
 		view.drops.n if view != null and view.drops != null else 0, absf(game.train.speed) * 3.6])

@@ -13,6 +13,10 @@ static func apply(model: Node3D) -> Dictionary:
 			_shadows[str(part.name).trim_prefix("Shadow_")] = part.mesh
 		shadow_scene.free()
 	var stats := {paint=0, metal=0, glass=0, authored=true}
+	# Service wear (docs/stock-weathering.md), measured only when a material is made.
+	var Wear := preload("res://game/stock_wear.gd")
+	var wear_scale := Wear.strength()
+	var wear_frame := {}
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var frame: Array = _index.frames.get(str(mesh.name), [])
 		assert(frame.size()==4, "Missing detailed WAP-7 material frame: "+str(mesh.name))
@@ -41,6 +45,10 @@ static func apply(model: Node3D) -> Dictionary:
 					material.set_shader_parameter(uniform,load("res://assets/models/ported/wap7_detail/textures/"+entry.textures[uniform]))
 				material.set_meta("optical_glass",entry.glass)
 				preload("res://game/train_material_finish.gd").apply(material,"wap7")
+				if wear_scale > 0.0:
+					if wear_frame.is_empty(): wear_frame = Wear.frame(model, "wap7")
+					Wear.dress(material, "wap7", Wear.part(original.resource_name, bool(entry.glass)),
+						wear_frame.from_model * Wear.model_from(model, mesh) * transform.affine_inverse(), wear_frame.box, wear_scale)
 				_materials[key] = material
 			var material: ShaderMaterial = _materials[key]
 			mesh.set_surface_override_material(i,material)

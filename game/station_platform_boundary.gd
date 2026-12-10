@@ -38,6 +38,7 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3)
 			var mid: Vector3=(a+b)*.5+origin
 			var open:=absf(s+1.5-gate)<3.0 or sites.contains(geo.station_sites,mid.x,mid.z,3)
 			pieces.append({s=s,a=a,b=b,out=(right_a+right_b).normalized(),open=open})
+		var picket: bool=preload("res://game/station_dressing.gd").picket_fenced(station)
 		for i in pieces.size():
 			var piece: Dictionary=pieces[i]
 			if piece.open:continue
@@ -47,6 +48,10 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3)
 			var gb: float=geo.ground_at(b.x+out.x*Wall.THICK+origin.x,b.z+out.z*Wall.THICK+origin.z)
 			var cap_a: bool=i==0 or pieces[i-1].open
 			var cap_b: bool=i==pieces.size()-1 or pieces[i+1].open
+			if picket:
+				# Halts: a white picket fence with orange posts (station_dressing.gd).
+				preload("res://game/station_dressing.gd").picket_fence(batch,a+out*.16+Vector3.UP*1.26,b+out*.16+Vector3.UP*1.26,out)
+				continue
 			Wall.wall(batch,a+Vector3.UP*1.26,b+Vector3.UP*1.26,out,ga,gb,cap_a,cap_b,posmod(int(piece.s),6)<3)
 
 ## The generic station building (geographic_railway_chunk.build_station) and the

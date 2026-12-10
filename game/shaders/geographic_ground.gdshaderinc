@@ -10,6 +10,7 @@ uniform sampler2D macro_noise : filter_linear,repeat_enable;
 #include "res://game/shaders/weather_wet.gdshaderinc"
 #include "res://game/shaders/land_wet.gdshaderinc"
 #include "res://game/shaders/weather_culverts.gdshaderinc"
+#include "res://game/shaders/verge_ground.gdshaderinc"
 varying vec3 world_normal;
 varying vec2 local_xz; // rebased world metres: puddles and ripples (weather_wet.gdshaderinc)
 varying float world_y;
@@ -113,17 +114,34 @@ void fragment(){
   // Each side its own walked width, from the 45 m and 290 m noise already sampled.
   float walk=mix(patches,1.0-patches*.55-broad*.45,side)+(detail-.5)*.25;
   float tuft=texture(macro_noise,uv*1.3+vec2(.27,.51)).r;
-  float width=mix(.15,2.9,smoothstep(.36,.68,walk));
-  float edge=3.25+width+(detail-.5)*1.1+(tuft-.5)*.5;
+  // The verge's fields at this place (verge_ground.gdshaderinc, the same as the growth's
+  // own in game/verge_growth.gd): the path's width, wet hollows, dry and cleared ground.
+  vec2 abs_xz=uv*3.5;
+  float width=verge_path_width(abs_xz);
+  vec4 vf=verge_ground_fields(abs_xz);
+  // The verge's own touches (shade under the growth, cleared red earth) only where its
+  // growth stands: not in the new lines' dry country, which keeps its look.
+  float verge_k=1.0;
+#ifdef REGIONAL
+  verge_k=1.0-clamp(max(region.r,region.a)*1.4,0.0,1.0);
+#endif
+  float edge=3.25+width+(detail-.5)*.8+(tuft-.5)*.5;
   float path=(1.0-smoothstep(edge-.2,edge+.3,r))*strip_data;
-  float rank=(1.0-smoothstep(16.0,30.0,r))*strip_data*(1.0-under_canopy);
+  float rank=(1.0-smoothstep(28.0,46.0,r))*strip_data*(1.0-under_canopy);
   // Rank growth: deep shade inside the clumps, yellowing and straw in drifts.
-  float dry=smoothstep(.52,.78,patches*.6+detail*.4);
-  float clump=smoothstep(.38,.70,tuft*.7+detail*.3);
+  // (verge: the dry stretches and wet hollows of the growth itself, and a finer break-up
+  // at the scale of the clumps' feet and the gaps between them, so no lawn grain shows.)
+  float dry=max(smoothstep(.52,.78,patches*.6+detail*.4)*.55,smoothstep(.56,.80,vf.y));
+  float clump=smoothstep(.34,.66,tuft*.7+detail*.3);
+  float fine=texture(macro_noise,uv*4.3+vec2(.61,.07)).r;
+  float wet_hollow=smoothstep(.56,.78,vf.x);
   float lum=dot(vegetation,vec3(.299,.587,.114));
-  vec3 rank_green=mix(vegetation,vec3(lum),.22)*vec3(.64,.73,.46);
-  rank_green=mix(rank_green,vec3(lum)*vec3(1.25,1.02,.55),dry*.75);
-  rank_green*=mix(1.05,.50,clump);
+  vec3 rank_green=mix(vegetation,vec3(lum),.12)*vec3(.66,.84,.48);
+  rank_green=mix(rank_green,rank_green*vec3(.74,.96,.84),wet_hollow);
+  rank_green=mix(rank_green,vec3(lum)*vec3(1.25,1.02,.55),dry*.5);
+  // Under and between the growth's clumps (to the boundary) the ground is in their shade.
+  rank_green*=mix(1.0-.4*verge_k,1.0,smoothstep(9.0,16.0,r));
+  rank_green*=mix(1.08,.55,clump)*mix(.78,1.12,fine);
   vegetation=mix(vegetation,rank_green,rank);
   bare=mix(bare,bare*.3,rank);
   // Trodden murram: as the cess shoulder, browned laterite.
@@ -131,8 +149,18 @@ void fragment(){
   vec3 murram=mix(vec3(g),soil,.30)*vec3(.62,.53,.44)*(.85+detail*.3);
   ground_soil=mix(ground_soil,murram,path);
   bare=max(bare,path);
-  // The cess path and the side drain a few metres out hold water in the monsoon.
-  strip_gather=path*.45+(smoothstep(4.5,6.0,r)-smoothstep(8.0,10.5,r))*.55*strip_data;
+  // Cleared ground (the growth's own cleared patches: by houses, lanes, where it is cut
+  // or grazed): trodden red earth and leaf litter between short weeds.
+  float cleared=smoothstep(.60,.80,vf.z+(detail-.5)*.22)*strip_data*(1.0-smoothstep(36.0,50.0,r))*verge_k;
+  ground_soil=mix(ground_soil,mix(murram,murram*vec3(.80,.72,.60),fine),cleared*.8);
+  bare=max(bare,cleared*mix(.25,.90,smoothstep(.3,.7,fine*.6+detail*.4))*(1.0-under_canopy*.5));
+  // The growth's own gaps (to the boundary): dark damp soil and leaf litter between clumps.
+  float gap=verge_gap(abs_xz)*(1.0-smoothstep(11.0,16.0,r))*strip_data*verge_k*(1.0-path);
+  ground_soil=mix(ground_soil,mix(vec3(.055,.045,.032),vec3(.11,.085,.055),fine),gap);
+  bare=max(bare,gap*mix(.45,.85,fine));
+  // The cess path and the side drain a few metres out hold water in the monsoon, and so
+  // do the verge's wet hollows.
+  strip_gather=path*.45+(smoothstep(4.5,6.0,r)-smoothstep(8.0,10.5,r))*.55*strip_data+wet_hollow*.12*rank;
   strip_path=path;
   // The side drain: an earth ditch about 7 m out, 0.6-1.6 m wide, wandering a little, and
   // not everywhere (silted up and grassed over in stretches).

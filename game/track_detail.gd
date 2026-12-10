@@ -18,7 +18,7 @@ static func _box(st: SurfaceTool,size: Vector3,position: Vector3) -> void:
 	var box:=BoxMesh.new();box.size=size
 	st.append_from(box,0,Transform3D(Basis.IDENTITY,position))
 
-static func attach(near_node: MultiMeshInstance3D,label: String,far_distance: float,transforms: Array) -> void:
+static func attach(near_node: MultiMeshInstance3D,label: String,far_distance: float,transforms: Array,colors: Array=[]) -> void:
 	if label not in ["Sleepers","TurnoutBearers","Fastenings"]:return
 	var transition:=48.0 if label=="Fastenings" else 125.0
 	var far:=near_node.duplicate() as MultiMeshInstance3D
@@ -30,7 +30,7 @@ static func attach(near_node: MultiMeshInstance3D,label: String,far_distance: fl
 	for i in transforms.size():
 		mm.set_instance_transform(i,transforms[i])
 		var tone:=.84+.16*fposmod(i*.618034,1)
-		mm.set_instance_color(i,Color(tone,tone,tone))
+		mm.set_instance_color(i,colors[i] if i<colors.size() else Color(tone,tone,tone)) # track wear (track_wear.gd)
 	far.multimesh=mm
 	far.visibility_range_begin=transition;far.visibility_range_begin_margin=18
 	far.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

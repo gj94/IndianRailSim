@@ -13,6 +13,7 @@ varying vec3 local_position;
 varying vec2 world_xz;
 varying vec3 local_normal;
 varying float above_foot;
+varying float peeling;
 // Integer lattice hash: bit-identical for shared cell corners at any
 // coordinate size (sin-based hashes lose precision far from the origin).
 float hash(vec2 p) {
@@ -28,6 +29,7 @@ float noise(vec2 p) {
 void vertex() {
  local_position=VERTEX;local_normal=NORMAL;world_xz=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz;
  above_foot=UV2.x;
+ peeling=UV2.y;
 }
 void fragment() {
  vec3 n=abs(normalize(local_normal));
@@ -39,6 +41,24 @@ void fragment() {
  vec3 paint=COLOR.rgb*mix(vec3(.84),vec3(1.06),concrete);
  // Laterite splash at the foot, a little grey grime in rain streaks above.
  paint=mix(paint,paint*vec3(.62,.42,.32),low*.65);
+ if(peeling>.5) {
+  // The track-facing platform face (game/station_dressing.gd): its maroon or red-oxide
+  // paint flakes off in blotches down to the grey cement and a pale primer, black soot
+  // and brake dust gather in a band under the coping and along the foot, and green-black
+  // algae runs down from the coping's drip in the monsoon.
+  float along=local_position.x+local_position.z;
+  vec2 pv=vec2(along*1.6,above_foot*2.4);
+  float flake=noise(pv)*.55+noise(pv*3.1+vec2(3.0,7.0))*.30+noise(pv*9.0)*.15;
+  float bare=smoothstep(.715,.735,flake+(peeling-1.0)*.12);
+  float primer=smoothstep(.69,.715,flake+(peeling-1.0)*.12)*(1.0-bare)*.6;
+  vec3 cement=vec3(.31,.30,.28)*mix(vec3(.84),vec3(1.06),concrete);
+  paint=mix(paint,vec3(.62,.58,.52),primer);
+  paint=mix(paint,cement,bare);
+  float top_band=smoothstep(.70,1.0,above_foot/1.35);
+  float runs=smoothstep(.55,.85,noise(vec2(along*5.0,above_foot*.3)));
+  paint*=1.0-top_band*(.35+.3*runs);
+  paint=mix(paint,vec3(.05,.06,.04),runs*smoothstep(.2,1.1,above_foot)*.30);
+ }
  ALBEDO=paint*mix(vec3(1),vec3(.55,.55,.50),clamp(age,0.0,.5));
  NORMAL_MAP=texture(concrete_normal,uv*.85).rgb;
  NORMAL_MAP_DEPTH=.30;

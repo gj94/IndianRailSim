@@ -49,6 +49,7 @@ func _process(_delta: float) -> void:
 
 func _shoot() -> void:
 	await RenderingServer.frame_post_draw
+	if preload("res://game/render_thread.gd").separate(): await get_tree().process_frame # back on the main thread (thread audit, 10 Dec 2026)
 	var image := get_viewport().get_texture().get_image()
 	var path := ProjectSettings.globalize_path(str(request.shot))
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())

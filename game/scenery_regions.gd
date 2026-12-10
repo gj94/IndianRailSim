@@ -224,12 +224,17 @@ static func _nearest(x: float, z: float) -> Array:
 static func _ensure() -> void:
 	if _loaded and _built == _switches(): return
 	_lock.lock()
-	if not _loaded or _built != _switches():
-		# Switches change only in tests and tools, between builds.
+	var want := _switches()
+	if not _loaded or _built != want:
+		# Switches change only in tests and tools, between builds. The switches the data is
+		# for are set only once it is complete, and nothing counts as loaded meanwhile: a
+		# caller on another thread waits here instead of reading half a reload (thread audit,
+		# 10 December 2026; `_built` used to be set before `_load()`).
+		_loaded = false
 		_axes = []; _px = []; _pz = []; _ps = []; _bins = {}; _stretches = []
 		_polygons = {}; _kinds = {}; _bbox = Rect2()
-		_built = _switches()
 		_load()
+		_built = want
 		_loaded = true
 	_lock.unlock()
 

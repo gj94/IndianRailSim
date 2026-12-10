@@ -10,6 +10,14 @@ Rebuilt on 9 December 2026: limbs with knees and elbows, a walk whose feet stay 
 ways of standing, believable clothes colours, sandals, three levels of detail, and the
 platform waiting crowd moved onto these figures.
 
+Second pass on 10 December 2026 (judged in motion, frame by frame): feet that stay planted
+while setting off and stopping, a heading that turns through the corners of a boarding
+path, faces (dark eyes with whites, eyebrows, moustaches, a pottu, ear studs), spectacles,
+wristwatches and folded papers that some people have and others do not, people talking in
+pairs, looking at their watch and fanning themselves, a real school bag, shoulder bag and
+office bag, shirt collars, umbrellas held in each person's own raised hand, and light that
+lets a face be read under one platform lamp. "Second pass" below lists it all.
+
 ## Figures
 
 | Person | Clothes | Where |
@@ -20,9 +28,9 @@ platform waiting crowd moved onto these figures.
 | `woman_sari` | sari with border, matching blouse, pallu over the left shoulder | trains, platforms |
 | `woman_churidar` | knee-length kurta over leggings | trains, platforms |
 | `elder_mundu` | half-sleeve shirt and mundu, grey hair | trains, platforms |
-| `school_boy` | uniform shirt and trousers, backpack | platforms only |
-| `woman_bag` | churidar, long hair, shoulder bag | platforms only |
-| `man_office` | striped half-sleeve shirt, trousers, office bag in the left hand | platforms only |
+| `school_boy` | uniform shirt and trousers, school bag on both shoulders (it takes the colour of the trousers) | platforms only |
+| `woman_bag` | churidar, long hair, a soft bag at the hip on a shoulder strap | platforms only |
+| `man_office` | striped half-sleeve shirt, trousers, office bag with a flap in the left hand | platforms only |
 
 The first six exist standing and seated (`pax_<person>.glb`, `pax_seated_<person>.glb`) and
 are the train passengers (`passenger_figures.gd` `STYLE` maps passenger ids to them, an even
@@ -30,21 +38,25 @@ mix of men and women). The last three exist standing only and appear in the wait
 Each costs one 2048² atlas (5.6 MB of video memory, compressed) and up to four draws when
 someone of that figure is in view. Everyone wears chappals (a sole and an instep band).
 
-Each GLB holds three meshes on one baked 2048² RGBA atlas: the full figure (9–14 thousand
-triangles), `<name>_lod1` (about 2800) and `<name>_lod2` (about 700).
+Each GLB holds three meshes on one baked 2048² RGBA atlas: the full figure (12–20 thousand
+triangles: 2.7 thousand more than on 9 December, most of them in the hands and the face,
+the rest spectacles, watch, paper, collar and bags), `<name>_lod1` (about 2800) and
+`<name>_lod2` (about 700).
 
 ## How a rigid mesh moves like a person
 
 There are no skeletons, no AnimationPlayers and no per-person nodes: people are GPU
 instances and `game/shaders/passenger_real.gdshader` moves every vertex.
 
-- **Vertex colour** (written by the Blender build): R what the surface is (skin, hair, fixed
-  colour, lower garment, upper garment), G which limb (left/right leg, left/right arm, skirt),
+- **Vertex colour** (written by the Blender build): R what the surface is (skin, hair, worn
+  by some only, fixed colour, lower garment, upper garment), G which limb (left/right leg, left/right arm, skirt),
   B how far the vertex follows the hip or shoulder, A how far it follows the knee or elbow.
   The B and A weights run smoothly across each joint, so a bent knee or elbow is a curve of
   the surface, not a cut. Joint positions are in `assets/models/people/manifest.json`.
 - **Instance data** (`passenger_figures.gd` `custom()`): the person's seed, step length (zero
-  when standing), gait phase, fade and "attending to a door".
+  when standing), gait phase, and one number holding the fade plus flags: attending to a
+  door (2), how far up the arm is that holds an umbrella (4 × 0..7), one of a pair talking
+  (32 or 64; the phase is then the pair's own, so one speaks while the other listens).
 - **Walking.** Each foot follows a cycle: on the ground for 62% of it, where the ankle goes
   back under the body exactly as fast as the body goes forward, then lifted and carried
   forward. The shader solves the thigh and knee angles that put the ankle there (two-bone
@@ -53,8 +65,14 @@ instances and `game/shaders/passenger_real.gdshader` moves every vertex.
   shoulders against it, leans the trunk slightly and swings the arms against the legs with
   the elbows bent. The phase comes from **distance walked** (`gait_cycles`: two steps per
   cycle), never the clock, so feet do not slide; the step shortens at a shuffle and in a
-  sari or mundu (`step_length`). Starting and stopping ease the stride in and out over a
-  third of a second.
+  sari or mundu (`step_length`). Setting off and stopping, pace and stride grow and shrink
+  together at an even cadence (`stride()` for people walking freely, `ease_ends()` and
+  `route_gait()` in `passenger_crowd.gd` for boarding paths), so the planted foot stays on
+  its spot then too; before, the body moved at full pace while the stride eased in, and the
+  feet slid about 20 cm at each end of every walk. The heading turns through each corner of
+  a boarding path over a short step either side of it instead of snapping round. In a
+  mundu or a sari the feet keep low and flat: there is no leg inside the cloth, and a heel
+  lifted high came out of the back of it.
 - **Saris and mundus.** The legs under the cloth are not there (only the feet). Skirt
   vertices take the angles of the left leg on the left, the right leg on the right and a
   blend between, with less knee than the leg would have, so the cloth opens with the stride
@@ -62,6 +80,8 @@ instances and `game/shaders/passenger_real.gdshader` moves every vertex.
 - **Head.** Everything from 4.5 cm above the base of the neck turns as one, and so does
   anything in front of the neck (jaw, chin): weighting the head by height alone left the jaw
   behind in a glance and gave every profile a snout.
+- **Posture.** The figures were posed swaybacked (shoulders behind the hips, plain in
+  profile); the shader brings the trunk forward over the feet.
 - **Standing.** Weight shifts from one leg to the other every ten to fifteen seconds or so: the
   pelvis moves over the standing leg and tips, the shoulders tip back the other way, the free
   knee gives. Everyone breathes, the head drifts, and now and then someone glances along the
@@ -70,18 +90,37 @@ instances and `game/shaders/passenger_real.gdshader` moves every vertex.
   together in front, a hand on the left or right hip, arms folded. The arm is turned at the
   shoulder (forward, outward, and about its own axis) and bent at the elbow. An arm that
   holds something (phone, office bag) keeps holding it.
+- **What some people do** (seed and time, standing or seated): look at their watch (the
+  wrist comes up across the chest for a few seconds, the head goes down to it); fan
+  themselves with a folded paper in spells; on platforms, neighbours standing within a
+  step of each other pair off (about half of those who could), turn to each other, and
+  talk: the speaker's head moves with the words and a hand helps, the listener nods.
+  `platform_crowd_view.gd` `talkers()` picks the pairs; places are the plan's, unchanged.
 - **Seated.** The trunk settles and shifts, the head turns and now and then looks out of the
   window, hands move on the lap; one in ten dozes with the head nodding.
 - **Variety.** Height varies by about ±3%, build a little; garments take a colour from the
   figure's palette (`passenger_figures.gd` `PALETTES`: white and cream mundus with the odd
   saffron or blue one, pale and mid shirts, vivid but not neon saris and churidars, school
-  uniform colours); the atlases are baked in one light neutral and multiplied, so kasavu and
-  sari borders (marked "fixed colour") keep their gold. Each person's skin is their own brown, medium to deep and low in chroma; the
-  baked skin supplies only its light and dark, so a lighter person is lighter, not more
-  orange (palms are capped at 1.3 times the skin tone in the bake, or they came out as pale
-  mittens). Skin is matte, and diffuse light wraps round cloth and skin so someone lit from
-  beyond by a platform lamp is not a black shape; hair has some sheen and one head in eight is
-  going grey.
+  uniform colours); the atlases are baked in one light neutral and multiplied. Which texels
+  are a border (kasavu, a sari's gold: coloured in the atlas) and which are cloth (neutral)
+  is read from the atlas pixel by pixel, so a border is right even where a triangle reaches
+  across it (those showed as white patches down a sari's back). Each person's skin is their
+  own brown, medium to deep and low in chroma. The baked skin over the tone it was baked at
+  (`tone` in the manifest) is what differs from plain skin at each texel, and the person's
+  brown is multiplied by that: lips, stubble, brows, knuckles and creases survive on every
+  skin colour (the first pass kept only the skin's light and dark, which is why faces were
+  masks); half of the colour of the difference is taken off, so painted lips are not
+  lipstick. Hair has some sheen and one head in eight is going grey.
+- **Light** (`light()` in the shader). Diffuse light wraps round cloth and skin, and a
+  share of every light comes back onto the unlit side as if from the ground and the things
+  around (`fill_light`; skin takes more of it than cloth, and has a little sheen of its
+  own): someone whose platform lamp is behind them, or a passenger under a coach's ceiling
+  lamp, has a face that can be read. Nothing is emissive.
+- **Some have, some have not.** Spectacles, a wristwatch (left wrist) and a folded paper
+  (right hand) are geometry in every full mesh, marked R = .4; the shader folds them away
+  to a point for whoever does not have them by seed (`WEARS` in `passenger_figures.gd`:
+  most elders and many office-goers in spectacles, half the men with a watch, a few with a
+  paper). No new figures, textures or draws; the reduced meshes leave them out.
 
 Everything is keyed to simulation time and the seed, so pause freezes people and no two
 neighbours move together.
@@ -136,11 +175,149 @@ triangles on average) at any distance; now only those within 25 m are. Video mem
 people: fifteen atlases instead of twelve, +16 MB (2631 to 2647 MB of textures in the
 train views).
 
+## Second pass (10 December 2026)
+
+Looked for in consecutive frames (the contact sheets `tools/capture_people.gd` and
+`tools/capture_passengers.gd --seq` now make) and fixed:
+
+| Seen | Cause | Now |
+|---|---|---|
+| Feet slid about 20 cm at the start and the end of every walk | the body set off at full pace while the stride eased in | pace and stride ease together (`stride()`, `ease_ends()`, `route_gait()`); tests hold the planted foot to half a millimetre a frame |
+| People snapped round the corners of a boarding path | the heading was that of the segment | it turns through each corner over 40 cm either side |
+| A brown stump came out behind a walking mundu | the "foot" kept 8 cm of shin, and the heel lifted as in trousers | only the foot shows below a mundu or sari, and it keeps low and flat |
+| Everybody stood swaybacked (in profile) | the stock pose | the trunk is brought forward over the feet |
+| A broad person's feet slid a little | the figure is widened after the stride is worked out | the stride is taken in the finished figure's metres |
+| A sari's band crumpled, and white patches down its back | the cloth across the shoulder was tied to the arm; triangles reached across the border line | it lies on the trunk; border or cloth is read from the atlas per pixel |
+| A shelf at the hips of a kurta, a sari, a shirt over a mundu | the drape began wider than the garment above it | the top of each drape is drawn in onto (or let out to) the garment it hangs from (`hug()`); the kurta's folds fade in below the waist so the two halves are one colour |
+| Notches at the shoulders of a blouse or kurta | the neckline was cut through the trunk's faces only | one steeper cut through everything |
+| Faces like masks | skin took only the light and dark of the baked face; red-brown irises on pink whites; eyebrows a 2 mm ribbon the atlas lost | see "Variety" above; eyes repainted dark with quiet whites and a catch-light; brows widened and tinted with the hair; a moustache between nose and lip on most men (found on each face's own profile), stubbled, not a bar; a pottu and ear studs on women |
+| Hair one smooth cap, cut straight across the forehead | flat black, a clean alpha edge | strands keep their light and dark; the atlas keeps the soft alpha of a hairline, a fringe and a nape, fine streaks eat into it, and the shader lets each pixel of that edge in or out by a fine screen pattern, so hair ends in single hairs over the skin (the body of the hair stays whole) |
+| Light patches in the hair: a pink spot on a crown, an orange sail at a temple, a plate on the elder's head | MPFB leaves no scalp under a hair mesh; the stock hair has gaps; reducing the body left long skin triangles spanning the hole; the inside of the face showed through | a much-reduced cap under every hair mesh in the colour of the roots (of skin for the elder, whose crown is sparse strands over it); the skin above the hairline is the roots' colour; the sails are removed; the inside of skin is never drawn |
+| A floating row of large white beads for jasmine | | a short garland of three close rows of centimetre buds, a little yellowed, tucked in where the plait begins |
+| School-bag straps standing off the shoulders; a shoulder strap through the arm | straps were a few straight spans | straps follow the body point by point (`over_shoulder()`, `on_front()`, `on_back()`); the shoulder bag is worn across the body from the other shoulder and hangs behind the hip |
+| The towel vanished at 25 m | the reduced meshes left out everything only some people have | the first reduced mesh keeps the towel whole (to 70 m); spectacles, watch and paper still go at 25 m |
+| Mitten hands | hands and faces were reduced like trouser legs | they keep most of their triangles and get more of the atlas (island by island: scaling face by face tore the atlas) |
+| A blue box with straight straps | | a stuffed school bag with a pocket, a zip and a grab loop, straps over the shoulders and back under the arms; the shoulder bag and the office bag are soft bags too |
+| Umbrellas at 1.72 m beside everybody | one height and one offset for all | each in its holder's own raised hand, leaning over their own head: `hold_point()` works the hand out from the figure's joints and the person's height. The arm comes up over about a second in eight steps as the umbrella is taken out, and only then does it open. The man with the phone holds it in the other hand |
+| Faces black at night with the lamp behind | wrapped diffuse only | `light()`: a share of every light returned onto the unlit side, more on skin |
+
+New, each from the seed with no new figures or textures: spectacles, wristwatches, folded
+papers, a thorthu over the shoulder of men in a mundu (`WEARS`), looking at the watch,
+fanning, talking in pairs.
+
+`TRAIN_GAME_PLAIN_PEOPLE=1` turns off what a switch can: nobody has spectacles, watch,
+paper or towel, nobody pairs off to talk, no returned light, the old setting-off gait
+(`TRAIN_GAME_OLD_GAIT=1` for that alone). `TRAIN_GAME_OLD_CROWD=1` still draws the old
+procedural waiting crowd. The rebuilt meshes and atlases are not switched.
+
+### Cost of the second pass
+
+The full meshes grew by 3.0 thousand triangles on average (12.6 to 15.6 thousand: hands and
+faces kept, spectacles, watch, paper, towel, collars, bags, the cap under the hair); the
+reduced meshes, the atlases (still fifteen of 2048², VRAM compressed) and the number of
+draws are as they were.
+
+Train views (`tools/capture_passengers.gd --gpu`, K1 standing at Ernakulam, 1600×900, 10
+December 2026 about 04:25 on a quiet GPU: each run's 95th percentile was within 0.1 ms of
+its median, and two runs of each agreed to 0.08 ms; "9 Dec" is the first pass's own table):
+
+| View | Nobody | Everybody | People: primitives, draws | People: GPU | 9 Dec |
+|---|---|---|---|---|---|
+| Boarding at a door | 4.47 ms, 13.15 M, 4184 | 4.95 ms, 15.93 M, 4461 | +2.78 M, +277 | 0.48 ms | 0.44 ms, +2.55 M, +180 |
+| Inside a coach | 5.46 ms, 19.08 M, 4754 | 6.21 ms, 19.33 M, 4859 | +0.25 M, +105 | 0.75 ms | 0.58 ms, +0.21 M, +104 |
+| Close-up across a bay | 5.08 ms, 17.49 M, 5093 | 5.76 ms, 17.76 M, 5214 | +0.28 M, +121 | 0.68 ms | 0.50 ms, +0.25 M, +123 |
+| Side view of a neighbour | 4.24 ms, 11.90 M, 2840 | 5.03 ms, 12.17 M, 2953 | +0.27 M, +113 | 0.79 ms | 0.53 ms, +0.25 M, +117 |
+
+So the three views inside a coach are 0.17 to 0.26 ms over the first pass: more than the
++0.15 ms asked for. It is the full mesh that costs (the first pass's shader on these meshes,
+and the engine's own lighting instead of `light()`, measured the same as the new shader to
+within 0.1 ms). `LOD_NEAR` in `game/passenger_figures.gd` is the one constant to turn
+(`TRAIN_GAME_PEOPLE_NEAR=<factor>` scales it for a measurement):
+
+| Full mesh to | Boarding | Inside a coach | Close-up | Side |
+|---|---|---|---|---|
+| 25 m (as shipped) | 0.48 ms | 0.75 ms | 0.68 ms | 0.79 ms |
+| 16 m | 0.41 ms | 0.74 ms | 0.57 ms | 0.68 ms |
+| 10 m | 0.39 ms | 0.59 ms | 0.50 ms | 0.57 ms |
+| 9 December, 25 m | 0.44 ms | 0.58 ms | 0.50 ms | 0.53 ms |
+
+**`LOD_NEAR := 10.0` gives the first pass's cost.** At 10 to 25 m a person is then drawn
+with the 2800-triangle mesh: no spectacles, watch or paper, mitten hands (the towel stays).
+Texture memory 2653 MB with and without people (2647 MB on 9 December).
+
+Station views (`tools/look_people.gd --gpu`, noon), the figures against the old procedural
+crowd (`TRAIN_GAME_OLD_CROWD=1`) the same night:
+
+| View | Old crowd | Figures now |
+|---|---|---|
+| Ernakulam Jn, low | 10.22 M primitives, 3214 draws | 9.98 M, 3199 (3.84 ms) |
+| Ernakulam Jn, wide | 4.84 M, 2515 | 4.84 M, 2494 (3.66 ms) |
+| Ernakulam Jn, platform, 10 m | 9.81 M, 3186 | 9.62 M, 3172 (4.19 ms) |
+| Ernakulam Jn, platform, 40 m | 9.53 M, 3168 | 9.34 M, 3155 (4.12 ms) |
+| Thiruvananthapuram Central, low | 8.60 M, 2549 | 8.51 M, 2545 (4.38 ms) |
+| Thiruvananthapuram Central, wide | 5.08 M, 2092 | 5.07 M, 2053 (3.96 ms) |
+| Thiruvananthapuram Central, platform, 10 m | 9.18 M, 2756 | 9.04 M, 2745 (4.54 ms) |
+| Thiruvananthapuram Central, platform, 40 m | 9.26 M, 2881 | 9.21 M, 2881 (4.42 ms) |
+
+Fewer primitives and no more draws than the old crowd in every station view. Umbrellas
+are still one draw; working out a holder's hand is cached per person.
+
+## Luggage and rain on people (agent bags, 10 December 2026, third shift)
+
+**Luggage.** The waiting-crowd plan's bags (`platform_crowd_plan.gd`, `{s, across, size,
+colour}`) were plain coloured boxes. The plan is unchanged (the walker's navigation blocks
+exactly those boxes); `game/platform_luggage.gd` puts one real piece inside each box, chosen
+and tinted from the bag's own numbers (`choose(bag)`: the same bag is always the same piece):
+
+| Upright box (0.42 x 0.58 x 0.24 m) | Low box (0.55 x 0.30 x 0.30 m) |
+|---|---|
+| hard trolley case, wheels, ribs, zip band, telescopic handle up | soft "airbag" duffel, darker ends, two handles, zip, side pocket |
+| jute shopping bag, printed panel, handles, things showing at the top | VIP-style case lying flat, ribbed lid, latches; 4 in 10 with a steel tiffin on top |
+| woven rice sack, printed band, coir tie at the neck | carton with packing tape, tied both ways with coir rope, a scrawled mark |
+| cloth bundle knotted at the top | painted steel trunk, lid band, hasp, lock, side handles |
+| plastic bucket with a three-tier steel tiffin carrier standing in it | |
+
+Models are made in code (80-300 triangles, vertex colours, roughness and metal in UV),
+once, on the main thread before the station builders start (`prepare()`, called from
+`geographic_world.gd` beside the verge's); builders only read them. A station's bags are
+baked into one mesh per 24 m cell (one draw, no shadow, drawn to 110 m) and a shadow-only
+twin drawn within 30 m. `game/shaders/platform_luggage.gdshader`: bags under open sky
+(the umbrellas' roof test, `weather_umbrellas.gd covered()`, baked per bag in UV2) darken
+and shine in rain, their tops first; cloth and jute more than plastic and steel.
+`TRAIN_GAME_PLAIN_BAGS=1` draws the old boxes. Tests: `test_people_models.gd`
+`test_luggage_*` (deterministic choice, every kind in use, inside the planned box and
+height either way round, low poly).
+
+**Rain on people.** `passenger_real.gdshader` had no wetness. The station builder now tells
+the waiting crowd who stands under open sky (the same roof test; `platform_crowd_view.add(...,
+open_sky)`, flag 128 in the custom data's alpha); for them the vertex shader reads the ground
+water map once at their feet (film, rain now; only while anything is wet, a uniform branch)
+and spreads it over the body: head, shoulders and upward faces most, undersides least; an
+umbrella held up keeps head, shoulders and chest dry. Cloth darkens to about 0.56 and its
+roughness falls towards 0.42, hair darkens and goes glossy, skin keeps its colour and takes a
+sheen (a tighter, stronger highlight in `light()`). The diffuse wrap keeps the dry roughness.
+Dry weather, people under a shed and people in coaches (no flag) are exactly as before.
+Walkers on the platform are not flagged (they stay dry). `TRAIN_GAME_DRY_PEOPLE=1` turns it
+off. The level-crossing boom's hanging grille (`crossing_skirt.gdshader`) wets the same way.
+
+Cost (`tools/look_people.gd --who=bags --gpu --aa`, 1600x900, new vs `TRAIN_GAME_PLAIN_BAGS=1`):
+Ernakulam Jn platform 1, 6 m from a group with luggage: 3475 draws / 12.157 M primitives vs
+3470 / 12.183 M; Ezhupunna platform, 6 m: 3281 / 12.161 M vs 3276 / 12.164 M (+5 draws, slightly
+fewer primitives: the old boxes cast shadows at every distance). GPU ms were taken while two other
+agents rendered and are noise (4.8-15 ms either way); measure on a quiet PC. `--who=bags[n]` in
+`look_people.gd` goes to the n-th group with luggage.
+
 ## Known limits
 
 - The arm is two rigid segments turned in the shader: folded arms and a hand on the hip are
   close but not anatomically exact, and a broad figure's forearm can touch the shirt.
-- Faces do not move; nobody talks, reads or eats.
+- Faces do not move: people who talk do it with their heads and hands. Nobody reads or eats.
+- A long shirt still stands a little proud of the mundu at the hips, and a blouse can show
+  the chest under it more than cloth would. Collars are a simple turned-down band.
+- The arm that takes an umbrella up moves in eight steps, five a second.
+- Most people wait under the sheds, so at a big station in rain few umbrellas are up (at
+  Thiruvananthapuram Central 29 of 51 people near the open end stand in the open, at
+  Alappuzha 3 of 61): `tools/look_people.gd --who=open --rain=1` goes to those who do.
 - The seated mundu and sari are drapes over both knees, not cloth simulation; seated legs
   do not move.
 - The low mesh (beyond 70 m) has ragged garment edges close up; it is never drawn close.
@@ -152,12 +329,20 @@ train views).
 - `tools/capture_people.gd` (a few seconds, windowed): figures on a bare floor — `gallery`,
   `close`, `poses` (every way of standing, front and back), `walk` / `walksari` / `walkfront`
   (six moments of a stride), `seated`, `lod` (the three meshes side by side), `night`, `heads` / `headsprofile` /
-  `headsseated` (heads and hands close, front and profile, the dozers).
+  `headsseated` (heads and hands close, front and profile, the dozers), `faces` / `facesside` /
+  `face1` / `hands1` / `torso1` (one figure close: `--person=`), `rain` (umbrellas and towels).
+  **In motion**, as contact sheets of consecutive frames (`--frames=64 --dt=0.0417
+  --cell=320`): `walkseq` / `walkseqfront` (sets off, walks, stops, over a floor marked
+  every quarter metre), `idleseq`, `seatseq`, `glanceseq`, `lodseq` (backing away through
+  both level-of-detail distances), `pairseq` (talking, the watch, fanning). `--wears=1,1,1`
+  gives everybody spectacles, a watch and a paper.
 - `tools/look_people.gd`: `tools/look.gd` with views standing on a platform among the
-  waiting crowd (`--at=ERS --views=pf3,pf10,pf40 [--time=22:00] [--gpu]`).
+  waiting crowd (`--at=ERS --views=pf3,pf10,pf40 [--time=22:00] [--gpu] [--rain=1] [--who=open]`;
+  `--who=open` stands by people with no roof over them, and the tool prints how many there are).
 - `tools/capture_passengers.gd` (boards a journey: point `APPDATA` at a scratch folder):
   boarding, four `stride` frames a quarter of a second apart, seated, close-up, side;
-  `--gpu` prints the cost of each view.
+  `--gpu` prints the cost of each view. `--seq=96 --dt=0.125` instead watches the stop from
+  the platform for that many consecutive frames and saves them as contact sheets.
 
 ## Rebuilding
 
@@ -175,7 +360,7 @@ $env:BLENDER_USER_RESOURCES="E:/ClaudeWS/train-game/.local/mpfb/profile"
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --python tools/blender/build_mpfb_passengers.py -- --only=woman_sari
 ```
 
-`--only` takes person keys or full kind names; all fifteen figures take about eight minutes.
+`--only` takes person keys or full kind names; all fifteen figures take about five minutes.
 Then run Godot `--import`. The extracted atlases (`pax_*_pax_*.webp`) must import with
 `compress/mode=2` (VRAM compressed); the committed `.import` files already say so. If a new
 figure is added, set it the same way and import again, or each atlas costs 22 MB instead of
@@ -184,6 +369,11 @@ figure is added, set it the same way and import again, or each atlas costs 22 MB
 A standing kurta is one drape from the waist down (it ballooned when the drape began at the
 hip under a body shell); the sari skirt has no modelled pleats (they cut a dark groove once
 reduced) and the blouse is not reduced.
+
+Since the second pass the build also finds each face's features on its own profile (nose
+tip, foot of the nose, top of the lip, ears: `face_landmarks()`) to place the moustache,
+the pottu, the ear studs and the spectacles; repaints the stock eye texture and widens the
+stock eyebrow ribbon; and writes each figure's baked skin `tone` to the manifest.
 
 What the build does beyond posing and baking: garments are single-layer shells of the body
 (cuffs, hems and necklines are protected when the shell is reduced); border lines (pallu,
@@ -196,7 +386,25 @@ To set the profile up again: zip `src/mpfb` from the MPFB source tag, then
 `blender --command extension install-file -r user_default -e mpfb-ext.zip` with the same
 `BLENDER_USER_RESOURCES`, and copy the asset packs' folders into the MPFB user data folder.
 
-## Playtest
+## Playtest (second pass)
+
+1. Ride in a coach (V) at a station stop and look at the people across the bay and beside
+   you: eyes, brows, moustaches, a pottu, ear studs, spectacles on some, a watch on some.
+   Wait a minute: somebody looks at their watch, somebody fans themselves with a paper.
+2. Watch a booked stop from the platform (on foot or an outside camera): people set off and
+   stop without their feet sliding, turn through the door and the aisle instead of snapping
+   round, and a mundu or sari shows only feet. Look at one walker in profile.
+3. Stand on a platform at a big station: pairs of people turned to each other, talking with
+   their heads and a hand; men in mundus with a towel over the shoulder; schoolchildren's
+   bags in different colours; the woman with jasmine in her hair from behind.
+4. The same platform at night under the lamps, and a coach at night: faces should be
+   readable from both sides of a lamp.
+5. In rain, on an open platform: every umbrella in its holder's raised hand and over their
+   own head, the schoolboy's lower than a tall man's; people talking keep theirs up too.
+6. Pause: everything freezes, the fanning too. Frame rate in a full coach and at Ernakulam
+   Junction should be what it was.
+
+## Playtest (first pass)
 
 1. Stand on a platform at Ernakulam Junction (on foot, or from a stopped train): the people
    waiting should shift their weight, glance along the line, stand in different ways, and
@@ -208,3 +416,10 @@ To set the profile up again: zip `src/mpfb` from the MPFB source tag, then
 4. Pause: everyone freezes. Fast-forward: they speed up with the clock.
 5. At night under the platform lights, and in rain (umbrellas go up as before).
 6. Frame rate at a big station with a full train in view should be no worse than before.
+
+## Full detail to 16 m (10 December 2026, main session)
+
+`LOD_NEAR` in `game/passenger_figures.gd` is **16 m** (it was 25). The second pass's fuller
+figures cost 0.17-0.26 ms more than the first pass's in the coach views at 25 m; at 16 m
+they are within about 0.15 ms of it (table above). Between 16 and 25 m people show the
+first reduced mesh: no spectacles, watch or paper; the towel stays.

@@ -373,7 +373,9 @@ func setup(w: RailWorld, view) -> void:
 	var rows := PackedFloat64Array()
 	if view.get("ohe_layout") != null:rows = view.ohe_layout.rows
 	for yard: Dictionary in plan(w, rows):
-		yard.node = null; yard.task = -1; yard.built = null
+		# Every key the build task sets exists before it starts: a task inserting a key while
+		# the main thread reads the dictionary crashes (thread audit, 10 December 2026).
+		yard.node = null; yard.task = -1; yard.built = null; yard.pools = []; yard.glows = null
 		yards.append(yard)
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(1, 1, 1, 1)); gradient.set_color(1, Color(0, 0, 0, 1))
@@ -522,11 +524,15 @@ func _materials() -> Dictionary:
 		grating = m.get("ohe_steel")}
 
 static var _red_material: StandardMaterial3D
+static var _red_lock := Mutex.new()
 static func _red() -> StandardMaterial3D:
+	_red_lock.lock()
 	if _red_material == null:
-		_red_material = StandardMaterial3D.new()
-		_red_material.albedo_color = Color(.48, .12, .09); _red_material.roughness = .7
-		_red_material.vertex_color_use_as_albedo = true
+		var made := StandardMaterial3D.new()
+		made.albedo_color = Color(.48, .12, .09); made.roughness = .7
+		made.vertex_color_use_as_albedo = true
+		_red_material = made
+	_red_lock.unlock()
 	return _red_material
 
 # --- Pieces (local to the yard's anchor) ------------------------------------------

@@ -143,5 +143,163 @@ func test_waiting_crowd_view_sorts_people_into_levels():
 	for c in counts:total+=c
 	view.free()
 	if total!=40:return "people lost"
-	# 8 m apart: 0-24 m full, 32-64 m mid, 72-240 m low, the rest not drawn.
-	return true if counts==[4,5,22,9] else "census %s" % [counts]
+	# 8 m apart: full to LOD_NEAR (16 m since the night of 10 December: 0-16 m), mid to 64 m, low to 240 m, the rest not drawn.
+	return true if counts==[3,6,22,9] else "census %s" % [counts]
+
+# ---- second pass, 10 December 2026: planted feet setting off, corners, pairs, umbrellas, what some wear
+func test_feet_stay_planted_setting_off_and_stopping():
+	# A platform walker: the stride drawn (step x walk) times the cycles covered is the distance moved, frame by frame.
+	var state:={};var pace:=0.0
+	for frame in 240:
+		var wanted:=1.3 if frame<150 else 0.0
+		pace=move_toward(pace,wanted,2.2/60.0)
+		var moved:=pace/60.0
+		var before: float=state.get("cycles",0.0)
+		state=Figures.stride(state,moved,pace,1.0/60.0,.37,false)
+		var strode: float=(state.cycles-before)*2.0*state.step*state.walk
+		if moved>.0006 and absf(strode-moved)>.0005+moved*.02:return "foot slides at frame %d: moved %.4f, strode %.4f" % [frame,moved,strode]
+	return true
+
+func test_boarding_path_eases_in_and_out_with_planted_feet():
+	var points: Array[Vector3]=[Vector3(0,0,0),Vector3(0,0,6),Vector3(1,0,6),Vector3(2.4,0,6),Vector3(4,0,6),Vector3(4,0,9)]
+	for boarding in [false,true]:
+		for duration in [6.0,22.0]:
+			var previous:=-1.0;var previous_point:=Vector3.ZERO;var slid:=0.0
+			for i in 801:
+				var ratio:=i/800.0
+				var eased: Vector2=Crowd.ease_ends(ratio,duration)
+				var gait: Dictionary=Crowd.route_gait(points,3,ratio,boarding,duration,.3,false)
+				var at: Vector3=Crowd._walk_route(points,3,eased.x,boarding).point
+				if i==0 and at.distance_to(points[5] if boarding else points[0])>.001:return "does not start at the start"
+				if i==800 and at.distance_to(points[0] if boarding else points[5])>.001:return "does not end at the end"
+				if previous>=0:
+					var moved:=at.distance_to(previous_point)
+					var strode: float=(gait.cycles-previous)*2.0*gait.step*eased.y
+					if gait.cycles<previous-.0001:return "gait ran backwards"
+					slid+=absf(strode-moved)
+				previous=gait.cycles;previous_point=at
+			# Over the whole path the feet lose a few centimetres at the corners and where the pace changes, no more.
+			if slid>.45:return "feet slide %.2f m over a path walked in %.0f s" % [slid,duration]
+	# Nobody sets off or arrives at full pace.
+	if Crowd.ease_ends(0.0,22.0).y>.001 or Crowd.ease_ends(1.0,22.0).y>.001:return "no easing at the ends"
+	if absf(Crowd.ease_ends(.5,22.0).y-1.0)>.001:return "not at full pace in the middle"
+	return true
+
+func test_heading_turns_through_a_corner():
+	var points: Array[Vector3]=[Vector3(0,0,0),Vector3(0,0,6),Vector3(1,0,6),Vector3(2.4,0,6),Vector3(4,0,6),Vector3(4,0,9)]
+	var previous:=Vector3.ZERO
+	for i in 2001:
+		var heading: Vector3=Crowd._walk_route(points,3,i/2000.0,false).direction
+		if previous!=Vector3.ZERO and heading!=Vector3.ZERO and previous.angle_to(heading)>.35:return "heading snaps %.0f degrees at %.3f" % [rad_to_deg(previous.angle_to(heading)),i/2000.0]
+		if heading!=Vector3.ZERO:previous=heading
+	return true
+
+func test_instance_data_flags_do_not_collide():
+	var c:=Figures.custom(.25,0,0,.4,.5,true,5,2)
+	if absf(c.a-(.5+2.0+20.0+64.0))>.0001:return "flags %.2f" % c.a
+	if absf(c.b-.4)>.0001:return "a pair's phase must be the pair's own, not shifted by the seed"
+	return true if absf(Figures.custom(.25,0,0,.4).b-.65)<.0001 else "a walker's phase"
+
+func test_people_talk_in_pairs_facing_each_other():
+	var View=preload("res://game/platform_crowd_view.gd")
+	var spots:=[]
+	for i in 60:spots.append([Vector3(i*.9,1.27,float(i%3)*.4),i%10==0,5000+i*71,i%9])
+	var pairs: Dictionary=View.talkers(spots)
+	if pairs.is_empty():return "nobody talks"
+	if pairs!=View.talkers(spots):return "pairs change between calls"
+	var roles:=[0,0,0]
+	for i: int in pairs:
+		var mine: Dictionary=pairs[i]
+		roles[mine.role]+=1
+		if spots[i][1]:return "a seated person was paired"
+		if spots[i][3]==2:return "the man on his phone was paired"
+		var partner:=-1
+		for j: int in pairs:
+			if j!=i and is_equal_approx(pairs[j].phase,mine.phase) and pairs[j].role!=mine.role and (spots[j][0]-spots[i][0]).length()<1.3:partner=j
+		if partner<0:return "someone talks to nobody"
+		var to: Vector3=(spots[partner][0]-spots[i][0]).normalized()
+		if (mine.facing as Vector3).dot(to)<.8:return "a talker looks away from their partner"
+	if roles[1]!=roles[2]:return "pairs are not two by two"
+	if pairs.size()>spots.size()*.8:return "everybody talks"
+	return true
+
+func test_umbrella_hand_is_the_persons_own():
+	# Raised in front of the shoulder, below the head; a schoolboy's is lower than a man's.
+	var man: Dictionary=Figures.hold_point("pax_man_trousers",.3)
+	var boy: Dictionary=Figures.hold_point("pax_school_boy",.3)
+	for who in [man,boy]:
+		if who.hand.y<who.head*.6 or who.hand.y>who.head-.15:return "hand at %.2f under a head at %.2f" % [who.hand.y,who.head]
+		if who.hand.z>-.1:return "hand not in front (%.2f)" % who.hand.z
+	if boy.head>man.head-.1 or boy.hand.y>man.hand.y-.05:return "the schoolboy's umbrella would float"
+	# The man with the phone in his right hand holds it in the left.
+	var phone: Dictionary=Figures.hold_point("pax_man_phone",.3)
+	if signf(phone.hand.x)==signf(man.hand.x):return "the phone hand holds the umbrella"
+	var seated: Dictionary=Figures.hold_point("pax_seated_woman_sari",.3)
+	return true if seated.hand.y>.6 and seated.hand.y<seated.head else "seated hand at %.2f" % seated.hand.y
+
+func test_spectacles_watch_and_paper_are_in_the_full_mesh_only():
+	# Vertex colour R = .4 marks what the shader gives to some people only.
+	for person in Figures.PEOPLE:
+		var figure: Dictionary=Figures.figure(Figures.kind(person,false))
+		for level in 3:
+			var marked:=0;var towel:=0
+			var colours: PackedColorArray=(figure.meshes[level] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			for c in colours:
+				if absf(c.r-.4)<.04:
+					# (With a leg's code it is the towel over a shoulder, which the first reduced mesh keeps.)
+					if absf(c.g-.2)<.05:towel+=1
+					else:marked+=1
+			if level==0 and marked<100:return "%s has no spectacles or watch (%d vertices)" % [person,marked]
+			if level>0 and marked>0:return "%s keeps them in a reduced mesh" % person
+			if Figures.wears_skirt(person) and person!="woman_sari" and level<2 and towel<8:return "%s has no towel at level %d" % [person,level]
+			if level==2 and towel>0:return "%s keeps the towel in the lowest mesh" % person
+		if not Figures.WEARS.has(person):return person+" has no shares"
+	return true
+
+# --- luggage beside the waiting crowd (agent bags, game/platform_luggage.gd) ---
+
+func _bags() -> Array:
+	var Plan:=preload("res://game/platform_crowd_plan.gd")
+	var out:=[]
+	var rng:=RandomNumberGenerator.new();rng.seed=4242
+	for i in 400:
+		var size_v:=Vector3(.42,.58,.24) if i%2==0 else Vector3(.55,.30,.30)
+		out.append({s=rng.randf_range(0,600),across=rng.randf_range(-3,3),size=size_v,colour=Plan.BAG_COLOURS[i%Plan.BAG_COLOURS.size()]})
+	return out
+
+func test_luggage_choice_is_the_bags_own():
+	var Luggage:=preload("res://game/platform_luggage.gd")
+	var kinds:={}
+	for bag in _bags():
+		var a: Dictionary=Luggage.choose(bag)
+		var b: Dictionary=Luggage.choose(bag.duplicate(true))
+		if a.kind!=b.kind or a.tint!=b.tint or a.topper!=b.topper or a.flip!=b.flip or absf(a.scale-b.scale)>1e-6:return "the same bag chose differently"
+		var upright: bool=bag.size.y>=maxf(bag.size.x,bag.size.z)*.9
+		if upright!=(a.kind<5):return "kind %d for a %s box" % [a.kind,"upright" if upright else "flat"]
+		kinds[a.kind]=true
+	if kinds.size()<Luggage.KINDS.size():return "only %d of %d kinds in 400 bags" % [kinds.size(),Luggage.KINDS.size()]
+	return true
+
+func test_luggage_stays_inside_the_planned_box():
+	var Luggage:=preload("res://game/platform_luggage.gd")
+	for bag in _bags():
+		var box: AABB=Luggage.bounds(bag)
+		var half: Vector3=bag.size*.5+Vector3.ONE*.002
+		if box.position.y< -.002 or box.end.y>bag.size.y+.002:return "kind %d height %.3f..%.3f in %.2f" % [Luggage.choose(bag).kind,box.position.y,box.end.y,bag.size.y]
+		# The piece may be turned half round: its footprint must fit either way.
+		for v in [box.position,box.end]:
+			if absf(v.x)>half.x or absf(v.z)>half.z:return "kind %d footprint %s outside %s" % [Luggage.choose(bag).kind,str(box),str(bag.size)]
+	return true
+
+func test_luggage_models_are_low_poly():
+	var Luggage:=preload("res://game/platform_luggage.gd")
+	var t: Array=Luggage.templates()
+	for k in t.size():
+		var tris: int=t[k].v.size()/3
+		if tris<12 or tris>320:return "kind %d has %d triangles" % [k,tris]
+	return true
+
+func test_open_sky_flag_does_not_collide():
+	# platform_crowd_view adds 128 for someone under open sky; the shader takes it off first.
+	var c:=Figures.custom(.25,0,0,.4,.5,true,7,2)
+	return true if c.a<128.0 else "flags reach %.1f" % c.a

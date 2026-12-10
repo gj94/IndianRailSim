@@ -121,16 +121,100 @@ void fragment() {
   // vertex colour = the finish. Style 2: 60 cm granite or Kota stone tiles;
   // style 1: cement concrete laid in 1 m bays (grey, or red oxide).
   // Style 3: the coping's precast slabs (a metre long, no joint across), plain concrete.
-  bool coping=UV2.x>2.5;
-  float tile=coping ? 1.0 : (UV2.x>1.5 ? .60 : 1.0);
+  // Station dressing (game/station_dressing.gd, docs/station-dressing.md) adds:
+  // style 4: red-brown interlocking pavers (the edge band of the Kerala platforms),
+  // style 5: small red quarry tiles, style 6: black-and-white chequered tiles,
+  // style 7: the yellow tactile strip (raised domes).
+  int style=int(floor(UV2.x+.001));
+  bool coping=style==3;
+  float tile=coping ? 1.0 : (style==2 ? .60 : (style==5 ? .20 : (style==6 ? .40 : (style==7 ? .30 : 1.0))));
   vec2 q=UV/tile;
+  if(style==4) {
+   // Stretcher-bond pavers 22 x 11 cm, every other row offset by half a paver.
+   q=vec2(UV.x/.11,UV.y/.22);
+   q.y+=mod(floor(q.x),2.0)*.5;
+   tile=.11;
+  }
   vec2 edge=min(fract(q),1.0-fract(q))*tile;
+  if(style==4) edge=min(fract(q),1.0-fract(q))*vec2(.11,.22);
   if(coping) edge.x=1.0;
   float aa=max(fwidth(UV.x),fwidth(UV.y));
   float joint=(1.0-smoothstep(.002+aa*.5,.008+aa,min(edge.x,edge.y)))*(1.0-smoothstep(.02,.06,aa));
+  if(style>=4) joint=(1.0-smoothstep(.003+aa*.5,.010+aa,min(edge.x,edge.y)))*(1.0-smoothstep(.015,.045,aa));
   float variation=hash(floor(q));
-  paint=COLOR.rgb*mix(.84,1.08,grain)*mix(UV2.x>1.5 ? .91 : .96,1.04,variation);
+  paint=COLOR.rgb*mix(.84,1.08,grain)*mix(style==2 ? .91 : (style==4 ? .80 : .96),1.04,variation);
+  if(style==6) paint=mod(floor(q.x)+floor(q.y),2.0)>.5 ? vec3(.022,.022,.024)*mix(.9,1.1,variation) : vec3(.62,.62,.60)*mix(.92,1.04,variation);
+  if(style==7) {
+   // Raised domes on the tactile tiles: a light-facing ring in the albedo, filtered at range.
+   vec2 dot_cell=fract(UV/.05)-.5;
+   float dome=(1.0-smoothstep(.16,.24,length(dot_cell)))*(1.0-smoothstep(.006,.02,aa));
+   paint*=1.0+dome*.12;
+  }
   paint=mix(paint,paint*.52,joint*.7);
+  // Out in the open the joints grow moss and grass in patches (Kollam's platform ends).
+  float open_air=1.0-clamp(UV2.y,0.0,1.0);
+  float weedy=smoothstep(.55,.75,noise(UV*vec2(.35,.22)+vec2(3.0,11.0)))*open_air;
+  if(style!=6 && style!=7) paint=mix(paint,vec3(.10,.16,.05)*mix(.7,1.3,noise(UV*7.0)),joint*weedy*.85);
+  if(!coping) {
+   // Wear of an Indian platform: patched slabs (a lighter or darker cement in whole bays), dark
+   // stains where people stand and wait, red-brown betel spit near the columns and the bins,
+   // and grime gathered in the joints towards the platform's rear.
+   vec2 bay=floor(UV/vec2(1.2,1.5));
+   float patch_=step(style>=4 ? .985 : .95,hash(bay+vec2(17.0,3.0)));
+   // A patch is the bay re-laid in grey cement, not quite square to the joints.
+   vec2 in_bay=fract(UV/vec2(1.2,1.5));
+   patch_*=step(.12,in_bay.x)*step(in_bay.x,.88)*step(.10,in_bay.y)*step(in_bay.y,.82+hash(bay)*.15);
+   paint=mix(paint,vec3(.40,.39,.36)*mix(.9,1.1,grain),patch_*.85);
+   if(style==4 || style==5) {
+    // The red band's own wear: tiles fired a shade apart, some replaced in a duller or
+    // browner red, a few broken out to the grey bed, dirt packed into the joints, and the
+    // red worn dull and grey-brown along the line where people walk and wait.
+    vec2 cell=floor(q);
+    float h=hash(cell+vec2(41.0,7.0));
+    paint*=mix(.82,1.10,hash(cell+vec2(3.0,29.0)));
+    paint=mix(paint,paint*vec3(.80,.86,.92)+vec3(.03,.02,.01),step(.90,h));
+    vec2 fq=fract(q)-.5;
+    float chip=step(.975,h)*(1.0-smoothstep(.18,.30,length(fq+vec2(hash(cell)-.5,hash(cell+vec2(1.0)) -.5)*.4)));
+    paint=mix(paint,vec3(.27,.26,.24)*mix(.85,1.1,grain),chip);
+    float trodden=smoothstep(.35,.75,noise(UV*vec2(.6,.08)+vec2(0.0,5.0)));
+    float lum=dot(paint,vec3(.3,.59,.11));
+    paint=mix(paint,vec3(lum)*vec3(1.05,.95,.88),trodden*.38);
+    paint=mix(paint,vec3(.09,.07,.05),joint*.45);
+   }
+   float blot=noise(UV*vec2(1.3,.9)+vec2(7.0,0.0))*.6+noise(UV*4.1)*.4;
+   paint*=1.0-smoothstep(.62,.80,blot)*.22;
+   vec2 spit_cell=floor(UV/.9);
+   vec2 spit_at=(vec2(hash(spit_cell+vec2(5.0,1.0)),hash(spit_cell+vec2(2.0,9.0)))-.5)*.6;
+   float spit=(1.0-smoothstep(.03,.09+noise(UV*14.0)*.05,length(fract(UV/.9)-.5-spit_at)))*step(.86,hash(spit_cell+vec2(11.0,4.0)));
+   paint=mix(paint,vec3(.24,.055,.04),spit*.75);
+   // Cast-iron drain gratings along the rear of a side platform, every 15 m.
+   float code=COLOR.a-(COLOR.a>.5 ? .5 : 0.0);
+   if(code>.001 && UV2.y>.5) {
+    // Red-brown betel spit and grime round the foot of the shed's columns.
+    float code3=code-(code>=.25 ? .25 : 0.0);
+    float cw=code3*64.0;
+    float col_lat=code>=.25 ? 2.02+cw : 2.02+cw*.5;
+    float s0=fract(UV2.x)/.4*12.0;
+    float s_c=s0+12.0*floor((UV.y-s0)/12.0+.5);
+    vec2 d=vec2(UV.x-col_lat,UV.y-s_c);
+    float r=length(d);
+    float ring=(1.0-smoothstep(.22,.55+noise(UV*6.0)*.3,r))*step(.12,r);
+    float red=ring*smoothstep(.45,.7,noise(UV*5.0+vec2(s_c,0.0)))*step(.35,hash(vec2(s_c,col_lat)));
+    paint=mix(paint,vec3(.26,.06,.04),red*.7);
+    paint*=1.0-ring*.18;
+   }
+   if(code>.001 && code<.25 && style<4) {
+    float w=code*64.0;
+    vec2 g=vec2(UV.x-(2.02+w-.55),mod(UV.y+7.5,15.0)-7.5);
+    if(abs(g.x)<.25 && abs(g.y)<.45) {
+     float rim=step(.21,abs(g.x))+step(.41,abs(g.y));
+     float slot=step(.5,fract(g.y/.06+.25));
+     vec3 iron=vec3(.07,.065,.06)*mix(.8,1.2,noise(UV*9.0));
+     paint=mix(iron*(1.0+slot*.6),vec3(.10,.09,.08),clamp(rim,0.0,1.0));
+     joint=0.0;
+    }
+   }
+  }
   wear=(1.0-age)*.12+damp*.3; depth=.40;
  } else if(surface_kind==1) {
   vec2 cell=floor(p/.30);
@@ -320,7 +404,7 @@ void fragment() {
   float porosity=surface_kind==2 || surface_kind==5 || surface_kind==6 ? .05 : (surface_kind==4 ? .9 : .70);
   // (Polished granite and Kota stone still go visibly darker wet: the dust and the pores of
   // the joints; at .22 the platforms looked dry from a few metres.)
-  if(platform_floor) porosity=UV2.x>2.5 ? .66 : (UV2.x>1.5 ? .42 : .62);
+  if(platform_floor) porosity=UV2.x>3.5 ? .58 : (UV2.x>2.5 ? .66 : (UV2.x>1.5 ? .42 : .62));
   ALBEDO*=mix(1.0,wet_darkening(porosity),wet);
   // A wet stone floor carries a film of water that mirrors the lamps and the sky: smoother than
   // the soaked stone itself while the film lasts (the map's .r), then the gloss goes before the dark.

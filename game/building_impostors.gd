@@ -24,6 +24,7 @@ static func prepare(library) -> void:
 		quad.center_offset=Vector3(0,data.centre[1],0)
 		var material:=ShaderMaterial.new();material.shader=load("res://game/shaders/scenery_impostor.gdshader")
 		material.set_shader_parameter("centre_y",0.0);material.set_shader_parameter("palettes",6.0)
+		material.set_shader_parameter("building_wear",preload("res://game/house_wear.gd").strength())
 		material.set_shader_parameter("colour_atlas",load(ROOT+kind+"_albedo.png"))
 		material.set_shader_parameter("normal_atlas",load(ROOT+kind+"_normal.png"))
 		if ResourceLoader.exists(ROOT+kind+"_windows.png"):

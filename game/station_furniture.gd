@@ -5,6 +5,7 @@ extends RefCounted
 ## the lamp posts. One vertex-coloured batch ("furniture"); alpha < 1 marks
 ## faces that light up at night. Island platforms are furnished once.
 const Lighting := preload("res://game/station_lighting.gd")
+const Dressing := preload("res://game/station_dressing.gd")
 const BLUE := Color(.07,.21,.44)
 const DARK := Color(.07,.075,.08)
 const STEEL := Color(.55,.57,.56)
@@ -61,12 +62,25 @@ static func draw(batch,root: Node3D,graph: TrackGraph,station: Dictionary,face: 
 				_coach_indicator(batch,at,coach)
 		if nominal>=5.2:
 			var at: Dictionary=frame.call(mid+half*.42,0.0)
-			if claim.call(at.p,6.0) and not bridge.call(mid+half*.42):_tea_stall(batch,at)
+			if claim.call(at.p,6.0) and not bridge.call(mid+half*.42):
+				if Dressing.on():Dressing.tea_stall(batch,at)
+				else:_tea_stall(batch,at)
 		if nominal>=4.2:
 			var at: Dictionary=frame.call(mid-half*.46,0.0)
-			if claim.call(at.p,6.0) and not bridge.call(mid-half*.46):_water_booth(batch,at)
+			if claim.call(at.p,6.0) and not bridge.call(mid-half*.46):
+				if Dressing.on():Dressing.water(batch,at)
+				else:_water_booth(batch,at)
 	# Benches and bins between lamp posts on the open platform.
 	var posts:=Lighting.post_positions(span,mid,half)
+	if Dressing.on() and posts.size()>=2 and not (island and not face.get("primary",true)):
+		# A number board on an arm off the first and last lamp posts (station_lighting
+		# leaves out the posts by the nameboards and the footbridge; so do these).
+		var board_mid: float=(span.x+span.y)*.5
+		var reach: float=maxf(0,(span.y-span.x)*.5-28)
+		for s: float in [posts[0],posts[-1]]:
+			if bridge.call(s) or absf(s-(board_mid-reach))<5.0 or absf(s-(board_mid+reach))<5.0:continue
+			var at: Dictionary=frame.call(s,0.0)
+			Dressing.end_number_board(batch,root,at,-at.right*side,number)
 	var bench_across:=bench_lateral(face)-2.02-width*.5
 	for k in range(posts.size()-1):
 		if k%2==1:continue
@@ -78,11 +92,45 @@ static func draw(batch,root: Node3D,graph: TrackGraph,station: Dictionary,face: 
 		if island:
 			# Backrest towards the midline, seat facing this face's track.
 			at.basis=Basis.looking_at(at.f*side)
-		_bench(batch,at)
+		if Dressing.on():Dressing.bench(batch,at,station)
+		else:_bench(batch,at)
 		if k%4==0:
 			var bins: Dictionary=frame.call(s+2.4,bench_across)
 			if island:bins.basis=at.basis
-			_bins(batch,bins)
+			if Dressing.on():Dressing.bins(batch,bins)
+			else:_bins(batch,bins)
+
+## Footprints of this face's open-platform furniture on the walker's map (platform_navigation):
+## Rect2 in (s along the road, metres out from the track centre), exactly as draw() stands
+## them: benches and bin pairs between the lamp posts (`benches`: false leaves them out, as
+## the island's back-to-back benches are mapped by the walker's own rule), the water stand
+## and the tea stall. Not grown by the walker's radius.
+static func footprints(graph: TrackGraph,station: Dictionary,face: Dictionary,benches: bool=true) -> Array[Rect2]:
+	var out: Array[Rect2]=[]
+	var road: String=face.edge
+	var width: float=face.platform_width
+	var nominal: float=face.get("nominal_width",width)
+	var length: float=graph.edges[road].length
+	var mid:=length*.5
+	var half:=48.0 if station.get("through_halt",false) else 180.0
+	if station.code=="VRLR":half=0.0
+	var span:=_span_of(graph.edges[road])
+	var centre: float=2.02+width*.5
+	var Civil:=preload("res://game/station_platform_civil.gd")
+	var bridge:=func(s: float)->bool:return Civil.near_bridge(graph,station,road,s,-20,32)
+	if half>0:
+		if nominal>=5.2 and not bridge.call(mid+half*.42):out.append(Rect2(mid+half*.42-1.36,centre-.81,2.72,1.62))
+		if nominal>=4.2 and not bridge.call(mid-half*.46):out.append(Rect2(mid-half*.46-.78,centre-.35,1.56,.7))
+	if not benches:return out
+	var posts:=Lighting.post_positions(span,mid,half)
+	var lateral:=bench_lateral(face)
+	for k in range(posts.size()-1):
+		if k%2==1:continue
+		var s: float=(posts[k]+posts[k+1])*.5
+		if posts[k+1]-posts[k]>40 or bridge.call(s):continue
+		out.append(Rect2(s-.9,lateral-.23,1.8,.46))
+		if k%4==0:out.append(Rect2(s+2.4-.45,lateral-.22,.9,.44))
+	return out
 
 ## Bench centre, metres out from the track centre: the middle of a face, or on
 ## an island just in from the midline, back to back with the other face's.
@@ -116,15 +164,18 @@ static func _number_board(batch,root: Node3D,at: Dictionary,number: int,side: fl
 	var b: Basis=at.basis
 	# Hang just under the shelter roof (5.04 m above the platform).
 	var top: Vector3=at.p+Vector3.UP*4.56
-	for x in [-.38,.38]:batch.box("furniture",top+b.x*x+Vector3.UP*.24,Vector3(.025,.48,.025),DARK,b)
+	var dressed:=Dressing.on()
 	var centre:=top-Vector3.UP*.15
-	batch.box("furniture",centre,Vector3(1.0,.62,.07),BLUE,b)
+	if dressed:centre=Dressing.number_board(batch,top,b)
+	else:
+		for x in [-.38,.38]:batch.box("furniture",top+b.x*x+Vector3.UP*.24,Vector3(.025,.48,.025),DARK,b)
+		batch.box("furniture",centre,Vector3(1.0,.62,.07),BLUE,b)
 	for z in [-1,1]:
-		batch.box("furniture",centre+b.z*z*.036,Vector3(.92,.54,.005),Color(.10,.28,.58,.55),b)
+		if not dressed:batch.box("furniture",centre+b.z*z*.036,Vector3(.92,.54,.005),Color(.10,.28,.58,.55),b)
 		var label:=Label3D.new()
 		label.text=str(number);label.font_size=96;label.pixel_size=.0042
-		label.modulate=Color(.97,.96,.9);label.outline_size=0
-		label.position=centre+b.z*z*.045
+		label.modulate=Color(.05,.05,.05) if dressed else Color(.97,.96,.9);label.outline_size=0
+		label.position=centre+b.z*z*(.047 if dressed else .045)
 		label.basis=b*Basis(Vector3.UP,0.0 if z>0 else PI)
 		label.visibility_range_end=160;label.visibility_range_end_margin=20
 		label.shaded=false
@@ -242,6 +293,9 @@ static func footbridge_roof(batch,world: RailWorld,station: Dictionary,origin: V
 	landings.sort_custom(func(a,b):return a.dot(r)<b.dot(r))
 	var start:=landings[0]-r*1.2;var end:=landings[-1]+r*1.2
 	var deck:=8.2
+	if Dressing.on():
+		Dressing.footbridge_roof(batch,start,end,f,r,deck)
+		return
 	var eave:=deck+2.75;var ridge:=deck+3.35;var half:=2.15
 	var span:=start.distance_to(end)
 	var count:=maxi(1,ceili(span/4.5))

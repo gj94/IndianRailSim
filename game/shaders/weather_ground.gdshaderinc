@@ -187,12 +187,12 @@ float ground_wetness(vec2 xz, float gather) {
  return weather_ground_patchy(xz,max(g.r,g.g*.6),gather+land_gather(xz));
 }
 // How much direct sun a face takes (0..1): weather_sun.w x the cosine to the sun.
-float weather_sunlit(vec3 world_normal) { return weather_sun.w*max(dot(world_normal,weather_sun.xyz),0.0); }
+float weather_sunlit(vec3 face_normal) { return weather_sun.w*max(dot(face_normal,weather_sun.xyz),0.0); }
 // ground_wetness drying sun-side first: once the rain has stopped there, a face in full sun is
 // drier by up to half its film (shaded and north faces keep theirs); soaked soil keeps its share.
-float ground_wetness_lit(vec2 xz, float gather, vec3 world_normal) {
+float ground_wetness_lit(vec2 xz, float gather, vec3 face_normal) {
  vec4 g=weather_ground(xz);
- float dry=.5*weather_sunlit(world_normal)*(1.0-smoothstep(0.0,.05,g.a));
+ float dry=.5*weather_sunlit(face_normal)*(1.0-smoothstep(0.0,.05,g.a));
  return weather_ground_patchy(xz,max(g.r*(1.0-dry),g.g*.6*(1.0-.5*dry)),gather+land_gather(xz)-dry*.6);
 }
 float ground_water(vec2 xz) { return weather_ground(xz).b; }

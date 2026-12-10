@@ -3,18 +3,32 @@ shader_type spatial;
 // Every person is a rigid figure whose limbs are turned in the vertex shader about
 // the joints of its own body (game/passenger_figures.gd sets them from manifest.json).
 // Vertex colour (tools/blender/build_mpfb_passengers.py):
-//   R  surface: 0 skin, .25 hair, .5 fixed colour, .75 lower garment, 1 upper garment
+//   R  surface: 0 skin, .25 hair, .4 had by some only (spectacles; on the left arm a wristwatch, in
+//      the right hand a folded paper; with a leg's code a towel over the shoulder),
+//      .5 fixed colour, .75 lower garment, 1 upper garment
 //   G  limb: 0 none, .2 left leg, .4 right leg, .6 left arm, .8 right arm, 1 skirt
 //   B  how far the vertex follows the hip / shoulder, A the knee / elbow (smooth)
 // Instance custom data (passenger_figures.gd custom()):
 //   r  person seed 0..1 (pose, colours, height, timing)
 //   g  step length in metres, 0 when standing (eased in and out by the caller)
 //   b  gait phase in cycles, advanced by distance walked: feet do not slide
-//   a  fade 0..1, plus 2 when the person attends to something (a door): no idle glances
+//   a  fade 0..1, plus 2 when the person attends to something (a door): no idle glances,
+//      plus 4 x (0..7) for how far up the arm is that holds an umbrella (game/weather_umbrellas.gd
+//      draws it in the hand; the arm comes up over a second, not in one frame),
+//      plus 32 or 64 for the two of a pair talking to each other (b is then the pair's own
+//      phase, the same for both, so one speaks while the other listens),
+//      plus 128 for someone standing under open sky (platform_crowd_view.gd): in rain, wet
 // Everything is keyed to simulation_time, so pause freezes people.
-// Wrapped diffuse: cloth and skin take light softly round to their sides, so someone lit
-// from beyond (a platform lamp further along) is not a black shape.
-render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_disabled;
+// Light (light() below): wrapped diffuse, so cloth and skin take light softly round to their
+// sides, and a share of every light comes back from the ground and the things around, so the
+// face of someone whose lamp is behind them can still be read. Nothing glows.
+render_mode cull_disabled;
+// Rain (agent bags, 10 Dec 2026): someone waiting under open sky gets wet from the ground water
+// map at their feet (the film and the rain now there; one sample, only while anything is wet):
+// clothes darken and lose their roughness, hair goes darker and glossy, skin takes a sheen; more
+// on the head, shoulders and every upward face. An umbrella keeps the head and shoulders dry.
+// Under a shed or in a coach (no flag) nobody is wet.
+#include "res://game/shaders/weather_ground.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float simulation_time = 0.0;
 uniform bool seated = false;
@@ -31,12 +45,23 @@ uniform vec3 elbow_r = vec3(0.22, 1.1, 0.0);
 uniform vec2 arm_free = vec2(1.0, 1.0);      // left, right: 0 for an arm that holds something
 uniform float head_down = 0.0;               // looking at a phone
 uniform float skirt_half = 0.09;             // skirt cloth follows the left leg at -x, the right at +x
+uniform vec3 skin_reference = vec3(0.35, 0.16, 0.09);   // the tone the figure's skin was baked at (linear)
+uniform vec4 wears = vec4(0.14, 0.4, 0.06, 0.0);   // share of these people in spectacles, with a wristwatch, with a folded paper to fan with, with a towel over the shoulder
+uniform float fill_light = 0.14;              // of each light, returned by its surroundings onto the unlit side
+uniform bool skirted = false;                 // a mundu or a sari: the feet keep low and flat, inside the hem
+uniform bool border_lower = false;            // a border (R .56) belongs to the lower garment (a mundu's kasavu), else to the upper (a sari's)
 uniform vec3 upper_palette[12];
 uniform vec3 lower_palette[8];
 varying vec3 tint;
 varying vec4 surface;                         // roughness, specular, skin amount, hair amount
 varying float fade;
+varying float cloth;                          // 1 on garments and their borders
+varying float wet;                            // 0 dry .. 1 soaked (rain on someone in the open)
 
+// Shoulder flexion, abduction, twist, elbow flexion of the arm that holds an umbrella
+// (game/passenger_figures.gd hold_point() works out where that puts the hand).
+const vec4 hold_pose = vec4(0.3, 0.0, 0.0, 1.95);
+const vec4 hold_pose_seated = vec4(0.1, 0.0, 0.0, 1.0);
 const float DUTY = 0.62;                      // part of the cycle a foot is on the ground
 
 vec2 turn(vec2 p, float angle) {
@@ -84,13 +109,24 @@ void vertex() {
 	float seed = INSTANCE_CUSTOM.r;
 	vec4 rnd = fract(seed * vec4(13.37, 71.13, 151.7, 313.3) + vec4(0.11, 0.37, 0.71, 0.5));
 	vec4 rnd2 = fract(seed * vec4(29.9, 47.3, 97.1, 211.7) + vec4(0.3, 0.6, 0.2, 0.9));
-	float attends = step(1.5, INSTANCE_CUSTOM.a);
-	fade = INSTANCE_CUSTOM.a - 2.0 * attends;
+	float flags = INSTANCE_CUSTOM.a;
+	float open_sky = step(127.5, flags); flags -= 128.0 * open_sky;
+	float talk_b = step(63.5, flags); flags -= 64.0 * talk_b;
+	float talk_a = step(31.5, flags); flags -= 32.0 * talk_a;
+	float hold_level = floor(flags * 0.25 + 0.001); flags -= 4.0 * hold_level;
+	float holds = smoothstep(0.0, 1.0, hold_level / 7.0);
+	float attends = step(1.5, flags);
+	fade = flags - 2.0 * attends;
+	float talks = talk_a + talk_b;
 	float t = simulation_time;
 	vec3 v = VERTEX;
 	vec3 n = NORMAL;
 	float code = COLOR.g * 5.0;
-	float is_leg = step(0.5, code) * step(code, 2.5);
+	// What only some people have (R .4) and is marked with a leg's code is a towel over the
+	// shoulder: it goes with the trunk.
+	float some = step(0.35, COLOR.r) * step(COLOR.r, 0.45);
+	float is_leg = step(0.5, code) * step(code, 2.5) * (1.0 - some);
+	float is_towel = step(0.5, code) * step(code, 2.5) * some;
 	float is_arm = step(2.5, code) * step(code, 4.5);
 	float is_skirt = step(4.5, code);
 	float right_arm = step(3.5, code) * is_arm;
@@ -104,19 +140,43 @@ void vertex() {
 	// Deep brown to light wheat; never so dark that a face in shade is a silhouette.
 	// The person's own brown, medium to deep, low in chroma (linear). The baked skin gives
 	// only its light and dark (fragment), so a lighter person is lighter, not more orange.
-	vec3 skin = mix(vec3(0.27, 0.15, 0.095), vec3(0.54, 0.34, 0.23), rnd.z);
+	vec3 skin = mix(vec3(0.185, 0.098, 0.06), vec3(0.43, 0.26, 0.165), rnd.z * rnd.z * (3.0 - 2.0 * rnd.z));
 	// A few heads are going grey; most hair keeps the baked colour, lifted so it is not a black hole.
 	float greying = step(0.88, rnd2.w);
 	vec3 hair = vec3(2.0 + 0.7 * rnd.w) + greying * vec3(2.2, 2.15, 2.1);
 	tint = kind > 3.5 ? upper * shade : (kind > 2.5 ? lower * shade : (kind > 1.5 ? vec3(1.0) : (kind > 0.5 ? hair : skin)));
-	surface = kind > 1.5 ? vec4(kind > 2.5 ? 0.93 : 0.7, 0.22, 0.0, 0.0) : (kind > 0.5 ? vec4(0.5, 0.38, 0.0, 1.0) : vec4(0.86, 0.1, 1.0, 0.0));
+	// A border carries its garment's colour too: which texels are border (gold, coloured) and
+	// which are cloth (baked a neutral light) is read from the atlas in fragment(), so a
+	// triangle that reaches across a border line is right on both sides of it.
+	cloth = step(2.1, kind);
+	if (kind > 2.1 && kind < 2.5) { tint = (border_lower ? lower : upper) * shade; }
+	surface = kind > 1.5 ? vec4(kind > 2.5 ? 0.93 : 0.7, 0.22, 0.0, 0.0) : (kind > 0.5 ? vec4(0.5, 0.38, 0.0, 1.0) : vec4(0.86, 0.2, 1.0, 0.0));
+
+	// ---- what people wear and hold (the geometry is in every figure; see the end of this function)
+	float has_watch = step(fract(seed * 733.1 + 0.4), wears.y);
+	float has_paper = step(fract(seed * 389.3 + 0.77), wears.z) * arm_free.y * (1.0 - holds);   // (put away to hold an umbrella)
+	float dozing = seated ? step(0.9, rnd.w) : 0.0;
+	float standing_still = seated ? 1.0 : 1.0 - smoothstep(0.0, 0.05, INSTANCE_CUSTOM.g);
+	// Two people talking: the pair's phase says whose turn it is; the speaker's head moves with
+	// the words and a hand helps, the listener nods now and then.
+	float turn_a = smoothstep(-0.25, 0.25, sin(t * 0.23 + INSTANCE_CUSTOM.b * TAU));
+	float speaks = (talk_a * turn_a + talk_b * (1.0 - turn_a)) * standing_still;
+	float listens = (talks - talk_a * turn_a - talk_b * (1.0 - turn_a)) * standing_still;
+	float words = 0.5 + 0.5 * sin(t * 0.9 + rnd.x * TAU);
+	float gesture = speaks * smoothstep(0.1, 0.8, sin(t * 0.55 + rnd.y * TAU));
+	// A look at the watch: the wrist comes up across the chest for a few seconds, the head goes down to it.
+	float checks = smoothstep(0.972, 0.992, sin(t * (0.09 + 0.05 * rnd2.z) + rnd.x * TAU)) * has_watch * arm_free.x * standing_still * (1.0 - holds) * (1.0 - talks) * (1.0 - attends) * (1.0 - dozing);
+	// Fanning with the folded paper, in spells.
+	float fans = smoothstep(0.1, 0.5, sin(t * (0.17 + 0.08 * rnd.z) + rnd2.y * TAU)) * has_paper * standing_still * (1.0 - holds) * (1.0 - attends) * (1.0 - dozing) * (1.0 - checks) * (1.0 - talks);
+	float flap = sin(t * 19.0 + rnd.x * TAU);
 
 	// ---- what the head does: drifts, the odd glance along the line, a few doze in their seats
-	float glance = smoothstep(0.93, 0.985, sin(t * (0.11 + 0.09 * rnd2.x) + rnd2.y * TAU)) * (1.0 - attends);
+	float glance = smoothstep(0.93, 0.985, sin(t * (0.11 + 0.09 * rnd2.x) + rnd2.y * TAU)) * (1.0 - attends) * (1.0 - talks) * (1.0 - checks);
 	float glance_side = rnd2.z < 0.5 ? -1.0 : 1.0;
-	float dozing = seated ? step(0.9, rnd.w) : 0.0;
-	float head_yaw = (0.16 * sin(t * 0.37 + rnd.x * TAU) + 0.1 * sin(t * 0.83 + rnd.y * TAU)) * (1.0 - attends * 0.7) + glance * glance_side * 0.95;
+	float head_yaw = (0.16 * sin(t * 0.37 + rnd.x * TAU) + 0.1 * sin(t * 0.83 + rnd.y * TAU)) * (1.0 - attends * 0.7) * (1.0 - 0.75 * talks) * (1.0 - checks) + glance * glance_side * 0.95;
 	float head_pitch = head_down + 0.04 * sin(t * 0.47 + rnd.z * TAU) - 0.03;
+	head_yaw += speaks * words * 0.07 * sin(t * 1.7 + rnd.z * TAU) + 0.22 * checks;
+	head_pitch += speaks * words * 0.05 * sin(t * 3.3 + rnd.y * TAU) + listens * 0.07 * max(0.0, sin(t * 2.6 + rnd.x * TAU)) * smoothstep(0.55, 0.9, sin(t * 0.41 + rnd.y * TAU)) + 0.36 * checks * (1.0 - head_down * 2.0);
 	head_yaw *= 1.0 - dozing;
 	head_pitch = mix(head_pitch, 0.5 + 0.07 * sin(t * 0.6 + rnd.x * TAU), dozing);
 
@@ -129,6 +189,9 @@ void vertex() {
 		float stride = 2.0 * step_length;
 		walk = smoothstep(0.0, 0.22, step_length);
 		float amp = clamp(stride, 0.0, 1.0);
+		// The figure is made a little broader or slighter at the end (build): the feet's reach is
+		// taken in the finished figure's metres, or a broad person's feet would slide.
+		float build = 0.97 + 0.07 * rnd2.x;
 		float phase = INSTANCE_CUSTOM.b;
 		float swing = cos(phase * TAU);
 
@@ -141,6 +204,10 @@ void vertex() {
 		float l1 = hip.x - knee_y, l2 = knee_y - ankle_y;
 		vec3 fl = foot(fract(phase), stride), fr = foot(fract(phase + 0.5), stride);
 		fl.yz *= amp; fr.yz *= amp;
+		fl.x /= build; fr.x /= build;
+		// In a mundu or a sari nobody lifts a heel high behind them: the foot would come out
+		// of the back of the cloth (there is no leg in there to hold the hem out).
+		if (skirted) { fl.yz *= vec2(0.3, 0.3); fr.yz *= vec2(0.3, 0.3); }
 		float drop = mix(0.004, amp * (0.022 + 0.02 * cos(phase * 2.0 * TAU)), walk);
 		vec2 ik_l = leg_ik(mix(0.035 * free_l, fl.x, walk), l1 + l2 - drop - fl.y * walk - free_l * 0.03, l1, l2);
 		vec2 ik_r = leg_ik(mix(0.035 * free_r, fr.x, walk), l1 + l2 - drop - fr.y * walk - free_r * 0.03, l1, l2);
@@ -159,7 +226,8 @@ void vertex() {
 		// ---- trunk: the pelvis turns with the leading leg, the shoulders against it
 		twist_low = -0.07 * swing * amp * walk;
 		twist_top = 0.1 * swing * amp * walk + glance * glance_side * 0.22;
-		lean = 0.05 * amp * walk + 0.012 * sin(t * 0.31 + rnd.z * TAU);
+		// (The figures were posed swaybacked, shoulders behind the hips: the constant brings them over the feet.)
+		lean = 0.085 + 0.075 * amp * walk + 0.012 * sin(t * 0.31 + rnd.z * TAU);
 		roll = 0.06 * weight;
 		shift = vec3(0.028 * weight + 0.012 * sin(phase * TAU) * amp * walk, -drop, 0.0);
 
@@ -176,6 +244,13 @@ void vertex() {
 		pose = mix(pose, front, step(4.9, way) * step(way, 6.4));
 		pose = mix(pose, on_hip, step(6.4, way) * step(way, 7.6) * (1.0 - right_arm) + step(7.6, way) * step(way, 8.7) * right_arm);
 		pose = mix(pose, folded, step(8.7, way));
+		// Whoever has a paper in the hand lets that arm hang, and lifts it to fan.
+		pose = mix(pose, vec4(0.03, 0.04, 0.2, 0.2), has_paper * right_arm);
+		pose = mix(pose, vec4(0.5, 0.16, 0.45, 1.72 + 0.15 * flap), fans * right_arm);
+		pose.z += 0.22 * flap * fans * right_arm;
+		pose = mix(pose, vec4(0.45, 0.05, 1.0, 1.75), checks * (1.0 - right_arm));
+		// A speaker's free hand helps the words along.
+		pose += vec4(0.12, 0.0, 0.25, 0.75 + 0.2 * sin(t * 2.3 + rnd.z * TAU)) * gesture * right_arm * (1.0 - has_paper) * step(way, 3.4);
 		float free_arm = mix(arm_free.x, arm_free.y, right_arm);
 		float arm_swing = -side_sign * swing;
 		vec4 walking = vec4(0.04 + 0.36 * amp * arm_swing, -0.03, 0.25, 0.22 + 0.3 * amp * max(arm_swing, -0.2));
@@ -190,7 +265,13 @@ void vertex() {
 		twist_top = glance * glance_side * 0.18;
 		float fidget = smoothstep(0.6, 0.95, sin(t * (0.21 + 0.2 * rnd2.y) + rnd2.x * TAU + side_sign));
 		arm = vec4(0.0, 0.0, 0.0, 0.05 * sin(t * 0.7 + rnd.y * TAU + side_sign) + 0.22 * fidget) * mix(arm_free.x, arm_free.y, right_arm) * (1.0 - dozing);
+		arm = mix(arm, vec4(0.3, 0.08, 0.45, 1.0 + 0.15 * flap), fans * right_arm);
+		arm.z += 0.22 * flap * fans * right_arm;
+		arm = mix(arm, vec4(0.25, 0.0, 0.5, 0.85), checks * (1.0 - right_arm));
 	}
+
+	// An umbrella is held up in front of the shoulder, in the right hand unless that holds something.
+	arm = mix(arm, seated ? hold_pose_seated : hold_pose, holds * (arm_free.y > 0.5 ? right_arm : 1.0 - right_arm));
 
 	// ---- arm: elbow, then the twist of the upper arm, then the shoulder
 	vec3 shoulder = mix(shoulder_l, shoulder_r, right_arm);
@@ -228,24 +309,81 @@ void vertex() {
 	v.z -= sin(t * (1.5 + 0.5 * rnd.z) + rnd.x * 12.0) * 0.0035 * smoothstep(chest_y - 0.22, chest_y, VERTEX.y) * (1.0 - head) * (1.0 - is_arm);
 	// People are not all one height or build.
 	v *= vec3(0.97 + 0.07 * rnd2.x, seated ? 1.0 : 0.965 + 0.065 * rnd.y, 0.97 + 0.07 * rnd2.x);
+	// Spectacles, a wristwatch (left arm) and a folded paper (right hand) are in every figure;
+	// whoever does not have them has them folded away to a point (no pixels, no cost).
+	float optional = step(1.4, kind) * step(kind, 1.8);
+	float worn = mix(mix(step(fract(seed * 523.7 + 0.21), wears.x), step(fract(seed * 617.3 + 0.13), wears.w), is_towel), mix(has_watch, has_paper, right_arm), is_arm);
+	v = mix(v, vec3(0.0, chest_y, 0.0), optional * (1.0 - worn));
 	VERTEX = v;
 	NORMAL = normalize(n);
+	wet = 0.0;
+	if (open_sky > 0.5 && weather_ground_any() > 0.0) {
+		vec4 gw = weather_ground(MODEL_MATRIX[3].xz);
+		float film = clamp(max(gw.r, gw.a * 1.2), 0.0, 1.0);
+		if (film > 0.002) {
+			float up_face = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y / max(length((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz), 1e-4);
+			float high = smoothstep(0.95, 1.45, v.y);
+			float exposed = mix(0.45, 1.0, max(clamp(up_face, 0.0, 1.0), high * 0.85)) * mix(0.35, 1.0, smoothstep(-0.6, 0.0, up_face));
+			// Under an umbrella the head, shoulders and chest stay dry; the legs still catch the rain.
+			exposed *= 1.0 - holds * 0.9 * smoothstep(0.75, 1.2, VERTEX.y);
+			wet = clamp(film * exposed, 0.0, 1.0);
+		}
+	}
 }
 
 void fragment() {
 	vec4 t = texture(albedo_tex, UV);
-	if (t.a < .5) { discard; }
+	// Hair ends in strands: where the atlas's alpha is soft (the hairline, a fringe, the nape,
+	// thin hair on a crown) each pixel is in or out by a fine screen pattern, so the edge is
+	// single hairs over the skin and not a cut line. Everything else is simply in or out.
+	// The inside of the skin is never seen: where hair parts or thins, what shows through is
+	// the dark inside of the hair beyond, not the back of the face (there is no scalp under
+	// most hair: the body's is taken away under it).
+	if (!FRONT_FACING && surface.z > 0.5) { discard; }
+	float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	if (t.a < mix(0.5, 0.3 + 0.4 * grain, surface.w)) { discard; }
 	if (fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) > fade) { discard; }
-	// Skin: the person's brown times the baked skin's shading, with a quarter of the baked
-	// colour's own variation kept (lips, brows painted into the skin).
-	float shading = dot(t.rgb, vec3(0.3, 0.5, 0.2)) / 0.17;
-	vec3 skin_colour = mix(tint * clamp(shading, 0.35, 1.3), t.rgb * (dot(tint, vec3(0.3, 0.5, 0.2)) / 0.17), 0.25);
-	ALBEDO = clamp(mix(t.rgb * tint, skin_colour, surface.z), 0.0, 1.0);
+	// The baked skin over the figure's own baked tone is what differs from plain skin there:
+	// lips redder, brows and stubble darker, knuckles and creases. Each person's brown is
+	// multiplied by it, so a face keeps its features whatever its colour.
+	// (Darks a little darker: stubble, brows and nostrils are black hair and shadow, not grey paint.)
+	vec3 detail = clamp(t.rgb / skin_reference, vec3(0.0), vec3(1.4));
+	// (Half the colour of what differs: painted lips are a lipstick nobody on this platform wears.)
+	detail = mix(vec3(dot(detail, vec3(0.3, 0.5, 0.2))), detail, 0.5);
+	float deep = smoothstep(0.75, 0.0, dot(detail, vec3(0.3, 0.5, 0.2)));
+	vec3 skin_colour = tint * mix(mix(vec3(1.0), detail, 0.86), detail * 0.55, deep * deep);
+	float hi = max(t.r, max(t.g, t.b));
+	float coloured = smoothstep(0.2, 0.4, (hi - min(t.r, min(t.g, t.b))) / max(hi, 0.05)) * step(0.5, cloth);
+	ALBEDO = clamp(mix(t.rgb * mix(tint, vec3(1.0), coloured), skin_colour, surface.z), 0.0, 1.0);
 	ROUGHNESS = surface.x;
 	SPECULAR = surface.y;
+	if (wet > 0.0) {
+		// Cotton darkens most; hair darker and glossy; skin keeps its colour and shines.
+		ALBEDO *= mix(1.0, mix(mix(0.45, 0.6, surface.w), 0.92, surface.z), wet);
+		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.42, 0.22, surface.w), 0.3, surface.z), wet);
+		SPECULAR = mix(SPECULAR, 0.5, wet);
+	}
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float wrap = surface.x;   // (the dry roughness: a wet shirt still takes light round its folds)
+	float lit = max(0.0, (ndl + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
 	// Light passing through ears, fingers and thin cloth: skin is not plastic.
-	BACKLIGHT = mix(vec3(0.14), vec3(0.14, 0.09, 0.07), surface.z);
-	// Hair catches the light along its edge instead of being a black shape.
-	RIM = 0.35 * surface.w;
-	RIM_TINT = 0.4;
+	vec3 through = mix(vec3(0.14), vec3(0.08, 0.06, 0.05), surface.z) * max(0.0, (wrap - ndl) / ((1.0 + wrap) * (1.0 + wrap)));
+	// (Skin takes more of it than cloth: light goes into skin and comes out again round the
+	// corner, and a brown face a quarter as bright as the shirt under it has to be readable
+	// under one lamp.)
+	DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * (vec3(lit + fill_light * (1.0 + 1.4 * surface.z)) + through) / PI;
+	// A soft highlight (it only shows on hair) and the light hair catches along its edge.
+	vec3 h = normalize(VIEW + LIGHT);
+	// (Skin's own sheen is that of a smoother surface than its diffuse wrap: a forehead and a
+	// cheekbone catch a lamp.)
+	// Wet skin and hair shine; wet cotton only loses its dryness (roughness), it is not a mirror.
+	float sheen = wet * max(surface.z, surface.w);
+	float a = mix(ROUGHNESS * ROUGHNESS, mix(0.32, 0.12, wet), surface.z);
+	float ndh = max(dot(NORMAL, h), 0.0);
+	float d = ndh * ndh * (a * a - 1.0) + 1.0;
+	float rim = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 4.0) * 0.35 * surface.w;
+	SPECULAR_LIGHT += ATTENUATION * LIGHT_COLOR * max(ndl, 0.0) * (min(a * a / (PI * d * d), 2.0 + 1.0 * surface.z + 6.0 * sheen) * (0.02 + 0.08 * sheen) * SPECULAR_AMOUNT + rim * 0.25 / PI);
 }

@@ -47,7 +47,9 @@ func _init(data: Dictionary = {}) -> void:
 	if line_start>0:
 		var lines: Dictionary=preload("res://sim/layouts/kerala_coast.gd").merged()
 		operations.stations=lines.stations
-		extra_bridges=lines.bridges
+		# Copies: each GeoData writes `style` onto its spans below, and several are made on
+		# builder threads while others read (thread audit, 10 December 2026: signal 11).
+		extra_bridges=lines.bridges.duplicate(true)
 		for line: Dictionary in lines.get("extras",[]):scenery_roots.append("res://data/routes/kerala_%s/" % line.id)
 		for root: String in scenery_roots:
 			if not FileAccess.file_exists(root+"index.json"):continue

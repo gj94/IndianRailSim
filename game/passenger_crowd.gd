@@ -135,7 +135,7 @@ func _draw(actor: Dictionary) -> void:
 	_levels[key]=lod
 	if lod>2:return
 	var person_seed:=Figures.seed_of(actor.id)
-	var data:=Figures.custom(person_seed,actor.get("step",0.0),actor.walk,actor.get("cycles",0.0),actor.get("fade",1.0),actor.get("attends",false))
+	var data:=Figures.custom(person_seed,actor.get("step",0.0),actor.walk,actor.get("cycles",0.0),actor.get("fade",1.0),actor.get("attends",false),0 if actor.seated else Figures.holding.get(actor.id*31+7,0))
 	var pose: Transform3D=actor.pose*b.asset_pose
 	for index in ([lod,3] if lod<=1 and not actor.seated else [lod]):
 		var level: Dictionary=b.levels[index]
@@ -198,16 +198,104 @@ func _sample_event(t: Train, e: Dictionary, route: Dictionary) -> Dictionary:
 	if e.kind=="alight" and e.state==2:
 		platforms.remember(t.id+":"+str(p.visit)+":"+str(e.id),e.id,route.berth,_clock-p.elapsed+e.end,_clock)
 	var ratio:=clampf((p.elapsed-e.begin)/(e.end-e.begin),0,1)
-	var sample:=_walk_path(route.points,route.inside_count,ratio,e.kind=="board")
-	var direction: Vector3=sample.direction
-	var origin: Vector3=game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
-	var pose:=Transform3D(Basis.looking_at(direction if direction.length_squared()>.001 else route.forward),sample.point+route.origin-origin)
 	var style: int=STYLE[posmod(e.id,STYLE.size())]
-	var gait:=walk_gait(route.points,route.inside_count,ratio,e.kind=="board",e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
-	# Eased in and out over a third of a second, so nobody snaps into or out of a stride.
-	var walk:=smoothstep(0.0,.35,p.elapsed-e.begin)*smoothstep(0.0,.35,e.end-p.elapsed) if e.state==1 else 0.0
+	var direction: Vector3;var origin: Vector3=game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
+	var sample: Dictionary;var gait: Dictionary;var walk:=0.0
+	if Figures.legacy_gait:
+		sample=_walk_path(route.points,route.inside_count,ratio,e.kind=="board")
+		gait=walk_gait(route.points,route.inside_count,ratio,e.kind=="board",e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
+		# Eased in and out over a third of a second, so nobody snaps into or out of a stride.
+		walk=smoothstep(0.0,.35,p.elapsed-e.begin)*smoothstep(0.0,.35,e.end-p.elapsed) if e.state==1 else 0.0
+	else:
+		# Setting off and arriving take half a second each, in which the pace and the stride
+		# grow and shrink together: the feet stay planted, and the heading turns through
+		# each corner of the path instead of snapping round.
+		var eased:=ease_ends(ratio,e.end-e.begin)
+		sample=_walk_route(route.points,route.inside_count,eased.x,e.kind=="board")
+		gait=route_gait(route.points,route.inside_count,ratio,e.kind=="board",e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
+		walk=eased.y if e.state==1 else 0.0
+	direction=sample.direction
+	var pose:=Transform3D(Basis.looking_at(direction if direction.length_squared()>.001 else route.forward),sample.point+route.origin-origin)
 	# Someone waiting their turn at the door watches the door, not the scenery.
 	return {pose=pose,id=e.id,walk=walk,step=gait.step,cycles=gait.cycles,attends=e.state==0,seated=false}
+
+## The way covered (x, 0..1) and the pace as a share of the steady pace (y) after `ratio`
+## of a walk lasting `duration` seconds that sets off and arrives over a moment each.
+static func ease_ends(ratio: float, duration: float) -> Vector2:
+	var r:=minf(.5,duration*.25)/maxf(duration,.01)
+	var k:=1.0/(1.0-r)
+	if ratio<r:
+		var u:=ratio/r
+		return Vector2(k*r*(u*u*u-.5*u*u*u*u),u*u*(3.0-2.0*u))
+	if ratio>1.0-r:
+		var u:=(1.0-ratio)/r
+		return Vector2(1.0-k*r*(u*u*u-.5*u*u*u*u),u*u*(3.0-2.0*u))
+	return Vector2(k*(ratio-.5*r),1.0)
+
+## First and last point (in the order walked) of the coach, the doorway and the platform.
+static func _legs(count: int, inside_count: int, boarding: bool) -> Array:
+	if boarding:return [[0,count-inside_count-2],[count-inside_count-2,count-inside_count],[count-inside_count,count-1]]
+	return [[0,inside_count-1],[inside_count-1,inside_count+1],[inside_count+1,count-1]]
+
+## Where somebody is after `way` (0..1, from ease_ends) of a boarding or alighting path and
+## which way they face: along the path, turning through each corner over a short step
+## either side of it.
+static func _walk_route(points: Array[Vector3], inside_count: int, way: float, boarding: bool) -> Dictionary:
+	var ordered: Array[Vector3]=points.duplicate()
+	if boarding:ordered.reverse()
+	var legs:=_legs(ordered.size(),inside_count,boarding)
+	var weights:=[.25,.1,.65] if boarding else [.65,.1,.25]
+	var leg:=2
+	for i in 3:
+		if way<=weights[i] or i==2:leg=i;break
+		way-=weights[i]
+	var first: int=legs[leg][0];var last: int=maxi(legs[leg][1],first)
+	var length:=0.0
+	for i in range(first+1,last+1):length+=ordered[i-1].distance_to(ordered[i])
+	var remaining:=length*clampf(way/weights[leg],0,1)
+	var at:=first
+	while at<last-1 and remaining>ordered[at].distance_to(ordered[at+1]):
+		remaining-=ordered[at].distance_to(ordered[at+1]);at+=1
+	if last<=first:return {point=ordered[first],direction=Vector3.ZERO}
+	var segment:=ordered[at].distance_to(ordered[at+1])
+	var point:=ordered[at].lerp(ordered[at+1],clampf(remaining/maxf(.001,segment),0,1))
+	var heading:=_flat(ordered[at+1]-ordered[at])
+	var turn:=minf(.4,segment*.5)
+	if remaining<turn and at>0:
+		var before:=_flat(ordered[at]-ordered[at-1])
+		if before.dot(heading)>-.9:heading=before.lerp(heading,.5+.5*remaining/turn).normalized()
+	elif segment-remaining<turn and at+2<ordered.size():
+		var after:=_flat(ordered[at+2]-ordered[at+1])
+		if after.dot(heading)>-.9:heading=heading.lerp(after,.5-.5*(segment-remaining)/turn).normalized()
+	return {point=point,direction=heading}
+
+static func _flat(v: Vector3) -> Vector3:
+	v.y=0
+	return v.normalized() if v.length_squared()>.000001 else Vector3.ZERO
+
+## Step length and gait cycles after `ratio` of the time of a path walked with ease_ends. Each
+## of the three legs is walked at its own steady pace and an even cadence; setting off and
+## arriving, pace and stride change together (the shader's stride is step x walk), so the
+## cycles go with the time spent on each leg and the foot on the ground stays where it is.
+static func route_gait(points: Array[Vector3], inside_count: int, ratio: float, boarding: bool, duration: float, person_seed: float, skirt: bool) -> Dictionary:
+	var ordered: Array[Vector3]=points.duplicate()
+	if boarding:ordered.reverse()
+	var legs:=_legs(ordered.size(),inside_count,boarding)
+	var weights:=[.25,.1,.65] if boarding else [.65,.1,.25]
+	var r:=minf(.5,duration*.25)/maxf(duration,.01)
+	var k:=1.0/(1.0-r)
+	var cycles:=0.0;var step:=.5;var begun:=0.0;var covered:=0.0
+	for i in 3:
+		var length:=0.0
+		for j in range(legs[i][0]+1,legs[i][1]+1):length+=ordered[j-1].distance_to(ordered[j])
+		covered+=weights[i]
+		# The share of the time at which this leg ends (the legs meet outside the eased ends).
+		var ends:=1.0 if i==2 else covered/k+.5*r
+		step=Figures.step_length(k*length/maxf(.1,weights[i]*duration),person_seed,skirt)
+		cycles+=k*length/(2.0*step*weights[i])*(clampf(ratio,begun,ends)-begun)
+		if ratio<=ends:break
+		begun=ends
+	return {step=step,cycles=cycles}
 
 ## Step length and gait cycles walked so far on a boarding or alighting path. Each of the
 ## three legs of the path (coach, doorway, platform) is walked at its own steady speed, so

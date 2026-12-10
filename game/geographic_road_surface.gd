@@ -352,6 +352,7 @@ static func _bridge(c,feature: Dictionary,p: Vector3,q: Vector3,left: Vector3,ri
 			c.batch.beam("concrete",a+Vector3.UP*.12,b+Vector3.UP*.12,.20,Color.WHITE,.24)
 			for y in [.55,1.05]:c.batch.beam("metal",a+Vector3.UP*y,b+Vector3.UP*y,.055)
 			if floori(phase/2)!=floori((phase+length)/2):c.batch.beam("metal",a+Vector3.UP*.2,a+Vector3.UP*1.05,.055)
+	if open_span:preload("res://game/crossing_dressing_over.gd").rob(c,feature,p,q,left,right,girder_depth) # over the railway: screens, plates, stains (docs/crossings-and-bridges.md)
 	if not open_span:
 		if c.road_supports==null:c.road_supports=Support.new(c.tile_features,WIDTHS)
 		var top: Array[Vector3]=[p-left+down,q-right+down,q+right+down,p+left+down]

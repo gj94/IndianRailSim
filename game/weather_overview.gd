@@ -28,6 +28,10 @@ static var _lines: Array = []          # PackedVector2Array per line: world x (e
 static var _stations: Array = []       # [code, name, Vector2, major]
 static var _bounds := Rect2()          # the railway with a margin round it
 static var _geo_task := -1
+## What the railway's worker made ([lines, stations, bounds]), adopted on the main thread once
+## its task is waited for: the worker never assigns the statics `_draw` and `_process` read
+## (thread audit, 10 December 2026).
+static var _geo_made: Array = []
 static var _relief_requested := false
 static var _relief: Texture2D
 
@@ -35,7 +39,8 @@ static var _relief: Texture2D
 ## again; Home and the game call it at start so that the weather screen opens at once.
 static func warm() -> void:
 	if _geo_task < 0 and _lines.is_empty():
-		_geo_task = WorkerThreadPool.add_task(_read_railway.bind(_paths()), false, "Weather overview: railway")
+		_geo_made = []
+		_geo_task = WorkerThreadPool.add_task(_read_railway.bind(_paths(), _geo_made), false, "Weather overview: railway")
 	if not _relief_requested and ResourceLoader.exists(Relief.PICTURE):
 		_relief_requested = true
 		ResourceLoader.load_threaded_request(Relief.PICTURE)
@@ -47,8 +52,17 @@ static func railway_ready() -> bool:
 		if not WorkerThreadPool.is_task_completed(_geo_task): return false
 		WorkerThreadPool.wait_for_task_completion(_geo_task)
 		_geo_task = -1
+		_adopt_railway()
 	if _lines.is_empty(): warm()
 	return not _lines.is_empty()
+
+## Main thread, after the railway's task is waited for: takes what it made.
+static func _adopt_railway() -> void:
+	if _geo_made.size() < 3: return
+	_bounds = _geo_made[2]
+	_stations = _geo_made[1]
+	_lines = _geo_made[0]
+	_geo_made = []
 
 ## The same files the world is built from, with the lines switched on.
 static func _paths() -> PackedStringArray:
@@ -61,7 +75,7 @@ static func _paths() -> PackedStringArray:
 
 ## Worker: each line's alignment thinned to a point every few hundred metres, and the
 ## stations with their surveyed places.
-static func _read_railway(paths: PackedStringArray) -> void:
+static func _read_railway(paths: PackedStringArray, made: Array) -> void:
 	var lines: Array = []
 	var stations: Array = []
 	var seen := {}
@@ -100,9 +114,7 @@ static func _read_railway(paths: PackedStringArray) -> void:
 			if seen.has(code): continue
 			seen[code] = true
 			stations.append([code, str(st.get("name", code)), Vector2(float(st.point[0]), float(st.point[1])), bool(st.get("major", false)) or code in PlanMap.KEY_STATIONS])
-	_bounds = box.grow(9000.0)
-	_stations = stations
-	_lines = lines
+	made.append_array([lines, stations, box.grow(9000.0)])
 
 static func _ground() -> Texture2D:
 	if _relief != null or not _relief_requested: return _relief
@@ -566,6 +578,7 @@ func settle() -> void:
 	if _geo_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_geo_task)
 		_geo_task = -1
+		_adopt_railway()
 	railway_ready()
 	if _shown_level < 0.0: _ask()
 	if _task >= 0: _pickup()

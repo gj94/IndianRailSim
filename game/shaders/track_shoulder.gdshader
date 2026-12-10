@@ -3,6 +3,7 @@ global uniform float extreme_detail;
 #include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
 #include "res://game/shaders/land_wet.gdshaderinc"
+#include "res://game/shaders/track_wear.gdshaderinc"
 // Cess path and formation edge beside the ballast. UV.x is metres outward of
 // the bed's outer track centre (2.3 under the ballast toe, 3.55 at the cess
 // edge, 4.45 at the buried foot of the formation slope); UV.y metres along.
@@ -44,7 +45,16 @@ void fragment() {
 	vec2 p = wpos.xz / 3.0;
 	float spill = 1.0 - smoothstep(2.5, 2.95, lateral + (n - .5) * .5);
 	vec3 soil = cess_soil(texture(soil_albedo, p).rgb, n);
-	ALBEDO = mix(soil, spilled_ballast(texture(gravel_albedo, wpos.xz / 6.0).rgb), spill);
+	float stones = 0.0;
+	if (track_wear > 0.0) {
+		// Track wear (docs/track-wear.md): the spill frays into the cess in tongues and
+		// scattered stones lie out on the path, in metres along the road (never the origin).
+		float fray = texture(noise_tex, vec2(lateral, UV.y) / 1.6).r;              // +1 lookup
+		spill = 1.0 - smoothstep(2.45, 2.95, lateral + (n - .5) * .5 + (fray - .5) * .7);
+		float speck = texture(noise_tex, vec2(lateral * 2.3, UV.y * 1.9) + .37).r;  // +1 lookup
+		stones = smoothstep(.71, .75, speck) * (1.0 - smoothstep(2.7, 3.4, lateral)) * (1.0 - spill);
+	}
+	ALBEDO = mix(soil, spilled_ballast(texture(gravel_albedo, wpos.xz / 6.0).rgb), max(spill, stones * .7));
 	NORMAL_MAP = texture(soil_normal, p).rgb;
 	ROUGHNESS = 0.95;
 	if(extreme_detail>0.0) {

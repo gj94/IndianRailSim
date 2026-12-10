@@ -254,6 +254,7 @@ func material(kind: String) -> Material:
 				mat.set_shader_parameter(pair[0]+"_"+suffix[0],view.ph_tex(pair[1],suffix[1]))
 		mat.set_shader_parameter("aged_wall",view.ph_tex("red_brick_plaster_patch_02","diff"))
 		mat.set_shader_parameter("aged_normal",view.ph_tex("red_brick_plaster_patch_02","nor_gl"))
+		mat.set_shader_parameter("house_wear",preload("res://game/house_wear.gd").strength()) # TRAIN_GAME_NO_HOUSE_WEAR=1 turns it off
 		finishes[kind]=mat
 		return mat
 	if kind=="broadleaf":
@@ -303,6 +304,8 @@ func material(kind: String) -> Material:
 		mat.set_shader_parameter("metres",metres)
 		for pair in [["surface_albedo","diff"],["surface_normal","nor_gl"],["surface_roughness","rough"]]:
 			mat.set_shader_parameter(pair[0],view.ph_tex(texture_name,pair[1]))
+	if kind in ["masonry","roof","metal","wood"]: # house weathering (docs/house-weathering.md)
+		mat.set_shader_parameter("wear_category",{"masonry":1,"roof":2,"metal":3,"wood":9}[kind]);mat.set_shader_parameter("house_wear",preload("res://game/house_wear.gd").strength())
 	finishes[kind]=mat
 	return mat
 static func _path(kind: String) -> String:
@@ -356,7 +359,7 @@ func _collect(node: Node,parent: Transform3D,parts: Array,asset_kind: String="")
 				var home: bool=asset_kind.begins_with("tf3_BLD_Home_") or asset_kind=="tf3_BLD_Cottage_Hipped_01"
 				if (home and source.resource_name.ends_with("_glass")) or shutter:
 					mesh.surface_set_material(surface,windows.window_material(retained,shutter))
-				else:mesh.surface_set_material(surface,retained)
+				else:mesh.surface_set_material(surface,preload("res://game/house_wear.gd").standard(retained,asset_kind)) # kit buildings' wear (docs/house-weathering.md)
 			elif source!=null and source.resource_name.begins_with("PH_"):
 				var original: StandardMaterial3D=source.duplicate()
 				original.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

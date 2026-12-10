@@ -8,6 +8,7 @@ extends RefCounted
 ## from the start of the bridge, so the two bridges of a double line line up.
 ## Spans without a style keep game/geographic_bridge_deck.gd's generic deck.
 const Deck := preload("res://game/geographic_bridge_deck.gd")
+const Dress := preload("res://game/crossing_dressing_bridges.gd")
 ## The track point is the ballast bed (sleepers sit on it, ballast reaches 0.24 m above),
 ## as for the generic slab, whose top is 0.02 m below it.
 const RAIL_TO_DECK := .05   # open deck: track point to the girder top flange
@@ -72,11 +73,16 @@ static func draw(batch, graph: TrackGraph, geo, layout, eid: String, interval: D
 		if c > interval.span.start + 1.0 and c < interval.span.end - 1.0:joints.append((c - edge.chainage_start) * scale)
 		k += 1
 	match s.deck:
-		"plate_girder":_plate_girder(batch, graph, layout, eid, interval, origin, s)
+		"plate_girder":_plate_girder(batch, graph, layout, eid, interval, origin, s, joints)
 		"through_truss":_through_truss(batch, graph, eid, interval, origin, s, joints)
-		"psc_box":_concrete(batch, graph, layout, eid, interval, origin, s, true)
-		_:_concrete(batch, graph, layout, eid, interval, origin, s, false)
+		"psc_box":_concrete(batch, graph, layout, eid, interval, origin, s, true, joints)
+		_:_concrete(batch, graph, layout, eid, interval, origin, s, false, joints)
 	for j in joints:_pier(batch, graph, geo, eid, j, interval, origin, s)
+	# Guard rails inside the running rails, and the cable pipes (game/crossing_dressing_bridges.gd).
+	if Dress.enabled():
+		Dress.guard_rails(batch, graph, eid, interval, origin)
+		if s.deck == "plate_girder":Dress.cable_pipes(batch, graph, layout, eid, interval, origin, 3.1, -RAIL_TO_DECK)
+		elif s.deck != "through_truss":Dress.cable_pipes(batch, graph, layout, eid, interval, origin, 3.15, -BALLAST_DEPTH - .28)
 
 ## The game's ground under a bridge is the 32 m survey (and water at the span's level),
 ## which often stands nearer the deck than the real river bed. Girders keep their
@@ -100,6 +106,11 @@ static func fitted(s: Dictionary, graph: TrackGraph, geo, eid: String, interval:
 	var out := s.duplicate()
 	out.fit_depth = fit
 	return out
+
+## Edge metres per chainage metre.
+static func _scale(graph: TrackGraph, eid: String) -> float:
+	var e: Dictionary = graph.edges[eid]
+	return absf(e.length / (e.chainage_end - e.chainage_start))
 
 ## Point on the road at s, offset sideways and vertically (local coordinates).
 static func at(graph: TrackGraph, eid: String, s: float, origin: Vector3, lateral: float, up: float) -> Vector3:
@@ -127,7 +138,7 @@ static func _railings(batch, graph: TrackGraph, layout, eid: String, interval: D
 
 ## Open-deck steel plate girders: two deep riveted girders under the rails, web
 ## stiffeners, cross frames, a thin steel floor and a side walkway with railings.
-static func _plate_girder(batch, graph: TrackGraph, layout, eid: String, interval: Dictionary, origin: Vector3, s: Dictionary) -> void:
+static func _plate_girder(batch, graph: TrackGraph, layout, eid: String, interval: Dictionary, origin: Vector3, s: Dictionary, joints: Array[float] = []) -> void:
 	var kind := steel(s)
 	var d := depth(s)
 	var top := -RAIL_TO_DECK
@@ -155,7 +166,10 @@ static func _plate_girder(batch, graph: TrackGraph, layout, eid: String, interva
 			# Walkway bracket.
 			for side_value in [-1.0, 1.0]:batch.beam("bridge_steel_dark", at(graph, eid, sv, origin, 1.05 * side_value, top - .35), at(graph, eid, sv, origin, 3.1 * side_value, top - .1), .08)
 	run(batch, graph, eid, interval.start, interval.end, origin, "bridge_steel_dark", -2.6, top - .05, 1.1, .05)
-	_railings(batch, graph, layout, eid, interval, origin, 3.1, top - .05, "metal")
+	if Dress.enabled():
+		Dress.railings(batch, graph, layout, eid, interval, origin, 3.1, top - .05, joints, "bridge_steel_dark", float(s.get("span_m", 24.4)) * _scale(graph, eid))
+		Dress.ladders(batch, graph, eid, interval, origin, joints, top, d, kind)
+	else:_railings(batch, graph, layout, eid, interval, origin, 3.1, top - .05, "metal")
 
 ## Through Warren truss: bottom and top chords on each side, verticals and
 ## alternating diagonals, inclined end posts, top struts and a portal at each end.
@@ -197,7 +211,7 @@ static func _through_truss(batch, graph: TrackGraph, eid: String, interval: Dict
 
 ## Prestressed concrete: a deck slab under the ballast with kerbs and pipe
 ## railings, on T-girders (three ribs) or on a box girder.
-static func _concrete(batch, graph: TrackGraph, layout, eid: String, interval: Dictionary, origin: Vector3, s: Dictionary, box: bool) -> void:
+static func _concrete(batch, graph: TrackGraph, layout, eid: String, interval: Dictionary, origin: Vector3, s: Dictionary, box: bool, joints: Array[float] = []) -> void:
 	var d := depth(s)
 	var slab_top := -BALLAST_DEPTH
 	run(batch, graph, eid, interval.start, interval.end, origin, "concrete", 0.0, slab_top - .14, 6.6, .28)
@@ -209,7 +223,8 @@ static func _concrete(batch, graph: TrackGraph, layout, eid: String, interval: D
 		run(batch, graph, eid, interval.start, interval.end, origin, "concrete", 0.0, below - d + .11, 2.9, .22)
 	else:
 		for x in [-1.6, 0.0, 1.6]:run(batch, graph, eid, interval.start, interval.end, origin, "concrete", x, below - d * .5, .38, d)
-	_railings(batch, graph, layout, eid, interval, origin, 3.15, slab_top, "metal")
+	if Dress.enabled():Dress.railings(batch, graph, layout, eid, interval, origin, 3.15, slab_top, joints, "concrete", float(s.get("span_m", 24.4)) * _scale(graph, eid))
+	else:_railings(batch, graph, layout, eid, interval, origin, 3.15, slab_top, "metal")
 
 static func _pier(batch, graph: TrackGraph, geo, eid: String, s_at: float, interval: Dictionary, origin: Vector3, s: Dictionary) -> void:
 	var p := graph.position_relative(eid, s_at, origin)
@@ -259,6 +274,26 @@ static func _pier(batch, graph: TrackGraph, geo, eid: String, s_at: float, inter
 		_:
 			batch.box("concrete", centre - Vector3.UP * .35, Vector3(across - .6, h - .7, 1.7), Color.WHITE, basis)
 			batch.box("concrete", Vector3(p.x, top - .35, p.z), Vector3(across, .7, 2.4), Color.WHITE, basis)
+	# The dark band the water leaves round the shafts (game/crossing_dressing_bridges.gd).
+	var water = interval.span.get("water_height")
+	if water != null and Dress.enabled() and float(water) > bottom + .3 and float(water) < top - 1.5:
+		var w := float(water)
+		match s.pier:
+			"masonry":
+				Dress.stain(batch, Vector3(p.x, 0, p.z), Vector2(across + .5, 2.6), basis, w)
+				for sign_value in [-1, 1]:
+					var end: Vector3 = p + right * (across * .5 + .1) * sign_value
+					Dress.stain(batch, end, Vector2(1.6, 1.6), basis * Basis(Vector3.UP, PI * .25), w)
+			"twin_column":
+				if bottom + 1.0 < w:
+					for x in [-1.7, 1.7]:Dress.stain(batch, p + right * x, Vector2(1.25 * .83, 1.25 * .83), basis, w, true)
+				else:Dress.stain(batch, Vector3(p.x, 0, p.z), Vector2(across + 1.4, 3.2), basis, w)
+			"portal":
+				for x in [-1.6, 1.6]:Dress.stain(batch, p + right * x, Vector2(.95, .95), basis, w)
+			"cylinder_pair":
+				for x in [-1.5, 1.5]:Dress.stain(batch, p + right * x, Vector2(1.8 * .83, 1.8 * .83), basis, w, true)
+			"hammerhead":Dress.stain(batch, Vector3(p.x, 0, p.z), Vector2(2.4, 1.7), basis, w)
+			_:Dress.stain(batch, Vector3(p.x, 0, p.z), Vector2(across - .6, 1.7), basis, w)
 
 ## A round column (octagonal from two square boxes) between two heights.
 static func _column(batch, at_point: Vector3, from_y: float, to_y: float, diameter: float, basis: Basis, kind: String = "concrete") -> void:

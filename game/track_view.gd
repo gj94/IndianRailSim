@@ -7,6 +7,7 @@ const SLEEPER_PITCH := 1000.0 / 1660.0
 const CHUNK := 64.0
 const JointLayout := preload("res://game/rail_joint_layout.gd")
 const AxleJoint := preload("res://game/axle_joint.gd")
+const Wear := preload("res://game/track_wear.gd")
 const PROFILE := [Vector2(-.075,.328),Vector2(-.075,.340),Vector2(-.016,.356),
 	Vector2(-.00825,.365),Vector2(-.00825,.447),Vector2(-.032,.456),
 	Vector2(-.036,.467),Vector2(-.036,.491),Vector2(-.025,.499),
@@ -63,6 +64,8 @@ func _materials() -> void:
 		m.set_shader_parameter("albedo_tex", wv.ph_tex(asset,"diff"))
 		m.set_shader_parameter("normal_tex", wv.ph_tex(asset,"nor_gl"))
 		m.set_shader_parameter("rough_tex", wv.ph_tex(asset,"rough"))
+		m.set_shader_parameter("track_wear", 1.0 if Wear.on() else 0.0) # docs/track-wear.md
+		if kind=="ballast": m.set_shader_parameter("wear_noise_tex", wv._noise_tex) # weed tufts (no new texture)
 		materials[kind] = m
 	var hardware := StandardMaterial3D.new()
 	hardware.albedo_color = Color("403a32")
@@ -88,6 +91,7 @@ func _materials() -> void:
 	shoulder.set_shader_parameter("soil_normal", wv.ph_tex("red_laterite_soil_stones","nor_gl"))
 	shoulder.set_shader_parameter("gravel_albedo", wv.ph_tex("gravel_floor_02","diff"))
 	shoulder.set_shader_parameter("noise_tex", wv._noise_tex)
+	shoulder.set_shader_parameter("track_wear", 1.0 if Wear.on() else 0.0)
 	materials.shoulder = shoulder
 	# Shared mesh (with its own surface materials) for every dead end.
 	materials.buffer_stop = preload("res://game/buffer_stop.gd").build_mesh()
@@ -152,12 +156,17 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 	for st in [bed,soil,rails]: st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bed_faces := 0
 	var rail_faces := 0
+	# Track wear (game/track_wear.gd): colours only, from the road's own data.
+	var worn := Wear.on()
+	var road: Dictionary = graph.edges[eid]
+	var use := Wear.use_of(eid,road)
 	for i in count:
 		var a: Dictionary = pts[i]
 		var b: Dictionary = pts[i+1]
 		var mid := _sample(eid,(a.s+b.s)*.5)
+		var stand := Wear.standing(eid,road,mid.s) if worn else 0.0
 		if not mid.shared or mid.primary or absf(mid.gap)>=4.95:
-			_bed_segment(bed,a,b,node.position,false)
+			_bed_segment(bed,a,b,node.position,false,eid if worn else "")
 			_bed_segment(soil,a,b,node.position,true)
 			bed_faces += 1
 		for side in [-1.0,1.0]:
@@ -173,6 +182,7 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 				var v0: Vector2 = PROFILE[k]
 				var v1: Vector2 = PROFILE[k+1]
 				var color := Color.WHITE if k>=7 and k<=10 else Color.BLACK
+				if worn: color = Wear.rail_color(color.r,use,stand)
 				_quad(rails, [a.pos+a.right*(side*RAIL_CENTRE+v0.x*taper)+Vector3.UP*v0.y-node.position,
 					b.pos+b.right*(side*RAIL_CENTRE+v0.x*taper)+Vector3.UP*v0.y-node.position,
 					a.pos+a.right*(side*RAIL_CENTRE+v1.x*taper)+Vector3.UP*v1.y-node.position,
@@ -207,6 +217,8 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 	stats.joints += plates.size()+single_plates.size()
 	var ties := []
 	var bearers := []
+	var tie_colors := []
+	var bearer_colors := []
 	var clips := []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(eid+str(start))
@@ -221,10 +233,13 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 			var transform := Transform3D(basis.scaled_local(Vector3(width/2.75,1,1)),p.pos+p.right*gap*.5-node.position)
 			if gap!=0: bearers.append(transform)
 			else: ties.append(transform)
+			if worn:
+				var list: Array = bearer_colors if gap!=0 else tie_colors
+				list.append(Wear.sleeper_color(_tone(list.size()),eid,road,p))
 		if not p.shared or p.primary or absf(p.gap)>.30:
 			clips.append(Transform3D(basis,p.pos-node.position))
-	_instances(sleeper,ties,node,materials.concrete,"Sleepers",650)
-	_instances(bearer,bearers,node,materials.concrete,"TurnoutBearers",650)
+	_instances(sleeper,ties,node,materials.concrete,"Sleepers",650,tie_colors)
+	_instances(bearer,bearers,node,materials.concrete,"TurnoutBearers",650,bearer_colors)
 	_instances(fastening,clips,node,materials.hardware,"Fastenings",110)
 	stats.sleepers += ties.size()+bearers.size()
 	var stones := []
@@ -311,8 +326,16 @@ static func bed_profile(gap: float, fill_left: float, fill_right: float, soil: b
 	profile.append_array(_bed_side(right,1.0,fill_right))
 	return profile
 
-func _bed_segment(st: SurfaceTool, a: Dictionary, b: Dictionary, origin: Vector3, soil: bool) -> void:
+func _bed_segment(st: SurfaceTool, a: Dictionary, b: Dictionary, origin: Vector3, soil: bool, worn_eid: String = "") -> void:
 	var rows := []
+	# Track wear (game/track_wear.gd): each row's colour and its chainage in UV2.
+	var tints := []
+	var seconds := []
+	if worn_eid!="" and not soil:
+		var road: Dictionary = graph.edges[worn_eid]
+		for p in [a,b]:
+			tints.append(Wear.bed_color(worn_eid,road,p))
+			seconds.append(Vector2(Wear.chainage(road,p.s),Wear.road_seed(worn_eid)))
 	for p in [a,b]:
 		var gap: float = p.gap if p.shared and p.primary and absf(p.gap)<4.95 else 0.0
 		var fills: Vector2 = p.get("fill",Vector2.ZERO)
@@ -321,20 +344,34 @@ func _bed_segment(st: SurfaceTool, a: Dictionary, b: Dictionary, origin: Vector3
 		for k in profile.size():
 			var v: Vector2 = profile[k]
 			var u := v.x
+			var shared_side := false
 			if soil:
 				u = (minf(0,gap)-v.x) if k<3 else (v.x-maxf(0,gap)) # metres outward of the bed
 			else:
 				# Hand-laid irregularity, except where two beds must meet exactly.
 				var joined := (k<4 and fills.x>0.0) or (k>8 and fills.y>0.0)
+				shared_side = joined
 				if not joined:
 					var outer := k<2 or k>10
 					v.x += (sin(p.s*1.7)+sin(p.s*.31)*.7)*(.04 if outer else .012)*signf(v.x-gap*.5)
 					v.y += sin(p.s*2.15+k*1.8)*(.003 if outer else .004)
-			row.append([p.pos+p.right*v.x+Vector3.UP*v.y-origin,Vector2(u,p.s)])
+			row.append([p.pos+p.right*v.x+Vector3.UP*v.y-origin,Vector2(u,p.s),shared_side])
 		rows.append(row)
 	for k in rows[0].size()-1:
-		_quad(st,[rows[0][k][0],rows[1][k][0],rows[0][k+1][0],rows[1][k+1][0]],
-			[rows[0][k][1],rows[1][k][1],rows[0][k+1][1],rows[1][k+1][1]])
+		var q := [rows[0][k][0],rows[1][k][0],rows[0][k+1][0],rows[1][k+1][0]]
+		var uv := [rows[0][k][1],rows[1][k][1],rows[0][k+1][1],rows[1][k+1][1]]
+		if tints.is_empty():
+			_quad(st,q,uv)
+			continue
+		for n in [0,1,2,2,1,3]:
+			var row: int = n&1 # corners 0, 2 are row a; 1, 3 row b
+			var tint: Color = tints[row]
+			# Alpha 0 where the bed runs on into a neighbour's: no toe, no cess there.
+			if rows[row][k+(n>>1)][2]: tint.a = 0.0
+			st.set_uv(uv[n])
+			st.set_uv2(seconds[row])
+			st.set_color(tint)
+			st.add_vertex(q[n])
 
 ## Neighbouring running roads, found by chainage. Shared per source graph and
 ## safe for the worker threads that build geographic chunks.
@@ -537,6 +574,7 @@ func _face(st: SurfaceTool, q: Array, uv: Array, color: Color, facing: Vector3) 
 	_quad(st,q,uv,color)
 
 func _build_points() -> void:
+	var worn := Wear.on()
 	for nid in graph.switches:
 		var sw: Dictionary = graph.switches[nid]
 		var blades := []
@@ -580,8 +618,10 @@ func _build_points() -> void:
 						row.append(inverse*(p.pos+p.right*(side*RAIL_CENTRE+nose+v.x*taper)+Vector3.UP*v.y))
 					rows.append(row)
 				for v in PROFILE.size()-1:
+					var tongue := Color.WHITE if v>=7 and v<=10 else Color.BLACK
+					if worn: tongue = Wear.rail_color(tongue.r,Wear.use_of(eid,graph.edges[eid]),0.0)
 					_quad(st,[rows[0][v],rows[1][v],rows[0][v+1],rows[1][v+1]],
-						[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO],Color.WHITE if v>=7 and v<=10 else Color.BLACK)
+						[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO],tongue)
 			_finish(st,pivot,materials.rail,"MachinedTongue")
 			blades.append({node=pivot, closed=pivot.transform.basis, angle=-side*.12/(j.heel-j.toe), normal=eid==sw.normal})
 		point_blades[nid] = blades
@@ -607,6 +647,7 @@ func _build_points() -> void:
 		kit.begin(Mesh.PRIMITIVE_TRIANGLES)
 		kit.set_smooth_group(-1)
 		_point_machine(kit,machine_side)
+		if worn: _fouling_mark(kit,nid,sw,assembly.transform)
 		_finish(kit,assembly,materials.fittings,"PointMachine")
 		_fade(assembly.get_child(-1),320.0,30.0)
 		var rods := Node3D.new()
@@ -656,6 +697,35 @@ func _point_machine(st: SurfaceTool, side: float) -> void:
 	# Earth strap from the mounting plate into the ground.
 	_part(st,Vector3(.035,.40,.008),Vector3(side*2.30,.15,.405),copper)
 
+## Track centres at a turnout's fouling mark: a vehicle on one road clears one on the
+## other beyond it (Indian Railways broad gauge, 4265 mm).
+const FOULING_CENTRES := 4.265
+
+## Where the two roads of switch `nid` are FOULING_CENTRES apart, in absolute track
+## coordinates: {position, forward} midway between their centres, or {} when they never
+## part that far within 160 m (a crossover into a road at 4.2 m, a diamond).
+func fouling_point(nid: String, sw: Dictionary) -> Dictionary:
+	var limit := minf(160.0,minf(graph.edges[sw.normal].length,graph.edges[sw.reverse].length))
+	var d := 6.0
+	while d<limit:
+		var n := _from_node(sw.normal,nid,d)
+		var r := _from_node(sw.reverse,nid,d)
+		if absf((r.pos-n.pos).dot(n.right))>=FOULING_CENTRES:
+			return {position=(n.pos+r.pos)*.5,forward=n.fwd}
+		d += .5
+	return {}
+
+## The fouling mark (game/track_wear.gd's turnout dressing): a small white-painted
+## concrete block with a black cap, bedded in the ballast midway between the roads,
+## its top 100 mm under the rail top. Added to the point machine's own batch, so it
+## costs no draw call; nothing in the simulation reads it.
+func _fouling_mark(st: SurfaceTool, nid: String, sw: Dictionary, frame: Transform3D) -> void:
+	var mark := fouling_point(nid,sw)
+	if mark.is_empty(): return
+	var at: Vector3 = frame.affine_inverse()*(mark.position as Vector3)
+	_part(st,Vector3(.22,.30,.22),at+Vector3.UP*.24,Color("d9d6cb"))
+	_part(st,Vector3(.23,.04,.23),at+Vector3.UP*.40,Color("1c1b19"))
+
 ## A box into a vertex-coloured batch (colours are sRGB, see materials.fittings).
 func _part(st: SurfaceTool, size: Vector3, pos: Vector3, colour: Color) -> void:
 	var box := BoxMesh.new()
@@ -699,7 +769,10 @@ func _finish(st: SurfaceTool, parent: Node3D, material: Material, label: String)
 	mi.material_override = material
 	parent.add_child(mi)
 
-func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Material, label: String, distance: float) -> void:
+static func _tone(i: int) -> float:
+	return .84+.16*fposmod(i*0.618034,1)
+
+func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Material, label: String, distance: float, colors: Array = []) -> void:
 	if transforms.is_empty(): return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -708,8 +781,9 @@ func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Materia
 	mm.instance_count = transforms.size()
 	for i in transforms.size():
 		mm.set_instance_transform(i,transforms[i])
-		var tone := .84+.16*fposmod(i*0.618034,1)
-		mm.set_instance_color(i,Color(tone,tone,tone))
+		var tone := _tone(i)
+		# Worn sleepers carry (tone, use, seed, standing) (game/track_wear.gd).
+		mm.set_instance_color(i,colors[i] if i<colors.size() else Color(tone,tone,tone))
 	var mi := MultiMeshInstance3D.new()
 	mi.name = label
 	mi.multimesh = mm
@@ -719,7 +793,7 @@ func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Materia
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	if label=="LooseGranite": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-	preload("res://game/track_detail.gd").attach(mi,label,distance,transforms)
+	preload("res://game/track_detail.gd").attach(mi,label,distance,transforms,colors)
 
 func _sleeper_mesh(flat_bearer: bool = false) -> ArrayMesh:
 	var st := SurfaceTool.new()

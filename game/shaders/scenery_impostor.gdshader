@@ -25,6 +25,7 @@ uniform float surface_specular = .18;
 // Broadleaf crowns: how far the normal leans out of the crown's middle, as their
 // models' leaves do (scenery_scanned_leaf.gdshader crown_share), so both shade alike.
 uniform float crown_share = 0.0;
+uniform float building_wear = 0.0;
 // Hand-over from the full model (scenery_lod.gd). Each billboard carries, in the
 // MultiMesh's per-instance data: g where its model batch ends, b how far a tree
 // stands from the point that batch is measured from, a which distance setting
@@ -44,7 +45,9 @@ varying vec3 object_scale;
 varying flat float plant_wet; // the film on the crown (land_wet.gdshaderinc)
 void vertex() {
  vec3 origin=MODEL_MATRIX[3].xyz;
- plant_wet=foliage ? land_plant_wet(origin).x : 0.0;
+ // Distant houses take the film too (house_wear.gdshaderinc house_wet), so a wet street does
+ // not brighten where the near model hands over at 220 m (wetqa, 10 Dec 2026).
+ plant_wet=foliage || building_wear>0.0 ? land_plant_wet(origin).x : 0.0;
  vec3 to_camera=normalize(vec3(CAMERA_POSITION_WORLD.x-origin.x,0.0,CAMERA_POSITION_WORLD.z-origin.z));
  vec3 right=normalize(cross(vec3(0,1,0),to_camera));
  float scale_x=length(MODEL_MATRIX[0].xyz);
@@ -125,6 +128,12 @@ void fragment() {
   // Per-tree variety: a little lighter/darker and yellower/bluer.
   ALBEDO*=mix(.86,1.1,home_seed)*mix(vec3(1.04,1.0,.9),vec3(.94,1.0,1.06),fract(home_seed*7.31));
  }
+ // Distant houses (game/building_impostors.gd): the average of the near model's
+ // monsoon wear (house_wear.gdshaderinc), so the hand-over at 220 m does not brighten.
+ if(building_wear>0.0) {
+  float tile_red=smoothstep(.04,.14,colour.r-max(colour.g,colour.b)*1.12);
+  ALBEDO*=mix(vec3(1.0),mix(vec3(.72,.70,.66),vec3(.50,.44,.50),tile_red),min(building_wear,1.0));
+ }
  if(has_window_mask && window_night>0.0) {
   vec2 window_uv=atlas_uv(view_index,UV,0.0,1.0);
   float mask=texture(window_mask,window_uv).r;
@@ -155,7 +164,11 @@ void fragment() {
  ROUGHNESS=surface_roughness;
  SPECULAR=surface_specular;
  BACKLIGHT=colour.rgb*.18;
- if(plant_wet>0.0){
+ if(plant_wet>0.0 && !foliage){
+  // A wet house from afar: the plaster's darkening (porosity .8) and some gloss, on average.
+  ALBEDO*=mix(1.0,.66,plant_wet);
+  ROUGHNESS=mix(ROUGHNESS,.45,plant_wet);
+ } else if(plant_wet>0.0){
   // A wet crown from afar: darker, with a soft sheen (docs/wet-weather.md "The land in the rain").
   ALBEDO=land_leaf_albedo(ALBEDO,plant_wet);
   ROUGHNESS=mix(ROUGHNESS,min(ROUGHNESS,.55),plant_wet);

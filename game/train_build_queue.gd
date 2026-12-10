@@ -128,3 +128,15 @@ func _materials_ready(job: Dictionary,blocking: bool) -> bool:
 
 func cancel(id: String) -> void:
 	pending.erase(id)
+
+## Joins the materials task (journey end): it writes the train views' shared material caches,
+## and the next journey's queue would not know to wait for it (thread audit, 10 December
+## 2026). The task is a static function: it holds nothing of this queue.
+func close() -> void:
+	if _preparing>=0:
+		WorkerThreadPool.wait_for_task_completion(_preparing);_preparing=-1
+
+func _notification(what: int) -> void:
+	# (No calls to this object's own methods while it is being deleted: inline.)
+	if what==NOTIFICATION_PREDELETE and _preparing>=0:
+		WorkerThreadPool.wait_for_task_completion(_preparing);_preparing=-1

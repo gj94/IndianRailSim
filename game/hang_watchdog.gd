@@ -80,7 +80,15 @@ func _watch() -> void:
 			_append({event="recovered",after_ms=reported,stage=stalled_stage,frames=frames,wall_ms=now})
 			stalled_since=0
 
+## The watchdog's thread and the main thread (slow()) both write: one at a time (thread
+## audit, 10 December 2026). Only file writes inside the lock.
+var _file_lock := Mutex.new()
 func _append(row: Dictionary) -> void:
+	_file_lock.lock()
+	_write(row)
+	_file_lock.unlock()
+
+func _write(row: Dictionary) -> void:
 	var exists:=FileAccess.file_exists(path)
 	var file:=FileAccess.open(path,FileAccess.READ_WRITE if exists else FileAccess.WRITE)
 	if file==null:return

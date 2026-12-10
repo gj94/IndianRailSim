@@ -63,6 +63,10 @@ func _init(w: RailWorld, road: String="",requested_side: int=0) -> void:
 				if Civil.near_bridge(graph,station,edge,bench,-20,32):continue
 				obstacles.append(Rect2(bench-.9,bench_at-.25,1.8,.5).grow(RADIUS))
 				if k%4==0:obstacles.append(Rect2(bench+2.4-.45,bench_at-.22,.9,.44).grow(RADIUS))
+		# The open-platform benches and bin pairs of a side platform, the water stand and the
+		# tea stall (station_furniture.footprints: where station_furniture draws them).
+		for rect: Rect2 in preload("res://game/station_furniture.gd").footprints(graph,station,drawn,not island):
+			obstacles.append(rect.grow(RADIUS))
 	if station.get("through_halt",false): return
 	# The rendered waiting crowd and its luggage (platform_crowd_plan.gd). Two
 	# roads drawn as the very same surface are planned under the first one.
