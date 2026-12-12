@@ -5,14 +5,10 @@ extends RefCounted
 ## to leave or are running late at one station, each said once, and the clips that say it.
 ## game/station_announcer.gd plays them; docs/station-announcements.md.
 ##
-## The voice is a bank of short clips (assets/sounds/announcements/, made by
-## tools/announcements/build_bank.py): fixed phrases, the letters and digits of a train's
-## number, platform numbers, minutes, and one clip for each service name, in each language
-## the bank holds. A sentence is a template of clip ids with slots:
-##   "#id"   the train's number, letter by letter and digit by digit
-##   "@name" the service's name clip ("the Express from A to B")
-##   "#pf"   the platform number
-##   "#late" the lateness, rounded to the bank's steps
+## The voice is a bank of clips (assets/sounds/announcements/, made by
+## tools/announcements/build_bank.py), whole phrases so a neural voice keeps its melody:
+## the attention call, one clip for each train's number, one for each service name, and a
+## tail for each platform (or lateness), in Malayalam, Tamil, Hindi and English.
 const Board := preload("res://game/station_board.gd")
 const ARRIVING_WITHIN := 150.0   # s before the expected arrival of a train on its way in
 const DEPARTING_WITHIN := 75.0   # s before the expected departure of a train at the platform
@@ -67,40 +63,52 @@ static func late_step(seconds: float) -> int:
 		if step<=minutes:best=step
 	return best
 
-## The clip ids of one announcement in one language, or [] when the bank cannot say it
-## (no template, or a clip it needs is missing; a missing name is left out instead).
+## The clip ids of one announcement in one language, or [] when the bank cannot say it.
+## A sentence is the bank's template: attention, "#id" (the train's number: `id_<ID>`),
+## "@name" (the service's name clip) and "#tail" (`<kind>_<platform>`, or `late_<minutes>`).
+## A number or a name the bank does not hold (a user timetable's) is left out; without the
+## attention or the tail the language says nothing.
 static func clips(bank: Dictionary, language: String, item: Dictionary) -> Array:
-	var template: Array=bank.get("templates",{}).get(item.kind,{}).get(language,[])
 	var have: Dictionary=bank.get("have",{})
 	var out:=[]
-	for token: String in template:
+	for token: String in bank.get("template",["attn","#id","@name","#tail"]):
 		match token:
 			"#id":
-				for ch in str(item.id).to_upper():
-					var c:="%s/c_%s" % [language,ch]
-					if not have.has(c):return []
-					out.append(c)
+				var c:="%s/id_%s" % [language,str(item.id).to_upper()]
+				if have.has(c):out.append(c)
 			"@name":
 				var slug:=str(bank.get("names",{}).get(item.name,""))
 				var c:="%s/%s" % [language,slug]
 				if not slug.is_empty() and have.has(c):out.append(c)
-			"#pf":
-				var c:="%s/pf_%d" % [language,int(item.platform)]
-				if not have.has(c):return []
-				out.append(c)
-			"#late":
-				var c:="%s/min_%d" % [language,int(item.late)]
+			"#tail":
+				var c:=("%s/late_%d" % [language,int(item.late)]) if item.kind=="late" else ("%s/%s_%d" % [language,item.kind,int(item.platform)])
 				if not have.has(c):return []
 				out.append(c)
 			_:
-				if not have.has(token):return []
-				out.append(token)
+				var c:="%s/%s" % [language,token]
+				if not have.has(c):return []
+				out.append(c)
 	return out
 
-## The whole announcement: the chime, then each language the bank has for it.
-static func sequence(bank: Dictionary, item: Dictionary) -> Array:
+## The languages a station speaks: Tamil, Hindi, English where its name board is in Tamil
+## script, Malayalam, Hindi, English elsewhere (the bank's `regions`), each only if the bank holds it.
+static func languages(bank: Dictionary, station: Dictionary={}) -> Array:
+	var regions: Dictionary=bank.get("regions",{})
+	if regions.is_empty():return bank.get("languages",[])
+	return regions.get("tamil_nadu" if tamil(station) else "kerala",bank.get("languages",[]))
+
+## A station whose own name is written in Tamil.
+static func tamil(station: Dictionary) -> bool:
+	var local:=str(station.get("board_local_name",station.get("local_name","")))
+	for i in local.length():
+		var ch:=local.unicode_at(i)
+		if ch>=0x0B80 and ch<=0x0BFF:return true
+	return false
+
+## The whole announcement: the chime, then each of the station's languages.
+static func sequence(bank: Dictionary, item: Dictionary, station: Dictionary={}) -> Array:
 	var out:=[]
-	for language: String in bank.get("languages",[]):
+	for language: String in languages(bank,station):
 		var part:=clips(bank,language,item)
 		if part.is_empty():continue
 		if not out.is_empty():out.append("gap")

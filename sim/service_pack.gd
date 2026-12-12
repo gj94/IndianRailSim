@@ -1,4 +1,5 @@
 extends RefCounted
+const Frames := preload("res://sim/line_frames.gd")
 ## Portable definitions. Validate in a fresh world; never mutate the live run.
 const Corridor := preload("res://sim/layouts/southern_corridor.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
@@ -64,6 +65,8 @@ static func defaults(layout: String = "southern_corridor", busy: bool = false) -
 			stops.append({name=stop.name,block=stop.block,direction=stop.direction,
 				minutes_from_origin=stop.minutes_from_origin,dwell_minutes=stop.dwell_minutes})
 			stops[-1].position_m=stop.s
+			if stop.has("passers"):stops[-1].passers=stop.passers.duplicate()
+			if stop.has("booked_wait_minutes"):stops[-1].booked_wait_minutes=stop.booked_wait_minutes
 			# A reversing call is written as booked: arriving, and the reversal.
 			if stop.get("reverse",false):
 				stops[-1].merge({reverse=true,reverse_minutes=stop.reverse_minutes,direction=stop.arrive_direction,position_m=stop.arrive_s},true)

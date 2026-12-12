@@ -75,12 +75,13 @@ void fragment() {
 		bool in_arc = rel >= -0.002 && rel <= span + 0.002;
 		// Just ahead of the blade, the way it is going: the ridge it pushes (1.2-2 cm wide).
 		float ahead = wiper_to[w] > wiper_from[w] ? rel - span : -rel;
-		float band = (0.012 + 0.008 * vnoise(vec2(dist * 40.0, float(w) * 5.0))) / max(dist, 0.05);
+		// (Wider the more water the blade has gathered: 1.2 cm of a light bank to 4 cm of a full one.)
+		float band = (0.012 + 0.022 * wiper_load[w] + 0.008 * vnoise(vec2(dist * 40.0, float(w) * 5.0))) / max(dist, 0.05);
 		if (ahead > 0.0 && ahead < band && dist > wiper_reach[w].x && dist < wiper_reach[w].y + 0.01 && wiper_load[w] > 0.0) {
 			// Beaded, not a ruled line: the ridge is lumpy along the rubber. A smooth rope of
 			// water (the sheet), not micro-droplets: those would show as specks along it.
 			float lump = 0.55 + 0.9 * vnoise(vec2(dist * 70.0, time * 3.0 + float(w) * 9.0));
-			sheet = max(sheet, clamp(wiper_load[w] * lump * (1.0 - ahead / band * 0.5), 0.0, 1.0));
+			sheet = max(sheet, clamp((0.35 + 0.9 * wiper_load[w]) * lump * (1.0 - ahead / band * 0.5), 0.0, 1.0));
 		} else if (in_arc && dist > wiper_reach[w].x && dist < wiper_reach[w].y) {
 			float wet = clamp(mist + sheet * 1.5, 0.0, 1.0);
 			// Concentric streaks: the rubber's wear leaves lines along its arc.

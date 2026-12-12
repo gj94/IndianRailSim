@@ -90,7 +90,7 @@ func _listen(quiet: bool) -> void:
 	var due: Array=Notes.due(game.world,code,game.world.clock_seconds(),said)
 	if quiet:return
 	for item in due:
-		var seq: Array=Notes.sequence(bank,item)
+		var seq: Array=Notes.sequence(bank,item,Board.station(game.world,code))
 		if seq.is_empty():continue
 		queue.append({item=item,clips=seq})
 		while queue.size()>QUEUE:queue.pop_front()

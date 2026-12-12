@@ -37,17 +37,26 @@ func test_air_pushes_drops_up_the_glass_at_speed():
 	return true
 
 func test_small_drops_hold_longer_than_big_ones_in_the_wind():
+	# Each drop stands in the air its own way and goes in stops and starts (11 December 2026),
+	# so this is of twenty of each, and "blown along" is a centimetre, any way the air goes.
 	var d := Drops.new(2.4, 1.0, 400, 9)
 	d.speed = 70.0 / 3.6
-	d.add_drop(0.6, 0.5, 0.0004)
-	d.add_drop(1.8, 0.5, 0.0016)
-	_run(d, 0.5)
-	var small_moved := Vector2(d.px[0] - 0.6, d.py[0] - 0.5).length() if d.n > 0 else 1.0
-	var big_moved := 1.0
-	for i in d.n:
-		if d.px[i] > 1.2: big_moved = Vector2(d.px[i] - 1.8, d.py[i] - 0.5).length()
-	if small_moved > 0.003: return "a 0.8 mm drop should still hold at 70 km/h (moved %.3f)" % small_moved
-	if big_moved < 0.03: return "a 3 mm drop should be blown along at 70 km/h (moved %.3f)" % big_moved
+	var small := []
+	var big := []
+	for k in 20:
+		small.append(Vector2(0.2 + k * 0.04, 0.35)); d.add_drop(small[-1].x, small[-1].y, 0.0004)
+		big.append(Vector2(1.3 + k * 0.05, 0.55)); d.add_drop(big[-1].x, big[-1].y, 0.0016)
+	_run(d, 1.5)
+	var small_held := 0
+	for at: Vector2 in small:
+		for i in d.n:
+			if d.pr[i] > 0.0003 and d.pr[i] < 0.0008 and Vector2(d.px[i], d.py[i]).distance_to(at) < 0.003: small_held += 1; break
+	var big_stayed := 0
+	for at: Vector2 in big:
+		for i in d.n:
+			if d.pr[i] > 0.0012 and Vector2(d.px[i], d.py[i]).distance_to(at) < 0.01: big_stayed += 1; break
+	if small_held < 16: return "0.8 mm drops should still hold at 70 km/h: %d of 20 held" % small_held
+	if big_stayed > 8: return "most 3 mm drops should be blown along at 70 km/h: %d of 20 stayed" % big_stayed
 	return true
 
 func test_touching_drops_merge_and_keep_their_water():
@@ -533,3 +542,60 @@ func test_a_turning_blade_leaves_the_drops_beyond_the_end_of_its_stroke():
 			if d.pr[i] > 0.0: best = minf(best, Vector2(d.px[i], d.py[i]).distance_to(row[1]))
 		if best > 0.005: moved += 1
 	return true if moved == 0 else "%d of %d drops beyond the stroke's end were carried back by the returning blade" % [moved, placed.size()]
+
+## At 50 km/h in a gusty downpour the drops do not all let go and creep up together, as one
+## sheet pulled up and down (the user, 11 December 2026): each has its own hold on the glass
+## and its own bit of the eddying air, and a creeping drop catches again after a few centimetres.
+func test_a_gust_does_not_move_every_drop_as_one_sheet():
+	var d := Drops.new(1.6, 1.0, 1200, 21)
+	d.speed = 50.0 / 3.6
+	var rng := RandomNumberGenerator.new(); rng.seed = 5
+	for k in 400: d.add_drop(0.1 + rng.randf() * 1.4, 0.3 + rng.randf() * 0.6, 0.0013 + rng.randf() * 0.0009)
+	var first := d.n
+	var most := 0.0
+	var ever := {}
+	var runs := PackedFloat32Array()
+	var started := {}
+	for step in 240:
+		var t := step / 30.0
+		# Gusts on the nose: two a few seconds apart, 5 m/s each.
+		d.headwind = 5.0 * maxf(0.0, sin(t * 1.9)) * maxf(0.0, sin(t * 1.9))
+		var before := d.py.duplicate()
+		d.step(1.0 / 30.0)
+		var moving := 0
+		for i in mini(first, d.n):
+			if d.pr[i] < 0.001: continue
+			if d.moving[i] != 0 and absf(d.py[i] - before[i]) > 0.00005:
+				moving += 1; ever[i] = true
+				if not started.has(i): started[i] = d.py[i]
+			elif started.has(i):
+				runs.append(absf(d.py[i] - started[i])); started.erase(i)
+		most = maxf(most, float(moving) / first)
+	if ever.size() < first * 0.12: return "the gusts should move some of the drops: %d of %d moved" % [ever.size(), first]
+	if most > 0.5: return "%.0f%% of the drops were creeping at the same moment: a sheet, not drops" % (most * 100.0)
+	return true
+
+## In a downpour the water a blade gathers is left on the glass where the stroke turns, at both
+## ends of the sweep, as drops heavy enough to run down from there (11 December 2026).
+func test_a_blade_leaves_its_water_at_both_ends_of_the_stroke():
+	var d := _wiped_glass(1.0, 900, 0.0012)
+	var pivot := Vector2(0.8, 0.0)
+	for end in [[0.6, 2.4], [2.4, 0.6]]:
+		_run(d, 1.0)                                  # rain on the glass before the stroke
+		var before: float = d.stats.left_volume
+		var count: int = d.stats.left
+		_stroke(d, end[0], end[1])
+		d.wiper_from[0] = end[1]; d.wiper_to[0] = end[1] + signf(end[0] - end[1]) * 0.02
+		d.step(1.0 / 30.0)                            # the blade turns back: the bank is left
+		var left: float = d.stats.left_volume - before
+		if d.stats.left - count < 6: return "the stroke ending at %.1f rad left %d drops of its bank" % [end[1], d.stats.left - count]
+		if left < 2.0e-7: return "the stroke ending at %.1f rad left too little water: %.2e" % [end[1], left]
+		# They lie beyond the end of the stroke, not in the swept glass, and are heavy enough to run.
+		var heavy := 0
+		for i in d.n:
+			if d.pr[i] < 0.0024 or d.ride[i] >= 0: continue
+			var rel := Vector2(d.px[i] - pivot.x, d.py[i] - pivot.y)
+			var a := atan2(rel.y, rel.x)
+			if absf(a - end[1]) < 0.12: heavy += 1
+		if heavy < 4: return "only %d heavy drops lie along the blade's last place at %.1f rad" % [heavy, end[1]]
+	return true

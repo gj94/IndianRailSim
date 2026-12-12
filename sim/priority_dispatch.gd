@@ -148,6 +148,18 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 	var crossing_next:={};var crossing_known:=false
 	var catch_next:={};var catch_slow:=INF;var catch_known:=false
 	var lossy: bool=w.dispatcher().rules.get("overtake_loss",false)
+	# Rule booked_passers (10 Dec 2026): the trains the timetable books to pass this one
+	# here (`passers` at its call at st), and those it books to pass it at a later call.
+	var booked_here:={};var booked_later:={}
+	if w.dispatcher().rules.get("booked_passers",false) and t.timetable!=null:
+		var tt=t.timetable
+		for i in range(tt.index,tt.stops.size()):
+			var named=tt.stops[i].get("passers")
+			if named==null:continue
+			var at_st: bool=str(tt.stops[i].block).get_slice("_P",0)==st.code
+			for id in named:
+				if at_st:booked_here[str(id)]=tt.planned_departure(i)
+				else:booked_later[str(id)]=true
 	# Perf (exact): where it is known up front that no opposing train is a candidate
 	# (see above), and the table of this pass is in use, only this direction's
 	# trains not yet complete are looked at, in the same order (arrival_table): every
@@ -218,9 +230,34 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 					RailWorld.native_mismatches+=1
 					push_error("Fast path differs from the script: forecast choice for %s against %s" % [t.id,other.id])
 			elif predictive.enabled:forecast=predictive.choice(w,t,other,st)
+			# Booked to pass it further on: not held for it here. Booked to pass it here:
+			# held for it (below), while it is no more than BOOKED_PATIENCE away.
+			# The booking stands while the passer is due, and the clock is, within
+			# BOOKED_PATIENCE of this train's booked departure there; after that it has
+			# lapsed and the forecast decides as for any other train (R3 trial: locals
+			# stood 40 to 56 min for a Vande Bharat always "a few minutes away").
+			var here: bool=booked_here.has(other.id)
+			# Rule booked_not_elsewhere (off since trial P1, 11 Dec 2026: a late local let
+			# go because its passer was booked to pass it further on was caught on the
+			# way, and the Vande Bharats ran 17 min a train behind slower trains).
+			# Rule vb_first (11 Dec 2026, the user: "get VBs running on time even if locals
+			# and mails get more delays ... VBs not more than 10 mins"). For a Vande Bharat
+			# behind a slower class the stand is not weighed against its worth, capped, or
+			# left to a later booked station: the slower train is held wherever the Vande
+			# Bharat would catch it before the next passing place, within its class's
+			# budget. On the long-haul trial day Vande Bharats lost 12 min a train running
+			# behind superfasts, mails and locals let out ahead of them (Kollam to
+			# Thiruvananthapuram: every southbound one, 10 to 14 min).
+			var vbf: bool=other.dispatch_priority>=90 and t.dispatch_priority<90 and w.dispatcher().rules.get("vb_first",false)
+			if not here and not vbf and booked_later.has(other.id) and w.dispatcher().rules.get("booked_not_elsewhere",true):continue
+			if here:
+				var until: float=float(booked_here[other.id])+BOOKED_PATIENCE
+				var due: float=other_eta+(_dwell_left_in(w,other,st,table) if w.dispatcher().rules.get("overtake_departs",false) else 0.0)
+				if due>until or w.clock_seconds()>until:here=false
+				else:forecast=1
 			if forecast==0:continue
 			if waited>=budget:continue
-			if other.dispatch_priority<=t.dispatch_priority or (at-other_at)*direction<0:continue
+			if (other.dispatch_priority<=t.dispatch_priority and not here) or (at-other_at)*direction<0:continue
 			# Rule overtake_departs (Job C, 1 Dec 2026): a held train waits until the
 			# overtaker LEAVES, so an overtaker with a booked stop here is judged by
 			# its departure, not its arrival (Thiruvananthapuram North: L042 held 13
@@ -230,16 +267,38 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 			if waited+maxf(0,other_leaves-own_eta)>budget:continue
 			# Sideline here when the faster train would otherwise catch this one
 			# before it can reach the next passing loop, not only when it is close.
-			if forecast<0:
+			# Rule overtake_worth (9 Dec 2026): the stand is weighed against what it is
+			# worth to the follower where the forecast names this station too, on double
+			# line with a passing place ahead (_worth_judged).
+			var judged: bool=forecast<0
+			if forecast>0 and not here and not vbf and lossy and w.dispatcher().rules.get("overtake_worth",false):
+				if not single_known:
+					single_beyond=Frames.tracks_beyond(w,st,direction)==1;single_known=true
+				judged=not single_beyond
+			if judged:
 				if not catch_known:
 					catch_next=passing_place(w,t,st,direction) if lossy else next_loop(w,st,direction);catch_known=true
 					if not catch_next.is_empty():catch_slow=_slow_to(w,t,catch_next) if lossy else eta(w,t,catch_next.s)
-				if lossy:
+				# The forecast's choice stands where there is no place ahead to pass at.
+				if forecast>0 and (catch_next.is_empty() or is_inf(catch_slow)):judged=false
+				elif lossy and not vbf:
 					# Rule overtake_loss: held no longer than the stand is worth to the follower.
 					var loss:=_loss_at(w,t,other,catch_next,catch_slow)
+					if w.dispatcher().rules.get("overtake_worth",false):loss=maxf(0.0,loss-_pass_cost(w,t,other,st))
 					if loss>0.0:window=clampf(loss*_weight(t,other),LOOKAHEAD_SECONDS,budget)
 				elif _catches_at(w,t,other,catch_next,catch_slow):window=budget
-			if forecast<0 and other_leaves>own_eta+window:continue
+			# Rule hold_limits (10 Dec 2026), on double line: no stand for an overtaker due
+			# more than HOLD_WINDOW_CAP away, whatever its weight makes the stand worth (a
+			# local stood 20 min at its Kollam start for a Vande Bharat 34 min late); and a
+			# train that has stood HOLD_CHAIN_AFTER at the station already is held again only
+			# for one within LOOKAHEAD_SECONDS (28 min at Varkala for three mails in a row).
+			if judged and lossy and not vbf and w.dispatcher().rules.get("hold_limits",false):
+				if not single_known:
+					single_beyond=Frames.tracks_beyond(w,st,direction)==1;single_known=true
+				if not single_beyond:
+					window=minf(window,HOLD_WINDOW_CAP)
+					if waited>=HOLD_CHAIN_AFTER:window=minf(window,LOOKAHEAD_SECONDS)
+			if judged and other_leaves>own_eta+window:continue
 			if forecast<0 and other.max_speed<=t.max_speed and not (t.timetable!=null and t.timetable.at_stop):continue
 		# Several lines only: no overtake by a train that leaves by another way (below).
 		if not opposing and _ways_part(w,t,other,st):continue
@@ -468,6 +527,52 @@ static func _loss_at(w: RailWorld,t: Train,other: Train,place: Dictionary,slow_t
 	if is_inf(fast_there):return 0.0
 	var clearance: float=t.length/maxf(5.0,t.max_speed*.5)+60.0
 	return maxf(0.0,slow_there+clearance-fast_there)
+
+## Rule overtake_worth (9 December 2026). Two faults of the hold for an overtake, from
+## L156 (the 21:28 Thiruvananthapuram Central-Kollam local) held 20 min at Murukkampuzha
+## on the shipped day and, on the K1-held days of the 479-service day, 23 min there, 15
+## at Kadakavur and 44 at Varkala for three mails in a row (92 min late into Kollam):
+## - where the forecast named the station, the stand was taken whatever it was worth:
+##   the superfast 7 min behind would have lost 23 s had the local run on to Kadakavur's
+##   loop; the mail it stood 18 min for at Varkala would have lost nothing. Now such a
+##   stand is weighed as any other (overtake_loss), on double line with a passing place
+##   ahead; on single line, or with none ahead, the forecast's choice stands as before.
+## - the stand was counted at its full worth to the follower even where the held train
+##   stands on the follower's fastest road through the station, so that it passes by a
+##   slower one (Murukkampuzha: the local on the Up main, its only platform road, the
+##   superfast round it by the 35 km/h loop or over the crossovers). What the follower
+##   loses by that (_pass_cost) is taken off what it gains.
+## Seconds `other` loses running through st by its fastest road other than the one t
+## stands on (or is booked to): 0 where that road is as fast.
+const CROSSOVER_SPEED := 8.3
+const HOLD_WINDOW_CAP := 600.0
+const BOOKED_PATIENCE := 300.0
+const HOLD_CHAIN_AFTER := 600.0
+static func _pass_cost(w: RailWorld,t: Train,other: Train,st: Dictionary) -> float:
+	if t.timetable==null or other.path.is_empty():return 0.0
+	var mine:=""
+	if t.timetable.at_stop and station(w,t.path[0].edge).get("code","")==st.code:mine=t.path[0].edge
+	else:
+		var stop: Dictionary=t.timetable.stop_ahead()
+		if station(w,str(stop.get("block",""))).get("code","")==st.code:mine=str(stop.block)
+	if mine.is_empty() or not w.graph.edges.has(mine):return 0.0
+	var direction: int=other.path[0].dir
+	var own_lane: String="D" if direction==1 else "U"
+	var both: bool=_single_both(w,st)
+	var best:=0.0
+	for r: String in st.platform_tracks:
+		if r==mine or not w.graph.allows(r,direction):continue
+		var x: Dictionary=st.platform_details.get(r,{})
+		if x.get("storage",false):continue
+		var limit:=float(w.graph.edges[r].speed_limit)
+		# A road of the other line's side is reached over the crossovers.
+		if not both and str(x.get("lane",own_lane))!=own_lane:limit=minf(limit,CROSSOVER_SPEED)
+		best=maxf(best,limit)
+	if best<=0.0:return 0.0
+	var fast:=minf(float(w.graph.edges[mine].speed_limit),other.max_speed)
+	var slow:=minf(best,other.max_speed)
+	if slow>=fast or slow<=0.0:return 0.0
+	return float(w.graph.edges[mine].length)*(1.0/slow-1.0/fast)
 
 ## The priority weight of the forecast comparison (dispatch_order_comparison.gd).
 static func _weight(t: Train,other: Train) -> float:

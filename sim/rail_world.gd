@@ -218,6 +218,14 @@ func set_timetable(train_id: String, definition: Dictionary) -> Dictionary:
 	var result := schedule.configure(definition, self, train)
 	if not result.ok:
 		return result
+	# Rule recover_holds: calls with single line on either side keep their whole
+	# booked dwell when late (sim/timetable.gd stand_seconds).
+	var frames := preload("res://sim/line_frames.gd")
+	for stop: Dictionary in schedule.stops:
+		# Railways whose stations list their roads (the Kerala map); others have no single line to mark.
+		if stations.is_empty() or not stations[0].has("platform_tracks") or not scenery.has("route"):break
+		var st: Dictionary = frames.platform_station(self, str(stop.block))
+		if not st.is_empty() and (frames.tracks_beyond(self, st, 1) == 1 or frames.tracks_beyond(self, st, -1) == 1):stop.single_line = true
 	train.timetable = schedule
 	train.completed_timetable=null
 	for road in depot_reservations.keys():

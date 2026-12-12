@@ -30,6 +30,27 @@ const K_V := 0.13
 const MAX_SPEED := 1.6
 ## Static adhesion is this much stronger than sliding friction (contact-angle hysteresis).
 const KINETIC := 0.6
+## How much of the air's speed a drop stands in, each its own: from STAND_LEAST up by
+## STAND_SPREAD x (its seed squared), so most sit low in the still layer and a few stand up in
+## the stream. With one share for all, a gust moved every drop at the same moment: the screen
+## looked like a sheet pulled up and down (the user, 11 December 2026). At a stand, with no air
+## over the glass, nothing here changes anything.
+const STAND_LEAST := 0.7
+const STAND_SPREAD := 0.85
+## A drop's own share counts up to STAND_SMALL of radius; from STAND_BIG a drop is big enough
+## to stand in all of the stream (metres).
+const STAND_SMALL := 0.0020
+const STAND_BIG := 0.0029
+## How much the air's push on one drop wanders with the eddies at the glass (a share of it).
+const EDDY := 0.5
+## After catching, a drop sits REST_HOLD times as fast for REST_LEAST to REST_LEAST + REST_SPREAD
+## seconds (most of them briefly): the drops go in their own stops and starts.
+const REST_HOLD := 4.0
+const REST_LEAST := 0.4
+const REST_SPREAD := 3.5
+## A drop creeping slower than SNAG_BELOW (m/s) catches again about every SNAG_EVERY metres.
+const SNAG_BELOW := 0.3
+const SNAG_EVERY := 0.012
 ## Smallest drop drawn.
 const R_MIN := 0.00025
 ## Merge-grid cell, metres.
@@ -75,7 +96,14 @@ const RUBBER := 0.009
 ## its tip, where it is left in a line beyond the outer edge of the sweep.
 const RIDE_MAX := 0.0026
 ## Riding water per metre of rubber that counts as a full bank (the film's ridge, 0..1).
-const LOAD_REF := 1.0e-6
+const LOAD_REF := 2.0e-6
+## How much water a blade's bank holds per metre of rubber before it runs out past the tip
+## (radius-cubed units: about 17 ml a metre), and the drops it is left as where the stroke
+## turns: LEFT_SMALL to LEFT_BIG of radius, nothing smaller than LEFT_LEAST (metres).
+const BANK_FULL := 4.0e-6
+const LEFT_SMALL := 0.0026
+const LEFT_BIG := 0.0040
+const LEFT_LEAST := 0.0012
 ## A bank left on the glass breaks up into drops this far apart along it, metres.
 const BANK_SPACING := 0.05
 ## Drops of what runs out past a blade's tip, metres.
@@ -117,6 +145,8 @@ var trail := PackedFloat32Array()
 var seed := PackedFloat32Array()
 ## When rain last landed on the drop (its own landing, or a raindrop falling into it).
 var born := PackedFloat32Array()
+## Until when a drop that has just caught on the glass sits fast (the model's time).
+var rest := PackedFloat32Array()
 ## Strikes (STRIKES): where, how big (metres), when, a seed; a ring, the oldest overwritten.
 var strike_x := PackedFloat32Array()
 var strike_y := PackedFloat32Array()
@@ -133,7 +163,7 @@ var ride_dir := PackedFloat32Array()
 ## blade (radius cubed) and counters for tests.
 var trails_out := PackedFloat32Array()
 var carried := PackedFloat32Array()
-var stats := {spawned = 0, merged = 0, wiped = 0, flung = 0, ran_off = 0, deposited = 0, gathered = 0, pushed_off = 0, edged = 0,
+var stats := {spawned = 0, merged = 0, wiped = 0, flung = 0, ran_off = 0, deposited = 0, gathered = 0, pushed_off = 0, edged = 0, left = 0, left_volume = 0.0,
 	spilled = 0.0, pushed_off_volume = 0.0, ran_off_volume = 0.0}
 var rng := RandomNumberGenerator.new()
 var time := 0.0
@@ -149,6 +179,9 @@ var _film_acc: Array[PackedFloat32Array] = []
 var _last_pass: Array[PackedFloat32Array] = []
 ## Per blade: water run out past the tip, towards the next bead left there.
 var _tip_acc := PackedFloat32Array()
+## Per blade: the water piled along the rubber besides the beads drawn riding it (the rope a
+## blade pushes in a downpour), radius-cubed units. Left on the glass where the stroke turns.
+var _bank := PackedFloat32Array()
 ## When running water last crossed each WET_CELL of the glass.
 var _wet := PackedFloat32Array()
 var _ww := 0
@@ -160,7 +193,7 @@ var _trail_share := 1.0
 func _init(w: float = 2.4, h: float = 0.9, cap: int = 1500, seed_value: int = 1) -> void:
 	width = w; height = h; capacity = cap
 	rng.seed = seed_value
-	for a in [px, py, pr, vx, vy, trail, seed, ride_dir, born]: a.resize(cap)
+	for a in [px, py, pr, vx, vy, trail, seed, ride_dir, born, rest]: a.resize(cap)
 	for a in [strike_x, strike_y, strike_r, strike_at, strike_seed]: a.resize(STRIKES)
 	strike_at.fill(-100.0)
 	moving.resize(cap)
@@ -178,6 +211,7 @@ func set_wipers(list: Array) -> void:
 	wiper_from.resize(list.size()); wiper_to.resize(list.size())
 	_film_acc.clear(); _last_pass.clear()
 	_tip_acc.resize(list.size()); _tip_acc.fill(0.0)
+	_bank.resize(list.size()); _bank.fill(0.0)
 	for w in list.size():
 		var acc := PackedFloat32Array(); acc.resize(FILM_BINS); acc.fill(0.0)
 		var last := PackedFloat32Array(); last.resize(ANGLE_BINS); last.fill(time - FILM_HOLD)
@@ -250,6 +284,7 @@ func add_drop(x: float, y: float, r: float) -> int:
 	trail[n] = 0.0; seed[n] = rng.randf(); moving[n] = 0
 	ride[n] = -1; ride_dir[n] = 0.0
 	born[n] = -100.0
+	rest[n] = -100.0
 	n += 1
 	return n - 1
 
@@ -277,7 +312,7 @@ static func ride_gap(r: float, along: float) -> float:
 func ride_load(w: int) -> float:
 	if w >= wipers.size(): return 0.0
 	var length: float = float(wipers[w].r1) - float(wipers[w].r0)
-	return clampf(carried[w] / maxf(length * LOAD_REF, 1e-12), 0.0, 1.0)
+	return clampf((carried[w] + _bank[w]) / maxf(length * LOAD_REF, 1e-12), 0.0, 1.0)
 
 func step(dt: float) -> void:
 	time += dt
@@ -359,15 +394,25 @@ func _move(dt: float) -> void:
 		pr[i] = r
 		var fx := 0.0
 		var fy := -K_G * r * r * r * g_along
+		var own := seed[i]
+		var blown := false
 		if air.z > 0.0:
 			# Small drops sit low in the slow air of the boundary layer.
 			var shelter := minf(1.0, pow(r / 0.0015, 0.35))
-			var u := air.z * shelter
+			# The air at the glass is not one steady stream: eddies a few centimetres across come
+			# and go a few times a second, so each drop feels its own push, not its neighbour's.
+			var eddy := 1.0 + EDDY * sin(time * (2.3 + 3.1 * own) + x * 53.0 + own * 41.0) * sin(time * (0.9 + 1.3 * own) + y * 37.0 + own * 19.0)
+			# And each drop stands in it differently: a flat bead low in the still layer, a tall
+			# one up in the stream.
+			var u := air.z * shelter * eddy * lerpf(STAND_LEAST + STAND_SPREAD * own * own, 1.0, smoothstep(STAND_SMALL, STAND_BIG, r))
 			var drag := K_D * r * r * u * u
+			blown = drag > -fy
 			fx += air.x / air.z * drag
 			fy += air.y / air.z * drag
 		var f := sqrt(fx * fx + fy * fy)
 		var pin := K_PIN * r * dirt(x, y)
+		# A drop that has just caught sits fast for a moment before the air can start it again.
+		if blown and time < rest[i]: pin *= REST_HOLD
 		var hold := pin * KINETIC if moving[i] != 0 else pin
 		var tx := 0.0
 		var ty := 0.0
@@ -436,6 +481,15 @@ func _move(dt: float) -> void:
 				continue
 		# Its track stays wet.
 		var run := sqrt(step_x * step_x + step_y * step_y)
+		# A drop the air is creeping along catches again within a few centimetres, standing
+		# differently in the stream from then on (stick and slip); one running fast keeps going,
+		# and so does water running down by its own weight.
+		var pace := run / maxf(dt, 0.0001)
+		if blown and moving[i] != 0 and pace < SNAG_BELOW and rng.randf() < run / SNAG_EVERY * (1.0 - pace / SNAG_BELOW):
+			seed[i] = rng.randf()
+			rest[i] = time + REST_LEAST + REST_SPREAD * rng.randf() * rng.randf()
+			moving[i] = 0
+			vx[i] = 0.0; vy[i] = 0.0
 		var marks := int(run / WET_CELL) + 1
 		for k in marks:
 			var t := float(k + 1) / marks
@@ -640,6 +694,47 @@ func _release(w: int) -> void:
 		while b < edges.size() - 1 and along > edges[b]: b += 1
 		if keep[b] < 0 or pow(pr[keep[b]], 3.0) + pow(pr[i], 3.0) > BANK_MAX * BANK_MAX * BANK_MAX: keep[b] = i
 		else: _join(keep[b], i)
+	_leave_bank(w)
+
+## The rope of water a blade was pushing stays where the stroke turned: a line of heavy drops
+## along the rubber's last place, just beyond it, more of it towards the blade's lower end (it
+## drains that way). Heavy enough to run: the glass streams down from the end of every stroke,
+## at both ends of the sweep. (The user, 11 December 2026: "the wiper clears the screen, but
+## what happens to the water?" It ran out past the tip as small beads nobody saw.)
+func _leave_bank(w: int) -> void:
+	var volume := _bank[w]
+	_bank[w] = 0.0
+	if volume <= 0.0: return
+	var wiper: Dictionary = wipers[w]
+	var pivot: Vector2 = wiper.pivot
+	var r0: float = wiper.r0
+	var r1: float = wiper.r1
+	var phi: float = wiper.get("phi", 0.0)
+	var at := wiper_from[w]
+	var dir := _last_dir[w]
+	# Which end of the rubber is lower: the water has run that way.
+	var low_tip := sin(at) < 0.0
+	var tries := 0
+	while volume > LEFT_LEAST * LEFT_LEAST * LEFT_LEAST and tries < 80:
+		tries += 1
+		var r := rng.randf_range(LEFT_SMALL, LEFT_BIG)
+		if r * r * r > volume: r = pow(volume, 1.0 / 3.0)
+		var t := pow(rng.randf(), 1.6)
+		var along := lerpf(r0, r1, 1.0 - t if low_tip else t)
+		var bend := phi * clampf((r1 - along) / maxf(r1 - r0, 0.01), 0.0, 1.0)
+		var a := at + bend + dir * (ride_gap(r, along) + rng.randf_range(0.0, 0.012) / maxf(along, 0.05))
+		var x := pivot.x + cos(a) * along
+		var y := pivot.y + sin(a) * along
+		if not on_glass(x, y):
+			var edge := _edge_toward(pivot.x + cos(at) * along, pivot.y + sin(at) * along, x, y)
+			x = edge.x; y = edge.y
+		volume -= r * r * r
+		if add_drop(x, y, r) < 0:
+			stats.pushed_off += 1
+			stats.pushed_off_volume += r * r * r
+		else:
+			stats.left += 1
+			stats.left_volume += r * r * r
 
 ## The water riding on each blade now.
 func _tally() -> void:
@@ -693,10 +788,18 @@ func _join(i: int, j: int) -> void:
 		ride[i] = ride[j]; ride_dir[i] = ride_dir[j]
 	var r := pow(total, 1.0 / 3.0)
 	if ride[i] >= 0 and r > RIDE_MAX:
-		# A full bank: the rest runs along the rubber and out past the tip.
+		# The beads are as big as they get: the rest piles along the rubber as the blade's bank,
+		# and what a full bank cannot hold runs out past the tip.
 		var extra := total - RIDE_MAX * RIDE_MAX * RIDE_MAX
-		stats.spilled += extra
-		if ride[i] < _tip_acc.size(): _tip_acc[ride[i]] += extra
+		var w: int = ride[i]
+		if w < _bank.size():
+			var full: float = BANK_FULL * (float(wipers[w].r1) - float(wipers[w].r0))
+			var takes := minf(extra, maxf(0.0, full - _bank[w]))
+			_bank[w] += takes
+			extra -= takes
+			if extra > 0.0:
+				stats.spilled += extra
+				_tip_acc[w] += extra
 		r = RIDE_MAX
 	pr[i] = r
 	pr[j] = 0.0
@@ -709,7 +812,7 @@ func _compact() -> void:
 		if k != i:
 			px[k] = px[i]; py[k] = py[i]; pr[k] = pr[i]; vx[k] = vx[i]; vy[k] = vy[i]
 			trail[k] = trail[i]; seed[k] = seed[i]; moving[k] = moving[i]
-			ride[k] = ride[i]; ride_dir[k] = ride_dir[i]; born[k] = born[i]
+			ride[k] = ride[i]; ride_dir[k] = ride_dir[i]; born[k] = born[i]; rest[k] = rest[i]
 		k += 1
 	n = k
 

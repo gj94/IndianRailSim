@@ -77,8 +77,8 @@ func test_shipped_facts_cover_every_service_and_depot_starts_leave_from_stations
 	return depots>200 and facts.K1.has("depot") and facts.K1.traffic>0
 
 ## The real thing: the made day run on from a five-minute state puts the rake on its
-## depot road, behind a red exit signal, as the baseline did. K1 (Ernakulam), M002
-## (out at the day's first step: the 00:00 state already has it there) and S030
+## depot road, behind a red exit signal, as the baseline did. K1 (Ernakulam), M113
+## (the long-haul day's first mail from a depot, Alappuzha at 01:05) and S067
 ## (Thiruvananthapuram's south depot, whose way out crosses a single line).
 func depot_start(id: String):
 	# The installed day runs on the railway with the five further lines on.
@@ -106,7 +106,7 @@ func test_k1_depot_start_brings_the_rake_out_behind_a_red_signal():
 	return depot_start("K1")
 
 func test_first_mail_of_the_day_starts_on_its_depot_road():
-	return depot_start("M002")
+	return depot_start("M113")
 
 func test_single_line_depot_start():
-	return depot_start("S030")
+	return depot_start("S067")

@@ -200,7 +200,7 @@ func _call_being_made(w,t: Train) -> float:
 	if tt==null or tt.at_stop or tt.index>=tt.stops.size():return 0.0
 	var call: Dictionary=tt.stops[tt.index]
 	if t.path[0].edge!=call.block or absf(float(call.s)-t.head_s)>100.0:return 0.0
-	return maxf(float(call.dwell_minutes)*60.0,tt.planned_departure(tt.index)-w.clock_seconds())
+	return maxf(tt.stand_seconds(tt.index),tt.planned_departure(tt.index)-w.clock_seconds())
 
 func _waiting_departure(w,st: Dictionary,actors: Array,direction: int) -> bool:
 	for other: Train in w.active_trains():

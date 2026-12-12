@@ -750,15 +750,28 @@ var cap := INF
 static func clearance(mine: int, theirs: int) -> float:
 	return VB_CLEAR if theirs >= 90 and mine < 90 else HEADWAY
 
+## Seconds more than VB_CLEAR a slower train keeps ahead of a Vande Bharat (12 Dec 2026, the
+## long-haul day: Vande Bharat 10 min late at most). 0: VB_CLEAR only.
+var vb_clear_more := 0.0
+
 ## Seconds more a slower train must keep ahead of a higher-ranked one (8 Dec 2026, the
 ## overtakes pass): with running times from physics the faster train's booking carries
 ## its recovery allowance, which it runs early on a clear road, and the dispatcher
 ## judges a catch by both trains' estimates, not their bookings. 0: clearance() only.
 var ahead_margin := 0.0
 
+## A train passed at a double-line station must arrive there this long before its passer
+## (11 Dec 2026). The planner let it arrive seconds ahead: on paper the pass is legal, on
+## the line the faster train has run up behind it under caution signals (trial day: fast
+## trains 20 hours a day close behind a slower one at low speed, two thirds of it running
+## up to a booked overtake) and reaches its later booked overtakes late. A pass that cannot
+## give the lead is booked a station earlier. 0: off. Not at single-line stations, where
+## ahead_margin for every pair booked single-line meetings (trial P3).
+var pass_lead := 0.0
+
 ## clearance() with ahead_margin for a higher-ranked train behind.
 func _gap(mine: int, theirs: int) -> float:
-	return clearance(mine, theirs) + (ahead_margin if theirs > mine else 0.0)
+	return clearance(mine, theirs) + (ahead_margin if theirs > mine else 0.0) + (vb_clear_more if theirs >= 90 and mine < 90 else 0.0)
 
 func _times(train: Dictionary, nodes: Array, holds: Dictionary, shift: float) -> Dictionary:
 	if booker != null and train.has("sim"):
@@ -1141,6 +1154,9 @@ func _conflict_with(train: Dictionary, nodes: Array, plan: Dictionary, my_blocks
 			if order_arr < 0 and order_dep < 0 and i > 0 and (oa - ma < gap or (i < nodes.size() - 1 and od - md < gap)):
 				return {kind="caught", node=i, time=ma, delay=0.0, other=other.id, need=gap}
 			if order_arr != order_dep:
+				# In the loop pass_lead before its passer arrives, or passed a station earlier.
+				if pass_lead > 0.0 and order_arr < 0 and i > 0 and oa - ma < pass_lead and not _is_single_station(nodes[i].station):
+					return {kind="caught", node=i - 1, time=plan.dep[i - 1], delay=0.0, other=other.id, other_node=j}
 				# Passed here: we must be standing in a loop at a call.
 				if order_arr < 0 and not (nodes[i].call and _holdable(nodes[i].station, train.direction, i)):
 					return {kind="caught", node=i, time=ma, delay=0.0, other=other.id}
@@ -1196,6 +1212,8 @@ func _conflict_general(train: Dictionary, nodes: Array, plan: Dictionary, my_blo
 		if order_arr < 0 and order_dep < 0 and i > 0 and (oa - ma < gap or (i < nodes.size() - 1 and od - md < gap)):
 			return {kind="caught", node=i, time=ma, delay=0.0, other=other.id, need=gap}
 		if order_arr != order_dep:
+			if pass_lead > 0.0 and order_arr < 0 and i > 0 and oa - ma < pass_lead and not _is_single_station(nodes[i].station):
+				return {kind="caught", node=i - 1, time=plan.dep[i - 1], delay=0.0, other=other.id, other_node=j}
 			if order_arr < 0 and not (nodes[i].call and _holdable(nodes[i].station, _dir(train, nodes[i]), i)):
 				return {kind="caught", node=i, time=ma, delay=0.0, other=other.id}
 			if order_arr < 0 and _refuge_blocked(train, nodes, i, ma, md):

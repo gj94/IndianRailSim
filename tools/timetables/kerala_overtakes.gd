@@ -166,6 +166,7 @@ static var slack_double_line := true
 ## Planner settings for this day, set by name on the path planner (path_planner.gd
 ## face_limits, terminal_lead, terminal_clear). Empty: as before.
 static var planner_tuning: Dictionary = {}
+static var _origin_turn := {}
 ## The new day (5 Dec 2026, docs/new-day.md). Empty: as before.
 ## More rows in the PATTERN form, numbered after it and planned after every row of
 ## it (phase 1), so the trains of the pattern keep the plan they had.
@@ -626,6 +627,16 @@ static func choose_road(w, t: Train, code: String, direction: int, origin: bool,
 		var main: bool = r == _main_road(st, direction)
 		return (0 if x.lane == lane else 100) + (0 if (origin or held) != main else 10) + (1000 if held and main else 0) + int(x.road) + _off_line(w, st, x, previous, onward) + (_other_main_cost(st, r, direction, held, clear) if side.is_empty() else 0)
 	candidates.sort_custom(func(a, b):return score.call(a) < score.call(b))
+	# origin_spread (planner_tuning; 10 Dec 2026): starting trains take the loops of their side
+	# in turn, not always the lowest (Kollam: 40 starts on platforms 3 and 4 of six).
+	if origin and bool(planner_tuning.get("origin_spread", false)):
+		var loops: Array = candidates.filter(func(r):return st.platform_details[r].lane == lane and r != _main_road(st, direction))
+		if loops.size() > 1:
+			var key := "%s:%s" % [code, lane]
+			var turn: int = int(_origin_turn.get(key, 0))
+			_origin_turn[key] = turn + 1
+			var pick: String = loops[turn % loops.size()]
+			candidates.erase(pick); candidates.push_front(pick)
 	for candidate in candidates:
 		if origin and not preload("res://sim/depot_workings.gd").terminal_road_compatible(w, st, candidate, direction):continue
 		if not onward.is_empty() and not _leads_on(w, candidate, direction, onward.station, onward.direction):continue

@@ -83,6 +83,17 @@ func configure(definition: Dictionary, world, train: Train) -> Dictionary:
 			if not platforms is Array or platforms.is_empty() or not platforms.all(func(n): return _number(n) and float(n) >= 1 and float(n) == floorf(float(n))):
 				return _error("Stop platforms must be a list of platform numbers")
 			stops[-1].platforms = platforms.map(func(n): return int(n))
+		# The part of the dwell that is a booked hold (rule recover_holds).
+		if raw.has("booked_wait_minutes"):
+			if not _number(raw.booked_wait_minutes) or float(raw.booked_wait_minutes) < 0.0:
+				return _error("Stop booked_wait_minutes must be a number of minutes, zero or more")
+			stops[-1].booked_wait_minutes = float(raw.booked_wait_minutes)
+		# The trains booked to pass this one at the call (rule booked_passers).
+		if raw.has("passers"):
+			var passers = raw.passers
+			if not passers is Array or not passers.all(func(id): return id is String and not id.is_empty()):
+				return _error("Stop passers must be a list of train ids")
+			stops[-1].passers = passers.duplicate()
 		if reverse:
 			if float(dwell) < float(reverse_minutes):
 				return _error("The reversal at %s needs a dwell of at least %.1f min" % [stops[-1].name, float(reverse_minutes)])
@@ -116,7 +127,32 @@ func planned_departure(i: int) -> float:
 func release_time() -> float:
 	if index == 0:
 		return maxf(departure,passenger_release)
-	return maxf(passenger_release,maxf(planned_departure(index), actual_arrivals[index] + stops[index].dwell_minutes * 60.0))
+	return maxf(passenger_release,maxf(planned_departure(index), actual_arrivals[index] + stand_seconds(index)))
+
+## Rule recover_holds (11 Dec 2026, the user: "a train arriving 5 mins late into a
+## 10 min booked stop should only hold for 5 mins. However a minimum of 1 or 2 mins
+## stop depending on station size should be there no matter how late"). A late
+## train used to stand its whole booked dwell again, a hold booked for an overtake
+## or a crossing included (`booked_wait_minutes`, written by the day's planner), so
+## it left as late as it came, missed the overtakes booked for it further on and
+## stood holds for trains already gone. With this, a train leaves at its booked
+## departure if it can, and however late it stands at least MIN_STAND seconds,
+## MIN_STAND_MAJOR where the day books two minutes or more of station time (the
+## dwell less any hold: the larger stations). The passengers' own time
+## (passenger_release) and a reversal's dwell are kept. The dispatcher still holds
+## a train for one that is really coming. A train on time is unchanged.
+static var recover_holds := true
+const MIN_STAND := 60.0
+const MIN_STAND_MAJOR := 120.0
+
+## Seconds a train must stand at call i after arriving, whatever the clock.
+func stand_seconds(i: int) -> float:
+	var dwell: float = stops[i].dwell_minutes * 60.0
+	# On single line a booked hold is a crossing: stood in full (trial R2 and R4:
+	# late trains leaving their holds early locked the coast line near Cherthala).
+	if not recover_holds or stops[i].get("reverse", false) or stops[i].get("single_line", false):return dwell
+	var station_time: float = dwell - float(stops[i].get("booked_wait_minutes", 0.0)) * 60.0
+	return minf(dwell, MIN_STAND_MAJOR if station_time >= MIN_STAND_MAJOR else MIN_STAND)
 
 func complete() -> bool:
 	return at_stop and index == stops.size() - 1

@@ -43,7 +43,7 @@ static func _calls(w: RailWorld,t: Train,frames: Array,here: float) -> Array:
 	for i in range(tt.index+(1 if tt.at_stop else 0),tt.stops.size()):
 		var stop: Dictionary=tt.stops[i];var e: Dictionary=w.graph.edges[stop.block]
 		calls.append({code=str(stop.block).get_slice("_P",0),road=stop.block,s=stop.s,chainage=preload("res://sim/line_frames.gd").seen(frames,lerpf(e.get("chainage_start",0.0),e.get("chainage_end",0.0),stop.s/e.length),here),
-			arrival=tt.planned_arrival(i),departure=tt.planned_departure(i),dwell=stop.dwell_minutes*60,final=i==tt.stops.size()-1})
+			arrival=tt.planned_arrival(i),departure=tt.planned_departure(i),dwell=tt.stand_seconds(i),final=i==tt.stops.size()-1})
 		# A reversal still to be made: the train leaves the call the other way, its
 		# head where its tail stood (sim/reversal.gd, DispatchForecast.arrival).
 		if Reversal.is_reversal(stop):
@@ -87,7 +87,7 @@ static func train_item(w: RailWorld,t: Train,calls: Array,tail: Array,current: D
 	return {id=t.id,edge=t.path[0].edge,head_s=t.head_s,direction=t.path[0].dir,chainage=chainage(w,t),clock=w.clock_seconds(),
 		speed=t.speed,length=t.length,max_speed=t.max_speed,accel=t.max_accel,power=t.max_power,mass=t.mass,decel=t.service_decel,drag=t.drag_factor,
 		calls=calls,tail_limits=tail,priority=t.dispatch_priority,at_stop=tt.at_stop,release=tt.release_time() if tt.at_stop else w.clock_seconds(),
-		current_call={code=str(current.block).get_slice("_P",0),road=current.block,dwell=current.dwell_minutes*60,departure=tt.planned_departure(tt.index),final=tt.index==tt.stops.size()-1},
+		current_call={code=str(current.block).get_slice("_P",0),road=current.block,dwell=tt.stand_seconds(tt.index),departure=tt.planned_departure(tt.index),final=tt.index==tt.stops.size()-1},
 		departure_allowance=maxf(0,t.horn_ready_at-w.clock_seconds()) if t.horn_ready_at>=0 else 5.0,
 		manual=not t.automatic,emergency=t.emergency,call_index=tt.index,missed=tt.missed_stop}
 

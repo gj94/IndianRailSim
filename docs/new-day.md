@@ -2535,6 +2535,51 @@ at Varkala (23:23-00:16, for M066 at 23:41, M143 at 00:05 and M106 at 00:11), an
 no limit on a train's holds in a row, nor does it send a late local on to the next loop when
 the express is still 18 min away: the fault of L166 at Paravur and L160 before it, not yet mended.
 
+### A local held for one express after another: rules overtake_worth and hold_limits (10 December 2026, night, other PC; NOT merged)
+
+On branch `next/overtake-worth` (off `route/junctions-and-kinks`, R122). The user: "a local
+should not be sidelined for a train 18 mins behind when the next loop could be 5 mins away. Be
+careful not to introduce deadlocks".
+
+**Traced** from the shipped 22:00 state (`.local` probe that restores a five-minute state and
+prints the dispatcher's reasoning for one train): L156 arrives at Murukkampuzha with S044 7 min
+behind; had it run on to Kadakavur's loop S044 would have lost 23 s. The forecast named
+Murukkampuzha, and where the forecast names a station `conflict()` takes the stand without
+weighing it (the loss test of overtake_loss ran only where there was no forecast). L156 stood
+12 min, then 8 more for M147: 20 min, on the Up main, the expresses round it by the loop.
+
+**Rules** (`DispatchEngine.rules`, both on on the branch; `priority_dispatch.conflict`):
+- `overtake_worth`: a stand the forecast names is weighed as any other, less what the follower
+  loses passing round a train on its fastest road (`_pass_cost`); only on double line with a
+  passing place ahead, otherwise the forecast's choice stands. `tests/test_overtake_worth.gd`.
+- `hold_limits`: on double line no stand for an overtaker due more than 10 min away, and a
+  train that has stood 10 min at the station is held again only for one within 4 min.
+Both can only take holds away; neither touches crossings or single line.
+
+**From saved states** (38 windows of 45 min over the 479-service day, both rules off against
+on): waiting 7929 -> 7774 min (locals 4650 -> 4522, the others 3279 -> 3251), trains standing
+10 min and more 111 -> 106, no events, no window with the fast trains or the longest wait
+worse, 21 identical.
+
+**Six full days** (one run each; longest wait / waits over 20 / over 30; all 479/479, 0 events):
+
+| Day | Without | overtake_worth | Both |
+|---|---|---|---|
+| Normal | 21.6 / 4 / 0 | 33.5 / 4 / 1 | 33.0 / 3 / 1 |
+| Delayed | 24.3 / 3 / 0 | 31.5 / 5 / 1 | 31.5 / 5 / 1 |
+| M014 | 21.6 / 5 / 0 | 33.5 / 4 / 1 | 33.0 / 4 / 2 |
+| M012 | 21.6 / 5 / 0 | 29.5 / 4 / 0 | 33.0 / 6 / 2 |
+| K1 15 | 44.5 / 4 / 1 | 31.5 / 5 / 1 | 31.5 / 5 / 1 |
+| K1 20 | 44.5 / 4 / 1 | 45.2 / 8 / 1 | 45.2 / 8 / 1 |
+
+Time lost on runs 53.3-57.3 h (55.7-61.5), unbooked waiting 76.5-82.4 h (76.8-82.2). No day
+stops. **Not merged**: four days have a longest wait above the day without the rules. The
+long waits are elsewhere each time and none is a hold the rules decide: L255 (the full-length
+local) 33 min at Kayamkulam for two expresses and a block, L106 31.5 min outside Sasthankotta
+for a platform, L007 45 min at Tirunettur for Kumbalam's one face (single line). A day run
+differs from another by where its lateness lands, so one run a day does not separate a small
+rule from that; the saved-state comparison does, and it is in the rules' favour.
+
 ## Known issues
 
 - **Realistic halts and stand-offs** (8-9 December 2026, `next/physbook`, not yet re-made): the day (y4: 447

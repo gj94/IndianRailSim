@@ -53,17 +53,17 @@ export function assertCompleteDay(report,pack,packSha,delay){
   }
   const vb=pack.services.filter(s=>s.journey.category==='vb');
   assert.ok(vb.length>=8,'Expected eight Vande Bharat workings');
-  // Since R73 a Vande Bharat named for Kozhikode, Shoranur or Thrissur starts or ends
-  // there, and since the new day (5 Dec 2026) the Ernakulam-Bengaluru pair at Ernakulam
-  // Junction; every other end of a Vande Bharat working is beyond the railway.
-  const inside=['Kozhikode','Shoranur Junction','Thrissur','Ernakulam Junction'];
+  // A Vande Bharat starts and ends at a terminal it is named for or beyond the railway.
+  // Since the long-haul day (12 Dec 2026, docs/long-haul-day.md) that includes
+  // Thiruvananthapuram Central and Coimbatore Junction, and one pair runs between those
+  // two without crossing an edge; 8 and 16 cars both run.
+  const inside=['Kozhikode','Shoranur Junction','Thrissur','Ernakulam Junction','Thiruvananthapuram Central','Coimbatore Junction'];
   for(const s of vb){
     const enters=s.stops[0].boundary==='entry',leaves=s.stops.at(-1).boundary==='exit';
-    assert.ok(enters||inside.includes(s.stops[0].name),s.id+' must enter from beyond the railway or start at a northern terminal');
-    assert.ok(leaves||inside.includes(s.stops.at(-1).name),s.id+' must leave beyond the railway or end at a northern terminal');
-    assert.ok(enters||leaves,s.id+' must cross at least one edge of the railway');
-    // 16 cars, but for the Ernakulam-Bengaluru pair, which runs with 8 as the real one does.
-    assert.ok(s.stock==='vb16'||(s.stock==='vb8'&&[s.stops[0].name,s.stops.at(-1).name].includes('Ernakulam Junction')),s.id+' must be a 16-car Vande Bharat (8 cars to and from Ernakulam Junction)');
+    assert.ok(enters||inside.includes(s.stops[0].name),s.id+' must enter from beyond the railway or start at a terminal');
+    assert.ok(leaves||inside.includes(s.stops.at(-1).name),s.id+' must leave beyond the railway or end at a terminal');
+    assert.ok(enters||s.name.startsWith(s.stops[0].name),s.id+' starts at a station it is not named for');
+    assert.ok(s.stock==='vb16'||s.stock==='vb8',s.id+' must be a Vande Bharat rake');
   }
   return {services:ids.length,maximum_wait:a.maximum_wait};
 }

@@ -9,22 +9,30 @@ func _initialize() -> void:call_deferred("run")
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--output="):PATH = arg.trim_prefix("--output=")
+	# --day=<definitions script>: another day's definitions in the same form (the long-haul
+	# day, tools/timetables/kerala_long_haul.gd). Such a day has no kept departures.
+	# The installed day is the long-haul day (12 Dec 2026, docs/long-haul-day.md);
+	# --day=res://tools/timetables/kerala_round_the_clock.gd authors the day before it.
+	var DAY := "res://tools/timetables/kerala_long_haul.gd"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--day="):DAY = arg.trim_prefix("--day=")
+	var own_day := DAY == "res://tools/timetables/kerala_round_the_clock.gd"
 	var Gen = load("res://tools/timetables/kerala_overtakes.gd")
-	Gen.pattern_override = load("res://tools/timetables/kerala_round_the_clock.gd").PATTERN
-	Gen.terminals = load("res://tools/timetables/kerala_round_the_clock.gd").TERMINALS
-	var slack: Dictionary = load("res://tools/timetables/kerala_round_the_clock.gd").HOLDS_AS_SLACK
+	Gen.pattern_override = load(DAY).PATTERN
+	Gen.terminals = load(DAY).TERMINALS
+	var slack: Dictionary = load(DAY).HOLDS_AS_SLACK
 	Gen.holds_as_slack = slack.values().has(true)
 	Gen.slack_coast_line = slack.get("coast_line", false)
 	Gen.slack_nagercoil_line = slack.get("nagercoil_line", false)
 	Gen.slack_double_line = slack.get("double_line", false)
-	Gen.planner_tuning = load("res://tools/timetables/kerala_round_the_clock.gd").PLANNER.duplicate()
+	Gen.planner_tuning = load(DAY).PLANNER.duplicate()
 	# --refuge-road=on|off: the planner's refuge road rule (path_planner.gd) either
 	# way; --planner=<setting>=on|off|<number> any planner setting. For before-and-after
 	# reports and trials (never for the pack).
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--refuge-road="):Gen.planner_tuning.refuge_road = arg.trim_prefix("--refuge-road=") == "on"
 		# --stand-caps: the day's STAND_CAPS as the planner's stand_caps (trials only).
-		if arg == "--stand-caps":Gen.planner_tuning.stand_caps = load("res://tools/timetables/kerala_round_the_clock.gd").STAND_CAPS
+		if arg == "--stand-caps":Gen.planner_tuning.stand_caps = load(DAY).STAND_CAPS
 		if arg.begins_with("--planner="):
 			var kv := arg.trim_prefix("--planner=").split("=")
 			Gen.planner_tuning[kv[0]] = (kv[1] == "on") if kv[1] in ["on", "off"] else float(kv[1])
@@ -34,29 +42,29 @@ func run() -> void:
 	var trial: Dictionary = {}
 	var new_day: bool = Kerala.palakkad_line and Kerala.nilambur_line and Kerala.guruvayur_line and Kerala.shoranur_chord and Kerala.ernakulam_chord
 	if new_day:
-		Gen.extra_pattern = load("res://tools/timetables/kerala_round_the_clock.gd").EXTRA_PATTERN
-		Gen.routes = load("res://tools/timetables/kerala_round_the_clock.gd").ROUTES
+		Gen.extra_pattern = load(DAY).EXTRA_PATTERN
+		Gen.routes = load(DAY).ROUTES
 		# --capacity=<name>: a named variant of the day (kerala_round_the_clock.gd CAPACITY):
 		# route rows added after the day's own (their ids follow), moves, free and cut on top,
 		# BOOKING settings over the day's. Off (no argument): the day as defined.
 		# The day's own variant (kerala_round_the_clock.gd DAY_CAPACITY, "" none) unless
 		# --capacity names another ("--capacity=" none).
-		var variant: String = load("res://tools/timetables/kerala_round_the_clock.gd").DAY_CAPACITY
+		var variant: String = load(DAY).DAY_CAPACITY
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--capacity="):variant = arg.trim_prefix("--capacity=")
 		if not variant.is_empty():
-			capacity = load("res://tools/timetables/kerala_round_the_clock.gd").CAPACITY[variant]
+			capacity = load(DAY).CAPACITY[variant]
 			Gen.optional_from = Gen.routes.size()
 			Gen.routes = Gen.routes + Array(capacity.get("routes", []))
-		Gen.general_terminals = load("res://tools/timetables/kerala_round_the_clock.gd").GENERAL_TERMINALS
+		Gen.general_terminals = load(DAY).GENERAL_TERMINALS
 		# The day's own 356 trains leave when they did on the R101 railway.
-		Gen.pinned_departures = JSON.parse_string(FileAccess.get_file_as_string("res://tools/timetables/round_the_clock_r101_departures.json"))
+		if own_day:Gen.pinned_departures = JSON.parse_string(FileAccess.get_file_as_string("res://tools/timetables/round_the_clock_r101_departures.json"))
 		# The waits pass (docs/new-day.md): every train's planned-from time, fixed, with
 		# the hand moves on top; and the few trains cut where the line is overloaded.
 		var fixed_path := "res://tools/timetables/round_the_clock_fixed_departures.json"
-		if FileAccess.file_exists(fixed_path) and not "--free" in OS.get_cmdline_user_args():
+		if own_day and FileAccess.file_exists(fixed_path) and not "--free" in OS.get_cmdline_user_args():
 			Gen.fixed_departures = JSON.parse_string(FileAccess.get_file_as_string(fixed_path))
-			var moves: Dictionary = load("res://tools/timetables/kerala_round_the_clock.gd").MOVES.duplicate()
+			var moves: Dictionary = load(DAY).MOVES.duplicate()
 			# --trial=<json file> {"moves": {...}, "free": [...], "cut": [...], "uncut": [...]}: a move
 			# there replaces the definitions' move of that train; free and cut add to theirs,
 			# uncut takes trains out of their cut. Inputs on
@@ -72,13 +80,13 @@ func run() -> void:
 		# The single legs come from the layout (kerala_overtakes.layout_legs), plus any
 		# listed by hand in SINGLE_LEGS.
 		if not "--no-legs" in OS.get_cmdline_user_args():
-			Gen.single_legs = load("res://tools/timetables/kerala_round_the_clock.gd").SINGLE_LEGS
+			Gen.single_legs = load(DAY).SINGLE_LEGS
 			Gen.legs_from_layout = true
 		# Running times from the trains' own physics (7 Dec 2026): BOOKING in the
 		# definitions; for trials (never for the pack) --physics=on|off,
 		# --allowance=<share of the minimum> and --booking-mode=replace|floor (which turn it
 		# on), and --no-booking-rules (the planner settings that go with it off).
-		Gen.booking = load("res://tools/timetables/kerala_round_the_clock.gd").BOOKING.duplicate(true)
+		Gen.booking = load(DAY).BOOKING.duplicate(true)
 		for key in capacity.get("booking", {}):Gen.booking[key] = capacity.booking[key]
 		for key in capacity.get("planner", {}):Gen.booking.planner[key] = capacity.planner[key]
 		for arg in OS.get_cmdline_user_args():
@@ -93,8 +101,8 @@ func run() -> void:
 				var bkv := arg.trim_prefix("--booking=").split("=")
 				Gen.booking[bkv[0]] = float(bkv[1])
 			if arg == "--physics=off":Gen.booking = {}
-		Gen.free = load("res://tools/timetables/kerala_round_the_clock.gd").FREE.duplicate() + Array(trial.get("free", [])) + Array(capacity.get("free", []))
-		Gen.cut = load("res://tools/timetables/kerala_round_the_clock.gd").CUT.duplicate() + Array(trial.get("cut", [])) + Array(capacity.get("cut", []))
+		Gen.free = load(DAY).FREE.duplicate() + Array(trial.get("free", [])) + Array(capacity.get("free", []))
+		Gen.cut = load(DAY).CUT.duplicate() + Array(trial.get("cut", [])) + Array(capacity.get("cut", []))
 		for id in Array(capacity.get("uncut", [])):Gen.cut.erase(id)
 		# A trial's "uncut" list restores trains the definitions cut (for trying them back).
 		for id in Array(trial.get("uncut", [])):Gen.cut.erase(id)
@@ -107,6 +115,21 @@ func run() -> void:
 	if not day.ok:printerr(day.reason);quit(1);return
 	day.data.name = "Kerala Round the Clock · Predictive V2"
 	day.data.provenance.notice = "Not a published Indian Railways timetable. A new authored day of %d services, busier through the night%s; portal times are corridor entry or exit times and distant journey names are off-map continuations. Booked waits come from an offline path plan in precedence order." % [day.data.services.size(), ", over the Palakkad line to Coimbatore, the Nilambur and Guruvayur branches and the Shoranur and Ernakulam chords" if new_day else ""]
+	# Booked passers (10 Dec 2026): each booked overtake is written at the passed train's call
+	# there (`passers`: the ids of the trains booked to pass it), so the dispatcher can hold it
+	# for those trains and not for them elsewhere (rule booked_passers). On the trial day about
+	# half the booked overtakes happened where booked; the rest were made somewhere else.
+	# Always for the long-haul day (its dispatcher rule booked_passers reads them).
+	if "--passers" in OS.get_cmdline_user_args() or not own_day:
+		var by_id := {}
+		for sv: Dictionary in day.data.services:by_id[sv.id] = sv
+		for o: Dictionary in day.overtakes:
+			var sv: Dictionary = by_id.get(str(o.passed), {})
+			for stop: Dictionary in sv.get("stops", []):
+				if str(stop.block).get_slice("_P", 0) == str(o.station):
+					if not stop.has("passers"):stop.passers = []
+					if str(o.passer) not in stop.passers:stop.passers.append(str(o.passer))
+					break
 	var checked: Dictionary = load("res://sim/service_pack.gd").build(day.data)
 	if not checked.ok:printerr(checked.reason);quit(1);return
 	var places := {}

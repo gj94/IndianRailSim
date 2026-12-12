@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true}
+var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false
@@ -618,6 +618,9 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			if not leader.is_empty():
 				state.status="ready"; state.reason="Route not set yet: the faster road clears behind "+leader
 				return state
+		if rules.get("leg_keep_clear",false) and _leg_blocked(w,t,ns.id,best):
+			state.status="held"; state.reason="Junction leg kept clear: no road on from "+best.destination+" ("+_leg_reason+")"
+			return state
 		state.destination=best.destination
 		state.status="ready"; state.reason="Route available to " + best.destination
 		if not route_trains or (not t.automatic and t.id != manual_service): return state
@@ -655,6 +658,48 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			if w.trains.has(blocker.train) and blocker.train not in names: names.append(blocker.train)
 		if not names.is_empty(): state.reason += " · " + ", ".join(names.map(func(id):return w.trains[id].service_name+" ("+id+")"))
 	return state
+
+## Rule leg_keep_clear (12 Dec 2026). A train standing at the far end of a short leg
+## between junctions keeps the junction behind it locked for every movement across it.
+## At the Shoranur triangle three mails each stood on a leg, each locking the junction
+## the next needed, and nothing moved again (the long-haul trial day, 10:42: Coimbatore-
+## Mangaluru on the Shoranur-A cabin leg, Madurai-Katra on the chord, Mangaluru-Nagercoil
+## on the B cabin leg). With this, a train is not sent over a route shorter than
+## LEG_MAX that ends at a controlled signal on a running line unless a road on from that
+## signal is free for it now: it waits where it is, on a road, and the junction stays
+## open. Nothing names a station.
+const LEG_MAX := 3000.0
+func _leg_blocked(w, t: Train, source: String, best: Dictionary) -> bool:
+	var destination: String=best.destination
+	if not w.scenery.get("geographic",false):return false
+	if not w.signals.has(destination) or w.is_automatic(destination) or not best.get("stop",{}).is_empty():return false
+	var edges: Array=[]
+	for option in w.route_options(source):
+		if option.destination==destination:edges=option.edges;break
+	if edges.is_empty():return false
+	var total:=0.0
+	for entry in edges:total+=float(w.graph.edges[entry.edge].length)
+	if total>=LEG_MAX:return false
+	if not preload("res://sim/line_frames.gd").platform_station(w,str(edges[-1].edge)).is_empty():return false
+	# Held only where it stands on a station or cabin road: a train already out on a
+	# running line is not stopped there by this rule (the Guruvayur branch: a train held
+	# on the branch leg stood 105 min, the train it waited for waiting for it).
+	if t.path.is_empty() or preload("res://sim/line_frames.gd").platform_station(w,str(t.path[0].edge)).is_empty():return false
+	# Only roads the train could take onward count: where its next call lies before that
+	# signal (Punkunnam, short of Thrissur's home) none is "eligible" and nothing is held.
+	# Whatever the train in the way is doing: held only for one that is itself standing or
+	# running up to red, the ring formed again (trial FIN, 12 Dec 2026, 10:40: the train in
+	# the way was still moving when this one asked). So two moves over the Shoranur legs that
+	# would have fitted now go one after the other (tests/test_shoranur_ends.gd).
+	_leg_reason=""
+	var blocked:=false
+	for onward in _planner.candidates(w,t,destination):
+		if not onward.get("eligible",false):continue
+		if onward.available:return false
+		blocked=true
+		if _leg_reason.is_empty():_leg_reason=str(onward.get("reason",""))
+	return blocked
+var _leg_reason := ""
 
 ## `limit`: only the first this many published states are looked at (the
 ## cycle's own; see _cycle_slice); -1, every state.

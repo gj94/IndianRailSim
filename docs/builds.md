@@ -1,3 +1,13 @@
+## R124 — Kerala Long Haul (463 services), the real announcement voices, windscreen drops (local, 13 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R124-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R124-Windows` (7.9 GB; pack audit: 463 service starts, 383 time states, 13,451 map tiles). At the user's word ("Build R124"). Source `e6bf9f6aa`, no uncommitted changes.
+
+- **In it:** `docs/r124-release-notes.md`: the other PC's long-haul day (merged from `next/long-haul` 69545ed3, re-made and sealed here: `docs/long-haul-day.md`), announcements in Malayalam, Tamil, Hindi and English for its 287 train names, the windscreen's drops and wiper bank, the benchmark arrival V004 at 10:55.
+- **The day:** re-made with checkpoints; exactly the other PC's trial figures (all 463 finish, no events, longest wait 42.0 min, 33.1 with K1 ten minutes late). 64 replays sealed.
+- **Suite** (native): 2,232 passed, 0 failed on the final tree. Built with `-SkipTests` after that (release notes only).
+- **Packaged check:** started three times on a scratch profile: V004's cab in heavy rain at 10:55, Ernakulam Jn's platform 1 at 10:57, Thiruvananthapuram Central's platform at 19:22 in heavy rain: each loaded, saved its picture, exit 0, no script or shader errors. (The engine's "p_image is null" texture lines are in R123's logs too.)
+- **Not proven:** nobody has heard the announcements in game (the far places' names are transliterated word by word); the windscreen in a real drive; `--dev-view=platform:<station>:<n>` is refused at Thiruvananthapuram Central and Coimbatore Junction (no platform numbers recorded there; without a number it works).
+
 ## R123 — the line, stations, trains and people look lived in (local, 10 December 2026)
 
 Local play folder: `export/TrainGame-Kerala-Coast-R123-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R123-Windows` (pack audit: 479 service starts, 382 time states, 13,451 map tiles). At the user's word ("Build"). Source `b89782929`, no uncommitted changes. **Not pushed.**

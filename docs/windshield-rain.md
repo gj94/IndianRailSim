@@ -231,3 +231,55 @@ within reach).
   positions were not checked against drawings.
 - Drops are in the glass frame of a plane fit: on the Vande Bharat's curved nose they sit up to a
   centimetre off the glass at its edges (placed by the depth grid, oriented by the plane).
+
+## Drops that go one by one (11 December 2026)
+
+The user, at 50 km/h in heavy rain: "the water drops all move in perfect unison upwards which
+makes it feel like a sheet is being pulled up and down". Every drop felt the same air and held
+with the same force, so each gust started all of them together and each lull stopped them
+(test: 85% of the drops creeping at the same moment). Now, in `game/glass_drops.gd`:
+
+- **Its own share of the air** (`STAND_*`): each drop stands in the stream differently, from
+  its seed (0.7 to 1.55 of the mean, most of them low); drops of 3 mm and more take all of it.
+- **Eddies** (`EDDY`): the air's push on each drop wanders by half, a few times a second, out
+  of step with its neighbours'.
+- **Stops and starts** (`SNAG_*`, `REST_*`): a drop the air is creeping along catches again
+  about every centimetre, sits fast for 0.4 to 4 seconds (most briefly), and starts again with
+  a new share. Drops running fast, and water running down by its own weight, are not caught.
+
+Nothing changes at a stand (no air over the glass). In the same test 40-50% of the drops now
+move at a peak gust's moment, each in its own time. Judged by numbers only: nobody has watched
+it in the cab yet. Tests: `test_a_gust_does_not_move_every_drop_as_one_sheet`,
+`test_small_drops_hold_longer_than_big_ones_in_the_wind` (now of twenty drops of each size).
+
+## The windscreen lab (11 December 2026)
+
+`tools/windscreen_lab.gd`: a windscreen on its own, at the user's asking ("No train. Just
+windscreen, rain, speed, wind"). The glass, drops, film and wipers are the game's own
+(`game/windshield_view.gd` on a cab model whose body is hidden), over a bare line that runs
+under it at the train's speed. Keys change the rain, the speed, the wind on the nose and
+across, the gusts and the wipers while it runs; a readout shows them and how many drops are
+moving. Its header has the usage, and how to film it with Godot's `--write-movie`:
+
+```
+godot --path . --resolution 1280x720 --write-movie out.avi --fixed-fps 30 --script res://tools/windscreen_lab.gd -- --rain=1 --kmh=60 --headwind=6 --crosswind=3 --gust=0.8 --wipers=fast --seconds=32
+```
+
+Windowed; it takes the GPU, so not while the game is being played.
+
+## Where the wiped water goes (11 December 2026)
+
+The user: "the wiper is supposed to accumulate and deposit the water both ways, right now, the
+wiper clears the screen, but what happens to the water?" It ran out past the blade's tip as
+small beads: in 12 s of downpour the model spilled 1.7e-4 (radius-cubed units) there and left
+only a couple of thousand small beads at the stroke ends.
+
+Now each blade has a **bank** (`_bank`, up to `BANK_FULL` a metre of rubber, about 17 ml):
+what its riding beads cannot hold piles there, the film's ridge ahead of the rubber grows
+with it (1.2 to 4 cm, `windshield_state.gdshader`), and where the stroke turns the bank is
+left as a line of heavy drops (`_leave_bank`: 2.6-4 mm of radius, more towards the blade's
+lower end) just beyond the rubber's last place, at both ends of the sweep, to run down from
+there. Only what a full bank cannot hold still runs out past the tip. In the lab at 60 km/h
+in a downpour, 30 s: 1.8e-4 left at the stroke ends in 4,974 drops, 1.2e-4 past the tips.
+Test: `test_a_blade_leaves_its_water_at_both_ends_of_the_stroke`. Seen only in lab frames,
+where the left drops are hard to tell from the rain's own; the user judges the film.

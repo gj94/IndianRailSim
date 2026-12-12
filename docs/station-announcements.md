@@ -36,31 +36,42 @@ has **Station announcements** (level and mute) under Overall.
   Then `--import`.
 - Tests: `tests/test_station_announcements.gd`.
 
-## The voice (placeholder)
+## The voice
 
-The bank today is **English only, spoken by Windows' own voice** (Microsoft Zira, through
-`System.Speech`): 257 clips, 6 MB. It is there so the system can be heard and judged, and is
-meant to be replaced. Real Kerala stations announce in Malayalam, Hindi and English; the
-game plays every language the bank holds, in the order Malayalam, Hindi, English, so adding
-them is a matter of a voice backend and two text tables in `build_bank.py` (`LANGUAGES`,
-`TEMPLATES`, `BACKENDS`), not of game code. Candidates looked at on 9 December 2026 (all
-run on this PC's GPU; none downloaded yet):
+Since 11 December 2026 the bank is spoken by **AI4Bharat Indic Parler-TTS** (Apache-2.0), in
+the women's voices the user chose: **Anjali** (Malayalam), **Divya** (Hindi), **Mary** (Indian
+English) and **Jaya** (Tamil). 2,881 clips, 90 MB. Kerala's stations say Malayalam, Hindi,
+English; stations whose own name board is in Tamil (eleven: Coimbatore, Podanur, Ettimadai,
+Madukkarai, Nagercoil and the stations beyond Parassala) say Tamil, Hindi, English.
 
-| Model | Licence | Malayalam / Hindi / Indian English | Notes |
-|---|---|---|---|
-| AI4Bharat Indic Parler-TTS | Apache-2.0 | yes / yes / yes, named speakers | about 3.6 GB; gated: needs a Hugging Face login that accepted its terms |
-| Maya 2 Native | Apache-2.0 | yes / yes / yes | about 5 GB, 9 GB VRAM; documented for Linux only |
-| svara-TTS v1 | Apache-2.0 | yes / yes / yes | about 12 GB; inference code not published yet |
-| Piper (`ml_IN` meera, arjun) | MIT repo, dataset terms unverified | Malayalam only | small, CPU, plainer |
+A sentence is four whole phrases, so the voice keeps its melody: the attention call, the
+train's number (`id_<ID>`, one clip for each of the day's 463 services), the service's name
+(192 of them) and a tail that carries the platform (arriving, arrived, departing x 12) or
+the lateness (12 steps). What each says is in `tools/announcements/texts.py`.
 
-Clips made by the Windows voice are for personal use, so they are **left out of the public
-repository** (`.local/build-public-update.sh`); without a bank the announcer says nothing. To
-make them on a Windows PC: `py -3 tools/announcements/build_bank.py` (needs the Python package
-`imageio_ffmpeg`), then Godot `--import`.
+To make it again (the day's services changed, another voice):
+
+```
+py -3 tools/announcements/build_bank.py --jobs
+C:\TrainGameTTS\venv\Scripts\python.exe tools/announcements/render_indic.py     # GPU; resumable
+py -3 tools/announcements/build_bank.py --suspects [--drop]    # clips whose length does not fit their text
+py -3 tools/announcements/build_bank.py --finish               # trim, level, encode, bank.json
+```
+
+then Godot `--import`. `C:\TrainGameTTS` holds the Python environment (PyTorch with CUDA,
+`parler-tts`); the model is gated on Hugging Face and needs a login that accepted its
+terms. 2,880 clips took about 70 minutes on the RTX 4090; three came out too short and were
+spoken again with another seed. Nobody but the user can judge the pronunciation: the only
+automatic check is each clip's length against its text. `.local/announcements/render-when-idle.sh`
+renders in chunks only while the game is not running.
+
+`--voice=sapi` still builds an English-only bank with Windows' own voice (no GPU). The
+public repository's build script (`.local/build-public-update.sh`) still leaves the clips
+out; with an Apache-2.0 voice they may go in once the user has heard and approved them.
 
 ## Limits
 
-- Train numbers are the game's service ids (K1, S013), spelled out.
-- A service whose name is not in the bank (a user timetable) is announced without its name.
+- Train numbers are the game's service ids (K1, S013), said as a letter and digits.
+- A service that is not in the bank (a user timetable) is announced without its number and name: attention, then the platform.
 - Through trains that do not stop are not announced.
-- Tamil Nadu stations use the same languages as Kerala's.
+- Three joins a sentence: the voice's pitch may step between the phrases.

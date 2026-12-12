@@ -14,31 +14,44 @@ func world():
 
 func _bank() -> Dictionary:
 	var have:={}
-	for id in ["chime","en/attn","en/train_no","en/arriving","en/late","en/regret","en/c_K","en/c_1","en/pf_2","en/min_20","en/name_000","hi/attn"]:have[id]=true
-	return {languages=["hi","en"],have=have,names={"A–B Express":"name_000"},templates={
-		arriving={en=["en/attn","en/train_no","#id","@name","en/arriving","#pf"],hi=["hi/attn","hi/missing","#pf"]},
-		late={en=["en/attn","en/train_no","#id","@name","en/late","#late","en/regret"]}}}
+	for id in ["chime","en/attn","en/id_K1","en/name_000","en/arriving_2","en/late_20","ml/attn","ml/id_K1","ml/name_000","ml/arriving_2",
+		"ta/attn","ta/arriving_2","hi/attn","hi/id_K1"]:have[id]=true
+	return {languages=["ml","ta","hi","en"],regions={kerala=["ml","hi","en"],tamil_nadu=["ta","hi","en"]},have=have,
+		names={"A–B Express":"name_000"},template=["attn","#id","@name","#tail"]}
 
-func test_a_sentence_is_the_template_with_its_slots_filled():
+func test_a_sentence_is_attention_number_name_and_tail():
 	var item:={kind="arriving",id="K1",name="A–B Express",platform=2,late=0}
 	var got: Array=Notes.clips(_bank(),"en",item)
-	var want:=["en/attn","en/train_no","en/c_K","en/c_1","en/name_000","en/arriving","en/pf_2"]
-	if got!=want:return "Got %s" % str(got)
+	if got!=["en/attn","en/id_K1","en/name_000","en/arriving_2"]:return "Got %s" % str(got)
+	item.kind="late";item.late=20
+	if Notes.clips(_bank(),"en",item)[-1]!="en/late_20":return "The late notice ends with the minutes"
 	return true
 
-func test_a_language_that_lacks_a_clip_is_left_out_and_an_unknown_name_is_skipped():
-	var item:={kind="arriving",id="K1",name="Somewhere–Else Passenger",platform=2,late=0}
-	var seq: Array=Notes.sequence(_bank(),item)
-	if seq!=["chime","en/attn","en/train_no","en/c_K","en/c_1","en/arriving","en/pf_2"]:return "Got %s" % str(seq)
+func test_a_language_without_the_tail_says_nothing_and_an_unknown_train_loses_only_its_name_and_number():
+	var item:={kind="arriving",id="K1",name="A–B Express",platform=2,late=0}
+	# Hindi has no tail for platform 2 in this bank: Kerala says Malayalam and English.
+	var seq: Array=Notes.sequence(_bank(),item,{})
+	if seq!=["chime","ml/attn","ml/id_K1","ml/name_000","ml/arriving_2","gap","en/attn","en/id_K1","en/name_000","en/arriving_2"]:return "Got %s" % str(seq)
+	item.id="X9";item.name="Somewhere–Else Passenger"
+	if Notes.clips(_bank(),"en",item)!=["en/attn","en/arriving_2"]:return "An unknown train is announced by its platform alone"
 	item.platform=9
-	if not Notes.sequence(_bank(),item).is_empty():return "A platform the bank cannot say must not be announced without its number"
+	if not Notes.sequence(_bank(),item,{}).is_empty():return "A platform the bank cannot say must not be announced"
+	return true
+
+func test_a_tamil_nadu_station_speaks_tamil_first():
+	var item:={kind="arriving",id="K1",name="A–B Express",platform=2,late=0}
+	var tn:={code="ETMD",name="Ettimadai",board_local_name="எட்டிமடை"}
+	var kl:={code="ERS",name="Ernakulam Junction",board_local_name="എറണാകുളം ജംഗ്ഷൻ"}
+	if not Notes.tamil(tn) or Notes.tamil(kl):return "Tamil Nadu is told by the script of the station's own name"
+	if Notes.languages(_bank(),tn)!=["ta","hi","en"] or Notes.languages(_bank(),kl)!=["ml","hi","en"]:return "The station's languages"
+	var seq: Array=Notes.sequence(_bank(),item,tn)
+	if seq.slice(0,3)!=["chime","ta/attn","ta/arriving_2"]:return "Got %s" % str(seq)
+	if "ml/attn" in seq:return "Malayalam is not said in Tamil Nadu"
 	return true
 
 func test_lateness_is_rounded_down_to_what_the_bank_says():
 	for pair in [[600,10],[899,10],[900,15],[1260,20],[3599,50],[3600,60],[20000,120]]:
 		if Notes.late_step(pair[0])!=pair[1]:return "%d s is said as %d minutes" % [pair[0],Notes.late_step(pair[0])]
-	var item:={kind="late",id="K1",name="A–B Express",platform=2,late=20}
-	if Notes.clips(_bank(),"en",item)[-2]!="en/min_20":return "The late notice says the minutes"
 	return true
 
 func test_each_event_is_announced_once_and_only_about_trains_on_the_boards():
@@ -73,18 +86,18 @@ func test_a_train_about_to_leave_is_announced_with_its_platform():
 	if not Notes.due(w,"ERS",tt.planned_departure(0)-50.0,said).filter(func(i):return i.id=="K1").is_empty():return "K1 is announced twice"
 	return true
 
-func test_the_shipped_bank_says_every_service_of_the_day_in_english():
+func test_the_shipped_bank_says_every_service_of_the_day_in_each_language():
 	var bank:=Notes.load_bank()
 	if bank.is_empty():return "No announcement bank"
-	if not "en" in bank.languages:return "The bank has no English"
+	if bank.languages.is_empty():return "The bank has no language"
 	var catalogue=JSON.parse_string(FileAccess.get_file_as_string("res://data/timetables/round_the_clock/starts/catalogue.json"))
 	var rows=catalogue.services.values() if catalogue.services is Dictionary else catalogue.services
-	for r in rows:
-		for kind in ["arriving","arrived","departing","late"]:
-			var item:={kind=kind,id=str(r.id) if r.has("id") else "K1",name=str(r.name),platform=3,late=30}
-			var seq: Array=Notes.clips(bank,"en",item)
-			if seq.is_empty():return "%s cannot be announced (%s)" % [item.id,kind]
-			if not seq.any(func(c):return c.begins_with("en/name_")):return "%s has no name clip" % r.name
-			for c in seq:
-				if not FileAccess.file_exists(str(bank.root)+c+".ogg") and not FileAccess.file_exists(str(bank.root)+c+".ogg.import"):return "Missing clip "+c
+	for language: String in bank.languages:
+		for r in rows:
+			for kind in ["arriving","arrived","departing","late"]:
+				var item:={kind=kind,id=str(r.id),name=str(r.name),platform=3,late=30}
+				var seq: Array=Notes.clips(bank,language,item)
+				if seq.size()!=4:return "%s %s in %s is %s" % [item.id,kind,language,str(seq)]
+				for c in seq:
+					if not FileAccess.file_exists(str(bank.root)+c+".ogg") and not FileAccess.file_exists(str(bank.root)+c+".ogg.import"):return "Missing clip "+c
 	return true

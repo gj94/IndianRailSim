@@ -21,7 +21,9 @@ extends RefCounted
 ## terminal_capacity). Thiruvananthapuram Central has five platforms but in the
 ## made day its depot rakes waited (up to an hour) whenever four were booked at
 ## once; Ernakulam's starters waited at five or six.
-const TERMINALS := {"TVC": 3, "ERS": 4}
+## Kollam (10 Dec 2026, the hub pass): 40 trains start there, and all were booked on platforms
+## 3 and 4 of its six; as a terminal its platforms are filled like the other two's.
+const TERMINALS := {"TVC": 3, "ERS": 4, "QLN": 4}
 ## Where each planned hold is booked as time in hand before its call rather than
 ## as dwell (kerala_overtakes.gd holds_as_slack): a train on time still stands
 ## until its booked departure, but a late one leaves after its passenger dwell
@@ -143,6 +145,18 @@ const LOCAL_PICK := [
 ## Kozhikode about 10:20, overnight north from Nagercoil Jn about 18:30; planned last.
 const LOCAL_FINAL := [
 	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["10:20"],["18:30"],"",""]]
+## The spacing pass (10 Dec 2026; the user: "space things better, increase overtakes but not club
+## them together; waiting is less of an issue if spread out"): shorter stands (a loop 10 min for
+## a local or a mail, a major station 15), as many of them as the journey takes, and the
+## overnight full-length local offered at three times.
+const STAND_CAPS_SHORT := {"halt": [0, 0, 0], "wayside": [0, 0, 0], "loop": [10, 10, 5], "major": [15, 15, 10]}
+const LOCAL_SPACED := [
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",["10:20"],["18:30"],"",""],
+	["local","Passenger","icf",["CLT","SRR","TCR","ERN","KTYM","KYJ","TVC","NCJ"],"stations",[""],["20:30"],"",""]]
+## The user's limits (10 Dec 2026, 11:40): a local may stand 30 min at a major station and 15 at
+## a minor one (20 where 15 cannot be had); the count matters: no stand for more than two trains
+## to pass unless it is within those limits. Mails and faster trains as before.
+const STAND_CAPS_USER := {"halt": [0, 0, 0], "wayside": [0, 0, 0], "loop": [15, 10, 5], "major": [30, 15, 10]}
 const CAPACITY := {
 	"z1": {"routes": FULL_LENGTH, "planner": {"cap_journey_per": 10800.0}},
 	"z2": {"routes": FULL_LENGTH + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0}},
@@ -164,6 +178,17 @@ const CAPACITY := {
 	"z20x": {"routes": FULL_LENGTH_B + QUIET_GAPS + QUIET_MORE_B + MAIL_TRY + LOCAL_TRY, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
 	"z21x": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_PICK, "planner": {"cap_journey_per": 7200.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 14400.0}},
 	"z22": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_FINAL, "planner": {"cap_journey_per": 7200.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 10800.0, "seek_passes": 1800.0, "long_cap_tolerance": 420.0}},
+	"z23": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_SPACED, "planner": {"stand_caps": STAND_CAPS_SHORT, "cap_journey_per": 1800.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 7200.0, "seek_passes": 1800.0, "long_cap_tolerance": 420.0}},
+	"z24": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_SPACED, "planner": {"stand_caps": STAND_CAPS_USER, "cap_journey_per": 1800.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 7200.0, "seek_passes": 1800.0, "long_cap_tolerance": 300.0}},
+	# z26 (11 Dec 2026): z24 with a slower train kept three minutes further ahead of a faster
+	# one (ahead_margin): on the trial days fast trains spent 20 hours a day close behind a
+	# slower train at low speed, two thirds of it running up to the booked overtake.
+	# Not for use: 41 h more booked waiting, both full-length locals left out, 11 single-line
+	# meetings booked, and all six trial days locked at Aroor by 15:40 (trial P3).
+	"z26": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_SPACED, "planner": {"ahead_margin": 180.0, "stand_caps": STAND_CAPS_USER, "cap_journey_per": 1800.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 7200.0, "seek_passes": 1800.0, "long_cap_tolerance": 300.0}},
+	# z27 (11 Dec 2026): z24 with a passed train in its loop four minutes before its passer (pass_lead).
+	"z27": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_SPACED, "planner": {"pass_lead": 240.0, "stand_caps": STAND_CAPS_USER, "cap_journey_per": 1800.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 7200.0, "seek_passes": 1800.0, "long_cap_tolerance": 300.0}},
+	"z25": {"routes": QUIET_GAPS + QUIET_MORE_B + MAIL_PICK + LOCAL_SPACED, "planner": {"origin_spread": true, "stand_caps": STAND_CAPS_USER, "cap_journey_per": 1800.0, "cap_cost": 4.0, "drop_optional": true, "long_budget_per": 7200.0, "seek_passes": 1800.0, "long_cap_tolerance": 300.0}},
 	"z5": {"routes": FULL_LENGTH + QUIET_GAPS, "planner": {"cap_journey_per": 10800.0, "cap_cost": 4.0, "drop_optional": true}},
 }
 ## Planner settings for this day, set by name on the path planner
@@ -188,9 +213,13 @@ const PATTERN := [
 	["intercity","ERS","TVC",["05:05","08:35","12:35","16:55","20:25"],["04:35","08:05","13:35","17:55","21:05"]],
 	# Locals and MEMUs (all stations). This row's southbound train is K1.
 	["local","ERS","NCJ",["07:05"],["16:05"]],
-	["local","ERS","KYJ",["04:35","06:55","10:05","13:55","17:05"],["05:25","08:25","11:55","15:35","18:35"]],
-	["local","KYJ","TVC",["04:45","06:25","08:05","10:15","12:25","14:35","17:15","20:05"],["05:35","07:15","09:05","11:25","13:35","16:05","18:25","21:15"]],
-	["local","KYJ","QLN",["05:55","09:35","12:55","16:15","19:25"],["06:35","10:55","14:15","17:35","20:45"]],
+	# The hub pass (10 Dec 2026): the stopping trains turn at Kollam (the MEMU shed) and
+	# Alappuzha, as the real ones do, not at Kayamkulam, where 26 started across the junction.
+	["local","ERS","QLN",["04:35","06:55","10:05","13:55","17:05"],["05:25","08:25","11:55","15:35","18:35"]],
+	["local","ALLP","QLN",["04:45","08:05","12:25","17:15"],["05:50","09:05","13:35","18:25"]],
+	["local","QLN","NCJ",["06:25","10:15","14:35","20:25"],["07:15","11:25","16:05","21:15"]],
+	["local","ALLP","QLN",["05:55","12:55"],["06:35","14:15"]],
+	["k_local","KTYM","QLN",["09:35","16:15","19:25"],["11:10","17:35","21:10"]],
 	["local","QLN","TVC",["05:25","06:45","07:35","09:15","11:05","13:25","15:05","16:55","18:15","21:05"],["05:15","06:55","08:15","09:55","12:15","14:05","16:35","17:55","19:35","22:05"]],
 	["local","TVC","NCJ",["04:55","06:15","07:45","09:25","11:15","13:05","14:55","16:45","18:55","21:25"],["05:05","06:35","08:25","10:15","12:05","14:25","16:15","18:05","19:45","22:15"]],
 	["local","ERS","ALLP",["05:35","07:25","10:55","13:35","16:45","19:55"],["06:15","08:55","12:35","15:25","18:15","21:35"]],
@@ -213,7 +242,7 @@ const PATTERN := [
 	["mail","NORTH","ERS",["21:25","23:45","01:45"],["00:35","02:55","04:15"]],
 	["n_intercity","CLT","ERS",["19:15","22:15"],["19:55","22:55"]],
 	["local","QLN","TVC",["19:35","22:35","20:45"],["20:55","23:25","21:35"]],
-	["local","KYJ","TVC",["22:05","03:55","19:15","23:15"],["23:05","04:15","20:15","22:45"]],
+	["local","QLN","TVC",["22:05","03:55","19:15","23:15"],["23:05","04:15","20:15","22:45"]],
 	["k_local","ERS","KTYM",["22:15"],["22:55"]],
 	["n_local","SRR","ERS",["22:35","03:45"],["23:15","04:05"]],
 	["n_local","CLT","SRR",["22:45"],["23:35"]]]

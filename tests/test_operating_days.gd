@@ -62,23 +62,20 @@ func test_round_the_clock_day_is_available_and_every_vande_bharat_runs_the_whole
 	if day.id!="round_the_clock" or day.dispatcher!="predictive":return "Round the Clock day missing"
 	if not Days.available("round_the_clock"):return "Prepared Round the Clock data not loadable"
 	var pack: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://art/timetables/kerala-round-the-clock.json"))
-	# The new day (docs/new-day.md, 479 services since the density pass, 475 since the capacity pass) is authored here and made and
-	# installed on the main PC: until then the installed day (and the registered
-	# count) is the R101 one, made on another railway.
+	# The long-haul day (docs/long-haul-day.md, 463 services since 12 Dec 2026).
 	var installed: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(day.starts.path_join("catalogue.json")))
 	if pack.services.size()!=day.count and installed.get("layout_signature","")==pack.get("layout_signature",""):return "Roster differs from the registered count"
-	# The coast's Vande Bharats; the new day's Ernakulam-Bengaluru pair (8 cars, over
-	# the Palakkad line) is not one of them.
-	var vb: Array=pack.services.filter(func(s):return s.journey.category=="vb" and not str(s.stops[-1].block).begins_with("CBE") and not str(s.stops[0].block).begins_with("CBE"))
-	if vb.size()!=14:return "Expected seven Vande Bharat pairs"
+	# Eight Vande Bharat pairs: the three real routes and five in their manner.
+	var vb: Array=pack.services.filter(func(s):return s.journey.category=="vb")
+	if vb.size()!=16:return "Expected eight Vande Bharat pairs"
 	if pack.services.any(func(s):return s.get("speed_limit_kmh",0)!=(130 if s.journey.category=="vb" else 110)):return "Booked speeds: Vande Bharat 130, others 110"
-	# Since R73 a Vande Bharat named for Kozhikode, Shoranur or Thrissur starts or ends
-	# there; every other end of a Vande Bharat working is beyond the railway.
-	var inside:=["Kozhikode","Shoranur Junction","Thrissur"]
+	# A Vande Bharat starts and ends at a terminal it is named for, or beyond the
+	# railway; the Thiruvananthapuram-Coimbatore pair never crosses an edge.
+	var inside:=["Kozhikode","Shoranur Junction","Thrissur","Ernakulam Junction","Thiruvananthapuram Central","Coimbatore Junction"]
 	for s in vb:
 		var enters: bool=s.stops[0].get("boundary","")=="entry"
 		var leaves: bool=s.stops[-1].get("boundary","")=="exit"
-		if s.stock!="vb16":return s.id+" is not a 16-car Vande Bharat"
-		if not (enters or s.stops[0].name in inside) or not (leaves or s.stops[-1].name in inside):return s.id+" starts or ends short of a boundary or northern terminal"
-		if not enters and not leaves:return s.id+" never crosses an edge of the railway"
+		if not s.stock in ["vb16","vb8"]:return s.id+" is not a Vande Bharat rake"
+		if not (enters or s.stops[0].name in inside) or not (leaves or s.stops[-1].name in inside):return s.id+" starts or ends short of a boundary or terminal"
+		if not enters and not str(s.name).begins_with(str(s.stops[0].name)):return s.id+" starts at a station it is not named for"
 	return true

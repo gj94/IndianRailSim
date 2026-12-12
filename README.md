@@ -6,9 +6,10 @@ A Railway Simulator for the Indian Railways built from scratch.
 A 3D train simulation of the railways of Kerala and their neighbours, built with Godot 4: drive any
 train from its cab, ride as a passenger, or run the dispatcher's desk. The map follows the real
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
-Coimbatore and along the Nilambur and Guruvayur branches. One operating day ships: **Kerala Round
-the Clock**, 479 services from midnight to midnight with long-distance mails, superfasts, Vande
-Bharats, MEMUs and locals, all running on signals, interlocking and a predictive dispatcher.
+Coimbatore and along the Nilambur and Guruvayur branches. One operating day ships: **Kerala Long
+Haul**, 463 services from midnight to midnight: mails, superfasts and Vande Bharats on long routes,
+most of them to or from beyond the map, with MEMUs and locals between them, all running on signals,
+interlocking and a predictive dispatcher.
 
 Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is recommended).
 
@@ -48,10 +49,11 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 - **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
   with route indicators, speed restrictions and speed boards, level crossings whose barriers come
   down for trains, overhead wires, rail joints you hear and can show.
-- **A whole day of trains:** 479 services round the clock, booked from each train's own running
-  performance, with overtakes, crossings on single line, reversals at Shoranur and Ernakulam and
-  rakes that come from and return to depots. A predictive dispatcher keeps them moving; a late
-  train stays late until it recovers the time.
+- **A whole day of trains:** 463 services round the clock, booked from each train's own running
+  performance, on believable routes (Thiruvananthapuram to beyond Coimbatore by Kottayam and the
+  Palakkad Gap, to beyond Kozhikode by the coast), with overtakes booked at passing loops,
+  crossings on single line and rakes that come from and return to depots. A predictive dispatcher
+  keeps the Vande Bharats clear; a late train makes up time at its stops.
 - **Your own timetable:** a service designer in the game and a separate timetable builder
   (`tools\tt-builder.cmd`) that checks a day against the trains' physics and the dispatcher.
 

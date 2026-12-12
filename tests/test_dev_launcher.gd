@@ -137,8 +137,8 @@ func test_a_service_at_a_time_rides_it_there_or_says_when_it_runs():
 	var state: Array = Times.catalogue().data.states.filter(func(row): return absf(row.clock - 26400.0) < .5)
 	if at.mode != "ride" or at.service != "V001" or state.is_empty() or at.timeline != state[0].id: return "staged %s %s %s" % [at.mode, at.service, at.timeline]
 	if absf(at.world.clock_seconds() - 26400.0) > .01: return "clock %s" % at.world.clock_text()
-	var later := Dev.prepare(_request(["--dev-service=V011", "--dev-time=07:20"]))
-	if later.ok: return "V011 was found running at 07:20"
+	var later := Dev.prepare(_request(["--dev-service=L056", "--dev-time=07:20"]))
+	if later.ok: return "L056 (18:50 from Thiruvananthapuram) was found running at 07:20"
 	return true if "Try --dev-time=" in later.reason and "18:" in later.reason else "said: " + later.reason
 
 func test_a_time_between_the_five_minute_states_is_run_on_to_the_second():
