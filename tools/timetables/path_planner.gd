@@ -235,6 +235,12 @@ var cap_journey := false
 var cap_cost := 0.0
 ## Leave out an optional train (request `optional`) planned over the caps or unresolved.
 var drop_optional := false
+## Seconds: a local whose best plan holds it longer than this at one call is not planned
+## (13 Dec 2026). Where the line is full of expresses no departure gives a local a path
+## within the caps, and the plan without them was taken: 10 locals stood 30 to 55 min at
+## one station on the long-haul day, and the dispatcher's way round two of them cost two
+## Vande Bharats and two superfasts 25 min each. 0: every train is planned.
+var drop_long_hold := 0.0
 var dropped_optional: Array = []
 ## cap_retime: seconds beyond the caps one planned pass is worth (0: passes not counted).
 var cap_retime_passes := 0.0
@@ -340,6 +346,14 @@ func add(train: Dictionary) -> Dictionary:
 			best = free
 			best.log.append({train=train.id, kind="caps_off", at="", where="", other="", delay=0.0})
 	_fresh = false
+	# drop_long_hold: a stopping train (a local's precedence, not a fixed one) whose best plan
+	# still stands it longer than that at one call is left out of the day.
+	if drop_long_hold > 0.0 and int(train.get("priority", 0)) < 50 and not bool(train.get("fixed", false)) and best.has("holds"):
+		var longest := 0.0
+		for h in best.holds.values():longest = maxf(longest, float(h))
+		if longest > drop_long_hold:
+			dropped_optional.append(train.id)
+			return {}
 	if drop_optional and train.get("optional", false) and (not best.resolved or _cap_excess(train, best) > _cap_allowed(train, best)):
 		# An optional train (a capacity variant's added service) that cannot be planned
 		# within the caps is not planned at all.
@@ -750,6 +764,15 @@ var cap := INF
 static func clearance(mine: int, theirs: int) -> float:
 	return VB_CLEAR if theirs >= 90 and mine < 90 else HEADWAY
 
+## Trains standing a booked hold at a double-line station at once are no more than its
+## own side's loops (13 Dec 2026; one where it has none). The capacity count took every
+## road a train of that direction can reach, the main and the other line's roads among them: two locals were booked 54 and 55 min at Chalakudi together, both on its
+## one Up loop; the dispatcher stood one on the Up main, and two Vande Bharats and two
+## superfasts went round it over the Down main at 30 km/h, 25 min late each. A stand over
+## LOOP_STAND counts. Off: every road, as before.
+var loop_capacity := false
+const LOOP_STAND := 180.0
+
 ## Seconds more than VB_CLEAR a slower train keeps ahead of a Vande Bharat (12 Dec 2026, the
 ## long-haul day: Vande Bharat 10 min late at most). 0: VB_CLEAR only.
 var vb_clear_more := 0.0
@@ -1071,7 +1094,7 @@ func _first_conflict(train: Dictionary, nodes: Array, plan: Dictionary) -> Dicti
 			if terminal:
 				var theirs := _occupied(other.nodes, other, j)
 				oa = theirs[0]; od = theirs[1]
-			if oa < d and od > a:present.append([maxf(oa, a), od, odir == mydir, other.nodes[j].call])
+			if oa < d and od > a:present.append([maxf(oa, a), od, odir == mydir, other.nodes[j].call, other.nodes[j].call and od - oa > LOOP_STAND])
 		if present.is_empty():continue
 		# Most other trains present at once while we are here: same-direction
 		# trains share the roads reachable in our direction, and at a
@@ -1080,6 +1103,12 @@ func _first_conflict(train: Dictionary, nodes: Array, plan: Dictionary) -> Dicti
 		if single_station:limits.append([false, stations[n.station].total, false])
 		if terminal:
 			for limit in limits:limit[1] = mini(limit[1], int(terminal_capacity.get(n.station, general_terminals.get(n.station, 99))))
+		# loop_capacity: trains standing a hold at once, this one among them, are no more
+		# than the loops of their side (the main stays the through road).
+		# (A double-line station whose crossovers reach every road is `shared` for the road
+		# count above; its sides are still its sides.)
+		if loop_capacity and not _is_single_station(n.station) and not terminal and n.call and d - a > LOOP_STAND:
+			limits.append([true, maxi(1, int(stations[n.station].get("own_loops", stations[n.station].loops)[mydir])), false, true])
 		if (face_limits or (single_face_limits and single_station)) and n.call and not terminal:
 			# A train booked to stop needs a platform face, even for a technical
 			# stop to cross or be overtaken (receiving_berths.gd): at a
@@ -1088,7 +1117,7 @@ func _first_conflict(train: Dictionary, nodes: Array, plan: Dictionary) -> Dicti
 			var f: int = maxi(faces[1], faces[-1]) if single_station else int(faces[mydir])
 			if f < (stations[n.station].total if single_station else stations[n.station].roads[mydir]):limits.append([not single_station, f, true])
 		for limit in limits:
-			var subset := present.filter(func(p):return (p[2] or not limit[0]) and (p[3] or not limit[2]))
+			var subset := present.filter(func(p):return (p[2] or not limit[0]) and (p[3] or not limit[2]) and (p[4] or limit.size() < 4))
 			var events := []
 			for p in subset:
 				events.append([p[0], 1]); events.append([p[1], -1])

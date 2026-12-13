@@ -139,6 +139,7 @@ static func tune_mesh(kind: String,mesh: Mesh) -> void:
 					var moving: ShaderMaterial=mat.duplicate()
 					moving.set_shader_parameter("frond_wind_on",true)
 					moving.set_shader_parameter("frond_crown",crown)
+					preload("res://game/world_motion.gd").opt_in(moving) # agent motion (docs/world-motion.md)
 					_palettes[key]=moving
 				mesh.surface_set_material(surface,_palettes[key])
 				continue
@@ -175,6 +176,7 @@ static func _frond(source: StandardMaterial3D,tint: Color,roughness: float,specu
 	mat.set_shader_parameter("albedo_tint",Vector3(tint.r,tint.g,tint.b)*Vector3(source.albedo_color.r,source.albedo_color.g,source.albedo_color.b))
 	mat.set_shader_parameter("roughness",roughness);mat.set_shader_parameter("specular",specular)
 	mat.set_shader_parameter("normal_depth",source.normal_scale if source.normal_enabled else 0.0)
+	preload("res://game/world_motion.gd").opt_in(mat) # agent motion: fronds bob, crowns nod (docs/world-motion.md)
 	_fronds[key]=mat
 	return mat
 ## The swaying TF3 plants (game/shaders/scenery_sway.gdshader): height of the model's top,
@@ -185,6 +187,7 @@ static func _sway_params(mat: ShaderMaterial,banana: bool) -> void:
 	var s: Array=SWAY[banana]
 	mat.set_shader_parameter("sway_height",s[0]);mat.set_shader_parameter("sway_amp",s[1])
 	mat.set_shader_parameter("sway_lean",s[2]);mat.set_shader_parameter("sway_flap",s[3])
+	preload("res://game/world_motion.gd").opt_in(mat) # agent motion: the leaves lift and turn at their own moments (docs/world-motion.md)
 ## The StandardMaterial3D look (albedo colour x texture, roughness, specular, normal map:
 ## all these models use) in a shader that sways. One material per source material.
 static func _sway(source: StandardMaterial3D,banana: bool) -> ShaderMaterial:
@@ -262,6 +265,7 @@ func material(kind: String) -> Material:
 		mat.set_shader_parameter("leaf_albedo",load(ROOT+"tree_small_02_tree_small_02_leaves_diff_1k.png"))
 		mat.set_shader_parameter("leaf_normal",load(ROOT+"tree_small_02_tree_small_02_leaves_nor_gl_1k.png"))
 		mat.set_shader_parameter("use_vertex_tint",true)
+		preload("res://game/world_motion.gd").opt_in(mat) # agent motion: boughs ride, wind fronts pass through the crown (docs/world-motion.md)
 		finishes[kind]=mat
 		return mat
 	if kind in ["leaves","grass"]:
@@ -269,6 +273,7 @@ func material(kind: String) -> Material:
 		if kind=="grass":
 			mat.set_shader_parameter("height_scale",1.5)
 			mat.set_shader_parameter("wind_strength",.09)
+		preload("res://game/world_motion.gd").opt_in(mat,true) # agent motion: wind fronts, the train's slipstream (docs/world-motion.md)
 		finishes[kind]=mat
 		return mat
 	var texture_name:=""
@@ -375,6 +380,7 @@ func _collect(node: Node,parent: Transform3D,parts: Array,asset_kind: String="")
 					leaves.set_shader_parameter("leaf_albedo",original.albedo_texture)
 					leaves.set_shader_parameter("leaf_normal",original.normal_texture)
 					leaves.set_shader_parameter("crown_height",3.0) # tree_small_02: a lower crown than the broadleaf trees
+					preload("res://game/world_motion.gd").opt_in(leaves) # agent motion (docs/world-motion.md)
 					mesh.surface_set_material(surface,leaves)
 				else: mesh.surface_set_material(surface,original)
 			else:

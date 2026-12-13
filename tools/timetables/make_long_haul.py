@@ -144,7 +144,7 @@ const STAND_CAPS := {"halt": [0, 0, 0], "wayside": [0, 0, 0], "loop": [15, 10, 5
 const BOOKING := {"physics": true, "allowance": .07, "phase_precedence": 50,
 	"planner": {"signal_headway": true, "hold_once": true, "leg_margin_out": 120.0,
 		"stand_caps": STAND_CAPS, "cap_retime": true, "cap_journey": true, "fresh_holds": 50.0, "shared_run_holds": true, "caught_start": true,
-		"cap_journey_per": 1800.0, "cap_cost": 4.0, "single_face_limits": true, "vb_clear_more": 270.0, "dispatch_loops": true}}
+		"cap_journey_per": 1800.0, "cap_cost": 4.0, "single_face_limits": true, "vb_clear_more": 270.0, "dispatch_loops": true, "loop_capacity": true, "cap_retime_wide": true, "drop_long_hold": 1860.0}}
 const PLANNER := {}
 ## The two full-length locals, Kozhikode to Nagercoil Jn by Kottayam: by day south from
 ## Kozhikode, overnight north from Nagercoil Jn (the user, 9 Dec 2026: "a couple of local

@@ -27,10 +27,12 @@ const KEPT:=12
 ## trains in it already ... the camera changes from cab view to outside head out view
 ## and then the camera is rotated to look at the back of the train. All while train is
 ## under AI control"), then fast-forward.
-## Chosen on the long-haul day (463 services, 12 Dec 2026) with tools/find_benchmark_arrival.gd and
+## Chosen on the re-planned long-haul day (458 services, 13 Dec 2026) with tools/find_benchmark_arrival.gd and
 ## followed in under AI (tools/follow_benchmark_arrival.gd, tests/test_benchmark_arrival.gd): the
-## Mangaluru-Thiruvananthapuram Vande Bharat V004 3.9 km out of Ernakulam Junction at 115 km/h, in
-## without a stop and standing at its platform after about 4 min, two trains standing there. (L112
+## express M071 3.9 km out of Ernakulam Junction at 59 km/h, in without a stop and standing at its
+## platform after about 4 min, three trains standing there. (M035 at 15:15 and M117 at 17:00 also
+## run straight in and find two; L096 at 13:10 finds three in 6 min. V004 at 10:55 on the
+## 463-service day, R124: held 1.2 km out behind L147 on this one. (L112
 ## at 10:30 also runs straight in, in 7 min; L114 at 13:35 and M011 into Thiruvananthapuram Central
 ## at 19:20 find one train. L114 at 13:40 on the 479-service day, R122-R123. M044 at 14:00 also
 ## runs straight in but finds two; M068 at 09:30 is held 40 s outside. V006 into Shoranur Junction
@@ -40,7 +42,7 @@ const KEPT:=12
 ## L190 at 14:40 are held on the way in. M108 at 09:55 was held 1.2 km out and found one; V001 into Ernakulam
 ## Junction at 07:20 on the 446-service day, R109-R114; S023 into Thiruvananthapuram Central at
 ## 08:50 until R108's day.)
-const ARRIVAL:={clock="10:55",service="V004",station="Ernakulam Junction"}
+const ARRIVAL:={clock="14:35",service="M071",station="Ernakulam Junction"}
 const VIEWS:={arrival_cab="Cab view, running in to the station",arrival_head_out="Head out, entering the platforms",
 	arrival_looking_back="Looking back along the train, coming to a stand",
 	day_fast_forward_x8="Fast-forward ×8",day_fast_forward_x16="Fast-forward ×16"}

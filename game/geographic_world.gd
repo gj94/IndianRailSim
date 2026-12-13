@@ -147,6 +147,8 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	preload("res://game/trackside_assets.gd").prepare(assets)
 	preload("res://game/verge_growth.gd").prepare() # agent verge: clump mesh + material before the builders (docs/verge-scenery.md)
 	preload("res://game/platform_luggage.gd").prepare() # agent bags: luggage models + material before the station builders (docs/people.md)
+	preload("res://game/line_life.gd").prepare(root,w) # agent linelife: figures, props and the one manager node before the builders (docs/line-life.md)
+	preload("res://game/sky_water_life.gd").prepare() # agent skywater: bird meshes + materials before the builders (docs/sky-water-life.md)
 	Library.tune_foliage(assets.impostors) # on the main thread, before night windows bind the same materials (thread audit, 10 Dec 2026)
 	StartupTrace.mark("scenery: model library")
 	_make_materials()
@@ -161,6 +163,8 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	residential_lights=preload("res://game/residential_lighting.gd").new(root)
 	preload("res://game/weather_wet.gd").attach(self,root) # wet surfaces, puddles and drips (docs/wet-weather.md)
 	preload("res://game/weather_water.gd").attach(self,root) # rivers, backwaters, roads in the weather (docs/wet-weather.md)
+	preload("res://game/sky_water_life.gd").attach(self,root) # agent skywater: the birds' clock and the egrets put up by the train (docs/sky-water-life.md)
+	preload("res://game/world_motion.gd").attach(root,self) # agent motion: the train's slipstream in the growth (docs/world-motion.md)
 	StartupTrace.mark("scenery: horizon")
 	track_template=TrackView.new()
 	track_template.wv=self
@@ -322,6 +326,7 @@ func _make_materials() -> void:
 	materials.architecture=assets.material("architecture").duplicate()
 	materials.architecture.set_shader_parameter("instanced_palette",false)
 	materials.architecture_detail=materials.architecture
+	preload("res://game/world_motion.gd").add_materials(materials) # agent motion: town shops' tarpaulin awnings flap (docs/world-motion.md); adds nothing when off
 	materials.concrete=pbr("brushed_concrete",2.0,Color(.98,.96,.90)) # lighter: bridges and platform walls read as weathered concrete, not charcoal
 	materials.platform=_station_finish(1,Color(.57,.54,.48),1.2)
 	materials.forecourt=_station_finish(1,Color(.43,.44,.42),1.8)
@@ -843,7 +848,9 @@ func _stream_step() -> void:
 	# the queue was built in one frame: one a frame in play, any number while loading.
 	var main_builds:=0
 	for worker in workers:
+		var take_began:=Time.get_ticks_usec()
 		var finished: Dictionary=worker.runner.take()
+		_part("take",take_began)
 		if not finished.is_empty():
 			builds_taken+=1
 			_trace_job(finished,"geometry")
@@ -851,8 +858,10 @@ func _stream_step() -> void:
 			var id: String=finished.job.id
 			if not result.is_empty():
 				if wanted.has(id):
+					var stage_began:=Time.get_ticks_usec()
 					_stage(id,result)
-					if result.has("crossing"):level_crossings[id]=result.crossing;LevelCrossingView.arrive(result.crossing,world)
+					stage_began=_part("stage "+id,stage_began)
+					if result.has("crossing"):level_crossings[id]=result.crossing;LevelCrossingView.arrive(result.crossing,world);_part("crossing "+id,stage_began)
 				else: result.node.free()
 		if not finished.is_empty():busy-=1
 		if worker.runner.job.is_empty() and not queue.is_empty() and busy<_builders_allowed() and _activating.size()<(LOADING_BACKLOG if loading else workers.size()*2):
@@ -960,6 +969,7 @@ func rebase(origin: Vector3) -> void:
 		if materials.has(name):materials[name].set_shader_parameter("route_origin",origin)
 	preload("res://game/extreme_visuals.gd").apply_route_origin(materials,origin)
 	if horizon!=null:horizon.rebase(origin)
+	preload("res://game/world_motion.gd").rebase(origin) # agent motion: the wind's fronts belong to the land (docs/world-motion.md)
 	for tunnel in tunnels:tunnel.node.position=tunnel.origin-origin
 	if work_sites!=null:work_sites.rebase(origin)
 	if yards!=null:yards.rebase(origin)

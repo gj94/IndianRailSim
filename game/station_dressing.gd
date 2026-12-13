@@ -9,6 +9,10 @@ extends RefCounted
 ##
 ## Off switch for GPU comparisons: TRAIN_GAME_NO_STATION_DRESSING=1 draws the R122 look.
 static var ON:=OS.get_environment("TRAIN_GAME_NO_STATION_DRESSING")!="1"
+## How far the station clock hangs from its column's axis, along the platform (across it, it fouled the gauge at narrow platforms).
+const CLOCK_ARM:=.46
+## The platforms' working life (game/platform_life.gd) draws the clock's hands and the shed fans' blades, moving.
+static var LIVE:=OS.get_environment("TRAIN_GAME_NO_PLATFORM_LIFE")!="1"
 
 # station_platform_civil.gd preloads this file: a preload back would be a cycle (its static
 # lock went uninitialised). Its functions are looked up at run time; its constants copied.
@@ -151,11 +155,15 @@ static func column_fittings(batch,centre: Vector3,f: Vector3,r: Vector3,s: float
 			batch.box(UNSHADOWED,board+f*.021+r*x+Vector3.UP*.04,Vector3(.20,.30,.004),lin([Color(.93,.92,.86),Color(.86,.80,.55),Color(.78,.84,.86)][i]),basis)
 	if absf(s-mid)<6.0 and tier!="halt":
 		# The station clock: a white double-faced drum on a bracket, at 3.4 m.
-		var at:=centre+Vector3.UP*(1.26+3.35)
-		batch.box(UNSHADOWED,at-r*.0+Vector3.UP*.32,Vector3(.06,.30,.06),lin(Color(.1,.1,.1)),basis)
+		# (Beside the column, on an arm: on the column's own axis its faces were inside the column.)
+		var at:=centre+f*CLOCK_ARM+Vector3.UP*(1.26+3.35)
+		batch.box(UNSHADOWED,at+Vector3.UP*.32,Vector3(.05,.18,.05),lin(Color(.1,.1,.1)),basis)
+		batch.box(UNSHADOWED,at-f*CLOCK_ARM*.5+Vector3.UP*.40,Vector3(.05,.05,CLOCK_ARM+.1),lin(Color(.1,.1,.1)),basis)
 		_disc(batch,at,f,r,.24,.12,lin(Color(.10,.10,.10)))
 		for z in [-1.0,1.0]:
 			_disc(batch,at+f*z*.062,f*z,r,.21,.005,Color(.95,.94,.88,.7))
+			# (The hands show the railway's time: game/platform_life.gd draws them. Without it, three o'clock.)
+			if LIVE:continue
 			batch.box(UNSHADOWED,at+f*z*.068+Vector3.UP*.07,Vector3(.016,.14,.004),lin(Color(.05,.05,.05)),basis)
 			batch.box(UNSHADOWED,at+f*z*.068+r*.05,Vector3(.10,.016,.004),lin(Color(.05,.05,.05)),basis)
 
@@ -731,6 +739,8 @@ static func ceiling_fan(batch,top: Vector3,phase: float) -> void:
 	var c:=top-Vector3.UP*.75
 	batch.box(UNSHADOWED,c+Vector3.UP*.37,Vector3(.03,.72,.03),lin(Color(.85,.84,.80)),Basis.IDENTITY)
 	batch.box(UNSHADOWED,c,Vector3(.18,.09,.18),lin(Color(.86,.85,.80)),Basis.IDENTITY)
+	# (The blades turn: game/platform_life.gd draws them. Without it they stand still.)
+	if LIVE:return
 	for k in 3:
 		var a:=TAU*k/3.0+phase
 		var dir:=Vector3(cos(a),0,sin(a))

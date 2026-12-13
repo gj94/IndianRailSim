@@ -27,6 +27,7 @@ static func prepare(library) -> void:
 		var kind: String="tf3_"+name
 		var shadow_path: String=ROOT+"batched/"+name+"_shadow.res"
 		library.meshes["shadow:"+kind]=[{mesh=load(shadow_path),transform=Transform3D.IDENTITY}] if library.use_batches and ResourceLoader.exists(shadow_path) else preload("res://game/scenery_shadow.gd").build(library.asset(kind+"_LOD2"))
+		preload("res://game/world_motion.gd").dress_shadow(kind,library.meshes["shadow:"+kind]) # agent motion: a palm's shadow rides with its fronds (docs/world-motion.md)
 	for alias in ALIASES:
 		library.catalog[alias]=catalog["tf3_"+ALIASES[alias]]
 	for kind in atlases:

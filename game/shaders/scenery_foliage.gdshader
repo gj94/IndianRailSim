@@ -9,6 +9,8 @@ global uniform vec4 weather_wind;
 #include "res://game/shaders/land_plant.gdshaderinc"
 varying vec2 plant_wet; // the film on the leaves, the rain now (land_wet.gdshaderinc)
 varying vec3 position_local;
+#define WORLD_MOTION_HAS_WIND
+#include "res://game/shaders/world_motion.gdshaderinc" // agent motion (docs/world-motion.md): nothing unless the material opts in
 float grain(vec3 p) { return fract(sin(dot(p,vec3(12.9898,78.233,39.425)))*43758.5453); }
 void vertex() {
  position_local=VERTEX;
@@ -27,6 +29,13 @@ void vertex() {
   vec3 push=vec3(weather_wind.x,0.0,weather_wind.y)/speed*(wind_strength*.9*s*s*weight);
   mat3 m=mat3(MODEL_MATRIX);
   VERTEX+=(transpose(m)*push)/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
+ }
+ if(world_motion>0.0) {
+  // Wind fronts running over grass and rice, and the train's slipstream (docs/world-motion.md).
+  // Low growth (grass, rice: height_scale under 3 m) to 140 m; trees' leaves as their trunks do.
+  bool low=height_scale<3.0;
+  float near=low ? wm_near(p,CAMERA_POSITION_WORLD,90.0,140.0) : wm_tree_near(MODEL_MATRIX,CAMERA_POSITION_WORLD);
+  if(near>0.0) VERTEX+=wm_model(MODEL_MATRIX,(wm_wave(p,(low ? .30 : wind_strength*1.2)*weight)+wm_slipstream(p,.32*sqrt(weight)))*near);
  }
 }
 void fragment() {

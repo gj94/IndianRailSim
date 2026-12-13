@@ -6,13 +6,16 @@ shader_type spatial;
 // `streak` true (9 Dec 2026, docs/wet-weather.md "Roads"): a lamp's reflection in a wet road,
 // a long narrow card on the road from under the lamp towards the camera (the instance's origin
 // is the lamp's foot on the road, its scale the lamp's), as strong as the road is wet (`wet`).
-// INSTANCE_CUSTOM.rgb is the colour (already scaled by brightness).
+// INSTANCE_CUSTOM.rgb is the colour (already scaled by brightness), .a the speed (m/s) along
+// the instance's -Z: between the traffic's steps (ten a second) the card runs on with its
+// vehicle by that speed times `run_age` (seconds of traffic since the step the buffer is of).
 // `night` is how strongly the lamps show: the night, a storm's gloom, or heavy rain by day.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
 uniform bool pool = false;
 uniform bool streak = false;
+uniform float run_age = 0.0;
 // The road's wetness round the camera (0 dry .. 1 water standing): the pools dim on a wet road
 // (water reflects the light away rather than scattering it) and the streaks grow.
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
@@ -22,8 +25,9 @@ varying float facing;
 
 void vertex() {
 	colour = INSTANCE_CUSTOM.rgb;
+	vec3 run = -normalize(MODEL_MATRIX[2].xyz) * INSTANCE_CUSTOM.a * run_age;
 	if (streak) {
-		vec3 foot = MODEL_MATRIX[3].xyz;
+		vec3 foot = MODEL_MATRIX[3].xyz + run;
 		float size = length(MODEL_MATRIX[0].xyz);
 		vec2 to_cam = CAMERA_POSITION_WORLD.xz - foot.xz;
 		float dist = max(length(to_cam), .01);
@@ -44,11 +48,13 @@ void vertex() {
 		vec3 forward = -normalize(MODEL_MATRIX[2].xyz);
 		vec3 to_camera = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
 		facing = clamp(dot(forward, to_camera), 0., 1.);
-		mat4 billboard = mat4(INV_VIEW_MATRIX[0] * size, INV_VIEW_MATRIX[1] * size, INV_VIEW_MATRIX[2] * size, MODEL_MATRIX[3]);
+		mat4 billboard = mat4(INV_VIEW_MATRIX[0] * size, INV_VIEW_MATRIX[1] * size, INV_VIEW_MATRIX[2] * size, MODEL_MATRIX[3] + vec4(run, 0.));
 		MODELVIEW_MATRIX = VIEW_MATRIX * billboard;
 		// A little towards the camera, clear of the lamp's own body.
 		MODELVIEW_MATRIX[3].z += .35;
 	} else {
+		// The pool lies along the instance's own -Z (only its width is scaled).
+		VERTEX.z -= INSTANCE_CUSTOM.a * run_age;
 		facing = 1.;
 	}
 }

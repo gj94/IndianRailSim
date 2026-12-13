@@ -133,6 +133,95 @@ a timetable fitted to a run stood off on the single line; `recover_holds` alone 
 coast line; with the rules the shipped timetable ran every class more punctually but with
 407 overtakes by the old counter against 484.
 
+## 13 December: loops counted, a hold limit, and `vb_near` (branch `next/vb2`, on R124)
+
+For the main PC: a re-planned day (458 services) and one dispatcher rule. The day has to
+be re-made, sealed and registered again (count 458).
+
+**What was wrong in the R124 day.** From a state saved at 17:00 (`--save-at`), Chalakudi
+minute by minute: two locals each booked about 55 min there together, both on its one Up
+loop. The dispatcher stood one on the Up main; two Vande Bharats and two superfasts went
+round it over the Down main at 30 km/h and lost 25 min each. The day had 11 booked holds
+of 30 min or more and 36 pairs of holds booked on one road at the same time.
+
+**Planner** (`tools/timetables/path_planner.gd`, set for the day in `make_long_haul.py`):
+
+- `loop_capacity`: trains standing a hold together at a double-line station are no more
+  than the loops of their own side (`own_loops`, `kerala_overtakes.world_stations`; one
+  where it has none). The capacity count took every road a train of that direction can
+  reach: the main, and the other line's roads, where the dispatcher keeps a held train
+  off. It also has to apply at stations whose crossovers make them `shared` for the road
+  count (most busy double-line stations).
+- `drop_long_hold` (31 min): a local whose best plan still holds it longer than that at
+  one call is left out and reported (`DROPPED <id>: held too long at one call`). Where
+  the line is full of expresses no departure within an hour and a half gives such a
+  local a path inside the caps; the planner used to take the plan without the caps.
+  Never an express, never K1 (a fixed train). Left out of this day: L146 (06:55
+  Ernakulam Jn-Thrissur), L182 (08:25 Ernakulam Jn-Shoranur), L195 (15:43 Ernakulam
+  Jn-Palakkad), L188 (16:55 Ernakulam Jn-Thrissur), L024 (11:55 Nagercoil-Kollam), and
+  the daytime full-length local as before. They are to come back at other times.
+- `cap_retime_wide` on (no effect on this day: its trains are not fixed).
+
+On paper against R124's day: holds over 30 min 11 -> 1 (31 min), longest 55 -> 31, booked
+waiting 105.1 -> 95.8 h, same road at once 36 -> 14 (the rest at stations with another
+loop free, or opposite ways at a single-line crossing station), booked overtakes 659 ->
+589. The overnight full-length local (L228, Nagercoil Jn 20:06) stands 13 times, 14 min
+at most, 95 min in all.
+
+**Dispatcher:** rule `vb_near`: `vb_first` applies only to a Vande Bharat within
+`VB_HOLD_AHEAD` (15 min); further off it is judged as any other train (a Guruvayur local
+stood 40 min at Thrissur, a mail 42 at Piravom Road, for one that far away). On the
+saved morning the local left Thrissur 24 min late for 34, the Vande Bharat unaffected.
+
+**Tried and taken out:** passing a superfast a Vande Bharat trails within 7 min where the
+forecast names no overtake (no effect on the saved case); releasing a train from the
+through road ahead of its booked time when a faster one is due (worse: the local ran on
+ahead of the queue, the fast trains 38 to 64 min late); keeping a capped plan up to 40
+min more waiting in all (`cap_tolerance`: more long holds, the full-length local lost).
+
+**Six full days (trial FIN4), lateness at the destination:**
+
+| | Normal | K1 +10 | M014 +10 | M012 +10 | K1 +15 | K1 +20 |
+|---|---|---|---|---|---|---|
+| Finished, events | 458, 0 | 458, 0 | 458, 0 | 458, 0 | 458, 0 | 458, 0 |
+| Longest wait (min) | 33.1 | 38.1 | 43.6 | 33.1 | 33.1 | 33.1 |
+| Waits over 20 / 30 min | 1 / 1 | 4 / 3 | 6 / 2 | 1 / 1 | 3 / 1 | 3 / 1 |
+| Unbooked waiting (h) | 68.4 | 70.5 | 71.5 | 67.6 | 74.7 | 68.4 |
+| Vande Bharat: mean, within 10 min | 3.9, 93% | 3.4, 87% | 5.4, 75% | 4.0, 93% | 12.1, 68% | 5.6, 75% |
+| Superfast: mean, within 20 min | 7.7, 85% | 7.1, 85% | 8.8, 81% | 7.1, 84% | 9.1, 80% | 6.2, 88% |
+| Mail: mean, within 30 min | 8.0, 93% | 7.7, 96% | 8.5, 94% | 7.8, 93% | 9.5, 92% | 7.7, 95% |
+| Local: mean, within 45 min | 4.7, 100% | 5.5, 99% | 5.2, 99% | 4.6, 100% | 5.1, 100% | 5.0, 99% |
+| All trains: mean | 6.2 | 6.4 | 6.9 | 6.0 | 7.4 | 6.1 |
+
+R124's day on the same six days (FIN2): Vande Bharat 6.7 to 9.1 min, 62 to 68%; waits over
+20 / 30 min on the normal day 5 / 2; longest wait 33 to 42.
+
+**Overtakes, and the counter.** `tools/lib/traffic-encounters.mjs` drops a pair of trains
+whenever one of them stands across two lines' axes, which is at every junction station;
+on the long-haul day most expresses change line, so it loses the overtakes made at
+Kayamkulam, Ernakulam, Shoranur and Palakkad (393 on R124's day where the Round the Clock
+day had 484). Counting every change of order between two trains in service running the
+same way within 30 km on one axis (by train centres, a few per cent high): Round the Clock
+day 559, R124's day 615, this day 548.
+
+**Where the fast trains still lose time** (all six days): over half of the Vande Bharats'
+lateness is between Kayamkulam and Thiruvananthapuram (Kollam-Thiruvananthapuram 34%,
+Kayamkulam-Kollam 19%).
+
+- Kollam, about 4 h of junction waiting a day: mostly northbound expresses stopped while
+  the rake of a local starting southwards comes out of the depot across the mains (about
+  40 starts a day since the locals turn there; the planner does not know a start's
+  depot move, about 12 min before departure).
+- Kayamkulam junction, about 2.3 h a day: trains to and from the Kottayam line against
+  each other and the coast's (two expresses in three go by Kottayam; the planner books
+  the junction as plain double line).
+- The approach to Thiruvananthapuram Central: the platform still held by a train about
+  to start or a rake from the depot (10 to 15 min a time).
+- Single-line crossings booked for a Vande Bharat (18 min at Thumpoli).
+
+Next: the planner to book a start's depot move at a depot station as a movement through
+the throat, clear of passing expresses.
+
 ## What the main PC has to do
 
 1. Re-make and install the day (the recorded starts, time states, audits and seal

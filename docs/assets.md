@@ -603,3 +603,24 @@ No imagery, map tiles or third-party artwork were added. See `docs/rest-of-map.m
   ground skin (`game/shaders/station_forecourt_ground.gdshader`) uses the registered Poly Haven
   `red_laterite_soil_stones`, `leafy_grass` and `aerial_asphalt_01` sets; the boards use
   `assets/textures/village_signs.png`. See `docs/station-forecourt.md`.
+
+## Sounds of an inhabited railway (agent soundlife, 2026-12-13)
+- `assets/sounds/life/*.wav` and `bank.json`: no recordings, no downloads, no real voices.
+  - Birds (crow, koel, sparrows, pigeons, kite, cock, small songbirds), dogs, a cow, a goat, crickets, the crossing
+    bell, road horns and idling engines, a bicycle bell, the platform trolley, tea glasses, the
+    guard's whistle, tube lights, a ceiling fan, phones, a baby, snoring, a cough, a pressure
+    cooker, a temple bell, a church bell, festival drums (a rhythm only) and a loudspeaker melody
+    (an invented pentatonic line: no song, hymn or prayer, no words): synthesised from code by
+    `tools/life-sound/synth_life.py` (numpy and scipy, seeded). Original work for this project.
+  - Vendors' calls, the porter's shout, children shouting and the sentences the crowd babble is
+    layered from (`call-*`, `shout-*`, `kids-*`, `babble-*`, `say-*`): spoken by **AI4Bharat Indic
+    Parler-TTS** (`ai4bharat/indic-parler-tts`, Apache-2.0; the same installed model the station
+    announcements use) from text written for this project (`tools/life-sound/render_calls.py`),
+    then pitched, layered and levelled by `tools/life-sound/build_life_bank.py`. Synthetic voices:
+    no recording of a person. No brand names in any call.
+  See `docs/life-sound.md`.
+- `assets/models/line_life/ll_*.glb` (cow, buffalo, goat, dog, hen, bicycle, bench, tether stake) and
+  `line_life.json`: original geometry from `tools/blender/scenery_line_life.py` (metaball bodies along
+  hand-written bones, plain horns, ears and combs; vertex colours, no textures). The people beside the
+  line are the MPFB passenger figures above with props made in code (`game/line_life.gd`). Original
+  work for this project. See `docs/line-life.md`.

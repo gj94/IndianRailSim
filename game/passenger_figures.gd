@@ -120,6 +120,35 @@ static func figure(kind_name: String) -> Dictionary:
 	_lock.unlock()
 	return found
 
+## The figure `kind_name` under a material of its own (game/platform_life_figures.gd: the station
+## master in whites, porters in red, a vendor whose left hand carries a can): the same meshes
+## (draw them with `material` as the override), other palettes, a still arm or another way of
+## holding things. Main thread. `options`: upper, lower (hex colours), arm_free (Vector2),
+## hold (Vector4, the shader's hold_pose), wears (four shares). The clock reaches it with the rest.
+static func variant(kind_name: String, key: String, options: Dictionary) -> Dictionary:
+	var name := kind_name + "#" + key
+	_lock.lock()
+	var found: Dictionary = _figures.get(name, {})
+	_lock.unlock()
+	if not found.is_empty(): return found
+	var base: Dictionary = figure(kind_name)
+	var material: ShaderMaterial = (base.material as ShaderMaterial).duplicate()
+	var reference: Array = base.info.get("reference", [])
+	for part in ["upper", "lower"]:
+		if not options.has(part): continue
+		var colours := []
+		var given: Array = options[part]
+		for i in (12 if part == "upper" else 8): colours.append(given[i % given.size()])
+		material.set_shader_parameter(part + "_palette", tints(colours, reference))
+	if options.has("arm_free"): material.set_shader_parameter("arm_free", options.arm_free)
+	if options.has("hold"): material.set_shader_parameter("hold_pose", options.hold)
+	if options.has("wears"): material.set_shader_parameter("wears", options.wears)
+	found = {meshes = base.meshes, material = material, pose = base.pose, info = base.info, arm = base.arm}
+	_lock.lock()
+	_figures[name] = found
+	_lock.unlock()
+	return found
+
 static func _collect(node: Node, parent: Transform3D, out: Dictionary) -> void:
 	var pose: Transform3D = parent * node.transform if node is Node3D else parent
 	if node is MeshInstance3D: out[String(node.name)] = {mesh = node.mesh, transform = pose}

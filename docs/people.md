@@ -423,3 +423,21 @@ To set the profile up again: zip `src/mpfb` from the MPFB source tag, then
 figures cost 0.17-0.26 ms more than the first pass's in the coach views at 25 m; at 16 m
 they are within about 0.15 ms of it (table above). Between 16 and 25 m people show the
 first reduced mesh: no spectacles, watch or paper; the towel stays.
+
+## Working people on the platforms (13 December 2026, agent platformlife)
+
+The station master, pointsmen, porters, sellers, stall keepers and the people who stroll, drink
+at the tap or wave a train off are these same figures, drawn and moved by
+`game/platform_life.gd` (`docs/platform-life.md`). Two small additions here serve them:
+`passenger_figures.gd variant(kind, key, options)` gives a figure a material of its own (other
+palettes, a still arm, another raised-arm pose) over the same meshes, and the shader's
+`hold_pose` (the arm that holds an umbrella) is a uniform now, with the old value as its
+default, so everybody else is drawn exactly as before.
+
+The same night the **hands-behind-the-back** stance was put right (`behind` in
+`passenger_real.gdshader`: flexion -0.12, abduction -0.05, twist 1.85, elbow 1.0; it was -0.26,
+0.04, 2.7, 0.62). Before, the forearms stood out sideways behind the hips like wings, plain from
+the front on about one waiting person in seven; now the forearms cross behind the waist, the hands a hand's breadth
+from the back, and nothing shows from the front (`tools/capture_people.gd --shots=poses`, checked from the front and
+the back on `woman_churidar`, `man_trousers`, `woman_sari` and `elder_mundu`, and from the side on
+the station master).

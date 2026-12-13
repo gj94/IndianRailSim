@@ -246,6 +246,8 @@ func build_station(index: int) -> Dictionary:
 				var bag_open: bool=not preload("res://game/weather_umbrellas.gd").covered(graph,station,eid,bag.s,2.02+detail.platform_width*.5+bag.across,runs_cache)
 				luggage.append([Transform3D(Basis(along,Vector3.UP,along.cross(Vector3.UP)),bp-Vector3.UP*bag.size.y*.5),bag,bag_open])
 	Luggage.build(root,luggage)
+	# The platforms' working life (agent platformlife): station master, sellers, porters (platform_life.gd).
+	preload("res://game/platform_life.gd").attach(root,world,station,origin)
 	for eid in station.platform_tracks:
 		var edge: Dictionary=graph.edges[eid]
 		var detail: Dictionary=station.platform_details[eid]
@@ -317,10 +319,12 @@ func build_ohe(eid: String,start: float,end: float,ohe_layout) -> Dictionary:
 			# away (penumbra ~5.6 cm), and any caster thin enough to match
 			# aliased into stair-stepped lines across platforms (Nov 2026).
 		for dropper in span.droppers:batch.beam("wire",dropper[0],dropper[1],.009)
+		preload("res://game/sky_water_life.gd").wire(self,span) # agent skywater: drongos on the catenary (docs/sky-water-life.md)
 
 	for support in ohe_layout.plans(eid,start,end,origin):
 		ohe_layout.draw(batch,support)
 		_mast_numbers(support,ohe_layout)
+		preload("res://game/sky_water_life.gd").mast(self,support) # agent skywater: crows on mast tops (docs/sky-water-life.md)
 	preload("res://game/geographic_bridges.gd").draw(batch,graph,geo,ohe_layout,eid,start,end,origin)
 
 	batch.finish(root,materials,"OHE")

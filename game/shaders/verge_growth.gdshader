@@ -9,6 +9,8 @@ render_mode cull_disabled, diffuse_burley, alpha_to_coverage;
 uniform sampler2D verge_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform vec4 weather_wind;
 #include "res://game/shaders/land_plant.gdshaderinc"
+#define WORLD_MOTION_HAS_WIND
+#include "res://game/shaders/world_motion.gdshaderinc" // agent motion (docs/world-motion.md): nothing unless the material opts in
 varying vec3 mass_normal;
 varying vec3 tint;
 varying vec2 plant_wet;
@@ -43,6 +45,11 @@ void vertex() {
  float sway = foot * foot * (1.0 + 1.8 * smoothstep(2.5, 11.0, speed)) * (1.0 - hanging * .8);
  vec3 push = vec3(sin(p.x * .9 + p.z * .7 + ph * 1.3), 0.0, cos(p.x * .6 + p.z * .9 + ph * 1.1)) * .035 * sway;
  if (speed > .05) push += vec3(weather_wind.x, 0.0, weather_wind.y) / speed * min(speed * .012, .14) * sway;
+ if (world_motion > 0.0) {
+  // Wind fronts running along the verge and the train's slipstream (docs/world-motion.md).
+  float wm_k = foot * foot * (1.0 - hanging * .85) * wm_near(p, CAMERA_POSITION_WORLD, 70.0, 110.0);
+  if (wm_k > 0.0) push += wm_wave(p, .11 * wm_k) + wm_slipstream(p, .30 * foot * (1.0 - hanging * .85));
+ }
  mat3 m = mat3(MODEL_MATRIX);
  VERTEX += (transpose(m) * push) / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
  mass_normal = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

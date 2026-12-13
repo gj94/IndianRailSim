@@ -20,6 +20,7 @@ uniform vec4 metallic_channel = vec4(1,0,0,0);
 uniform float window_night = 0.0;
 uniform float window_occupancy = .7;
 uniform bool shuttered = false;
+#include "res://game/shaders/world_motion.gdshaderinc" // agent motion (docs/world-motion.md): nothing unless the material opts in
 varying flat float home_seed;
 varying vec3 pane_position;
 varying vec3 pane_normal;
@@ -33,9 +34,10 @@ void fragment() {
  // model) are dark or lit to their own level, so a house is not a lantern.
  vec3 cell=floor(pane_position/vec3(3.0,2.9,3.0));
  float room=fract(sin(dot(cell,vec3(12.9898,78.233,37.719))+home_seed*91.7)*43758.5453);
- float lit=window_night*inhabited*step(.32,room)*mix(.55,1.0,room);
+ float lit=wm_window_on(window_night,fract(room*7.77+home_seed*3.1))*inhabited*step(.32,room)*mix(.55,1.0,room);
  // About half the lit rooms show cool-white tube light, the rest a warm bulb.
  vec3 warmth=mix(vec3(1.0,.64,.30),vec3(.86,1.02,1.2),step(.5,fract(home_seed*5.71+room*3.17)));
+ warmth=wm_window_light(warmth,room,home_seed,length(VERTEX)); // a television in some rooms, a failing tube light in a few
  ALBEDO=glass.rgb;
  ROUGHNESS=glass_roughness; METALLIC=glass_metallic; SPECULAR=glass_specular;
  if(has_normal) { NORMAL_MAP=texture(glass_normal,uv).rgb; NORMAL_MAP_DEPTH=normal_depth; }

@@ -33,6 +33,10 @@ float noise(vec2 p) {
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
 #include "res://game/shaders/house_wear.gdshaderinc"
+#include "res://game/shaders/world_motion.gdshaderinc" // agent motion (docs/world-motion.md): nothing unless the material opts in
+uniform vec4 cloth_line = vec4(0.0); // a washing line in the model: x from, x to, its height at the posts, its dip (m); none by default
+uniform vec2 cloth_line_z = vec2(0.0, .3); // where that line runs: the model's z, and how far either side its cloth can hang
+uniform vec4 cloth_rock = vec4(0.0); // a big umbrella in the model: its pole's x and z, the height its canopy starts, its radius (m); none by default
 vec3 mapped_normal(vec3 n,vec3 p,vec2 uv,vec3 bump) {
  vec3 p2=cross(dFdy(p),n),p1=cross(n,dFdx(p));
  vec2 a=dFdx(uv),b=dFdy(uv);
@@ -45,6 +49,26 @@ void vertex() {
  world_pos=(MODEL_MATRIX*vec4(VERTEX,1)).xyz;
  world_normal=normalize((MODEL_MATRIX*vec4(NORMAL,0)).xyz);
  variation=INSTANCE_CUSTOM;
+ // Washing on a line (agent motion, docs/world-motion.md): only a material given a line
+ // (game/world_motion.gd dress_village) moves, and only its plain cloth (category 0) under
+ // that line. The line runs along the model's x at z = 0; the cloth swings across it.
+ if(world_motion>0.0 && cloth_line.y>cloth_line.x) {
+  float line_t=clamp((VERTEX.x-cloth_line.x)/(cloth_line.y-cloth_line.x),0.0,1.0);
+  float drop=cloth_line.z-cloth_line.w*4.0*line_t*(1.0-line_t)-VERTEX.y;
+  if(COLOR.a<.03 && abs(VERTEX.z-cloth_line_z.x)<cloth_line_z.y && drop>.02 && VERTEX.y>.3 && abs(VERTEX.x-.5*(cloth_line.x+cloth_line.y))<.5*(cloth_line.y-cloth_line.x))
+   VERTEX+=wm_model(MODEL_MATRIX,wm_cloth_hang(world_pos,normalize(MODEL_MATRIX[2].xyz),clamp(drop/1.1,0.0,1.0),fract(variation.x+VERTEX.x*.03),1.1)*wm_near(world_pos,CAMERA_POSITION_WORLD,90.0,130.0));
+ }
+ // A seller's big umbrella rocks on its pole: the canopy (plain cloth above cloth_rock.z, within
+ // its radius of the pole) tips a few degrees with the gusts, its downwind side lowest.
+ if(world_motion>0.0 && cloth_rock.w>0.0 && COLOR.a<.03 && VERTEX.y>cloth_rock.z) {
+  vec2 rock_off=VERTEX.xz-cloth_rock.xy;
+  if(dot(rock_off,rock_off)<cloth_rock.w*cloth_rock.w) {
+   vec4 rock_wind=wm_wind();
+   vec3 rock_way=wm_model(MODEL_MATRIX,vec3(rock_wind.x,0.0,rock_wind.y)/max(length(rock_wind.xy),.05));
+   float rock_tip=(min(length(rock_wind.xy)*.012,.09)+.045*wm_activity(rock_wind)*sin(rock_wind.w*2.3+variation.x*40.0))*wm_near(world_pos,CAMERA_POSITION_WORLD,90.0,130.0);
+   VERTEX.y-=rock_tip*dot(rock_off,rock_way.xz)+.5*rock_tip*dot(rock_off,vec2(-rock_way.z,rock_way.x))*sin(rock_wind.w*1.7+variation.x*23.0);
+  }
+ }
 }
 void fragment() {
  int category=int(floor(COLOR.a*15.0+.5));
@@ -107,9 +131,11 @@ void fragment() {
 	 // their own level, and each lit room a cool-white tube or a warm bulb, about
 	 // half and half as Kerala homes and shops show at night.
 	 float lamp=hash(floor(vec2(uv.x/3.2,local_pos.y/3.15))+vec2(floor(home_seed*997.0),613.0));
+	 if(window_night>0.0) lit*=wm_window_on(window_night,fract(lamp*5.3+home_seed*3.1))/window_night; // rooms come on a few at a time at dusk (docs/world-motion.md)
 	 lit*=step(.28,lamp)*mix(.8,1.25,fract(lamp*7.31));
 	 float cool=step(.5,fract(home_seed*5.71+lamp*3.17));
 	 vec3 warmth=mix(vec3(1.0,.64,.30),vec3(.86,1.02,1.2),cool);
+	 warmth=wm_window_light(warmth,lamp,home_seed,length(VERTEX)); // a television in some rooms, a failing tube light in a few
 	 EMISSION=warmth*lit*2.8;
   metal=.16; rough=.20; weather=.04;
   float room=hash(floor(vec2(uv.x/1.6,local_pos.y/3.15)));

@@ -28,6 +28,7 @@ const CHROME := 7
 const SKIN := 8
 const AMBER := 9
 const LIT_GLASS := 10
+const LEG := 11
 
 ## Kinds, their size (length, wheelbase) and how they move. `two` for two-wheelers
 ## (they keep to the left edge), `heavy` for buses and lorries (only on roads 5 m wide or more).
@@ -42,6 +43,10 @@ const KINDS := {
 	"private_bus": {length=10.4,accel=1.1,heavy=true,two=false},
 	"lorry": {length=7.6,accel=.8,heavy=true,two=false},
 	"mini_truck": {length=3.8,accel=1.3,heavy=false,two=false},
+	# A bicycle and its rider (game/road_life.gd, docs/road-life.md): rides the road's edge.
+	"cycle": {length=1.75,accel=.9,heavy=false,two=true},
+	# A motorcycle on its stand, nobody on it (parked outside shops; never in the traffic).
+	"parked_bike": {length=2.0,accel=1.0,heavy=false,two=true},
 }
 ## Where each kind's head and tail lamps are (the night glow cards stand there).
 const LAMPS := {
@@ -55,8 +60,10 @@ const LAMPS := {
 	"private_bus": {head=[Vector3(-.85,.66,-5.25),Vector3(.85,.66,-5.25)],tail=[Vector3(-1.05,.80,5.23),Vector3(1.05,.80,5.23)]},
 	"lorry": {head=[Vector3(-.86,1.05,-3.84),Vector3(.86,1.05,-3.84)],tail=[Vector3(-.95,1.12,3.83),Vector3(.95,1.12,3.83)]},
 	"mini_truck": {head=[Vector3(-.59,.95,-1.93),Vector3(.59,.95,-1.93)],tail=[Vector3(-.65,.70,1.93),Vector3(.65,.70,1.93)]},
+	"cycle": {head=[],tail=[]},   # unlit, as they are
+	"parked_bike": {head=[],tail=[]},
 }
-const ORDER := ["hatchback","sedan","mpv","auto_rickshaw","motorcycle","scooter","ksrtc_bus","private_bus","lorry","mini_truck"]
+const ORDER := ["hatchback","sedan","mpv","auto_rickshaw","motorcycle","scooter","ksrtc_bus","private_bus","lorry","mini_truck","cycle","parked_bike"]
 
 ## Accent colours by index (the shader has the same table).
 const ACCENTS := [Color(.035,.035,.035),Color(.93,.72,.07),Color(.10,.42,.20),Color(.90,.89,.84),
@@ -190,6 +197,8 @@ static func meshes(kind: String) -> Dictionary:
 			"private_bus":_bus(near,far,true)
 			"lorry":_lorry(near,far)
 			"mini_truck":_mini_truck(near,far)
+			"cycle":load("res://game/road_life.gd").cycle(near,far)
+			"parked_bike":_two_wheeler(near,far,false,false)
 		_cache[kind]={near=near.mesh(),far=far.mesh(),near_triangles=near.v.size()/3,far_triangles=far.v.size()/3}
 	var result: Dictionary=_cache[kind]
 	_lock.unlock()
@@ -284,11 +293,14 @@ static func _auto(s: Shape, f: Shape) -> void:
 	s.box(Vector3(0,.95,.85),Vector3(1.10,.18,.50),Color(.10,.07,.05),FIXED)
 	s.box(Vector3(0,1.22,1.10),Vector3(1.10,.45,.10),Color(.10,.07,.05),FIXED)
 	s.box(Vector3(0,.95,-.20),Vector3(.40,.12,.38),Color(.10,.07,.05),FIXED)
-	s.box(Vector3(0,1.27,-.22),Vector3(.38,.55,.24),KHAKI,FIXED)
-	head(s,Vector3(0,1.66,-.24),.11)
-	for x in [-.20,.20]:
-		s.box(Vector3(x,1.24,-.42),Vector3(.08,.08,.36),KHAKI,FIXED)
-		s.box(Vector3(x*.8,1.02,-.45),Vector3(.12,.12,.40),KHAKI,FIXED)
+	# (Rounded since 13 Dec 2026, as the two-wheelers' riders: game/road_life.gd.)
+	var life=load("res://game/road_life.gd")
+	life.torso(s,Vector3(0,1.02,-.20),Vector3(0,1.52,-.25),KHAKI,FIXED,KHAKI)
+	life.limb(s,Vector3(0,1.52,-.25),Vector3(0,1.60,-.25),.045,FLESH,SKIN)
+	head(s,Vector3(0,1.68,-.25),.11)
+	for x in [-1.0,1.0]:
+		life.limb(s,Vector3(x*.19,1.47,-.25),Vector3(x*.25,1.22,-.62),.045,KHAKI,FIXED)
+		life.limb(s,Vector3(x*.09,1.03,-.22),Vector3(x*.13,1.00,-.62),.07,KHAKI,FIXED)
 	s.box(Vector3(0,1.20,-.66),Vector3(.62,.04,.04),DARK,FIXED)
 	# Lamps and plates (yellow: a vehicle for hire).
 	s.box(Vector3(0,.92,-1.205),Vector3(.20,.14,.04),Color(.95,.95,.9),HEAD)
@@ -306,7 +318,7 @@ static func _auto(s: Shape, f: Shape) -> void:
 	f.box(Vector3(0,.20,.75),Vector3(1.28,.40,.40),DARK,RUBBER,15)
 
 ## A motorcycle (or a scooter) with its rider, helmet in the paint colour, shirt in the accent.
-static func _two_wheeler(s: Shape, f: Shape, scooter: bool) -> void:
+static func _two_wheeler(s: Shape, f: Shape, scooter: bool, rider: bool=true) -> void:
 	var r:=.27 if scooter else .31
 	var front:=-.62;var rear:=.62
 	s.wheel(0,r,front,r,.09,10)
@@ -332,24 +344,33 @@ static func _two_wheeler(s: Shape, f: Shape, scooter: bool) -> void:
 		s.box(Vector3(0,.96,-.62),Vector3(.15,.13,.08),Color(.95,.95,.9),HEAD)
 		s.box(Vector3(0,.80,.90),Vector3(.12,.06,.05),Color(.75,.05,.04),TAIL)
 	# The rider: trousers, shirt, arms to the bars, helmet.
+	# (None on a parked one: road life, docs/road-life.md. LEG is the left shin: the shader
+	# puts that foot down when the machine stands.)
 	var seat:=.90 if scooter else .92
 	var hip_z:=.30 if scooter else .28
-	s.box(Vector3(0,seat+.04,hip_z),Vector3(.34,.14,.30),Color(.10,.11,.16),FIXED)
-	for x in [-.12,.12]:
-		s.box(Vector3(x,seat-.02,hip_z-.30),Vector3(.13,.12,.42),Color(.10,.11,.16),FIXED)
-		s.box(Vector3(x*1.25,seat-.30,hip_z-.48),Vector3(.11,.42,.12),Color(.10,.11,.16),FIXED)
-	var lean:=.05 if scooter else .12
-	s.box(Vector3(0,seat+.36,hip_z-lean),Vector3(.40,.52,.24),Color.WHITE,ACCENT)
-	for x in [-.21,.21]:
-		s.box(Vector3(x,seat+.40,hip_z-.26),Vector3(.09,.09,.36),Color.WHITE,ACCENT)
-		s.box(Vector3(x*1.2,seat+.24,hip_z-.52),Vector3(.07,.07,.30),FLESH,SKIN)
-	s.box(Vector3(0,seat+.70,hip_z-lean-.04),Vector3(.13,.12,.13),FLESH,SKIN)
-	s.loft([[hip_z-lean-.18,octagon(.11,seat+.72,seat+.96,.06)],[hip_z-lean-.06,octagon(.15,seat+.70,seat+1.02,.07)],[hip_z-lean+.12,octagon(.14,seat+.70,seat+.98,.07)]],[[Color.WHITE,PAINT]])
-	s.box(Vector3(0,seat+.86,hip_z-lean-.185),Vector3(.20,.10,.02),Color(.05,.07,.08),GLASS)
+	if rider:
+		# Rounded since 13 Dec 2026 (game/road_life.gd limb(), torso(): the riders stand at the
+		# level crossings' gates a few metres from the train, beside the people on foot).
+		var life=load("res://game/road_life.gd")
+		var lean:=.05 if scooter else .12
+		var trousers:=Color(.10,.11,.16)
+		var bar:=Vector3(0,1.05,-.66) if scooter else Vector3(0,1.04,-.42)
+		life.torso(s,Vector3(0,seat+.05,hip_z),Vector3(0,seat+.60,hip_z-lean-.04),Color.WHITE,ACCENT,trousers)
+		for side in [-1.0,1.0]:
+			var knee:=Vector3(side*.17,seat-.02,hip_z-.42)
+			life.limb(s,Vector3(side*.10,seat+.05,hip_z-.04),knee,.078,trousers,FIXED)
+			life.limb(s,knee,Vector3(side*.16,.40,hip_z-(.42 if scooter else .50)),.055,trousers,LEG if side<0.0 else FIXED)
+			var elbow:=Vector3(side*.26,seat+.33,hip_z-lean-.24)
+			life.limb(s,Vector3(side*.21,seat+.55,hip_z-lean-.04),elbow,.05,Color.WHITE,ACCENT)
+			life.limb(s,elbow,bar+Vector3(side*.29,.02,.03),.038,FLESH,SKIN)
+		life.limb(s,Vector3(0,seat+.60,hip_z-lean-.04),Vector3(0,seat+.72,hip_z-lean-.04),.05,FLESH,SKIN)
+		s.loft([[hip_z-lean-.18,octagon(.11,seat+.72,seat+.96,.06)],[hip_z-lean-.06,octagon(.15,seat+.70,seat+1.02,.07)],[hip_z-lean+.12,octagon(.14,seat+.70,seat+.98,.07)]],[[Color.WHITE,PAINT]])
+		s.box(Vector3(0,seat+.86,hip_z-lean-.185),Vector3(.20,.10,.02),Color(.05,.07,.08),GLASS)
 	# Far: the machine and the rider as blocks.
 	f.box(Vector3(0,.55,0),Vector3(.24,.70,1.9),Color(.10,.10,.10),FIXED)
-	f.box(Vector3(0,seat+.36,hip_z),Vector3(.40,.56,.28),Color.WHITE,ACCENT)
-	f.box(Vector3(0,seat+.80,hip_z-.05),Vector3(.26,.26,.28),Color.WHITE,PAINT)
+	if rider:
+		f.box(Vector3(0,seat+.36,hip_z),Vector3(.40,.56,.28),Color.WHITE,ACCENT)
+		f.box(Vector3(0,seat+.80,hip_z-.05),Vector3(.26,.26,.28),Color.WHITE,PAINT)
 	f.box(Vector3(0,.98,-.98),Vector3(.15,.13,.02),Color(.95,.95,.9),HEAD,1)
 	f.box(Vector3(0,.80,.96),Vector3(.12,.06,.02),Color(.75,.05,.04),TAIL,2)
 

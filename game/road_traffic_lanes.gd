@@ -293,7 +293,20 @@ static func _lanes(c: Context,f: Dictionary,piece: Dictionary,near_crossings: Ar
 				if deck==null:deck=_deck(c,crossing)
 				var y: float=crossing.lift+deck.surface(Vector2(local.x,local.z))
 				pts[i].y=maxf(pts[i].y,y)
-		lanes.append({pts=pts,from=a_key if direction>0 else b_key,to=b_key if direction>0 else a_key,from_junction=from_junction,to_junction=to_junction})
+		# `walk` (road life, docs/road-life.md): the road lies on the ground all along (no bridge,
+		# embankment or deck heights), so people can walk its verge.
+		lanes.append({pts=pts,from=a_key if direction>0 else b_key,to=b_key if direction>0 else a_key,from_junction=from_junction,to_junction=to_junction,walk=not prof.has(true)})
+	# Road life: nobody walks a verge that lies within 4.5 m of a track (a road hugging the
+	# railway's boundary), except up to a level crossing, where they keep to the road.
+	for lane: Dictionary in lanes:
+		if not lane.walk:continue
+		var lane_pts: PackedVector3Array=lane.pts
+		for i in range(0,lane_pts.size(),2):
+			var at:=Vector2(lane_pts[i].x,lane_pts[i].z)+origin2
+			var by_crossing:=false
+			for crossing: Dictionary in crossed:
+				if at.distance_to(crossing.point)<26.0:by_crossing=true
+			if not by_crossing and c.geo.nearest_rail(at.x,at.y).distance<width*.5+1.5+4.5:lane.walk=false;break
 	# Pull back from junctions, so a turn has room for its curve.
 	for lane: Dictionary in lanes:
 		var pts: PackedVector3Array=lane.pts
@@ -308,7 +321,30 @@ static func _lanes(c: Context,f: Dictionary,piece: Dictionary,near_crossings: Ar
 		for crossing: Dictionary in crossed:
 			var stop:=_stop(c,pts,crossing)
 			if not stop.is_empty():lane.stops.append(stop)
+	_bus_stops(lanes,cls,width,hash([str(f.id),a_key.x,a_key.y,b_key.x,b_key.y]))
+	_parked(lanes,cls,width,town,str(tags.highway),hash([str(f.id),a_key.x,a_key.y,b_key.x,b_key.y,7]))
+	_verges(c,lanes,width)
 	return {cls=cls,width=width,town=town,tamil=Regions.tamil_nadu(mid_abs.x,mid_abs.y)>.5,lanes=lanes,way=str(f.id)}
+
+## Road life (docs/road-life.md): where buses call. A longer piece of a bus road (district road
+## and up, 5 m wide or more) has a stop each way, the two a little apart as they stand in
+## Kerala, clear of level crossings and of the piece's ends; `n` people wait there at the
+## busiest hour. The same piece always has the same stops (`seed`: the way and its ends).
+static func _bus_stops(lanes: Array,cls: int,width: float,seed_value: int) -> void:
+	if cls>3 or width<5.0 or lanes.size()!=2:return
+	var total:=_length(lanes[0].pts)
+	if total<70.0 or float(posmod(seed_value,1000))/1000.0>=clampf(total/380.0,0.0,1.0):return
+	var along:=.25+.5*float(posmod(seed_value/1000,1000))/1000.0
+	for k in 2:
+		var lane: Dictionary=lanes[k]
+		if not lane.walk:continue
+		var length:=_length(lane.pts)
+		var s:=along*length if k==0 else (1.0-along)*length+22.0
+		if s<18.0 or s>length-12.0:continue
+		var clear:=true
+		for st: Dictionary in lane.stops:
+			if s>float(st.s)-30.0 and s<float(st.clear)+25.0:clear=false
+		if clear:lane.halts=[{s=s,n=2+posmod(seed_value/7+k*3,5),seed=posmod(seed_value+k*977,100000)}]
 
 static func _deck(c: Context,crossing: Dictionary):
 	var job: Dictionary=crossing.job
@@ -340,7 +376,8 @@ static func _stop(c: Context,pts: PackedVector3Array,crossing: Dictionary) -> Di
 	var with_road: bool=along.dot(crossing.road)>0.0
 	var near_gate: float=absf(float(crossing.high if with_road else crossing.low))
 	var far_gate: float=absf(float(crossing.low if with_road else crossing.high))
-	return {crossing=crossing.id,s=at-near_gate-Gates.STOP_LINE-.3,enter=at-near_gate,clear=at+far_gate+Gates.STOP_LINE}
+	# `with_road` picks one of a crossing's two approaches (the gateman's, docs/road-life.md).
+	return {crossing=crossing.id,s=at-near_gate-Gates.STOP_LINE-.3,enter=at-near_gate,clear=at+far_gate+Gates.STOP_LINE,with_road=with_road}
 
 static func _length(pts: PackedVector3Array) -> float:
 	var total:=0.0
@@ -375,3 +412,104 @@ static func _caps(pts: PackedVector3Array) -> PackedFloat32Array:
 		var step:=Vector2(pts[i+1].x-pts[i].x,pts[i+1].z-pts[i].z).length()
 		caps[i]=minf(caps[i],sqrt(caps[i+1]*caps[i+1]+2.0*BRAKE*step))
 	return caps
+
+## Road life (docs/road-life.md): what stands parked along a piece of road in a town, where
+## kerala_towns.gd builds its shop rows without gaps (its own test of the town's intensity): motorcycles on the paved strip before
+## the shops, aslant in a row, by ones to threes; two people talking or someone at a counter; a rank
+## of autos at the kerb; and here and there on a wider road a goods lorry at the edge being
+## unloaded by two men (traffic goes round it: `zones`). Each lane gets
+## `parks` [{kind (Vehicles.ORDER index, or -1: a person of `figure`), s, side (metres left of
+## the lane), yaw, paint}] and `zones` [{s0, s1, free}]. The same piece always has the same.
+static func _parked(lanes: Array,cls: int,width: float,town: float,highway: String,seed_value: int) -> void:
+	# (From .22 over the class's threshold kerala_towns.gd's rows are continuous; nearer the
+	# fringe many plots stay gardens, and a row of motorcycles would stand before nothing.)
+	var rows: bool=Towns.ROW_FROM.has(highway) and town>=float(Towns.ROW_FROM[highway])+.22
+	var edge:=width*.5-lane_offset(width)
+	for k in lanes.size():
+		var lane: Dictionary=lanes[k]
+		lane.parks=[];lane.zones=[]
+		if not rows or not lane.walk:continue
+		var length:=_length(lane.pts)
+		var lorry_at:=-1000.0
+		if cls<=3 and width>=6.5 and length>=70.0 and posmod(seed_value/13+k*7,100)<16:
+			var at:=length*(.35+.3*float(posmod(seed_value/17,100))/100.0)
+			var roomy:=_off_stops(lane,at,34.0)
+			for h: Dictionary in lane.get("halts",[]):
+				if absf(float(h.s)-at)<34.0:roomy=false
+			if roomy:
+				lorry_at=at
+				lane.parks.append({kind=8,s=at,side=edge+.35,yaw=0.0,paint=posmod(seed_value/19,97)})
+				# Two men at its tailboard.
+				lane.parks.append({kind=-1,figure=0,s=at-4.5,side=edge+.05,yaw=.25,paint=posmod(seed_value/23,1000)})
+				lane.parks.append({kind=-1,figure=1,s=at-4.9,side=edge+.85,yaw=-.3,paint=posmod(seed_value/29,1000)})
+				lane.zones.append({s0=at-10.0,s1=at+6.0,free=edge+.35-1.23})
+		# Autos waiting in a rank at the kerb, off the tarmac.
+		var rank_at:=-1000.0
+		if length>=80.0 and posmod(seed_value/31+k*3,100)<12:
+			var at:=length*(.55+.3*float(posmod(seed_value/37,100))/100.0)
+			var roomy:=_off_stops(lane,at,30.0) and absf(at-lorry_at)>24.0
+			for h: Dictionary in lane.get("halts",[]):
+				if absf(float(h.s)-at)<22.0:roomy=false
+			if roomy:
+				rank_at=at
+				for j in 3+posmod(seed_value/41,2):lane.parks.append({kind=3,s=at-j*3.15,side=edge+1.2,yaw=0.0,paint=posmod(seed_value/43+j*17,97)})
+		var s:=9.0+float(posmod(seed_value+k*131,650))/100.0
+		var i:=0
+		while s<length-9.0:
+			var h:=hash([seed_value,k,i]);i+=1
+			var roll:=posmod(h,100)
+			if _off_stops(lane,s,14.0) and (s<lorry_at-14.0 or s>lorry_at+6.0) and (s<rank_at-14.0 or s>rank_at+4.0):
+				if roll<18:
+					# Aslant in a row, noses to the shops, clear of the verge people walk.
+					for j in 1+posmod(h/100,3):
+						lane.parks.append({kind=11,s=s+j*1.15,side=edge+1.45+.02*float(posmod(h/(1000*(j+1)),5)),
+							yaw=.26+(float(posmod(h/(37*(j+1)),100))/100.0-.5)*.12,paint=posmod(h/(11*(j+1)),6)})
+				elif roll<25:
+					# Two people talking before a shop.
+					var phase:=posmod(h/300,1000)
+					lane.parks.append({kind=-1,figure=posmod(h/100,8),s=s,side=edge+1.2,yaw=.3,paint=posmod(h/13,1000),talk=1,phase=phase})
+					lane.parks.append({kind=-1,figure=posmod(h/900,8),s=s+.8,side=edge+1.3,yaw=PI-.3,paint=posmod(h/17,1000),talk=2,phase=phase})
+				elif roll<30:
+					# Someone at a shop's counter, or standing looking up the road (the shop rows have gaps).
+					lane.parks.append({kind=-1,figure=posmod(h/100,8),s=s+1.5,side=edge+1.45,yaw=PI*.5 if posmod(h/50,2)==0 else -2.2,paint=posmod(h/13,1000)})
+			s+=6.5
+
+## Whether `s` on a lane is `reach` metres clear of its level crossings.
+static func _off_stops(lane: Dictionary,s: float,reach: float) -> bool:
+	for st: Dictionary in lane.stops:
+		if s>float(st.s)-reach and s<float(st.clear)+reach:return false
+	return true
+
+## Road life: the ground beside the road, where people walk and wait and things stand
+## parked (the road lies on the ground, but the ground beside it need not be level with it).
+## Each lane one may walk gets `verge`: the rendered ground's height 0.6 m beyond the tarmac's
+## left edge at each of its points; each parked thing gets `y`, the ground where it stands.
+static func _verges(c: Context,lanes: Array,width: float) -> void:
+	var out:=width*.5-lane_offset(width)
+	for lane: Dictionary in lanes:
+		if not lane.walk:continue
+		var pts: PackedVector3Array=lane.pts
+		var n:=pts.size()
+		var verge:=PackedFloat32Array();verge.resize(n)
+		for i in n:
+			var left:=_left(pts,i)
+			verge[i]=c.surface(pts[i].x+left.x*(out+.6),pts[i].z+left.y*(out+.6))-.07
+		lane.verge=verge
+		var cum:=PackedFloat32Array();cum.resize(n)
+		for i in range(1,n):cum[i]=cum[i-1]+Vector2(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z).length()
+		for park: Dictionary in lane.get("parks",[]):
+			var s:=clampf(float(park.s),0.0,cum[n-1])
+			var i:=0
+			while i<n-2 and cum[i+1]<s:i+=1
+			var t: float=(s-cum[i])/maxf(cum[i+1]-cum[i],.001)
+			var at:=pts[i].lerp(pts[i+1],t)
+			var left:=_left(pts,i)
+			park.y=c.surface(at.x+left.x*float(park.side),at.z+left.y*float(park.side))-.07
+
+## The unit vector to the left of a lane at its point `i` (plan).
+static func _left(pts: PackedVector3Array,i: int) -> Vector2:
+	var a: Vector3=pts[maxi(i-1,0)];var b: Vector3=pts[mini(i+1,pts.size()-1)]
+	var d:=Vector2(b.x-a.x,b.z-a.z)
+	if d.length_squared()<1e-8:return Vector2.ZERO
+	d=d.normalized()
+	return Vector2(d.y,-d.x)

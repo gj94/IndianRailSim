@@ -29,6 +29,8 @@ uniform vec3 frond_crown = vec3(.99, 11.74, 0.0);
 uniform float frond_reach = 4.5;
 #include "res://game/shaders/land_plant.gdshaderinc"
 varying vec2 plant_wet; // the film on the leaflets, the rain now (land_wet.gdshaderinc)
+#define WORLD_MOTION_HAS_WIND
+#include "res://game/shaders/world_motion.gdshaderinc" // agent motion (docs/world-motion.md): nothing unless the material opts in
 vec3 frond_wind(vec3 v, mat4 model, vec3 crown, float reach_m) {
  vec2 wind=weather_wind.xy;
  float speed=length(wind);
@@ -46,7 +48,7 @@ vec3 frond_wind(vec3 v, mat4 model, vec3 crown, float reach_m) {
 }
 void vertex() {
  plant_wet=land_plant_wet((MODEL_MATRIX*vec4(VERTEX,1.0)).xyz);
- VERTEX=frond_wind(VERTEX,MODEL_MATRIX,frond_crown,frond_reach);
+ VERTEX=frond_wind(VERTEX,MODEL_MATRIX,frond_crown,frond_reach)+wm_palm(VERTEX,MODEL_MATRIX,frond_crown,frond_reach,true,wm_tree_near(MODEL_MATRIX,CAMERA_POSITION_WORLD));
  // Widened across the leaflet as it shows on screen (across its length and the
  // view ray), not across its own surface: the hanging leaflets of a drooping
  // frond are often seen edge-on, where widening the surface adds nothing.

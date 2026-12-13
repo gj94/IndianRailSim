@@ -1,3 +1,13 @@
+## R125 — a living railway, the stall when trains gather fixed, the re-planned long-haul day (458 services) (local, 14 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R125-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R125-Windows` (7.9 GB; pack audit: 458 service starts, 383 time states). At the user's word ("A new build", "Include it", "Commit and push when done"). Source `5573dbed7`, no uncommitted changes.
+
+- **In it:** `docs/r125-release-notes.md`: the seven kinds of life (platforms, trains, lineside, sky and water, roads, wind and light, sound), the three hitch fixes (the renderer's per-mesh value buffer, station boards, route boards), the other PC's re-planned day (merged from `next/vb2`, re-made and sealed here), the benchmark arrival M071 at 14:35.
+- **The day:** re-made with checkpoints; exactly the other PC's trial figures (all 458 finish, no events, longest wait 33.1 min, 38.1 with K1 ten minutes late; waits over 20 / 30 min 1 / 1 and 4 / 3; unbooked waiting 68.4 h and 70.5 h). 64 replays sealed. Announcement names unchanged (287), no clip re-spoken.
+- **Suite** (native): 2,363 passed, 0 failed on the installed day. Built with `-SkipTests` after that.
+- **Packaged check:** started three times on a scratch profile: M071's cab in heavy rain at 14:35, Ernakulam Jn's platform 1 at 14:37 (people in the doors, the board), M130's cab in a storm from 21:22 for 150 s: each loaded, saved its picture, exit 0, no script or shader errors, no "Too many instances" line. At exit each log has "finalize / free_rid can only be called from the render thread" and two leaked-RID lines (after the picture; not looked into).
+- **Not proven:** nobody has heard the sounds of life; the packaged storm run was not frame-traced (the 300 s traced run was from source).
+
 ## R124 — Kerala Long Haul (463 services), the real announcement voices, windscreen drops (local, 13 December 2026)
 
 Local play folder: `export/TrainGame-Kerala-Coast-R124-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R124-Windows` (7.9 GB; pack audit: 463 service starts, 383 time states, 13,451 map tiles). At the user's word ("Build R124"). Source `e6bf9f6aa`, no uncommitted changes.

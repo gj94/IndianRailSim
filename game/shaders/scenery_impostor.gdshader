@@ -14,6 +14,7 @@ uniform sampler2D window_mask : source_color, filter_linear_mipmap, repeat_disab
 uniform bool has_window_mask = false;
 uniform float window_night = 0.0;
 uniform float window_occupancy = .7;
+uniform float world_motion = 0.0; // agent motion (docs/world-motion.md): houses light up a few at a time at dusk
 // Trees: the leaf tint their meshes use (scenery_library.gd tune_foliage),
 // applied to green texels only so trunks keep their bark colour.
 uniform vec3 albedo_tint = vec3(1.0);
@@ -139,6 +140,7 @@ void fragment() {
   float mask=texture(window_mask,window_uv).r;
   if(blend_views) mask=mix(mask,texture(window_mask,atlas_uv(next_view,UV,0.0,1.0)).r,view_blend);
   float lit=window_night*smoothstep(home_seed-.055,home_seed+.055,window_occupancy);
+  if(world_motion>0.0) lit*=smoothstep(home_seed*.72,home_seed*.72+.10,window_night)/window_night;
   // Rooms (cells of the billboard) dark or lit to their own level; about half
   // the lit ones cool-white tube light, as on the drawn houses.
   vec2 cell=floor(UV*vec2(3.0,2.0));

@@ -46,6 +46,34 @@ static func delay(t: Train, now: float) -> float:
 	elif tt.at_stop and next<tt.stops.size()-1 and tt.actual_departures[next]<0:late=maxf(late,now-tt.planned_departure(next))
 	return maxf(0.0,late)
 
+## Which calls of which trains are at a station: {roads (a set of its platform roads),
+## calls (train id -> the indices of its calls there)}. Reading every call of every
+## train took 5 ms a time on the 463-service day, and the boards and the announcer
+## asked four times in one frame every two seconds near a station (a 25 ms hitch,
+## 13 Dec 2026). The list is read afresh every CALLS_FOR seconds of the railway's
+## clock, for another world, or when trains come or go; a call moved to another
+## platform of the same station stays on it, and each call's road is read at the time.
+const CALLS_FOR := 30.0
+static var _found := {}
+static func _calls(world, st: Dictionary, now: float) -> Dictionary:
+	var key: String=st.code
+	var had: Dictionary=_found.get(key,{})
+	if not had.is_empty() and had.world==world.get_instance_id() and had.count==world.trains.size() and absf(now-had.at)<CALLS_FOR:return had
+	if _found.size()>8:_found.clear()
+	var roads:={}
+	for road in st.platform_tracks:roads[road]=true
+	var calls:={}
+	for id in world.trains:
+		var tt=schedule(world.trains[id])
+		if tt==null:continue
+		var here:=PackedInt32Array()
+		for i in tt.stops.size():
+			if roads.has(tt.stops[i].block):here.append(i)
+		if not here.is_empty():calls[id]=here
+	had={world=world.get_instance_id(),count=world.trains.size(),at=now,roads=roads,calls=calls}
+	_found[key]=had
+	return had
+
 ## Board rows. kind is "departures" or "arrivals". Sorted by expected time.
 ## Each row: {id, name, category, other (destination or origin), platform,
 ## road, booked, expected, status, calls (remaining calling points after this
@@ -55,15 +83,18 @@ static func rows(world, code: String, kind: String, now: float, platform: int=0)
 	if st.is_empty():return []
 	var departures:=kind=="departures"
 	var result:=[]
-	for t: Train in world.trains.values():
+	var found:=_calls(world,st,now)
+	for id in found.calls:
+		var t: Train=world.trains.get(id)
+		if t==null:continue
 		var tt=schedule(t)
 		if tt==null:continue
-		var late:=delay(t,now)
-		for i in tt.stops.size():
-			var stop: Dictionary=tt.stops[i]
-			if stop.block not in st.platform_tracks:continue
+		var late:=-1.0
+		for i: int in found.calls[id]:
+			if i>=tt.stops.size() or not found.roads.has(tt.stops[i].block):continue
 			if departures and i==tt.stops.size()-1:continue
 			if not departures and i==0:continue
+			if late<0.0:late=delay(t,now)
 			var row:=_row(world,st,t,tt,i,departures,late,now)
 			if row.is_empty():continue
 			if platform>0 and row.platform!=platform:continue

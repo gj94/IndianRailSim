@@ -62,7 +62,7 @@ func test_round_the_clock_day_is_available_and_every_vande_bharat_runs_the_whole
 	if day.id!="round_the_clock" or day.dispatcher!="predictive":return "Round the Clock day missing"
 	if not Days.available("round_the_clock"):return "Prepared Round the Clock data not loadable"
 	var pack: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://art/timetables/kerala-round-the-clock.json"))
-	# The long-haul day (docs/long-haul-day.md, 463 services since 12 Dec 2026).
+	# The long-haul day (docs/long-haul-day.md, 458 services since 13 Dec 2026).
 	var installed: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(day.starts.path_join("catalogue.json")))
 	if pack.services.size()!=day.count and installed.get("layout_signature","")==pack.get("layout_signature",""):return "Roster differs from the registered count"
 	# Eight Vande Bharat pairs: the three real routes and five in their manner.

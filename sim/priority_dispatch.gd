@@ -249,6 +249,10 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 			# behind superfasts, mails and locals let out ahead of them (Kollam to
 			# Thiruvananthapuram: every southbound one, 10 to 14 min).
 			var vbf: bool=other.dispatch_priority>=90 and t.dispatch_priority<90 and w.dispatcher().rules.get("vb_first",false)
+			# Rule vb_near (13 Dec 2026): a Vande Bharat more than VB_HOLD_AHEAD away is judged
+			# as any other train (a Guruvayur local stood 40 min at Thrissur and a mail 42 at
+			# Piravom Road for one that far off).
+			if vbf and other_eta-own_eta>VB_HOLD_AHEAD and w.dispatcher().rules.get("vb_near",false):vbf=false
 			if not here and not vbf and booked_later.has(other.id) and w.dispatcher().rules.get("booked_not_elsewhere",true):continue
 			if here:
 				var until: float=float(booked_here[other.id])+BOOKED_PATIENCE
@@ -547,6 +551,7 @@ static func _loss_at(w: RailWorld,t: Train,other: Train,place: Dictionary,slow_t
 const CROSSOVER_SPEED := 8.3
 const HOLD_WINDOW_CAP := 600.0
 const BOOKED_PATIENCE := 300.0
+const VB_HOLD_AHEAD := 900.0
 const HOLD_CHAIN_AFTER := 600.0
 static func _pass_cost(w: RailWorld,t: Train,other: Train,st: Dictionary) -> float:
 	if t.timetable==null or other.path.is_empty():return 0.0

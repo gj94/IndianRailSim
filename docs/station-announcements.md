@@ -45,7 +45,7 @@ English; stations whose own name board is in Tamil (eleven: Coimbatore, Podanur,
 Madukkarai, Nagercoil and the stations beyond Parassala) say Tamil, Hindi, English.
 
 A sentence is four whole phrases, so the voice keeps its melody: the attention call, the
-train's number (`id_<ID>`, one clip for each of the day's 463 services), the service's name
+train's number (`id_<ID>`, one clip for each of the day's 458 services), the service's name
 (192 of them) and a tail that carries the platform (arriving, arrived, departing x 12) or
 the lateness (12 steps). What each says is in `tools/announcements/texts.py`.
 

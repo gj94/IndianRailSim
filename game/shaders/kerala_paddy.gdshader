@@ -44,6 +44,8 @@ vec4 parcel(vec2 p){
  return vec4(edge,seed,main_bund,stage);
 }
 global uniform vec4 weather_wind; // the wind over the crop, below: x, z m/s, gust, phase
+#define WORLD_MOTION_HAS_WIND
+#include "res://game/shaders/world_motion.gdshaderinc" // agent motion (docs/world-motion.md): nothing unless the material opts in
 void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1)).xyz;}
 void fragment(){
  // Absolute route UVs survive rebasing and cross 512 m streaming boundaries.
@@ -103,6 +105,9 @@ void fragment(){
   float swell=.5+.5*sin(along*.09-ph*.2+2.0*sin(across*.07));
   crop*=1.0+.05*min(wind_speed*.1,1.2)*(.6+.4*weather_wind.z)*(1.0-smoothstep(150.0,450.0,dist))*band*swell;
  }
+ // The wind's fronts crossing the field, paler where the crop is bent over (the same fronts
+ // that bend the rice drawn beside the line; agent motion, docs/world-motion.md).
+ if(world_motion>0.0 && stage>=.07 && stage<.90) crop*=1.0+.065*min(wm_wave_bend(world_pos),1.3)*(1.0-smoothstep(220.0,420.0,dist));
  // --- end of the wind over the crop ---
  // Bunds: a grassed crown with wet earth flanks. Main bunds are wider footpaths.
  float width=mix(.55,1.6,plot.z)+(noise(p*.31)-.5)*.35;

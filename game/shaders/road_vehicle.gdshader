@@ -2,11 +2,15 @@ shader_type spatial;
 // Road vehicles (game/road_vehicles.gd, game/geographic_road_traffic.gd), one MultiMesh per
 // kind and detail level. Vertex colour alpha is the surface class (road_vehicles.gd CLASS
 // consts / 15); INSTANCE_CUSTOM.rgb is the vehicle's paint, .a its accent index (0-15)
-// plus 16 while it brakes. Lamps glow from the material's `night` (0 day .. 1 night):
+// plus 16 while it brakes, plus 32 while it stands with its engine running, plus 64 times its speed in sixteenths of a metre a second: the
+// traffic is stepped ten times a second (docs/road-life.md) and between steps each vehicle
+// runs on along its own length by its speed times `run_age` (seconds of traffic since the step
+// the buffer is of), here in the vertex shader. Lamps glow from the material's `night` (0 day .. 1 night):
 // emissive surfaces only, no lights.
 render_mode cull_back, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
+uniform float run_age = 0.0;
 // Reads only the camera's wetness, never a place's: no ground or land map sampler bound.
 #ifndef WEATHER_GROUND_NO_MAPS
 #define WEATHER_GROUND_NO_MAPS
@@ -37,7 +41,21 @@ float g_noise(vec2 p) {
 
 void vertex() {
 	surface = floor(COLOR.a * 15.0 + .5);
-	float code = INSTANCE_CUSTOM.a;
+	float code = mod(INSTANCE_CUSTOM.a, 64.0);
+	VERTEX.z -= floor(INSTANCE_CUSTOM.a / 64.0) * .0625 * run_age;
+	// 32: standing with its engine running (road life): the body trembles at idle, and a
+	// two-wheeler's rider has the left foot down (surface 11 is that shin).
+	float standing = step(31.5, code);
+	code -= 32.0 * standing;
+	if (standing > .5) {
+		float seed = fract(dot(INSTANCE_CUSTOM.rgb, vec3(12.989, 78.233, 37.719)) * 43.758);
+		VERTEX.y += .0016 * sin(TIME * (48. + 14. * seed) + seed * 40.) * step(.35, VERTEX.y);
+		if (surface == 11.0 && VERTEX.y < .55) {
+			VERTEX.y = .035;
+			VERTEX.x -= .17;
+			VERTEX.z -= .06;
+		}
+	}
 	braking = step(15.5, code);
 	int accent = int(mod(floor(code + .5), 16.0));
 	vec3 colour = COLOR.rgb;

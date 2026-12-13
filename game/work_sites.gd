@@ -168,6 +168,8 @@ func _flag() -> Node3D:
 	pivot.add_child(pole)
 	var cloth := MeshInstance3D.new(); var quad := QuadMesh.new(); quad.size = Vector2(.42, .32)
 	cloth.mesh = quad; cloth.material_override = _mat.flag; cloth.position = Vector3(.22, .58, 0)
+	if preload("res://game/world_motion.gd").enabled(): # agent motion: the lookout's flag flies in the wind (docs/world-motion.md)
+		quad.subdivide_width = 5; cloth.material_override = preload("res://game/world_motion.gd").lookout_flag()
 	pivot.add_child(cloth)
 	for c in pivot.get_children():(c as GeometryInstance3D).visibility_range_end = VIEW
 	pivot.rotation.z = 1.9   # held down by the side until a train comes

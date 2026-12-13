@@ -305,6 +305,9 @@ static func world_stations(w) -> Array:
 	for i in n:
 		var st: Dictionary = w.stations[i]
 		var roads := {1:0, -1:0}; var faces := {1:0, -1:0}; var loops := {1:0, -1:0}; var total := 0
+		# Loops of the direction's own side only (path_planner.gd loop_capacity): a road of
+		# the other line's side is that line's, and the dispatcher keeps a held train off it.
+		var own_loops := {1:0, -1:0}
 		var usable_any := {}
 		var usable := {1:{}, -1:{}}
 		for d in [1, -1]:
@@ -318,6 +321,7 @@ static func world_stations(w) -> Array:
 				if face:
 					faces[d] += 1
 					if r != _main_road(st, d):loops[d] += 1
+					if r != _main_road(st, d) and str(st.platform_details[r].get("lane", "D" if d == 1 else "U")) == ("D" if d == 1 else "U"):own_loops[d] += 1
 		total = usable_any.size()
 		# Station crossovers (Nov 2026) let both directions use the same roads:
 		# then Up and Down trains draw on one shared pool, as at a single-line
@@ -325,7 +329,7 @@ static func world_stations(w) -> Array:
 		var shared := false
 		for r in usable[1]:
 			if usable[-1].has(r):shared = true
-		out.append({code=st.code, s=st.s, roads=roads, faces=faces, loops=loops, total=total, shared=shared, refuge=_refuge(w, st), pass_loop=_dispatch_loop(w, st), kind=station_kind(w, st)})
+		out.append({code=st.code, s=st.s, roads=roads, faces=faces, loops=loops, own_loops=own_loops, total=total, shared=shared, refuge=_refuge(w, st), pass_loop=_dispatch_loop(w, st), kind=station_kind(w, st)})
 	return out
 
 ## A station's kind for the caps on one booked stand (path_planner.gd stand_caps, 8 Dec
@@ -841,8 +845,9 @@ static func plan(w) -> Dictionary:
 				if bool(booking.get("optional_slots", false)):rr.slots = PINNED_SLOTS
 			plans[e.row.id] = planner.add(rr)
 			if plans[e.row.id].is_empty():
-				# An optional row the planner could not fit within the caps: left out.
-				dropped.append(e.row.id + ": over the caps (optional)")
+				# An optional row the planner could not fit within the caps, or (drop_long_hold)
+				# a stopping train with no path within the hold limit: left out.
+				dropped.append(e.row.id + (": over the caps (optional)" if e.row.get("optional", false) else ": held too long at one call"))
 				plans.erase(e.row.id)
 				continue
 			chosen_departures[e.row.id] = rr.departure + plans[e.row.id].slot
@@ -857,6 +862,11 @@ static func plan(w) -> Dictionary:
 			request.departure = Clock.parse_time(fixed_departures[e.row.id]); request.slots = [0]; request.erase("keep")
 			if free.has(e.row.id):request.slots = PINNED_SLOTS; request.keep = true
 		plans[e.row.id] = planner.add(request)
+		if plans[e.row.id].is_empty():
+			# path_planner.gd drop_long_hold: no path within the hold limit.
+			dropped.append(e.row.id + ": held too long at one call")
+			plans.erase(e.row.id)
+			continue
 		chosen_departures[e.row.id] = request.departure + plans[e.row.id].slot
 	# The single legs the plan does not carry: opposing trains booked apart (path_planner.gd).
 	planner.separate_legs()

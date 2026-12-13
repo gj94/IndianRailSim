@@ -36,7 +36,8 @@ func _batch(parent: Node3D,label: String,mesh: Mesh) -> MultiMeshInstance3D:
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;parent.add_child(node);return node
 
 static func amount(seed: float,night: float,hour: float) -> float:
-	return night*smoothstep(seed-.055,seed+.055,Windows.occupied_fraction(hour))
+	# agent motion (docs/world-motion.md): each porch light comes on at its own moment of the dusk, as the windows do.
+	return preload("res://game/world_motion.gd").window_on(night,fposmod(seed*7.77,1.0))*smoothstep(seed-.055,seed+.055,Windows.occupied_fraction(hour))
 
 static func warmth(seed: float) -> Color:
 	# About half of Kerala's porch and veranda lamps are cool-white tubes or LEDs.

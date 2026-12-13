@@ -102,6 +102,7 @@ static func mesh() -> ArrayMesh:
 	var mat:=ShaderMaterial.new()
 	mat.shader=VergeShader
 	mat.set_shader_parameter("verge_atlas",Atlas)
+	preload("res://game/world_motion.gd").opt_in(mat,true) # agent motion: wind fronts, the train's slipstream (docs/world-motion.md)
 	m.surface_set_material(0,mat)
 	# Room for the instances' sway and lean.
 	m.custom_aabb=AABB(Vector3(-.75,-.1,-.75),Vector3(1.5,.8,1.5))

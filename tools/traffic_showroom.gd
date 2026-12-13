@@ -32,8 +32,8 @@ func run() -> void:
 	ground.material_override=asphalt;stage.add_child(ground)
 	var body:=ShaderMaterial.new();body.shader=load("res://game/shaders/road_vehicle.gdshader")
 	body.set_shader_parameter("night",1.0 if night else 0.0)
-	var paints:=[Color(.86,.86,.84),Color(.55,.06,.05),Color(.08,.18,.42),Color(.93,.72,.07),Color(.04,.04,.045),Color(.86,.86,.84),Color(.72,.08,.05),Color(.08,.25,.66),Color(.92,.45,.06),Color(.88,.88,.86)]
-	var accents:=[0,0,0,0,5,13,0,3,1,0]
+	var paints:=[Color(.86,.86,.84),Color(.55,.06,.05),Color(.08,.18,.42),Color(.93,.72,.07),Color(.04,.04,.045),Color(.86,.86,.84),Color(.72,.08,.05),Color(.08,.25,.66),Color(.92,.45,.06),Color(.88,.88,.86),Color(.10,.30,.14),Color(.55,.06,.05)]   # (the last two: the bicycle, the parked motorcycle, docs/road-life.md)
+	var accents:=[0,0,0,0,5,13,0,3,1,0,7,0]
 	for row in 2:
 		var x:=-27.0
 		for k in Vehicles.ORDER.size():

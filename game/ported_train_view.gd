@@ -116,6 +116,10 @@ static func prepare_materials(scene: PackedScene,model_name: String,spec: Dictio
 	apply_materials(model,model_name,spec)
 	if Stock.gj94(model_name): preload("res://game/stone_guards.gd").apply(model)
 	preload("res://game/passenger_portals.gd").new(model,model_name,spec,[])
+	# Where its route boards are (coach_route_boards.gd reads the side meshes' triangles for them:
+	# 120-230 ms a model, which was a frame of that length the first time an LHB coach of each
+	# class came into view; found 13 Dec 2026 on a night arrival at Ernakulam Junction).
+	preload("res://game/coach_route_boards.gd").boards(model,model_name)
 	# The unlit copies of its lamps too (dark_lamp), for the cars that do not lead.
 	for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		for surface in mesh.mesh.get_surface_count():
@@ -253,6 +257,8 @@ func finish_build() -> void:
 		var first: Dictionary=formation[1]
 		_rake_start=float(first.center)-Stock.lead(Stock.geometry(first.model),bool(first.reverse))
 	update()
+	# The people seen on it from outside (docs/train-life.md); TRAIN_GAME_NO_TRAIN_LIFE=1 for none.
+	preload("res://game/train_life.gd").attach(self)
 
 
 ## The see-through copy of a glass material, shown from inside the vehicle. One copy

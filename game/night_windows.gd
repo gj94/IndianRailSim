@@ -83,6 +83,7 @@ func bind(library,extras: Array=[]) -> void:
 		if not material is ShaderMaterial or seen.has(material.get_instance_id()):continue
 		if not material.shader.get_shader_uniform_list().any(func(p):return p.name=="window_night"):continue
 		seen[material.get_instance_id()]=true;materials.append(material)
+		if preload("res://game/world_motion.gd").enabled():material.set_shader_parameter("world_motion",1.0) # agent motion: rooms come on a few at a time, televisions flicker (docs/world-motion.md)
 
 func update(night_amount: float,hour: float) -> void:
 	night=night_amount;occupancy=occupied_fraction(hour)

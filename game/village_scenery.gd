@@ -57,6 +57,7 @@ static func prepare(library) -> void:
 		if library.catalog.has(kind):library.asset(kind)
 	var signs:=Signs.material()
 	if signs!=null:library.finishes["village_sign"]=signs
+	preload("res://game/world_motion.gd").dress_village(library) # agent motion: washing swings, pennants flutter (docs/world-motion.md)
 
 ## Everything for one detailed tile. Returns counts (also kept as root meta "village").
 static func add(c) -> Dictionary:
@@ -66,6 +67,7 @@ static func add(c) -> Dictionary:
 	var plan:=plan(c,counts)
 	counts.plan_ms=(Time.get_ticks_usec()-began)/1000.0
 	_draw(c,plan)
+	preload("res://game/world_motion.gd").tile(c,plan) # agent motion: lamps, kitchen smoke, dawn mist (docs/world-motion.md)
 	counts.ms=(Time.get_ticks_usec()-began)/1000.0
 	if c.root!=null:
 		c.root.set_meta("village",counts)
@@ -470,7 +472,7 @@ static func _draw(c, plan: Array) -> void:
 	if c.root!=null:c.root.set_meta("village_drawn",drawn)
 	var material=c.library.finishes.get("village_sign") if c.library!=null else null
 	if material!=null and not signs.surfaces.is_empty():_finish(c,signs,{"village_sign":material},"VillageSigns")
-	if not plain.surfaces.is_empty() and c.materials.has("architecture"):_finish(c,plain,{"village_sign":material,"architecture":c.materials.architecture},"VillageDetail")
+	if not plain.surfaces.is_empty() and c.materials.has("architecture"):_finish(c,plain,{"village_sign":material,"architecture":c.materials.architecture,"world_motion_bunting":c.library.finishes.get("world_motion_bunting") if c.library!=null else null},"VillageDetail")
 
 static func _finish(c, builder, materials: Dictionary, label: String) -> void:
 	var holder:=Node3D.new();holder.name=label
@@ -536,8 +538,11 @@ static func _festoon(c, plain, item: Dictionary) -> void:
 			var colour: Color=FLAG_COLOURS[(k+offset)%FLAG_COLOURS.size()];colour.a=0
 			var q:=p+dir*.36
 			var tip:=(p+q)*.5-Vector3.UP*.32
-			plain.triangle("architecture",p,q,tip,across,colour)
-			plain.triangle("architecture",p,tip,q,-across,colour)
+			# Pennants that flutter (agent motion, docs/world-motion.md): their own cloth surface, held along the line (UV2.x 0), free at the tip (1).
+			var cloth: String="world_motion_bunting" if c.library!=null and c.library.finishes.has("world_motion_bunting") else "architecture"
+			var held:=[Vector2(0,t),Vector2(0,t),Vector2(1,t)]
+			plain.triangle(cloth,p,q,tip,across,colour,[],held)
+			plain.triangle(cloth,p,tip,q,-across,colour,[],[held[0],held[2],held[1]])
 
 static func _auto_board(plain, signs, item: Dictionary) -> void:
 	var at: Vector3=item.at;var f: Vector2=item.facing;var along: Vector2=item.along

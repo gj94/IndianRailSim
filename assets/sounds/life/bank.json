@@ -1,0 +1,2185 @@
+{
+ "root": "res://assets/sounds/life/",
+ "rate": 32000,
+ "level_db": -20.0,
+ "groups": {
+  "babble-coach": [
+   "babble-coach"
+  ],
+  "babble-crowd": [
+   "babble-crowd"
+  ],
+  "babble-night": [
+   "babble-night"
+  ],
+  "babble-platform": [
+   "babble-platform"
+  ],
+  "baby": [
+   "baby-0",
+   "baby-1"
+  ],
+  "church-bell": [
+   "church-bell"
+  ],
+  "cooker": [
+   "cooker-0",
+   "cooker-1"
+  ],
+  "cough": [
+   "cough-0",
+   "cough-1"
+  ],
+  "cow": [
+   "cow-0",
+   "cow-1"
+  ],
+  "crickets": [
+   "crickets"
+  ],
+  "crossing-bell": [
+   "crossing-bell"
+  ],
+  "crow": [
+   "crow-0",
+   "crow-1",
+   "crow-2",
+   "crow-3"
+  ],
+  "cycle-bell": [
+   "cycle-bell"
+  ],
+  "dog": [
+   "dog-0",
+   "dog-1",
+   "dog-2"
+  ],
+  "fan": [
+   "fan"
+  ],
+  "glass-set": [
+   "glass-set"
+  ],
+  "glass-stir": [
+   "glass-stir"
+  ],
+  "glass-urn": [
+   "glass-urn"
+  ],
+  "goat": [
+   "goat-0",
+   "goat-1"
+  ],
+  "horn-auto": [
+   "horn-auto"
+  ],
+  "horn-bike": [
+   "horn-bike"
+  ],
+  "horn-bike2": [
+   "horn-bike2"
+  ],
+  "horn-bus": [
+   "horn-bus"
+  ],
+  "horn-car": [
+   "horn-car",
+   "horn-car2"
+  ],
+  "horn-car2": [
+   "horn-car2"
+  ],
+  "horn-lorry": [
+   "horn-lorry"
+  ],
+  "idle-auto": [
+   "idle-auto"
+  ],
+  "idle-bike": [
+   "idle-bike"
+  ],
+  "idle-bus": [
+   "idle-bus"
+  ],
+  "kids": [
+   "kids-0",
+   "kids-1",
+   "kids-2",
+   "kids-3"
+  ],
+  "kite": [
+   "kite-0",
+   "kite-1"
+  ],
+  "koel": [
+   "koel-0",
+   "koel-1"
+  ],
+  "loudspeaker-melody": [
+   "loudspeaker-melody"
+  ],
+  "melam": [
+   "melam"
+  ],
+  "phone-a": [
+   "phone-a"
+  ],
+  "phone-b": [
+   "phone-b"
+  ],
+  "phone-trill": [
+   "phone-trill"
+  ],
+  "pigeons": [
+   "pigeons-0"
+  ],
+  "rooster": [
+   "rooster-0",
+   "rooster-1"
+  ],
+  "say": [
+   "say-0",
+   "say-1",
+   "say-2",
+   "say-3",
+   "say-4",
+   "say-5",
+   "say-6",
+   "say-7"
+  ],
+  "snore": [
+   "snore"
+  ],
+  "song": [
+   "song-0",
+   "song-1",
+   "song-2",
+   "song-3",
+   "song-4",
+   "song-5"
+  ],
+  "sparrows": [
+   "sparrows-0",
+   "sparrows-1"
+  ],
+  "temple-bell": [
+   "temple-bell"
+  ],
+  "trolley": [
+   "trolley-0",
+   "trolley-1"
+  ],
+  "tube-hum": [
+   "tube-hum"
+  ],
+  "whistle-long": [
+   "whistle-long"
+  ],
+  "whistle-short": [
+   "whistle-short"
+  ],
+  "whistle-two": [
+   "whistle-two"
+  ],
+  "wings": [
+   "wings-0",
+   "wings-1"
+  ],
+  "horn-small": [
+   "horn-bike",
+   "horn-bike2",
+   "horn-auto"
+  ],
+  "horn-big": [
+   "horn-bus",
+   "horn-lorry"
+  ],
+  "glass": [
+   "glass-stir",
+   "glass-set",
+   "glass-urn"
+  ],
+  "whistle": [
+   "whistle-long",
+   "whistle-two",
+   "whistle-short"
+  ],
+  "phone": [
+   "phone-a",
+   "phone-b",
+   "phone-trill"
+  ],
+  "shout-ml": [
+   "shout-vazhi-harish-11",
+   "shout-vazhi-harish-23",
+   "shout-vazhi-rohit-11",
+   "shout-vazhi-rohit-23",
+   "shout-side-harish-11",
+   "shout-side-harish-23",
+   "shout-side-rohit-11",
+   "shout-side-rohit-23"
+  ],
+  "shout-ta": [
+   "shout-vazhi-ta-prakash-11",
+   "shout-vazhi-ta-rohit-11",
+   "shout-vazhi-ta-rohit-23"
+  ]
+ },
+ "vendors": {
+  "ml": [
+   {
+    "id": "tea-harish",
+    "what": "tea",
+    "takes": [
+     "call-chaya-harish-11",
+     "call-chaya-harish-23",
+     "call-chaya2-harish-11",
+     "call-chaya2-harish-23",
+     "call-kaapi-harish-11",
+     "call-kaapi-harish-23"
+    ],
+    "tea": true
+   },
+   {
+    "id": "tea-rohit",
+    "what": "tea",
+    "takes": [
+     "call-chaya-rohit-11",
+     "call-chaya-rohit-23",
+     "call-chaya2-rohit-11",
+     "call-chaya2-rohit-23",
+     "call-kaapi-rohit-11",
+     "call-kaapi-rohit-23"
+    ],
+    "tea": true
+   },
+   {
+    "id": "tea-prakash",
+    "what": "tea",
+    "takes": [
+     "call-chaya-prakash-11",
+     "call-chaya-prakash-23",
+     "call-chaya2-prakash-11",
+     "call-chaya2-prakash-23",
+     "call-kaapi-prakash-11",
+     "call-kaapi-prakash-23"
+    ],
+    "tea": true
+   },
+   {
+    "id": "snacks-harish",
+    "what": "snacks",
+    "takes": [
+     "call-vada-harish-11",
+     "call-vada-harish-23",
+     "call-pazham-harish-11",
+     "call-pazham-harish-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "snacks-rohit",
+    "what": "snacks",
+    "takes": [
+     "call-vada-rohit-11",
+     "call-vada-rohit-23",
+     "call-pazham-rohit-11",
+     "call-pazham-rohit-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "snacks-prakash",
+    "what": "snacks",
+    "takes": [
+     "call-vada-prakash-11",
+     "call-vada-prakash-23",
+     "call-pazham-prakash-11",
+     "call-pazham-prakash-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "water-harish",
+    "what": "water",
+    "takes": [
+     "call-vellam-harish-11",
+     "call-vellam-harish-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "water-rohit",
+    "what": "water",
+    "takes": [
+     "call-vellam-rohit-11",
+     "call-vellam-rohit-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "water-prakash",
+    "what": "water",
+    "takes": [
+     "call-vellam-prakash-11",
+     "call-vellam-prakash-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "paper-harish",
+    "what": "paper",
+    "takes": [
+     "call-pathram-harish-11",
+     "call-pathram-harish-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "paper-rohit",
+    "what": "paper",
+    "takes": [
+     "call-pathram-rohit-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "paper-prakash",
+    "what": "paper",
+    "takes": [
+     "call-pathram-prakash-11",
+     "call-pathram-prakash-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "nuts-harish",
+    "what": "nuts",
+    "takes": [
+     "call-kadala-harish-11",
+     "call-kadala-harish-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "nuts-rohit",
+    "what": "nuts",
+    "takes": [
+     "call-kadala-rohit-11",
+     "call-kadala-rohit-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "nuts-prakash",
+    "what": "nuts",
+    "takes": [
+     "call-kadala-prakash-11",
+     "call-kadala-prakash-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "meals-harish",
+    "what": "meals",
+    "takes": [
+     "call-biriyani-harish-11",
+     "call-biriyani-harish-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "meals-rohit",
+    "what": "meals",
+    "takes": [
+     "call-biriyani-rohit-11",
+     "call-biriyani-rohit-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "meals-prakash",
+    "what": "meals",
+    "takes": [
+     "call-biriyani-prakash-11",
+     "call-biriyani-prakash-23"
+    ],
+    "tea": false
+   }
+  ],
+  "ta": [
+   {
+    "id": "tea-prakash",
+    "what": "tea",
+    "takes": [
+     "call-tea-ta-prakash-23"
+    ],
+    "tea": true
+   },
+   {
+    "id": "tea-harish",
+    "what": "tea",
+    "takes": [
+     "call-tea-ta-harish-11",
+     "call-tea-ta-harish-23"
+    ],
+    "tea": true
+   },
+   {
+    "id": "snacks-prakash",
+    "what": "snacks",
+    "takes": [
+     "call-vadai-ta-prakash-11",
+     "call-vadai-ta-prakash-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "snacks-harish",
+    "what": "snacks",
+    "takes": [
+     "call-vadai-ta-harish-11",
+     "call-vadai-ta-harish-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "water-prakash",
+    "what": "water",
+    "takes": [
+     "call-thanni-ta-prakash-11",
+     "call-thanni-ta-prakash-23"
+    ],
+    "tea": false
+   },
+   {
+    "id": "water-harish",
+    "what": "water",
+    "takes": [
+     "call-thanni-ta-harish-11",
+     "call-thanni-ta-harish-23"
+    ],
+    "tea": false
+   }
+  ]
+ },
+ "files": {
+  "babble-coach": {
+   "seconds": 18.0,
+   "loop": true,
+   "rms_db": -20.2,
+   "active_db": -20.0,
+   "peak_db": -1.6,
+   "centroid_hz": 471,
+   "bytes": 576044,
+   "rate": 16000,
+   "sha1": "86f6d3c8ddca"
+  },
+  "babble-crowd": {
+   "seconds": 16.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -4.0,
+   "centroid_hz": 478,
+   "bytes": 512044,
+   "rate": 16000,
+   "sha1": "b14c08b67b28"
+  },
+  "babble-night": {
+   "seconds": 18.0,
+   "loop": true,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -1.9,
+   "centroid_hz": 404,
+   "bytes": 576044,
+   "rate": 16000,
+   "sha1": "d9cf0d3e3930"
+  },
+  "babble-platform": {
+   "seconds": 16.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -2.6,
+   "centroid_hz": 524,
+   "bytes": 512044,
+   "rate": 16000,
+   "sha1": "983e4cefbfb8"
+  },
+  "baby-0": {
+   "seconds": 6.94,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -9.3,
+   "centroid_hz": 1161,
+   "bytes": 305938,
+   "rate": 22050,
+   "sha1": "7b6146b63fc6"
+  },
+  "baby-1": {
+   "seconds": 7.78,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -8.5,
+   "centroid_hz": 1156,
+   "bytes": 342944,
+   "rate": 22050,
+   "sha1": "72e536a9c3c7"
+  },
+  "call-biriyani-harish-11": {
+   "seconds": 2.67,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -5.0,
+   "centroid_hz": 570,
+   "bytes": 117806,
+   "rate": 22050,
+   "sha1": "947b52343e63"
+  },
+  "call-biriyani-harish-23": {
+   "seconds": 2.59,
+   "loop": false,
+   "rms_db": -20.5,
+   "active_db": -20.0,
+   "peak_db": -6.0,
+   "centroid_hz": 608,
+   "bytes": 114236,
+   "rate": 22050,
+   "sha1": "537f47b596da"
+  },
+  "call-biriyani-prakash-11": {
+   "seconds": 2.59,
+   "loop": false,
+   "rms_db": -21.2,
+   "active_db": -20.0,
+   "peak_db": -2.8,
+   "centroid_hz": 900,
+   "bytes": 114478,
+   "rate": 22050,
+   "sha1": "07476368bf53"
+  },
+  "call-biriyani-prakash-23": {
+   "seconds": 2.86,
+   "loop": false,
+   "rms_db": -20.8,
+   "active_db": -20.0,
+   "peak_db": -4.8,
+   "centroid_hz": 690,
+   "bytes": 126304,
+   "rate": 22050,
+   "sha1": "4e779ec1d9de"
+  },
+  "call-biriyani-rohit-11": {
+   "seconds": 2.61,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -3.4,
+   "centroid_hz": 701,
+   "bytes": 114990,
+   "rate": 22050,
+   "sha1": "6663b5128f9a"
+  },
+  "call-biriyani-rohit-23": {
+   "seconds": 2.76,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -3.2,
+   "centroid_hz": 948,
+   "bytes": 121890,
+   "rate": 22050,
+   "sha1": "156fe5afd96d"
+  },
+  "call-chaya-harish-11": {
+   "seconds": 3.21,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -5.5,
+   "centroid_hz": 907,
+   "bytes": 141614,
+   "rate": 22050,
+   "sha1": "31271dec4249"
+  },
+  "call-chaya-harish-23": {
+   "seconds": 3.01,
+   "loop": false,
+   "rms_db": -20.7,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 979,
+   "bytes": 132980,
+   "rate": 22050,
+   "sha1": "cac402d935ef"
+  },
+  "call-chaya-prakash-11": {
+   "seconds": 2.39,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -3.2,
+   "centroid_hz": 1021,
+   "bytes": 105262,
+   "rate": 22050,
+   "sha1": "55eeab181ab6"
+  },
+  "call-chaya-prakash-23": {
+   "seconds": 2.54,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -3.5,
+   "centroid_hz": 1003,
+   "bytes": 112180,
+   "rate": 22050,
+   "sha1": "ce8fa84c785d"
+  },
+  "call-chaya-rohit-11": {
+   "seconds": 2.82,
+   "loop": false,
+   "rms_db": -21.5,
+   "active_db": -20.0,
+   "peak_db": -3.8,
+   "centroid_hz": 1135,
+   "bytes": 124462,
+   "rate": 22050,
+   "sha1": "9d7dd326bdde"
+  },
+  "call-chaya-rohit-23": {
+   "seconds": 3.37,
+   "loop": false,
+   "rms_db": -22.4,
+   "active_db": -20.0,
+   "peak_db": -2.7,
+   "centroid_hz": 1414,
+   "bytes": 148636,
+   "rate": 22050,
+   "sha1": "ab444717e788"
+  },
+  "call-chaya2-harish-11": {
+   "seconds": 2.1,
+   "loop": false,
+   "rms_db": -20.2,
+   "active_db": -20.0,
+   "peak_db": -3.3,
+   "centroid_hz": 814,
+   "bytes": 92462,
+   "rate": 22050,
+   "sha1": "4f1323447cf4"
+  },
+  "call-chaya2-harish-23": {
+   "seconds": 2.31,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -5.1,
+   "centroid_hz": 1420,
+   "bytes": 101852,
+   "rate": 22050,
+   "sha1": "7abbc46690fe"
+  },
+  "call-chaya2-prakash-11": {
+   "seconds": 1.9,
+   "loop": false,
+   "rms_db": -20.4,
+   "active_db": -20.0,
+   "peak_db": -3.6,
+   "centroid_hz": 1050,
+   "bytes": 83758,
+   "rate": 22050,
+   "sha1": "a4ec39579064"
+  },
+  "call-chaya2-prakash-23": {
+   "seconds": 2.38,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -2.5,
+   "centroid_hz": 1093,
+   "bytes": 104942,
+   "rate": 22050,
+   "sha1": "135db491202c"
+  },
+  "call-chaya2-rohit-11": {
+   "seconds": 1.95,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -4.8,
+   "centroid_hz": 1290,
+   "bytes": 86062,
+   "rate": 22050,
+   "sha1": "1011b0d72cf7"
+  },
+  "call-chaya2-rohit-23": {
+   "seconds": 1.77,
+   "loop": false,
+   "rms_db": -20.4,
+   "active_db": -20.0,
+   "peak_db": -3.7,
+   "centroid_hz": 1315,
+   "bytes": 77940,
+   "rate": 22050,
+   "sha1": "7e8809b853ed"
+  },
+  "call-kaapi-harish-11": {
+   "seconds": 1.74,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -3.5,
+   "centroid_hz": 862,
+   "bytes": 76846,
+   "rate": 22050,
+   "sha1": "809b939698e9"
+  },
+  "call-kaapi-harish-23": {
+   "seconds": 2.05,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -3.5,
+   "centroid_hz": 817,
+   "bytes": 90644,
+   "rate": 22050,
+   "sha1": "5db265e6bd50"
+  },
+  "call-kaapi-prakash-11": {
+   "seconds": 1.85,
+   "loop": false,
+   "rms_db": -22.0,
+   "active_db": -20.0,
+   "peak_db": -4.0,
+   "centroid_hz": 1114,
+   "bytes": 81454,
+   "rate": 22050,
+   "sha1": "28118411589b"
+  },
+  "call-kaapi-prakash-23": {
+   "seconds": 1.54,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -4.3,
+   "centroid_hz": 1196,
+   "bytes": 67862,
+   "rate": 22050,
+   "sha1": "ada7e79aa27d"
+  },
+  "call-kaapi-rohit-11": {
+   "seconds": 1.78,
+   "loop": false,
+   "rms_db": -21.8,
+   "active_db": -20.0,
+   "peak_db": -2.3,
+   "centroid_hz": 1119,
+   "bytes": 78382,
+   "rate": 22050,
+   "sha1": "e6ae56e74972"
+  },
+  "call-kaapi-rohit-23": {
+   "seconds": 2.05,
+   "loop": false,
+   "rms_db": -21.6,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 1075,
+   "bytes": 90394,
+   "rate": 22050,
+   "sha1": "eb975961b069"
+  },
+  "call-kadala-harish-11": {
+   "seconds": 1.86,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -4.0,
+   "centroid_hz": 725,
+   "bytes": 81966,
+   "rate": 22050,
+   "sha1": "8081140d5865"
+  },
+  "call-kadala-harish-23": {
+   "seconds": 1.97,
+   "loop": false,
+   "rms_db": -20.7,
+   "active_db": -20.0,
+   "peak_db": -3.5,
+   "centroid_hz": 685,
+   "bytes": 87062,
+   "rate": 22050,
+   "sha1": "3e86d245bfb1"
+  },
+  "call-kadala-prakash-11": {
+   "seconds": 1.88,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -4.5,
+   "centroid_hz": 975,
+   "bytes": 82990,
+   "rate": 22050,
+   "sha1": "0ebc41954964"
+  },
+  "call-kadala-prakash-23": {
+   "seconds": 2.06,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -4.7,
+   "centroid_hz": 995,
+   "bytes": 90682,
+   "rate": 22050,
+   "sha1": "3024c7f97ab4"
+  },
+  "call-kadala-rohit-11": {
+   "seconds": 2.15,
+   "loop": false,
+   "rms_db": -21.5,
+   "active_db": -20.0,
+   "peak_db": -3.5,
+   "centroid_hz": 987,
+   "bytes": 95022,
+   "rate": 22050,
+   "sha1": "ce40569c8bb7"
+  },
+  "call-kadala-rohit-23": {
+   "seconds": 2.22,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -2.8,
+   "centroid_hz": 902,
+   "bytes": 97844,
+   "rate": 22050,
+   "sha1": "7aac4bf9caad"
+  },
+  "call-pathram-harish-11": {
+   "seconds": 2.21,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -2.7,
+   "centroid_hz": 670,
+   "bytes": 97326,
+   "rate": 22050,
+   "sha1": "726c3a0141ae"
+  },
+  "call-pathram-harish-23": {
+   "seconds": 2.57,
+   "loop": false,
+   "rms_db": -22.0,
+   "active_db": -20.0,
+   "peak_db": -4.9,
+   "centroid_hz": 742,
+   "bytes": 113494,
+   "rate": 22050,
+   "sha1": "2491f1bc0827"
+  },
+  "call-pathram-prakash-11": {
+   "seconds": 2.1,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -4.8,
+   "centroid_hz": 731,
+   "bytes": 92462,
+   "rate": 22050,
+   "sha1": "1cb61e7bb024"
+  },
+  "call-pathram-prakash-23": {
+   "seconds": 2.45,
+   "loop": false,
+   "rms_db": -21.9,
+   "active_db": -20.0,
+   "peak_db": -2.8,
+   "centroid_hz": 870,
+   "bytes": 108150,
+   "rate": 22050,
+   "sha1": "f70dcdeb1df2"
+  },
+  "call-pathram-rohit-23": {
+   "seconds": 2.31,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -1.8,
+   "centroid_hz": 927,
+   "bytes": 101914,
+   "rate": 22050,
+   "sha1": "9aae47a39383"
+  },
+  "call-pazham-harish-11": {
+   "seconds": 2.85,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -4.6,
+   "centroid_hz": 561,
+   "bytes": 125742,
+   "rate": 22050,
+   "sha1": "a2263acac5f4"
+  },
+  "call-pazham-harish-23": {
+   "seconds": 3.01,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -2.5,
+   "centroid_hz": 718,
+   "bytes": 132822,
+   "rate": 22050,
+   "sha1": "f82676b1968e"
+  },
+  "call-pazham-prakash-11": {
+   "seconds": 2.5,
+   "loop": false,
+   "rms_db": -21.2,
+   "active_db": -20.0,
+   "peak_db": -1.9,
+   "centroid_hz": 927,
+   "bytes": 110126,
+   "rate": 22050,
+   "sha1": "f70ba93f35b6"
+  },
+  "call-pazham-prakash-23": {
+   "seconds": 2.66,
+   "loop": false,
+   "rms_db": -21.2,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 1038,
+   "bytes": 117404,
+   "rate": 22050,
+   "sha1": "873ccfefd240"
+  },
+  "call-pazham-rohit-11": {
+   "seconds": 2.67,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -2.3,
+   "centroid_hz": 775,
+   "bytes": 117806,
+   "rate": 22050,
+   "sha1": "f03fc45eba0e"
+  },
+  "call-pazham-rohit-23": {
+   "seconds": 2.78,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -3.7,
+   "centroid_hz": 692,
+   "bytes": 122620,
+   "rate": 22050,
+   "sha1": "c0f9aaef47cb"
+  },
+  "call-tea-ta-harish-11": {
+   "seconds": 2.28,
+   "loop": false,
+   "rms_db": -21.5,
+   "active_db": -20.0,
+   "peak_db": -4.6,
+   "centroid_hz": 611,
+   "bytes": 100398,
+   "rate": 22050,
+   "sha1": "896fd5e642fe"
+  },
+  "call-tea-ta-harish-23": {
+   "seconds": 2.35,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -4.6,
+   "centroid_hz": 982,
+   "bytes": 103832,
+   "rate": 22050,
+   "sha1": "c1939e01db90"
+  },
+  "call-tea-ta-prakash-23": {
+   "seconds": 1.96,
+   "loop": false,
+   "rms_db": -20.7,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 1090,
+   "bytes": 86580,
+   "rate": 22050,
+   "sha1": "1fe54a78ab4a"
+  },
+  "call-thanni-ta-harish-11": {
+   "seconds": 2.91,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -4.0,
+   "centroid_hz": 770,
+   "bytes": 128302,
+   "rate": 22050,
+   "sha1": "2392f79e8dc1"
+  },
+  "call-thanni-ta-harish-23": {
+   "seconds": 2.58,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -6.1,
+   "centroid_hz": 505,
+   "bytes": 113602,
+   "rate": 22050,
+   "sha1": "845aaedff824"
+  },
+  "call-thanni-ta-prakash-11": {
+   "seconds": 2.34,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -2.5,
+   "centroid_hz": 859,
+   "bytes": 103214,
+   "rate": 22050,
+   "sha1": "19f73a67dfac"
+  },
+  "call-thanni-ta-prakash-23": {
+   "seconds": 2.12,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 1091,
+   "bytes": 93506,
+   "rate": 22050,
+   "sha1": "6fc614d26f59"
+  },
+  "call-vada-harish-11": {
+   "seconds": 3.23,
+   "loop": false,
+   "rms_db": -20.7,
+   "active_db": -20.0,
+   "peak_db": -5.0,
+   "centroid_hz": 777,
+   "bytes": 142638,
+   "rate": 22050,
+   "sha1": "ea3b27b8d977"
+  },
+  "call-vada-harish-23": {
+   "seconds": 4.48,
+   "loop": false,
+   "rms_db": -22.6,
+   "active_db": -20.0,
+   "peak_db": -4.5,
+   "centroid_hz": 1154,
+   "bytes": 197428,
+   "rate": 22050,
+   "sha1": "33b8f2093aa0"
+  },
+  "call-vada-prakash-11": {
+   "seconds": 2.61,
+   "loop": false,
+   "rms_db": -20.5,
+   "active_db": -20.0,
+   "peak_db": -2.9,
+   "centroid_hz": 924,
+   "bytes": 114990,
+   "rate": 22050,
+   "sha1": "b2e44bb3a28a"
+  },
+  "call-vada-prakash-23": {
+   "seconds": 3.07,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -5.9,
+   "centroid_hz": 918,
+   "bytes": 135480,
+   "rate": 22050,
+   "sha1": "7023a994d784"
+  },
+  "call-vada-rohit-11": {
+   "seconds": 3.33,
+   "loop": false,
+   "rms_db": -21.5,
+   "active_db": -20.0,
+   "peak_db": -4.8,
+   "centroid_hz": 907,
+   "bytes": 146734,
+   "rate": 22050,
+   "sha1": "606f43434dd5"
+  },
+  "call-vada-rohit-23": {
+   "seconds": 3.12,
+   "loop": false,
+   "rms_db": -20.8,
+   "active_db": -20.0,
+   "peak_db": -3.0,
+   "centroid_hz": 1020,
+   "bytes": 137654,
+   "rate": 22050,
+   "sha1": "3e88625c9dc7"
+  },
+  "call-vadai-ta-harish-11": {
+   "seconds": 1.97,
+   "loop": false,
+   "rms_db": -20.4,
+   "active_db": -20.0,
+   "peak_db": -4.4,
+   "centroid_hz": 1012,
+   "bytes": 87086,
+   "rate": 22050,
+   "sha1": "6cd183db2936"
+  },
+  "call-vadai-ta-harish-23": {
+   "seconds": 2.05,
+   "loop": false,
+   "rms_db": -20.7,
+   "active_db": -20.0,
+   "peak_db": -3.1,
+   "centroid_hz": 924,
+   "bytes": 90266,
+   "rate": 22050,
+   "sha1": "62ac8b5cc0a8"
+  },
+  "call-vadai-ta-prakash-11": {
+   "seconds": 1.94,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -3.2,
+   "centroid_hz": 862,
+   "bytes": 85806,
+   "rate": 22050,
+   "sha1": "65bf271a5535"
+  },
+  "call-vadai-ta-prakash-23": {
+   "seconds": 1.95,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -5.6,
+   "centroid_hz": 922,
+   "bytes": 86198,
+   "rate": 22050,
+   "sha1": "7171309ab25f"
+  },
+  "call-vellam-harish-11": {
+   "seconds": 3.0,
+   "loop": false,
+   "rms_db": -20.8,
+   "active_db": -20.0,
+   "peak_db": -5.3,
+   "centroid_hz": 702,
+   "bytes": 132142,
+   "rate": 22050,
+   "sha1": "a6890f23ef55"
+  },
+  "call-vellam-harish-23": {
+   "seconds": 3.14,
+   "loop": false,
+   "rms_db": -20.8,
+   "active_db": -20.0,
+   "peak_db": -3.5,
+   "centroid_hz": 787,
+   "bytes": 138636,
+   "rate": 22050,
+   "sha1": "ec01351061bf"
+  },
+  "call-vellam-prakash-11": {
+   "seconds": 3.85,
+   "loop": false,
+   "rms_db": -22.3,
+   "active_db": -20.0,
+   "peak_db": -5.6,
+   "centroid_hz": 822,
+   "bytes": 169774,
+   "rate": 22050,
+   "sha1": "b7539ad5de40"
+  },
+  "call-vellam-prakash-23": {
+   "seconds": 3.05,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 1029,
+   "bytes": 134598,
+   "rate": 22050,
+   "sha1": "fedf278c39e1"
+  },
+  "call-vellam-rohit-11": {
+   "seconds": 3.08,
+   "loop": false,
+   "rms_db": -21.5,
+   "active_db": -20.0,
+   "peak_db": -5.0,
+   "centroid_hz": 902,
+   "bytes": 135982,
+   "rate": 22050,
+   "sha1": "eb738a0106aa"
+  },
+  "call-vellam-rohit-23": {
+   "seconds": 3.14,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -4.8,
+   "centroid_hz": 841,
+   "bytes": 138512,
+   "rate": 22050,
+   "sha1": "e3dddaf8c953"
+  },
+  "church-bell": {
+   "seconds": 11.5,
+   "loop": false,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -4.9,
+   "centroid_hz": 451,
+   "bytes": 368044,
+   "rate": 16000,
+   "sha1": "352ccd153460"
+  },
+  "cooker-0": {
+   "seconds": 2.81,
+   "loop": false,
+   "rms_db": -20.5,
+   "active_db": -20.0,
+   "peak_db": -6.1,
+   "centroid_hz": 5257,
+   "bytes": 180152,
+   "rate": 32000,
+   "sha1": "041598c13ab2"
+  },
+  "cooker-1": {
+   "seconds": 2.65,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -6.1,
+   "centroid_hz": 5227,
+   "bytes": 169930,
+   "rate": 32000,
+   "sha1": "24e5f833bbf8"
+  },
+  "cough-0": {
+   "seconds": 0.75,
+   "loop": false,
+   "rms_db": -23.8,
+   "active_db": -20.1,
+   "peak_db": -2.1,
+   "centroid_hz": 2163,
+   "bytes": 48050,
+   "rate": 32000,
+   "sha1": "613de1ecdb5d"
+  },
+  "cough-1": {
+   "seconds": 1.01,
+   "loop": false,
+   "rms_db": -23.2,
+   "active_db": -20.0,
+   "peak_db": -2.3,
+   "centroid_hz": 2363,
+   "bytes": 64514,
+   "rate": 32000,
+   "sha1": "69a6be960828"
+  },
+  "cow-0": {
+   "seconds": 2.37,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -9.0,
+   "centroid_hz": 429,
+   "bytes": 151956,
+   "rate": 32000,
+   "sha1": "9d89f3a5ac4b"
+  },
+  "cow-1": {
+   "seconds": 2.17,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -9.3,
+   "centroid_hz": 430,
+   "bytes": 138940,
+   "rate": 32000,
+   "sha1": "5e157537999e"
+  },
+  "crickets": {
+   "seconds": 8.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -2.3,
+   "centroid_hz": 4792,
+   "bytes": 512044,
+   "rate": 32000,
+   "sha1": "fa58c23a6310"
+  },
+  "crossing-bell": {
+   "seconds": 4.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -6.7,
+   "centroid_hz": 1833,
+   "bytes": 256044,
+   "rate": 32000,
+   "sha1": "c3d5418acf53"
+  },
+  "crow-0": {
+   "seconds": 2.04,
+   "loop": false,
+   "rms_db": -22.1,
+   "active_db": -20.0,
+   "peak_db": -2.7,
+   "centroid_hz": 1705,
+   "bytes": 130772,
+   "rate": 32000,
+   "sha1": "7ddb838bfa4d"
+  },
+  "crow-1": {
+   "seconds": 2.5,
+   "loop": false,
+   "rms_db": -21.7,
+   "active_db": -20.0,
+   "peak_db": -3.6,
+   "centroid_hz": 1709,
+   "bytes": 160278,
+   "rate": 32000,
+   "sha1": "934fba42091a"
+  },
+  "crow-2": {
+   "seconds": 3.26,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -1.5,
+   "centroid_hz": 1681,
+   "bytes": 208644,
+   "rate": 32000,
+   "sha1": "acb681184184"
+  },
+  "crow-3": {
+   "seconds": 2.44,
+   "loop": false,
+   "rms_db": -21.6,
+   "active_db": -20.0,
+   "peak_db": -2.1,
+   "centroid_hz": 1671,
+   "bytes": 156304,
+   "rate": 32000,
+   "sha1": "4c477d64dc71"
+  },
+  "cycle-bell": {
+   "seconds": 1.6,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -7.9,
+   "centroid_hz": 3154,
+   "bytes": 102444,
+   "rate": 32000,
+   "sha1": "31d6ee076bc0"
+  },
+  "dog-0": {
+   "seconds": 3.32,
+   "loop": false,
+   "rms_db": -23.7,
+   "active_db": -20.0,
+   "peak_db": -2.9,
+   "centroid_hz": 1128,
+   "bytes": 212456,
+   "rate": 32000,
+   "sha1": "92aee723db66"
+  },
+  "dog-1": {
+   "seconds": 3.43,
+   "loop": false,
+   "rms_db": -23.9,
+   "active_db": -20.0,
+   "peak_db": -2.7,
+   "centroid_hz": 1215,
+   "bytes": 219654,
+   "rate": 32000,
+   "sha1": "53589b8e499d"
+  },
+  "dog-2": {
+   "seconds": 4.28,
+   "loop": false,
+   "rms_db": -22.5,
+   "active_db": -20.0,
+   "peak_db": -3.0,
+   "centroid_hz": 1075,
+   "bytes": 274242,
+   "rate": 32000,
+   "sha1": "8a2c33abd4cf"
+  },
+  "fan": {
+   "seconds": 6.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -5.0,
+   "centroid_hz": 688,
+   "bytes": 192044,
+   "rate": 16000,
+   "sha1": "18f2b09a4909"
+  },
+  "glass-set": {
+   "seconds": 1.02,
+   "loop": false,
+   "rms_db": -23.6,
+   "active_db": -20.0,
+   "peak_db": -2.1,
+   "centroid_hz": 3346,
+   "bytes": 65426,
+   "rate": 32000,
+   "sha1": "75c2842dbb82"
+  },
+  "glass-stir": {
+   "seconds": 2.03,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -4.2,
+   "centroid_hz": 3864,
+   "bytes": 129772,
+   "rate": 32000,
+   "sha1": "add4d839d5e6"
+  },
+  "glass-urn": {
+   "seconds": 1.97,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.3,
+   "peak_db": -1.7,
+   "centroid_hz": 1182,
+   "bytes": 125988,
+   "rate": 32000,
+   "sha1": "633a214e49ad"
+  },
+  "goat-0": {
+   "seconds": 3.05,
+   "loop": false,
+   "rms_db": -21.6,
+   "active_db": -20.0,
+   "peak_db": -6.6,
+   "centroid_hz": 1208,
+   "bytes": 195212,
+   "rate": 32000,
+   "sha1": "9d5b5dc14569"
+  },
+  "goat-1": {
+   "seconds": 1.28,
+   "loop": false,
+   "rms_db": -21.6,
+   "active_db": -20.0,
+   "peak_db": -7.9,
+   "centroid_hz": 1217,
+   "bytes": 82232,
+   "rate": 32000,
+   "sha1": "bdf0e7e20084"
+  },
+  "horn-auto": {
+   "seconds": 1.22,
+   "loop": false,
+   "rms_db": -21.7,
+   "active_db": -20.0,
+   "peak_db": -6.0,
+   "centroid_hz": 2502,
+   "bytes": 78124,
+   "rate": 32000,
+   "sha1": "13ea120444de"
+  },
+  "horn-bike": {
+   "seconds": 1.07,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -5.3,
+   "centroid_hz": 2628,
+   "bytes": 68524,
+   "rate": 32000,
+   "sha1": "bf1c1a14e640"
+  },
+  "horn-bike2": {
+   "seconds": 1.11,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -4.6,
+   "centroid_hz": 2353,
+   "bytes": 71084,
+   "rate": 32000,
+   "sha1": "704a873642ea"
+  },
+  "horn-bus": {
+   "seconds": 2.32,
+   "loop": false,
+   "rms_db": -20.4,
+   "active_db": -20.0,
+   "peak_db": -6.1,
+   "centroid_hz": 1344,
+   "bytes": 148524,
+   "rate": 32000,
+   "sha1": "fe609c33e2ba"
+  },
+  "horn-car": {
+   "seconds": 1.32,
+   "loop": false,
+   "rms_db": -20.7,
+   "active_db": -20.0,
+   "peak_db": -3.7,
+   "centroid_hz": 2412,
+   "bytes": 84524,
+   "rate": 32000,
+   "sha1": "857c255bcbcb"
+  },
+  "horn-car2": {
+   "seconds": 1.37,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -5.5,
+   "centroid_hz": 2119,
+   "bytes": 87724,
+   "rate": 32000,
+   "sha1": "bdb4ea331be3"
+  },
+  "horn-lorry": {
+   "seconds": 1.87,
+   "loop": false,
+   "rms_db": -20.5,
+   "active_db": -20.0,
+   "peak_db": -7.6,
+   "centroid_hz": 1207,
+   "bytes": 119722,
+   "rate": 32000,
+   "sha1": "b26e678eeaac"
+  },
+  "idle-auto": {
+   "seconds": 5.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -4.5,
+   "centroid_hz": 434,
+   "bytes": 160044,
+   "rate": 16000,
+   "sha1": "13ce0c78eed3"
+  },
+  "idle-bike": {
+   "seconds": 5.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -4.9,
+   "centroid_hz": 318,
+   "bytes": 160044,
+   "rate": 16000,
+   "sha1": "2b66f3c8800e"
+  },
+  "idle-bus": {
+   "seconds": 5.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -3.8,
+   "centroid_hz": 271,
+   "bytes": 160044,
+   "rate": 16000,
+   "sha1": "9e5ec63a6745"
+  },
+  "kids-0": {
+   "seconds": 2.17,
+   "loop": false,
+   "rms_db": -21.2,
+   "active_db": -20.0,
+   "peak_db": -3.6,
+   "centroid_hz": 1146,
+   "bytes": 95736,
+   "rate": 22050,
+   "sha1": "3e65ae285f8a"
+  },
+  "kids-1": {
+   "seconds": 2.43,
+   "loop": false,
+   "rms_db": -21.6,
+   "active_db": -20.0,
+   "peak_db": -2.5,
+   "centroid_hz": 1088,
+   "bytes": 107276,
+   "rate": 22050,
+   "sha1": "dd8b960c6034"
+  },
+  "kids-2": {
+   "seconds": 2.74,
+   "loop": false,
+   "rms_db": -22.5,
+   "active_db": -20.0,
+   "peak_db": -2.3,
+   "centroid_hz": 1219,
+   "bytes": 121036,
+   "rate": 22050,
+   "sha1": "5243b0d1947b"
+  },
+  "kids-3": {
+   "seconds": 1.72,
+   "loop": false,
+   "rms_db": -20.4,
+   "active_db": -20.0,
+   "peak_db": -4.0,
+   "centroid_hz": 1177,
+   "bytes": 75886,
+   "rate": 22050,
+   "sha1": "7564eb6f630b"
+  },
+  "kite-0": {
+   "seconds": 2.02,
+   "loop": false,
+   "rms_db": -20.8,
+   "active_db": -20.0,
+   "peak_db": -10.3,
+   "centroid_hz": 3442,
+   "bytes": 129194,
+   "rate": 32000,
+   "sha1": "5da076f0a987"
+  },
+  "kite-1": {
+   "seconds": 1.81,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -10.4,
+   "centroid_hz": 3474,
+   "bytes": 115860,
+   "rate": 32000,
+   "sha1": "867c174f037e"
+  },
+  "koel-0": {
+   "seconds": 4.56,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -8.2,
+   "centroid_hz": 1214,
+   "bytes": 292126,
+   "rate": 32000,
+   "sha1": "130bb9b1611c"
+  },
+  "koel-1": {
+   "seconds": 4.63,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -9.3,
+   "centroid_hz": 1207,
+   "bytes": 296350,
+   "rate": 32000,
+   "sha1": "4389eb69201f"
+  },
+  "loudspeaker-melody": {
+   "seconds": 21.2,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -7.8,
+   "centroid_hz": 941,
+   "bytes": 678444,
+   "rate": 16000,
+   "sha1": "bb732df14c8b"
+  },
+  "melam": {
+   "seconds": 16.0,
+   "loop": true,
+   "rms_db": -20.1,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 818,
+   "bytes": 512044,
+   "rate": 16000,
+   "sha1": "93ebdd47d8cb"
+  },
+  "phone-a": {
+   "seconds": 4.13,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -7.7,
+   "centroid_hz": 1418,
+   "bytes": 264364,
+   "rate": 32000,
+   "sha1": "772667f7d443"
+  },
+  "phone-b": {
+   "seconds": 4.13,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -7.9,
+   "centroid_hz": 1209,
+   "bytes": 264364,
+   "rate": 32000,
+   "sha1": "1a8d56b1facf"
+  },
+  "phone-trill": {
+   "seconds": 4.2,
+   "loop": false,
+   "rms_db": -23.2,
+   "active_db": -20.0,
+   "peak_db": -11.0,
+   "centroid_hz": 1570,
+   "bytes": 268844,
+   "rate": 32000,
+   "sha1": "085f07e25ba1"
+  },
+  "pigeons-0": {
+   "seconds": 5.0,
+   "loop": false,
+   "rms_db": -22.7,
+   "active_db": -20.0,
+   "peak_db": -10.9,
+   "centroid_hz": 468,
+   "bytes": 160044,
+   "rate": 16000,
+   "sha1": "4b8206279b2e"
+  },
+  "rooster-0": {
+   "seconds": 2.19,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -7.2,
+   "centroid_hz": 2480,
+   "bytes": 140392,
+   "rate": 32000,
+   "sha1": "913940074d67"
+  },
+  "rooster-1": {
+   "seconds": 2.14,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -6.9,
+   "centroid_hz": 2428,
+   "bytes": 136758,
+   "rate": 32000,
+   "sha1": "7e606056fd33"
+  },
+  "say-0": {
+   "seconds": 5.17,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.1,
+   "peak_db": -2.5,
+   "centroid_hz": 643,
+   "bytes": 228142,
+   "rate": 22050,
+   "sha1": "18f228d37429"
+  },
+  "say-1": {
+   "seconds": 5.1,
+   "loop": false,
+   "rms_db": -21.6,
+   "active_db": -20.0,
+   "peak_db": -4.0,
+   "centroid_hz": 759,
+   "bytes": 224814,
+   "rate": 22050,
+   "sha1": "ee6ee449a1d0"
+  },
+  "say-2": {
+   "seconds": 4.97,
+   "loop": false,
+   "rms_db": -21.5,
+   "active_db": -20.0,
+   "peak_db": -5.5,
+   "centroid_hz": 354,
+   "bytes": 219438,
+   "rate": 22050,
+   "sha1": "8b33ac30923a"
+  },
+  "say-3": {
+   "seconds": 0.86,
+   "loop": false,
+   "rms_db": -20.2,
+   "active_db": -20.0,
+   "peak_db": -5.8,
+   "centroid_hz": 612,
+   "bytes": 37934,
+   "rate": 22050,
+   "sha1": "79374c8413a4"
+  },
+  "say-4": {
+   "seconds": 4.41,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -4.8,
+   "centroid_hz": 396,
+   "bytes": 194606,
+   "rate": 22050,
+   "sha1": "c89de0e39abe"
+  },
+  "say-5": {
+   "seconds": 2.9,
+   "loop": false,
+   "rms_db": -21.4,
+   "active_db": -20.0,
+   "peak_db": -1.6,
+   "centroid_hz": 710,
+   "bytes": 128046,
+   "rate": 22050,
+   "sha1": "1bc585256cb3"
+  },
+  "say-6": {
+   "seconds": 4.41,
+   "loop": false,
+   "rms_db": -21.5,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 617,
+   "bytes": 194606,
+   "rate": 22050,
+   "sha1": "8137d568bfe0"
+  },
+  "say-7": {
+   "seconds": 4.57,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -1.9,
+   "centroid_hz": 614,
+   "bytes": 201518,
+   "rate": 22050,
+   "sha1": "93a5f89dac5d"
+  },
+  "shout-side-harish-11": {
+   "seconds": 1.47,
+   "loop": false,
+   "rms_db": -20.7,
+   "active_db": -20.0,
+   "peak_db": -4.0,
+   "centroid_hz": 489,
+   "bytes": 64814,
+   "rate": 22050,
+   "sha1": "605e4ea91490"
+  },
+  "shout-side-harish-23": {
+   "seconds": 1.35,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -3.6,
+   "centroid_hz": 675,
+   "bytes": 59694,
+   "rate": 22050,
+   "sha1": "d1aca8110b79"
+  },
+  "shout-side-rohit-11": {
+   "seconds": 1.79,
+   "loop": false,
+   "rms_db": -21.1,
+   "active_db": -20.0,
+   "peak_db": -3.5,
+   "centroid_hz": 941,
+   "bytes": 78894,
+   "rate": 22050,
+   "sha1": "5bd66595018c"
+  },
+  "shout-side-rohit-23": {
+   "seconds": 1.83,
+   "loop": false,
+   "rms_db": -21.6,
+   "active_db": -20.0,
+   "peak_db": -4.5,
+   "centroid_hz": 846,
+   "bytes": 80942,
+   "rate": 22050,
+   "sha1": "f60774e8784f"
+  },
+  "shout-vazhi-harish-11": {
+   "seconds": 1.82,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -5.5,
+   "centroid_hz": 752,
+   "bytes": 80174,
+   "rate": 22050,
+   "sha1": "808e6a471712"
+  },
+  "shout-vazhi-harish-23": {
+   "seconds": 1.79,
+   "loop": false,
+   "rms_db": -20.8,
+   "active_db": -20.0,
+   "peak_db": -5.5,
+   "centroid_hz": 886,
+   "bytes": 78894,
+   "rate": 22050,
+   "sha1": "f7950b03fc8e"
+  },
+  "shout-vazhi-rohit-11": {
+   "seconds": 1.67,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -3.9,
+   "centroid_hz": 726,
+   "bytes": 73518,
+   "rate": 22050,
+   "sha1": "23be1ac3bdc7"
+  },
+  "shout-vazhi-rohit-23": {
+   "seconds": 1.61,
+   "loop": false,
+   "rms_db": -20.8,
+   "active_db": -20.0,
+   "peak_db": -1.7,
+   "centroid_hz": 922,
+   "bytes": 71214,
+   "rate": 22050,
+   "sha1": "df6babdb230d"
+  },
+  "shout-vazhi-ta-prakash-11": {
+   "seconds": 1.84,
+   "loop": false,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -3.8,
+   "centroid_hz": 643,
+   "bytes": 81198,
+   "rate": 22050,
+   "sha1": "0379dd33f8ed"
+  },
+  "shout-vazhi-ta-rohit-11": {
+   "seconds": 2.08,
+   "loop": false,
+   "rms_db": -21.2,
+   "active_db": -20.0,
+   "peak_db": -3.7,
+   "centroid_hz": 666,
+   "bytes": 91694,
+   "rate": 22050,
+   "sha1": "49aeac8719f0"
+  },
+  "shout-vazhi-ta-rohit-23": {
+   "seconds": 1.74,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -3.2,
+   "centroid_hz": 859,
+   "bytes": 76846,
+   "rate": 22050,
+   "sha1": "9b54288b3304"
+  },
+  "snore": {
+   "seconds": 8.0,
+   "loop": true,
+   "rms_db": -22.1,
+   "active_db": -20.0,
+   "peak_db": -2.7,
+   "centroid_hz": 171,
+   "bytes": 256044,
+   "rate": 16000,
+   "sha1": "b3f1b8b72161"
+  },
+  "song-0": {
+   "seconds": 1.54,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -11.5,
+   "centroid_hz": 3207,
+   "bytes": 98362,
+   "rate": 32000,
+   "sha1": "0baf181780e4"
+  },
+  "song-1": {
+   "seconds": 2.17,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -11.5,
+   "centroid_hz": 3337,
+   "bytes": 138864,
+   "rate": 32000,
+   "sha1": "31bb4f4e7293"
+  },
+  "song-2": {
+   "seconds": 1.92,
+   "loop": false,
+   "rms_db": -21.3,
+   "active_db": -20.0,
+   "peak_db": -10.6,
+   "centroid_hz": 3973,
+   "bytes": 122624,
+   "rate": 32000,
+   "sha1": "e28b3ff9d1fb"
+  },
+  "song-3": {
+   "seconds": 1.0,
+   "loop": false,
+   "rms_db": -22.1,
+   "active_db": -20.0,
+   "peak_db": -10.8,
+   "centroid_hz": 2710,
+   "bytes": 63740,
+   "rate": 32000,
+   "sha1": "3c5929137a48"
+  },
+  "song-4": {
+   "seconds": 1.13,
+   "loop": false,
+   "rms_db": -21.7,
+   "active_db": -20.0,
+   "peak_db": -10.3,
+   "centroid_hz": 2696,
+   "bytes": 72106,
+   "rate": 32000,
+   "sha1": "71b381de4cfb"
+  },
+  "song-5": {
+   "seconds": 2.14,
+   "loop": false,
+   "rms_db": -21.0,
+   "active_db": -20.0,
+   "peak_db": -10.2,
+   "centroid_hz": 4458,
+   "bytes": 137088,
+   "rate": 32000,
+   "sha1": "4f29d481e07b"
+  },
+  "sparrows-0": {
+   "seconds": 3.8,
+   "loop": true,
+   "rms_db": -20.6,
+   "active_db": -20.0,
+   "peak_db": -4.4,
+   "centroid_hz": 4211,
+   "bytes": 243244,
+   "rate": 32000,
+   "sha1": "cd528e760c0e"
+  },
+  "sparrows-1": {
+   "seconds": 3.8,
+   "loop": true,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -4.5,
+   "centroid_hz": 3871,
+   "bytes": 243244,
+   "rate": 32000,
+   "sha1": "f4c91aa56eca"
+  },
+  "temple-bell": {
+   "seconds": 8.6,
+   "loop": false,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -4.1,
+   "centroid_hz": 1416,
+   "bytes": 550444,
+   "rate": 32000,
+   "sha1": "dae1684afef3"
+  },
+  "trolley-0": {
+   "seconds": 7.0,
+   "loop": false,
+   "rms_db": -20.1,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 950,
+   "bytes": 224044,
+   "rate": 16000,
+   "sha1": "5ad337bc748e"
+  },
+  "trolley-1": {
+   "seconds": 7.0,
+   "loop": false,
+   "rms_db": -20.1,
+   "active_db": -20.0,
+   "peak_db": -2.4,
+   "centroid_hz": 1028,
+   "bytes": 224044,
+   "rate": 16000,
+   "sha1": "d6cb35857d15"
+  },
+  "tube-hum": {
+   "seconds": 4.0,
+   "loop": true,
+   "rms_db": -20.0,
+   "active_db": -20.0,
+   "peak_db": -10.6,
+   "centroid_hz": 338,
+   "bytes": 128044,
+   "rate": 16000,
+   "sha1": "d71392e00b96"
+  },
+  "whistle-long": {
+   "seconds": 1.82,
+   "loop": false,
+   "rms_db": -20.5,
+   "active_db": -20.0,
+   "peak_db": -11.1,
+   "centroid_hz": 3314,
+   "bytes": 116524,
+   "rate": 32000,
+   "sha1": "81282da52a74"
+  },
+  "whistle-short": {
+   "seconds": 1.07,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -10.3,
+   "centroid_hz": 3171,
+   "bytes": 68524,
+   "rate": 32000,
+   "sha1": "3d66ecfa954d"
+  },
+  "whistle-two": {
+   "seconds": 1.95,
+   "loop": false,
+   "rms_db": -20.5,
+   "active_db": -20.0,
+   "peak_db": -10.4,
+   "centroid_hz": 3185,
+   "bytes": 124844,
+   "rate": 32000,
+   "sha1": "006d183cb7b3"
+  },
+  "wings-0": {
+   "seconds": 1.87,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -3.2,
+   "centroid_hz": 2720,
+   "bytes": 120012,
+   "rate": 32000,
+   "sha1": "d46aa4b4359f"
+  },
+  "wings-1": {
+   "seconds": 2.16,
+   "loop": false,
+   "rms_db": -20.9,
+   "active_db": -20.0,
+   "peak_db": -2.5,
+   "centroid_hz": 2752,
+   "bytes": 138194,
+   "rate": 32000,
+   "sha1": "038092e45c47"
+  }
+ },
+ "made_by": "tools/life-sound/synth_life.py (numpy synthesis) and tools/life-sound/render_calls.py (AI4Bharat Indic Parler-TTS, Apache-2.0, synthetic voices)"
+}

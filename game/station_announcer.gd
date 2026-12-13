@@ -29,7 +29,7 @@ var _streams := {}
 var _station := ""
 var _now: Array = []
 var _wait := 0.0
-var _poll := 0.0
+var _poll := 1.0 # a second after the boards, which read the same rows every two (game/station_boards.gd)
 var _filter: AudioEffectLowPassFilter
 
 func _ready() -> void:

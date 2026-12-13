@@ -20,6 +20,8 @@ varying vec3 crown_normal;
 global uniform vec4 weather_wind;
 #include "res://game/shaders/land_plant.gdshaderinc"
 varying vec2 plant_wet; // the film on the leaves, the rain now (land_wet.gdshaderinc)
+#define WORLD_MOTION_HAS_WIND
+#include "res://game/shaders/world_motion.gdshaderinc" // agent motion (docs/world-motion.md): nothing unless the material opts in
 void vertex() {
  crown_normal=(MODELVIEW_MATRIX*vec4(normalize(VERTEX-vec3(0.0,crown_height,0.0)+vec3(0.0,.001,0.0)),0.0)).xyz;
  canopy_shade=mix(.70,1.0,smoothstep(2.0,8.0,VERTEX.y));
@@ -40,6 +42,11 @@ void vertex() {
   vec3 push=vec3(weather_wind.x,0.0,weather_wind.y)/speed*(.06*s*s+flicker)*height+vec3(0.0,flicker*.6*height,0.0);
   mat3 m=mat3(MODEL_MATRIX);
   VERTEX+=(transpose(m)*push)/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
+ }
+ if(world_motion>0.0) {
+  // The boughs riding in the air and wind fronts passing through the crown (docs/world-motion.md).
+  float wm_k=height*wm_tree_near(MODEL_MATRIX,CAMERA_POSITION_WORLD);
+  if(wm_k>0.0) VERTEX+=wm_model(MODEL_MATRIX,wm_crown(MODEL_MATRIX,clamp(VERTEX.y/(crown_height*2.0),0.0,1.0),.07)*wm_k+wm_wave(p,.06*wm_k));
  }
 }
 void fragment() {

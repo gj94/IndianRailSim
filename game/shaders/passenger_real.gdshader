@@ -60,7 +60,9 @@ varying float wet;                            // 0 dry .. 1 soaked (rain on some
 
 // Shoulder flexion, abduction, twist, elbow flexion of the arm that holds an umbrella
 // (game/passenger_figures.gd hold_point() works out where that puts the hand).
-const vec4 hold_pose = vec4(0.3, 0.0, 0.0, 1.95);
+// (A uniform since 13 Dec 2026: station staff, porters and vendors hold other things in other ways,
+// game/platform_life_figures.gd; everybody else keeps this default.)
+uniform vec4 hold_pose = vec4(0.3, 0.0, 0.0, 1.95);
 const vec4 hold_pose_seated = vec4(0.1, 0.0, 0.0, 1.0);
 const float DUTY = 0.62;                      // part of the cycle a foot is on the ground
 
@@ -236,7 +238,7 @@ void vertex() {
 		// 0-3.4 loose, -4.9 hands behind the back, -6.4 hands together in front,
 		// -7.6 left hand on the hip, -8.7 right hand on the hip, -10 arms folded
 		vec4 pose = vec4(0.02, 0.03, 0.2, 0.16 + 0.2 * rnd2.y);
-		vec4 behind = vec4(-0.26, 0.04, 2.7, 0.62);
+		vec4 behind = vec4(-0.12, -0.05, 1.85, 1.0);
 		vec4 front = vec4(0.2, 0.05, 1.05, 0.62);
 		vec4 on_hip = vec4(-0.22, 0.5, 2.0, 1.38);
 		vec4 folded = vec4(0.42, 0.1, 1.2, 1.62 - 0.14 * right_arm);

@@ -431,6 +431,8 @@ func _ready() -> void:
 	add_child(sound_recorder)
 	# Rain, thunder, wind gusts, wipers and wet wheels by the weather (docs/weather-sounds.md).
 	var weather_audio=preload("res://game/weather_audio.gd").new();weather_audio.name="WeatherAudio";weather_audio.game=self;add_child(weather_audio)
+	# Vendors, crowds, crossings' bells, birds, fellow passengers (docs/life-sound.md); off: TRAIN_GAME_NO_LIFE_SOUND.
+	if preload("res://game/life_sound.gd").enabled:var life_sound=preload("res://game/life_sound.gd").new();life_sound.name="LifeSound";life_sound.game=self;add_child(life_sound)
 	# Rain on the windscreen and coach windows, the wipers (Z; pad R3 + RB/LB) (docs/windshield-rain.md).
 	var windshield=preload("res://game/windshield_rain.gd").new();windshield.game=self;add_child(windshield)
 	# Development console: ` shows the weather, glass, train, camera and frame as they are now; \ freezes the game with no menu (game/debug_console.gd).

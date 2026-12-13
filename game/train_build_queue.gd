@@ -103,6 +103,7 @@ func advance(game,id: String="",blocking: bool=false) -> bool:
 		if timings.size()>128:timings.pop_front()
 		if elapsed>30.0 and slow.size()<600:
 			var row: Dictionary=timings[-1].duplicate();row.merge(job.view.build_profile);slow.append(row)
+			if OS.get_environment("TRAIN_GAME_LIFE_STATS")=="1":print("SLOWBUILD ",row)
 	return done
 
 ## True once no preparation is running. A blocking caller waits for it.

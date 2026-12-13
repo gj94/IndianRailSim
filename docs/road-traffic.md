@@ -6,6 +6,11 @@ at junctions and queue at level crossings while the barriers are down. Presentat
 only: nothing here changes the railway, and the railway is read only the way the level
 crossings already read it.
 
+Since 13 December 2026 road life is built on it (`docs/road-life.md`): queues standing at
+shut gates, the gateman, people on foot, cyclists, bus stops, parked things; and with it the
+traffic is stepped ten times a second and run on between steps in the vertex shaders
+(`TRAIN_GAME_NO_ROAD_LIFE=1` gives what is described below, a step every frame).
+
 ## Files
 - `game/geographic_road_traffic.gd` (node `RoadTraffic` under the world root, created by
   `geographic_world.gd` `build()`; not headless): hands the camera and the crossings'

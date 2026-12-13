@@ -83,6 +83,7 @@ static func _walls_and_bikes(c, counts: Dictionary) -> void:
 				var h: float=c._ground(q.x,q.y);low=minf(low,h);high=maxf(high,h)
 			if not ok or high-low>.6:continue
 			preload("res://game/village_walls.gd").draw(c,a,b,1.05,.2,colour)
+			preload("res://game/world_motion.gd").drape(c,a,b,1.05,.2) # agent motion: washing spread on some walls, its hems lifting in the wind (docs/world-motion.md)
 			c.occupancy.add_road(a,b,.4)
 			# Tamil Nadu's compound walls carry painted adverts.
 			if a.distance_to(b)>3.5 and posmod(hash(residence.id+"ad"),3)==0 and Tamil.tn(c,(a+b)*.5+origin)>.5:

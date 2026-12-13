@@ -330,8 +330,9 @@ static func _draw(c,unit: Dictionary) -> void:
 		var a0: Vector3=at.call(-w,floor_y+2.72,-depth*.5-1.05);var a1: Vector3=at.call(w,floor_y+2.72,-depth*.5-1.05)
 		var b0: Vector3=at.call(-w,floor_y+2.30,-depth*.5-1.80);var b1: Vector3=at.call(w,floor_y+2.30,-depth*.5-1.80)
 		var up:=(Vector3.UP-z*.4).normalized()
-		c.batch.quad("architecture",a0,a1,b1,b0,up,tarp)
-		c.batch.quad("architecture",a0,a1,b1,b0,-up,tarp)
+		if not preload("res://game/world_motion.gd").tarp(c.batch,c.get("materials"),a0,a1,b1,b0,up,tarp,seed): # agent motion: a tarpaulin flaps in the wind (docs/world-motion.md); tin and the off switch keep the plain quads
+			c.batch.quad("architecture",a0,a1,b1,b0,up,tarp)
+			c.batch.quad("architecture",a0,a1,b1,b0,-up,tarp)
 	# The upper floors often project over the shop's sunshade; floor bands
 	# and a coping give the facade its horizontal lines.
 	if storeys>=2 and _h(centre.y,seed*3.0,37)<.38:

@@ -99,6 +99,7 @@ static func dress(c,features: Array) -> void:
 	_yards(c,features,counts)
 	preload("res://game/land_scenery.gd").add(c) # plantations, paddy and backwater work (agent land, docs/land-scenery.md)
 	preload("res://game/station_forecourt.gd").add(c) # the ground and things round a station (agent forecourt, docs/station-forecourt.md)
+	preload("res://game/sky_water_life.gd").add(c) # birds and life on the water (agent skywater, docs/sky-water-life.md)
 	c.root.set_meta("kerala_details",counts)
 
 static func _shores(c,counts: Dictionary) -> void:
