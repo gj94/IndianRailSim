@@ -1,3 +1,13 @@
+## R126 — Vande Bharats on time: three dispatcher rules (local, 14 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R126-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R126-Windows` (7.9 GB; pack audit: 458 service starts, 383 time states). At the user's word ("Build and push"). Source `e859f61d9`, no uncommitted changes.
+
+- **In it:** `docs/r126-release-notes.md`: the other PC's `rake_gap`, `vb_close` and `vb_path` (merged from `next/vb4` 021932c8), the day re-made and sealed with them here, the benchmark arrival M035 at 15:00.
+- **The day:** all 458 finish, no events; Vande Bharats within 10 min 94% (100% with K1 ten minutes late), worst 27 min (V008); longest wait 33.1 min. 64 replays sealed.
+- **Suite** (native): 2,363 passed, 0 failed. Built with `-SkipTests` after that (release notes only).
+- **Packaged check:** started three times on a scratch profile: M035's cab in heavy rain at 15:00, Ernakulam Jn's platform 1 at 15:03, V008 head out at 16:00 for 60 s (109 km/h, 9 min early for Thrissur): each loaded, saved its picture, exit 0, no script or shader errors.
+- **Not proven:** nobody has watched the three rules act in play; no tests of the rules themselves.
+
 ## R125 — a living railway, the stall when trains gather fixed, the re-planned long-haul day (458 services) (local, 14 December 2026)
 
 Local play folder: `export/TrainGame-Kerala-Coast-R125-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R125-Windows` (7.9 GB; pack audit: 458 service starts, 383 time states). At the user's word ("A new build", "Include it", "Commit and push when done"). Source `5573dbed7`, no uncommitted changes.

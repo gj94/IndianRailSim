@@ -1,3 +1,15 @@
+## 14 December 2026 (later) - main PC: the other PC's three dispatcher rules (next/vb4) merged, the day re-made and installed; R126 built (local) and pushed
+
+- **Merged** `backup/next/vb4` 021932c8 (fast-forward; `sim/dispatch_engine.gd`, `tests/test_thrissur.gd`, `docs/long-haul-day.md` "14 December"): `rake_gap`, `vb_close`, `vb_path`. The pack is unchanged (REPRODUCED). `next/extension` was **not** merged (needs the user's decisions, `docs/extension-plan.md`).
+- **Re-made with checkpoints** (`.local/r126-make.sh`, `.local/r126-install.sh`): 383 time states and 458 departure states restore; 64 replays sealed. All 458 finish, no events, both runs; longest wait 33.1 min (L223 at Thrissur) in both; waits over 20 / 30 min 5 / 1 and 4 / 1; unbooked waiting 67.8 h and 73.2 h.
+- **By class** (normal / K1 +10), inside the other PC's six-day ranges: Vande Bharat within 10 min 94% / 100%, mean 3.5 / 1.9 min, worst 27 (V008) / 8; superfast within 20 min 80% / 81%; mail within 30 min 97% / 95%; local within 45 min 100% / 100%.
+- **Benchmark arrival:** M035 into Ernakulam Junction at 15:00 (2.8 km out, in without a stop in about 4.5 min). M071 at 14:35 found one train standing on this day. R125's reports rode another train.
+- **Suite** (native): 2,363 passed, 0 failed.
+- **The other PC's note:** the backup repository is near its size quota; this day's commit is another 4.5 GB or so. Check before the next backup push.
+- **Playtest:** nothing new to see until a build; in a build, a Vande Bharat (V003, V008) against R125 for lateness.
+- **R126** (`docs/builds.md`, `docs/r126-release-notes.md`): pack audit and three packaged starts clean; pushed to backup, code-only and public.
+- **Next:** tests of the three rules (none written); `next/extension`.
+
 ## 14 December 2026 - main PC: the other PC's re-planned day (458 services) merged, re-made and installed; R125 built (local) and pushed
 
 - **Merged** `backup/next/vb2` (clean): `loop_capacity`, `drop_long_hold` (31 min), rule `vb_near` (15 min); five locals left out. `next/extension` (Madurai-Dindigul, in progress) was **not** merged.

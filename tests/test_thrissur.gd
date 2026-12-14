@@ -323,6 +323,9 @@ func test_a_down_train_is_overtaken_across_the_station():
 	var fast := Trial.service(w, "FAST", "vb8", [["SRR", 1], ["CKI", 1]], "08:00", 90.0, false)
 	if slow == null or fast == null: return "not bookable"
 	slow.dispatch_priority = 20; fast.dispatch_priority = 95
+	# Rule vb_close would keep SLOW at its start until FAST has gone by, and nothing
+	# would be overtaken at Thrissur: this test is of the station's roads.
+	w.dispatcher().rules.vb_close = false
 	var r = _roads_used(w, 1.6)
 	if r is String: return r
 	for id in ["SLOW", "FAST"]:

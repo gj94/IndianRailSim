@@ -257,3 +257,53 @@ the throat, clear of passing expresses.
 - Tools not committed (in `.local` of the sandboxes): the saved-morning probe
   (`tri_probe.gd`: a state written by `prepare_timetable_variant.gd --save-at` stepped
   with one rule on or off), the booked-against-done overtake counts, lateness by class.
+
+## 14 December: three dispatcher rules on R125's day (branch next/vb4)
+
+No timetable change: the pack is R125's, untouched. Three rules in `sim/dispatch_engine.gd`,
+all on by default in `rules`, each acting only on geographic layouts:
+
+- `rake_gap`: a depot rake's route to its platform is not set while a train of a higher
+  priority, within 150 s of the signal it needs next and with no route yet, has its road
+  across that route. Not within 5 min of the rake's own departure.
+- `vb_close`: a train about to start (first call, standing) is not let out while a Vande
+  Bharat running the same way is within 7 min of the station's home signal, or standing
+  there to go on within 7 min. At most 7 min past its own departure time.
+- `vb_path`: no train below Vande Bharat priority is given a route that shares an edge or
+  a switch with the road a Vande Bharat will take within 150 s, where that road can be set
+  now. At most 4 min at one signal.
+
+Limits that trials forced: neither Vande Bharat rule yields to one the dispatcher is itself
+holding (six-day trial FIN7: a passenger's route held for a Vande Bharat held for that
+passenger to cross, Shoranur 17:10, five of six days stopped); and neither acts where the
+line ahead of the yielding train is single (test_crossing_plans, Alappuzha: the crossing
+plans decide there).
+
+Six full days on R125, the three rules off (FINE) and on (FIND), all 458 finishing, no events:
+
+| | off | on |
+|---|---|---|
+| Vande Bharat within 10 min | 68 to 93% | 87 to 100% |
+| Vande Bharat mean lateness (min) | 3.4 to 12.1 | 1.9 to 3.5 |
+| Vande Bharat worst (min) | 18 to 59 | 8 to 27 |
+| Superfast within 20 min | 80 to 88% | 80 to 85% |
+| Mail within 30 min | 92 to 96% | 94 to 96% |
+| Local within 45 min | 99 to 100% | 99 to 100% |
+| Longest wait (min) | 33 to 44 | 33 to 35 |
+
+The rules act 8 to 10 times a day. Left open: V008 on the normal day (27 min at
+Thiruvananthapuram, 25 without the rules; 10 with the rules also acting where the line
+ahead is single, which breaks the Alappuzha crossing); superfasts are not helped; one wait
+over 30 min a day stays (L223 at Thrissur, in the shipped day too).
+
+For the main PC: the rules change the day as it runs, so the seal and the benchmark arrival
+need re-making; the plan (`--check`) does not change. `tests/test_thrissur.gd`
+(`test_a_down_train_is_overtaken_across_the_station`) now switches `vb_close` off: with it
+on, the stopping train is kept at its first station until the Vande Bharat has gone, and
+nothing is overtaken at Thrissur, which is the subject of that test. No tests of the three
+rules themselves are written yet. `test_train_life.gd`
+(`..._peoples_a_train_near_the_camera...`, "the guard shows no flag") failed in three
+full-suite runs here on R125 with and without these commits, and passed run alone.
+
+A planner setting tried and not kept (`rake_gap` in the planner, branch next/vb3): the day
+planned with it had more late starts (25 to 32 a day over 5 min, against 21).

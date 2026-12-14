@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true}
+var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true,rake_gap=true,vb_close=true,vb_path=true}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false
@@ -531,6 +531,12 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 		state.status="manual"; state.reason="Unscheduled movement: select a signal and set a route"; return state
 	if t.timetable.at_stop and w.clock_seconds() < t.timetable.release_time():
 		state.status="dwell"; state.reason="Booked departure / dwell until " + preload("res://sim/world_clock.gd").format_time(t.timetable.release_time()); return state
+	if rules.get("vb_close",false):
+		var vb: String=_start_held_for_vb(w,t)
+		if not vb.is_empty():
+			state.status="held"; state.reason="Departure held for %s (%s) to pass" % [w.trains[vb].service_name,vb]
+			state.blockers=[{train=vb,kind="planned_overtake",resource=""}]
+			return state
 	if not t.timetable.at_stop and not ns.is_empty():
 		# The next signal may already be the starter beyond this booked stop.
 		# Its departure hold is not yet a dependency: the arriving train can
@@ -618,6 +624,30 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			if not leader.is_empty():
 				state.status="ready"; state.reason="Route not set yet: the faster road clears behind "+leader
 				return state
+		if rules.get("rake_gap",false) and preload("res://sim/depot_starts.gd").positioning(t):
+			var first: String=_rake_waits(w,t,ns.id,best)
+			if not first.is_empty():
+				state.status="held"; state.reason="Depot move waits for "+first+" to pass"
+				return state
+		# Rule vb_path (13 Dec 2026): the same for any slower train against a Vande Bharat
+		# that can take its road now. A mail arriving at Kollam to end its run had its route
+		# across the Down line set while a Vande Bharat stood ready to leave southwards: 12 min.
+		elif rules.get("vb_path",false) and t.dispatch_priority<90:
+			# Double line only: on single line the crossing plans decide who moves.
+			var into: String=""
+			for option in w.route_options(ns.id):
+				if option.destination == best.destination:
+					into=str(option.edges[-1].edge); break
+			var vb: String="" if _single_line_at(w,t,into) else _rake_waits(w,t,ns.id,best,90)
+			# And never longer than VB_YIELD_MAX at one signal, whatever the reason the
+			# Vande Bharat has not come: a yield that cannot end must not exist.
+			var since: Dictionary=_vb_yield.get(t.id,{})
+			if vb.is_empty():_vb_yield.erase(t.id)
+			elif str(since.get("source","")) != ns.id:_vb_yield[t.id]={source=ns.id,since=w.clock_seconds()}
+			elif w.clock_seconds()-float(since.since) > VB_YIELD_MAX:vb=""
+			if not vb.is_empty():
+				state.status="held"; state.reason="Route held for %s (%s) to pass" % [w.trains[vb].service_name,vb]
+				return state
 		if rules.get("leg_keep_clear",false) and _leg_blocked(w,t,ns.id,best):
 			state.status="held"; state.reason="Junction leg kept clear: no road on from "+best.destination+" ("+_leg_reason+")"
 			return state
@@ -658,6 +688,107 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			if w.trains.has(blocker.train) and blocker.train not in names: names.append(blocker.train)
 		if not names.is_empty(): state.reason += " · " + ", ".join(names.map(func(id):return w.trains[id].service_name+" ("+id+")"))
 	return state
+
+## Rule vb_close (13 Dec 2026). A train about to start is not let out just ahead of a
+## Vande Bharat running the same way that is VB_CLOSE or less from the station's home
+## signal, or standing at the station to go on. Overtaking holds are decided when a train
+## is received; a train that starts at a station was received as an empty rake a quarter
+## of an hour before, so nothing asked again when it left: locals left Kollam on time three
+## or four minutes ahead of a southbound Vande Bharat, which then ran behind them to
+## Thiruvananthapuram (88 of the 136 min the southbound ones lost there in six days; one
+## 14 min every day). Not a Vande Bharat that ends its run at the station.
+const VB_CLOSE := 420.0
+const VB_YIELD_MAX := 240.0
+## Single line ahead of the train beyond the station it is at or next comes to. (Not
+## "on either side": Thiruvananthapuram, Ernakulam Junction and Shoranur have single
+## line one way, and the rules are wanted most on their double-line side.)
+func _single_line_at(w, t: Train, into: String = "") -> bool:
+	var st: Dictionary=Policy.station(w,str(t.path[0].edge))
+	# Between stations: the station its route leads into, not its next call, which may
+	# be far down the line (a train for Thiruvananthapuram counted as on single line all
+	# the way from Kollam, and a Vande Bharat stood 6 min there behind its route: 27 min late).
+	if st.is_empty() and not into.is_empty():st=Policy.station(w,into)
+	if st.is_empty() or not st.has("platform_tracks") or not w.scenery.has("route"):return false
+	return Policy.Frames.tracks_beyond(w,st,int(t.path[0].dir))==1
+var _vb_yield := {}
+func _start_held_for_vb(w, t: Train) -> String:
+	var tt=t.timetable
+	# At most VB_CLOSE past its own departure time: the Vande Bharat it waits for may
+	# itself be held (FIN7: a starter stood 24 min for one that was not moving).
+	if w.clock_seconds() - tt.departure > VB_CLOSE:return ""
+	if _single_line_at(w,t):return ""
+	if tt.index != 0 or not tt.at_stop or t.dispatch_priority >= 90 or t.path.is_empty() or not w.scenery.get("geographic",false):return ""
+	var here: Dictionary=Policy.station(w,str(tt.stops[0].block))
+	if here.is_empty():return ""
+	var way: int=int(t.path[0].dir)
+	for o: Train in w.active_trains():
+		if o == t or o.dispatch_priority < 90 or o.service_complete or o.timetable == null or o.path.is_empty() or int(o.path[0].dir) != way:continue
+		var ot=o.timetable
+		if ot.index >= ot.stops.size():continue
+		if str(states.get(o.id, {}).get("status", "")) == "held":continue
+		if ot.at_stop:
+			if ot.index < ot.stops.size()-1 and ot.release_time() - w.clock_seconds() < VB_CLOSE and Policy.station(w,str(o.path[0].edge)).get("code","") == here.code:return o.id
+			continue
+		# Ends here: it does not go on behind this train.
+		if ot.index == ot.stops.size()-1 and Policy.station(w,str(ot.stops[-1].block)).get("code","") == here.code:continue
+		var chain: Array=_planner.approach_signals(w,o)
+		if chain.is_empty():continue
+		var home: Dictionary=chain[-1]
+		if w.is_automatic(home.id) or float(home.distance)/maxf(o.speed,8.0) > VB_CLOSE:continue
+		for option in w.route_options(home.id):
+			if Policy.station(w,str(option.edges[-1].edge)).get("code","") == here.code:return o.id
+	return ""
+
+## Rule rake_gap (13 Dec 2026). The rake of a starting train comes out of its depot across
+## the station throat at the lowest priority, but once its route is set a train arriving a
+## minute later waits for it: at Kollam, where 40 trains a day start and the depot lies
+## across the mains from the platforms, about 4 h of junction waiting a day, and with
+## Kayamkulam over half of the Vande Bharats' lateness. With this the rake's route is not
+## set while a train of a higher priority, RAKE_GAP_SECONDS or less from the controlled
+## signal ahead of it (or from leaving its platform) and with no route yet, would be
+## stopped by it: the road it is booked on, or its cheapest, shares a block or a point with
+## the rake's. From RAKE_MUST_GO before its own departure the rake goes anyway.
+const RAKE_GAP_SECONDS := 150.0
+const RAKE_MUST_GO := 300.0
+## `floor` (vb_path): only trains of that priority and more are waited for, and only where
+## their road can be set now (so a train never waits for one that is itself waiting for it).
+func _rake_waits(w, t: Train, source: String, best: Dictionary, floor: int = -1) -> String:
+	if t.timetable == null or (floor < 0 and t.timetable.departure - w.clock_seconds() < RAKE_MUST_GO):return ""
+	var mine := {}; var points := {}
+	for option in w.route_options(source):
+		if option.destination != best.destination:continue
+		for e in option.edges:
+			mine[e.edge] = true
+			if str(e.get("switch","")) != "":points[e.switch] = true
+		break
+	if mine.is_empty():return ""
+	for o: Train in w.active_trains():
+		if o == t or o.service_complete or o.timetable == null or o.path.is_empty() or o.dispatch_priority <= t.dispatch_priority:continue
+		if preload("res://sim/depot_starts.gd").positioning(o) or o.timetable.index >= o.timetable.stops.size():continue
+		if o.dispatch_priority < floor:continue
+		# Not for one the dispatcher is itself holding (for a crossing, a platform, this
+		# very train): its road may be free to set and still not be set. Six-day trial
+		# FIN7, 17:10 at Shoranur: a passenger's route was held for a Vande Bharat that was
+		# held for that passenger to cross, and five of six days stopped there.
+		if floor >= 0 and str(states.get(o.id, {}).get("status", "")) == "held":continue
+		var chain: Array = _planner.approach_signals(w, o)
+		if chain.is_empty():continue
+		var home: Dictionary = chain[-1]
+		if w.is_automatic(home.id) or not w.signals[home.id].route.is_empty():continue
+		var seconds: float = float(home.distance) / maxf(o.speed, 8.0)
+		if o.timetable.at_stop:seconds = maxf(seconds, o.timetable.release_time() - w.clock_seconds())
+		if seconds > RAKE_GAP_SECONDS:continue
+		var want := {}
+		var stop: Dictionary = o.timetable.stop_ahead()
+		for option in w.route_options(home.id):
+			if option.edges[-1].edge == stop.block:
+				want = option; break
+			if want.is_empty() or option.cost < want.cost:want = option
+		if want.is_empty():continue
+		if floor >= 0 and not str(w.route_reason(home.id, want.destination)).is_empty():continue
+		for e in want.edges:
+			if mine.has(e.edge) or (str(e.get("switch","")) != "" and points.has(e.switch)):return o.id
+	return ""
 
 ## Rule leg_keep_clear (12 Dec 2026). A train standing at the far end of a short leg
 ## between junctions keeps the junction behind it locked for every movement across it.
@@ -854,7 +985,7 @@ func delete_service(id: String, protected_service: String="") -> Dictionary:
 	var t: Train=w.trains[id]
 	if t.lifecycle!="active":
 		w.trains.erase(id)
-		for state in [operator_holds,platform_preferences,states,_wait_since,_last_state,_advisory_release_until]:state.erase(id)
+		for state in [operator_holds,platform_preferences,states,_wait_since,_last_state,_advisory_release_until,_vb_yield]:state.erase(id)
 		_record(w,"service_deleted",id,"Removed off-network service "+t.service_name)
 		run_cycle(enabled)
 		return {ok=true,reason=""}
@@ -872,7 +1003,7 @@ func delete_service(id: String, protected_service: String="") -> Dictionary:
 	w.dispatch_notices.erase(id)
 	for held in w.dispatch_holds.keys():
 		if held==id or w.dispatch_holds[held].get("other","")==id:w.dispatch_holds.erase(held)
-	for state in [operator_holds,platform_preferences,states,_wait_since,_last_state,_advisory_release_until]:state.erase(id)
+	for state in [operator_holds,platform_preferences,states,_wait_since,_last_state,_advisory_release_until,_vb_yield]:state.erase(id)
 	for p in future_clearances.plans.duplicate():
 		if id in [p.incoming,p.opponent,p.vacater]:
 			future_clearances.plans.erase(p)
