@@ -44,7 +44,15 @@ var dispatch_history: Array = []
 ## The train whose doors the player works (passenger_service.gd, docs/doors.md);
 ## set by the game each frame, "" for none. Not saved.
 var door_control_train := ""
+## The cab equipment of a train driven by hand: its real brake and its protection
+## (game/cab_protection.gd, put here by the game; docs/disruptions/brakes.md). Null, or for a
+## train it does not `takes`, nothing below differs from a railway without it. Not saved;
+## its state is each train's own `cab`.
+var cab = null
 var _dispatcher # Lazy world-owned engine; its back-reference is weak.
+## What goes wrong on this railway (disruptions/control.gd, docs/disruptions/base.md). Null
+## unless the player chose it, and then nothing that asks it runs.
+var disruptions
 
 func dispatcher():
 	if _dispatcher == null: _dispatcher=load("res://sim/dispatch_engine.gd").new(self)
@@ -389,12 +397,13 @@ func block_ahead(sig_id: String) -> Dictionary:
 
 
 func aspect(sig_id: String, _depth: int = 0) -> Aspect:
-	if is_red(sig_id):
+	# (A failed signal shows red to a train let past it on an authority too.)
+	if is_red(sig_id) or (disruptions != null and disruptions.keeps_red(sig_id)):
 		return Aspect.RED
 	var sig: Dictionary = signals[sig_id]
 	if not signals.has(sig.destination) or _depth > 8:
 		return Aspect.YELLOW
-	return Aspect.YELLOW if is_red(sig.destination) else Aspect.GREEN
+	return Aspect.YELLOW if is_red(sig.destination) or (disruptions != null and disruptions.keeps_red(sig.destination)) else Aspect.GREEN
 
 
 ## Exactly aspect(sig_id) == RED, without following the signals beyond it
@@ -493,7 +502,7 @@ func distance_to_buffer(train: Train, max_dist: float = 5000.0) -> float:
 ## edge's speed_limit is its base limit, lowered by the variant of every zone it is
 ## in that holds at this minute of the day. Every train, driven or automatic, the
 ## look-ahead and the native mirror read speed_limit, so they all obey it. Returns
-## true when a limit changed (the native mirror is then rebuilt).
+## true when a limit changed (the native mirror is then told).
 func apply_timed_limits() -> bool:
 	var minute: float=fposmod(clock_seconds()/60.0,1440.0)
 	var state:=[]
@@ -514,7 +523,15 @@ func apply_timed_limits() -> bool:
 		if state[i]<0:continue
 		var limit: float=timed_limits[i].variants[state[i]].limit
 		for id: String in timed_limits[i].edges:graph.edges[id].speed_limit=minf(graph.edges[id].speed_limit,limit)
-	_core=null
+	# The mirror is told the new limits (26 Dec 2026: it used to be dropped and built
+	# again, 24 ms in the first step of every journey and at each change of a limit).
+	# Its signals are still copied again in this step, as they were into the new one.
+	if _core!=null:
+		var ids:=PackedStringArray();var limits:=PackedFloat64Array()
+		for zone: Dictionary in timed_limits:
+			for id: String in zone.edges:ids.append(id);limits.append(float(graph.edges[id].speed_limit))
+		_core.set_limits(ids,limits)
+		_native_resync=true
 	return true
 
 ## The variant of a timed zone in force now ("" when none), for views and tests.
@@ -544,6 +561,8 @@ func curvature_at(train: Train, span: float = 10.0) -> float:
 
 ## Why a switch can't be thrown right now, or "" if it can.
 func switch_lock_reason(node_id: String) -> String:
+	if disruptions != null and disruptions.points.has(node_id):
+		return "cannot be moved: " + disruptions.points[node_id]
 	for sig in routed_signals():
 		for r in sig.route:
 			if r.switch == node_id:
@@ -776,6 +795,9 @@ func _route_reason(sig_id: String, destination: String) -> String:
 			candidate = option
 	if candidate.is_empty():
 		return "No route to " + destination
+	if disruptions != null:
+		var failed: String = disruptions.refuses(sig_id, candidate)
+		if not failed.is_empty():return failed
 	# A plain loop, not a lambda (perf; the same answer).
 	var has_single := false
 	for e in candidate.edges:
@@ -879,6 +901,8 @@ func request_signal_ahead(train_id: String) -> Dictionary:
 ## Swap cabs (train must be stopped).
 func reverse_train(train_id: String) -> Dictionary:
 	var t: Train = trains[train_id]
+	var refused: String = cab.refuses(t) if cab != null else ""
+	if refused != "":return {ok = false, reason = refused}
 	# A booked reversal (sim/reversal.gd): the timetable carries on the other way.
 	if preload("res://sim/reversal.gd").pending(t.timetable):
 		if not preload("res://sim/reversal.gd").change_ends(self,t):
@@ -912,6 +936,10 @@ func release_emergency(train_id: String) -> Dictionary:
 	var t: Train = trains[train_id]
 	if t.speed > 0.01:
 		return {ok = false, reason = "Emergency brake releases only at a stand"}
+	if disruptions != null and disruptions.standing.has(train_id):
+		return {ok = false, reason = "The train cannot go on yet: " + disruptions.reason(train_id)}
+	var refused: String = cab.refuses(t) if cab != null else ""
+	if refused != "":return {ok = false, reason = refused}
 	t.emergency = false
 	return {ok = true, reason = ""}
 
@@ -922,7 +950,8 @@ func step(dt: float) -> void:
 	# Bound movement even at accelerated time / long frames. Each train sees
 	# the preceding train's updated occupancy before it is allowed to move.
 	var prelude := Time.get_ticks_usec() if profile_enabled else 0
-	if not timed_limits.is_empty():apply_timed_limits()
+	if not timed_limits.is_empty() and apply_timed_limits() and disruptions != null:disruptions.limits_reset()
+	if disruptions != null:disruptions.advance()
 	# One pass in trains' order, as active_trains() then occupancy() would give, but
 	# without filtering every train twice through a lambda (perf).
 	var active: Array
@@ -1072,7 +1101,7 @@ func step(dt: float) -> void:
 				if profile_enabled: stamp = _profile_phase("driving", stamp)
 			var previous_distance: float = t.odometer
 			var moving: bool = t.speed > 0 or t.controller > 0
-			if not (native_driver and _native_live and not verify_native and _native_step_train(t,train_index,slice,moving)):
+			if (cab != null and cab.takes(t)) or not (native_driver and _native_live and not verify_native and _native_step_train(t,train_index,slice,moving)):
 				var previous_path: Array = t.path.duplicate() if moving else []
 				_step_train(t, slice)
 				if not previous_path.is_empty():
@@ -1156,12 +1185,13 @@ func _update_automatic_blocks() -> void:
 	var of: Array[String]=sections.of
 	for i: int in sections.single:
 		var sig: Dictionary=autos[i]
+		# Already clear: writing the same state again only marked the index dirty
+		# twice a second for nothing (Job D). Asked first (perf, exact: nothing below
+		# changes such a signal): most single lines have no train on them.
+		if sig.route.is_empty() and not sig.cleared:continue
 		var section: String=of[i]
 		if not sig.owner.is_empty():continue
 		if not directions.has(section) or (int(directions[section])!=int(sig.dir) and not sig.route.is_empty()):
-			# Already clear: writing the same state again only marked the index dirty
-			# twice a second for nothing (Job D).
-			if sig.route.is_empty() and not sig.cleared:continue
 			# Never back to danger in front of a train that has it as its next signal
 			# (the protection stops of 7 Dec 2026, _without_station_moves).
 			if sig.cleared and _approached_automatics().has(sig.id):continue
@@ -1177,7 +1207,14 @@ func _update_automatic_blocks() -> void:
 	# that is checked once here, and a kept list is taken straight from the cache
 	# (the one route_options returns); any other is asked of route_options.
 	var kept_options: bool=scenery.get("geographic",false) and (graph.edges.size() * 1000003 + graph.switches.size()) * 1000003 + signals.size() == _route_topology_size
-	for i: int in automatic_signals.size():
+	# Perf (exact): `past`: the first signal after a run of one single line's; a line
+	# with no direction gets no route (the test below), so its run is passed over whole.
+	var past: PackedInt32Array=sections.past
+	var next := 0
+	while next<past.size():
+		var i := next
+		next=i+1
+		if past[i]>next and not directions.has(of[i]):next=past[i];continue
 		var auto: Dictionary=autos[i]
 		if not auto.route.is_empty():
 			continue
@@ -1225,7 +1262,8 @@ func _automatic_dicts() -> Array:
 	return _automatic_dicts_cache
 
 ## Each automatic signal's single-line section ("" if none), by its index in
-## `automatic_signals`, and the indices of those on a single line, in order.
+## `automatic_signals`, the indices of those on a single line, in order, and for each
+## the index after the run of signals of its single line that it stands in.
 ## Fixed for a built layout; rebuilt if the lists change size.
 func _automatic_sections() -> Dictionary:
 	var key: int = (automatic_signals.size() * 1000003 + single_line_sections.size()) * 1000003 + signals.size()
@@ -1236,7 +1274,11 @@ func _automatic_sections() -> Dictionary:
 		var section: String = single_line_sections.get(signals[automatic_signals[i]].edge, "")
 		of.append(section)
 		if not section.is_empty():single.append(i)
-	_automatic_sections_cache = {key = key, of = of, single = single}
+	var past := PackedInt32Array()
+	past.resize(of.size())
+	for i in range(of.size() - 1, -1, -1):
+		past[i] = past[i + 1] if i + 1 < of.size() and of[i + 1] == of[i] and not of[i].is_empty() else i + 1
+	_automatic_sections_cache = {key = key, of = of, single = single, past = past}
 	return _automatic_sections_cache
 
 
@@ -1338,7 +1380,9 @@ func _in_station_move(t: Train) -> bool:
 var _station_move_signals_cache := {}
 func _station_move_signals() -> Array:
 	var key: int=signals.size()*1000003+depots.size()
-	if _station_move_signals_cache.get("key",-1)==key:return _station_move_signals_cache.list
+	# Of the signals there now: a restored state puts others in their place and keeps their
+	# number, and the list then named signals nobody used (24 Dec 2026).
+	if _station_move_signals_cache.get("key",-1)==key and is_same(_station_move_signals_cache.of,signals):return _station_move_signals_cache.list
 	var codes:={}
 	for road: String in depots:codes[str(depots[road].get("station",""))]=true
 	var list: Array=[]
@@ -1347,7 +1391,7 @@ func _station_move_signals() -> Array:
 		if depots.has(sig.edge):list.append(sig);continue
 		var st: Dictionary=preload("res://sim/line_frames.gd").platform_station(self,sig.edge)
 		if not st.is_empty() and codes.has(str(st.get("code",""))):list.append(sig)
-	_station_move_signals_cache={key=key,list=list}
+	_station_move_signals_cache={key=key,list=list,of=signals}
 	return list
 
 
@@ -1534,9 +1578,23 @@ func _stop_distance(edge: String, dir: int, from_s: float, stop: Dictionary, vis
 	if _route_distances == null: _route_distances = preload("res://sim/route_distances.gd").new(graph)
 	# Native: the mirror solves new stops while it is live; the cache, its
 	# keys and its eviction stay the script's, so the answers keep one history.
+	# A solve reads only the layout, so the mirror also answers outside a step and
+	# while services enter, as long as it is of this layout (perf, the same numbers).
 	_route_distances.mirror=_core
-	_route_distances.mirror_live=_native_live
+	_route_distances.mirror_live=_native_live or _mirror_fits()
 	return _route_distances.distance(edge,dir,from_s,stop)
+
+
+## is_finite(_stop_distance(...)): whether the stop can be reached at all.
+func _reaches(edge: String, dir: int, from_s: float, stop: Dictionary) -> bool:
+	if _route_distances == null: _route_distances = preload("res://sim/route_distances.gd").new(graph)
+	_route_distances.mirror=_core
+	_route_distances.mirror_live=_native_live or _mirror_fits()
+	return _route_distances.reaches(edge,dir,from_s,stop)
+
+
+func _mirror_fits() -> bool:
+	return native_core and _core!=null and not verify_native and _native_topology==NativeCore.topology(self)
 
 
 func _distance_to_red(t: Train, horizon: float = 5000.0) -> float:
@@ -1613,7 +1671,10 @@ func _step_train(t: Train, dt: float) -> void:
 	if Passengers.departure_blocked(t):
 		t.controller=-1.0
 		t.status="Passenger exchange · %.0f s · %d aboard" % [maxf(0,t.passengers.duration-t.passengers.elapsed),t.passengers.onboard]
-	t.update_speed(dt)
+	var by_hand: bool = cab != null and cab.takes(t)
+	if by_hand:
+		if cab.brake(self,t,dt):return # it has moved the train itself (setting back)
+	else:t.update_speed(dt)
 	var d := t.speed * dt
 	if d <= 0.0:
 		return
@@ -1647,7 +1708,7 @@ func _step_train(t: Train, dt: float) -> void:
 			_native_live=true
 	else:probe=next_signal(t, d + 1.0)
 	if not probe.is_empty() and probe.distance <= d:
-		if is_red(probe.id) and protection:
+		if is_red(probe.id) and protection and not by_hand:
 			if not t.emergency:
 				_event("spad", "Train %s attempted signal %s at danger — protection stop" % [t.id, probe.id], t.id)
 			t.emergency = true
@@ -1748,6 +1809,7 @@ func _on_pass_signal(t: Train, sig_id: String, was_red: int = -1) -> void:
 		_event("spad", "Train %s passed signal %s at danger" % [t.id, sig_id], t.id)
 		if protection:
 			t.emergency = true
+	if cab != null and cab.takes(t) and cab.passing(self,t,sig_id):return # it goes back behind it
 	sig.cleared = false  # the route stays locked until the train has cleared it
 	if _memo_on:_memo_signal_written()
 	if not sig.route.is_empty():

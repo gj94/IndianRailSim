@@ -53,7 +53,7 @@ float standing(vec2 xz) {
 	vec4 land = weather_land_raw(xz);
 	float n = cells_noise(cells_at(xz, .25)) * .52 + cells_noise(cells_at(xz, 1.0)) * .32 + cells_noise(cells_at(xz, 4.0)) * .16;
 	float level = n + .10 + land.x * .8 * .42 - smoothstep(.06, .25, length(land.zw)) * .7;
-	float line = mix(1.12, .50, sqrt(amount)) - .22 * smoothstep(.8, 1.0, amount);
+	float line = puddle_line(amount);
 	return smoothstep(line - .10, line, level);
 }
 bool on_track(vec2 xz) {

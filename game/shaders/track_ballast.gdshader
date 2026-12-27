@@ -1,7 +1,8 @@
 shader_type spatial;
 global uniform float extreme_detail;
 #include "res://game/shaders/extreme_surface_detail.gdshaderinc"
-#include "res://game/shaders/weather_wet.gdshaderinc"
+#include "res://game/shaders/land_wet.gdshaderinc"
+#include "res://game/shaders/track_water.gdshaderinc"
 #include "res://game/shaders/track_wear.gdshaderinc"
 uniform sampler2D wear_noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -113,18 +114,50 @@ void fragment() {
 		vec4 gw = clamp(weather_ground(world_pos.xz), vec4(0.0), vec4(1.0));
 		// Drying crown-first (the shoulders, where the bed drains, last) and sun-side first.
 		// Half a film already reads plainly wet (the front crossing the bed).
-		float wet = smoothstep(0.0, .5, ground_wetness_lit(world_pos.xz, -.25-(1.0-smoothstep(1.2, 2.4, across))*.35, vec3(0.0, 1.0, 0.0)));
+		float film = ground_wetness_lit(world_pos.xz, -.25-(1.0-smoothstep(1.2, 2.4, across))*.35, vec3(0.0, 1.0, 0.0));
+		float footprint = length(fwidth(world_pos.xz));
+		// The first minute stone by stone: each darkens as its own drop finds it.
+		float wet = gw.a>.02 ? mix(wet_first_drops(world_pos.xz, film, footprint), smoothstep(0.0, .5, film), .35) : smoothstep(0.0, .5, film);
+		// Then the bed soaks through: from damp dull stone in the first minutes to black glossy
+		// stone after half an hour (the soil under it as the measure of how long).
+		float soak = max(film_sheet(gw)*.7, smoothstep(.10, .65, gw.y)*smoothstep(.15, .6, gw.x));
 		float top = smoothstep(.20, .38, grey);
-		float shoulder = smoothstep(1.9, 2.7, across);
-		ALBEDO *= mix(1.0, mix(.42, .34, oil)*mix(.75, 1.0, top)*mix(1.0, .80, shoulder), wet);
-		ALBEDO = mix(ALBEDO, ALBEDO*vec3(1.12, .86, .70), dust*wet*.5);
+		float joined_toe = track_wear>0.0 ? 1.0-smoothstep(.15, .85, COLOR.a) : 0.0;
+		float shoulder = smoothstep(1.9, 2.7, across)*(1.0-joined_toe);
+		// How dark it is follows how long it has rained, not the film: dulled in the first minutes,
+		// near black after most of an hour, and dark for an hour or two after the rain while the
+		// sleepers dry pale on it; it goes in patches, the crown first, the draining shoulder last.
+		float soaked = smoothstep(.06, .80, gw.y);
+		float damp = smoothstep(.10, .45, weather_ground_patchy(world_pos.xz, gw.y, -.10+smoothstep(1.2, 2.6, across)*.25));
+		float bed = max(wet, damp);
+		ALBEDO *= mix(1.0, mix(.80, mix(.33, .27, oil), soaked)*mix(mix(.90, .62, soaked), 1.0, top)*mix(1.0, .80, shoulder), bed);
+		ALBEDO = mix(ALBEDO, ALBEDO*vec3(1.12, .86, .70), dust*bed*.5);
 		// Dark stones with glints on the faces that catch the light, not a grey sheen of the
 		// overcast over the whole bed (it read mid grey, near dry, by day).
 		// Not under .26: lower, a crossing lamp turned the bed into a glittering pool at night.
-		ROUGHNESS = mix(ROUGHNESS, mix(.62, .26, top), wet);
-		SPECULAR = mix(SPECULAR, mix(.22, .5, top), wet);
+		ROUGHNESS = mix(ROUGHNESS, mix(mix(.72, .52, top), mix(.55, .26, top), soak), wet);
+		SPECULAR = mix(SPECULAR, mix(mix(.2, .3, top), mix(.25, .55, top), soak), wet);
 		NORMAL_MAP_DEPTH = mix(NORMAL_MAP_DEPTH, 1.6, wet);
+		// Standing water on the bed after long rain: off (the user's rule), see the include.
+		float water_now = 0.0;
+		if(TRACK_STANDING_WATER && gw.z>.25) {
+			float joined = track_wear>0.0 ? 1.0-smoothstep(.15, .85, COLOR.a) : 0.0;
+			vec2 stands = track_water(world_pos.xz, gw, across, joined, grey, footprint);
+			ALBEDO *= 1.0-stands.y*.45;
+			water_now = stands.x;
+			if(water_now>.001) {
+				vec2 slope = track_water_rings(world_pos.xz, gw.w, footprint)*water_now;
+				ALBEDO = mix(ALBEDO*mix(1.0, .4, water_now), land_muddy_water(0.0)*.42, water_now*.85);
+				ROUGHNESS = mix(ROUGHNESS, .03+.04*gw.w, water_now);
+				SPECULAR = mix(SPECULAR, .5, water_now);
+				AO = min(AO, wet_puddle_ambient(water_now));
+				NORMAL_MAP = mix(NORMAL_MAP, vec3(.5, .5, 1.0), water_now);
+				NORMAL = normalize(mix(NORMAL, wet_water_normal(vec2(0.0), VIEW_MATRIX), water_now)+(VIEW_MATRIX*vec4(-slope.x, 0.0, -slope.y, 0.0)).xyz);
+			}
+		}
+		float washed = smoothstep(2.0, 2.7, across)*(1.0-joined_toe)*smoothstep(.35, .85, gw.y);
+		ALBEDO = mix(ALBEDO, vec3(.105, .062, .036)*mix(1.6, 1.0, wet), washed*mix(.25, .6, wear_noise(UV.y/2.3+UV2.y*31.0)));
 		// Signals and lamps glint off the wet stones (weather_reflections.gd).
-		EMISSION = wet*.5*wet_light_reflections(VERTEX, wet_mapped_normal(NORMAL, TANGENT, BINORMAL, NORMAL_MAP, NORMAL_MAP_DEPTH), VIEW_MATRIX, ROUGHNESS);
+		EMISSION = max(wet*.5, water_now)*wet_light_reflections(VERTEX, wet_mapped_normal(NORMAL, TANGENT, BINORMAL, NORMAL_MAP, NORMAL_MAP_DEPTH), VIEW_MATRIX, ROUGHNESS);
 	}
 }

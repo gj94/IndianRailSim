@@ -510,7 +510,14 @@ func focus_zone(step: int) -> void:
 		for id in [inspected_train,selected_train]:
 			if _roster.has(id) and _roster[id].is_visible_in_tree():fallback=_roster[id];break
 	elif next==2:fallback=_view if _train_card.visible else _source
-	elif next==3:fallback=_alerts if _tabs.current_tab==0 else _journal
+	elif next==3:
+		fallback=_alerts if _tabs.current_tab==0 else _journal
+		# "Wrong now" (game/disruption_board.gd): its first button.
+		var page:=_tabs.get_current_tab_control()
+		if page!=null and page.has_method("focus_on"):
+			_zone_label.text="ACTIVITY"
+			if page.focus_on():return
+			fallback=_tabs.get_tab_bar()
 	if _zone_memory.has(next):
 		var remembered=_zone_memory[next].get_ref()
 		if is_instance_valid(remembered) and remembered.is_visible_in_tree() and not (remembered is BaseButton and remembered.disabled):fallback=remembered
@@ -590,7 +597,7 @@ func _refresh() -> void:
 	_inspect_call.text="No remaining scheduled calls"
 	if not call.is_empty():
 		_inspect_call.text="NEXT  "+call.name+"\n"+call.block+" · booked "+Clock.format_time(call.booked)
-		if is_finite(call.arrival):_inspect_call.text+="\nEstimated "+Clock.format_time(call.arrival)+" · traffic waits may extend this"
+		if is_finite(call.arrival):_inspect_call.text+="\n"+preload("res://game/journey_estimate.gd").arrival_words(world,t,call.arrival,call.booked)
 	_hold_service.text="Release operator hold" if engine.operator_holds.has(inspected_train) else "Hold at next controlled signal"
 	_priority.text="Priority  %d" % t.dispatch_priority
 	_take.text="Return to your cab" if inspected_train==selected_train and not untied else ("Take control" if untied else "Take control…")

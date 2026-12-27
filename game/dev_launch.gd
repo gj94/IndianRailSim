@@ -36,6 +36,8 @@ const FLAGS := {
 	"--dev-clean": [false, "hide the HUD (F4)"],
 	"--dev-weather": [true, "clear | hazy | overcast | light | medium | heavy | stormy | <preset>[:<seed>]   for this run, not saved (monsoon = heavy; presets of the weather over the map: break, scattered, changing, coast, ghat_storms, widespread, stormy_night; the seed fixes its showers)"],
 	"--dev-graphics": [true, "Performance | Balanced | High | Epic   for this run, not saved"],
+	"--dev-chaos": [true, "off | light | steady | full   the chaos on your route (docs/chaos-screens.md); --chaos-seed=N repeats one"],
+	"--dev-chaos-now": [true, "works | signal | rockfall | flood | tree | cattle | points [@metres]   one ahead of your train at once and nothing else, 3000 m if no metres are given"],
 	"--dev-shot": [true, "<file.png>   once the place has loaded, save the game's picture and quit"],
 	"--dev-shot-after": [true, "<seconds>   how long to let it run before the picture (default 5)"],
 }
@@ -56,6 +58,8 @@ static func weather_choices() -> Array:
 	for id in preload("res://game/weather_field.gd").preset_ids():
 		if id not in out: out.append(id)
 	return out
+const Chaos := preload("res://game/disruption_chaos.gd")
+const CHAOS_KINDS := ["works", "signal", "rockfall", "flood", "tree", "cattle", "points"]
 const GRAPHICS := ["Performance", "Balanced", "High", "Epic"]
 ## A place on its own, with no time or service, is the railway at 08:00.
 const DEFAULT_TIME := 8 * 3600.0
@@ -89,7 +93,7 @@ static func parse(args: Array) -> Dictionary:
 	if given.is_empty(): return {}
 	var request := {save = "", backup = false, service = "", time = -1.0, view = {kind = ""}, driver = "",
 		speed = 0, paused = given.has("--dev-paused"), clean = given.has("--dev-clean"), shot = "", shot_after = 5.0,
-		weather = "", weather_seed = -1, graphics = "", args = " ".join(given.keys().map(func(k): return k + ("=" + given[k] if not given[k].is_empty() else "")))}
+		weather = "", weather_seed = -1, graphics = "", chaos = "", chaos_now = "", args = " ".join(given.keys().map(func(k): return k + ("=" + given[k] if not given[k].is_empty() else "")))}
 	if given.has("--dev-save"):
 		var text: String = given["--dev-save"]
 		if text.to_lower().ends_with(":backup"):
@@ -139,6 +143,16 @@ static func parse(args: Array) -> Dictionary:
 	if given.has("--dev-graphics"):
 		request.graphics = graphics_preset(given["--dev-graphics"])
 		if request.graphics.is_empty(): return _error("--dev-graphics=%s: choose Performance, Balanced, High or Epic" % given["--dev-graphics"])
+	if given.has("--dev-chaos"):
+		request.chaos = str(given["--dev-chaos"]).to_lower()
+		if request.chaos not in Chaos.ORDER: return _error("--dev-chaos=%s: choose %s" % [given["--dev-chaos"], ", ".join(Chaos.ORDER)])
+	if given.has("--dev-chaos-now"):
+		var what := str(given["--dev-chaos-now"]).to_lower().trim_prefix("chaos_")
+		if what.get_slice("@", 0) not in CHAOS_KINDS or ("@" in what and not what.get_slice("@", 1).is_valid_float()):
+			return _error("--dev-chaos-now=%s: give one of %s, with @metres if wanted (works@1500)" % [given["--dev-chaos-now"], ", ".join(CHAOS_KINDS)])
+		request.chaos_now = what
+		if request.chaos in ["", "off"]: request.chaos = "light"
+	if not request.chaos.is_empty() and not request.save.is_empty(): return _error("--dev-chaos: a save keeps the chaos it was saved with")
 	if given.has("--dev-shot"):
 		var shot: String = given["--dev-shot"]
 		if not shot.to_lower().ends_with(".png"): return _error("--dev-shot=%s: the picture is a .png file" % shot)
@@ -255,6 +269,7 @@ static func describe(request: Dictionary) -> String:
 	if request.driver == "drive": words.append("you drive")
 	elif request.driver == "ai": words.append("AI driving")
 	if int(request.speed) > 1: words.append("×%d" % request.speed)
+	if not str(request.get("chaos", "")).is_empty(): words.append("chaos " + request.chaos + (", now " + str(request.chaos_now) if not str(request.chaos_now).is_empty() else ""))
 	return " · ".join(words)
 
 static func view_text(view: Dictionary) -> String:
@@ -280,6 +295,8 @@ static func stage(tree: SceneTree, result: Dictionary, request: Dictionary) -> v
 		tree.set_meta("resume_session", result)
 	else:
 		Days.stage_start(tree, result)
+	if not str(request.get("chaos", "")).is_empty(): tree.set_meta(Chaos.META, request.chaos)
+	if not str(request.get("chaos_now", "")).is_empty(): tree.set_meta(Chaos.NOW, request.chaos_now)
 	tree.set_meta("dev_launch", dev)
 
 ## Prints the line scripts look for, and returns the text.

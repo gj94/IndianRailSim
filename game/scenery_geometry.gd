@@ -41,6 +41,7 @@ func flush() -> void:
 				var p: Vector3=group.transforms[i].origin+group.origin
 				var seed:=float(posmod(roundi(p.x*17+p.z*31),127))/126.0
 				mm.set_instance_custom_data(i,Color(seed,float(posmod(roundi(p.x+p.z),7))/6.0,0,1))
+			preload("res://game/draw_pace.gd").mesh(mesh)
 			var batch:=MultiMeshInstance3D.new()
 			batch.name="District_"+source.kind
 			batch.position=group.origin

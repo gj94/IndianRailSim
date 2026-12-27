@@ -24,3 +24,30 @@ func test_heavier_rain_stands_deeper_on_the_ground():
 	if heavy < .85: return "heavy rain does not fill the hollows: %.2f" % heavy
 	if Field.puddle_goal(0.0, 1.0) != 0.0: return "puddles grow without rain"
 	return true
+
+class View:
+	extends RefCounted
+	var loading := true
+class Game:
+	extends RefCounted
+	var wv := View.new()
+
+## The collider that keeps the rain out from under roofs is taken from what is drawn: the first is
+## taken behind the loading screen, before the station is there, so it is taken again as the
+## screen lifts, and not again while the player stands still.
+func test_the_roofs_are_taken_again_when_the_loading_screen_lifts():
+	var rain = Rain.new()
+	rain.game = Game.new()
+	rain.field = GPUParticlesCollisionHeightField3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(rain.field)
+	var eye := Vector3(100, 20, 50)
+	var taken := []
+	for step in 6:
+		if step == 3: rain.game.wv.loading = false
+		rain._field(eye, Vector3.ZERO)
+		taken.append(rain.field.global_position)
+	rain.field.free(); rain.free()
+	if taken[0] != taken[2]: return "taken again while the scenery is still loading"
+	if taken[3] == taken[2]: return "not taken again when the loading screen lifts"
+	if taken[5] != taken[3]: return "taken again with nothing changed"
+	return true

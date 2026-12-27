@@ -21,8 +21,13 @@ const TOWNS := {"ERS":1.0,"ERN":1.0,"TVC":1.0,"CLT":1.0,"QLN":.95,"KTYM":.85,"TC
 	"KTU":.45,"TVP":.5,"KZK":.4,"PRND":.35,"TUVR":.4,"MVLK":.45,"CGY":.5,"ETM":.4,"TNU":.45}
 ## The new lines (docs/tamil-nadu-look.md): Coimbatore is a city, Podanur its
 ## railway suburb, Madukkarai a cement town; Palakkad Jn stands at Olavakkode,
-## a suburb 3 km from the town centre.
-const NEW_TOWNS := {"CBE":1.0,"PTJ":.62,"MDKI":.45,"ETMD":.28,"WRA":.32,"KJKD":.40,"PGT":.55,"OTP":.5,"GUV":.62,"NIL":.45}
+## a suburb 3 km from the town centre. Then the Dindigul and Pollachi lines' towns.
+const NEW_TOWNS := {"CBE":1.0,"PTJ":.62,"MDKI":.45,"ETMD":.28,"WRA":.32,"KJKD":.40,"PGT":.55,"OTP":.5,"GUV":.62,"NIL":.45,
+	# Nagercoil - Madurai - Dindigul: two cities, the cotton and match towns, junctions in open country.
+	"MDU":1.0,"TEN":.9,"DG":.75,"VPT":.6,"CVP":.6,"SRT":.5,"TMQ":.45,"TDN":.55,"MP":.45,"TYT":.6,"PCO":.55,"MES":.7,
+	"KON":.45,"VLY":.42,"SDN":.35,"VDP":.35,"AAY":.3,"NNN":.3,"KDU":.3,"MEJ":.25,"KQN":.28,
+	# Palakkad - Pollachi - Palani: market towns and a temple town.
+	"PGTN":.6,"POY":.72,"UDT":.6,"PLNI":.65,"ODC":.45,"KLGD":.35,"PDGM":.3,"CNV":.35,"MDKM":.3}
 const MAJOR := .42
 const HALT := .2
 ## Least town weight at which a road of each class carries a shop row.
@@ -95,6 +100,8 @@ static func claims(c,abs_at: Vector2,highway: String) -> bool:
 static var DISABLED:=OS.has_environment("TOWNS_OFF") # measuring aid: build without shop rows
 static func add(c) -> int:
 	if DISABLED:return 0
+	# Where the houses are mapped, so are the shops (game/open_trackside.gd).
+	if c.get("open") is Dictionary and not c.open.is_empty():return 0
 	var began:=Time.get_ticks_usec()
 	var placed:=_rows(c)
 	if DEBUG:print("TOWNS tile %s: %d units in %.1f ms" % [c.origin,placed,(Time.get_ticks_usec()-began)/1000.0])

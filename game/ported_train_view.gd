@@ -2,6 +2,8 @@ extends RefCounted
 ## Adapter for the user's Blender fleet. Simulation owns motion and occupancy.
 const Stock := preload("res://sim/stock/ported_stock.gd")
 const CabViewPrefs := preload("res://game/cab_view_preferences.gd")
+const FarTrain := preload("res://game/far_train.gd")
+const CabClasses := preload("res://game/cab/classes.gd")
 const RAIL_TOP := .5
 const CONTACT_HEIGHT := 5.6
 var train: Train
@@ -30,6 +32,8 @@ var interior_visible: Array = []
 var shadow_parts: Array = []
 var shadow_proxies: Array = []
 var shadow_detail: Array = []
+## Per car, the simple form drawn for it when it is far away (game/far_train.gd).
+var far_forms: Array = []
 static var _shadow_box: BoxMesh
 var lamps: Array = []
 ## The models' own white lamps (authored emissive *headlamp* surfaces of the gj94 units
@@ -120,10 +124,14 @@ static func prepare_materials(scene: PackedScene,model_name: String,spec: Dictio
 	# 120-230 ms a model, which was a frame of that length the first time an LHB coach of each
 	# class came into view; found 13 Dec 2026 on a night arrival at Ernakulam Junction).
 	preload("res://game/coach_route_boards.gd").boards(model,model_name)
+	FarTrain.form(model_name)
 	# The unlit copies of its lamps too (dark_lamp), for the cars that do not lead.
 	for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		for surface in mesh.mesh.get_surface_count():
-			if is_head_lamp(mesh.mesh.surface_get_material(surface)):dark_lamp(mesh.get_active_material(surface))
+			var material: Material=mesh.get_active_material(surface)
+			if is_head_lamp(mesh.mesh.surface_get_material(surface)):dark_lamp(material)
+			# And its windows as seen from inside: copying a glass asks the renderer for its settings.
+			if seen_through(material,model_name,spec):clear_glass(material)
 	model.free()
 
 func begin_build(t: Train,g: TrackGraph,parent: Node3D) -> void:
@@ -155,6 +163,7 @@ func build_next_car() -> bool:
 	if Stock.gj94(entry.model): preload("res://game/stone_guards.gd").apply(model)
 	var _t3:=Time.get_ticks_usec()
 	models.append(model)
+	var outside:=model.find_children("*","MeshInstance3D",true,false).filter(FarTrain.replaced)
 	passenger_portals.append(preload("res://game/passenger_portals.gd").new(model,entry.model,spec,preload("res://game/gangway_connection.gd").connected_ends(formation,cars.size()-1)))
 	preload("res://game/coach_ends.gd").dress(model,entry.model,formation,cars.size()-1)
 	preload("res://game/coach_route_boards.gd").dress(model,entry.model,t)
@@ -187,7 +196,8 @@ func build_next_car() -> bool:
 		# Most stock isolates its interior. ICF shell/roof batches also carry
 		# the inner lining; LHB/VB body batches also hold the floor. Keep lamps
 		# off bogies and exterior locomotive paint.
-		var part_name:=str(mesh.name)
+		# (A resting desk, tools/cab_desk_split.py, is treated as the cab interior it was taken from.)
+		var part_name:=preload("res://game/wap7_detail.gd").finished_as(str(mesh.name))
 		var shared_lining: bool=(entry.model.begins_with("icf_") and ("SHELL_SIDE" in part_name or "ROOF_ASSEMBLY" in part_name or "END_" in part_name)) or ((entry.model.begins_with("lhb_") or entry.model.begins_with("vb_") or Stock.gj94(entry.model)) and "BODY" in part_name)
 		if "INTERIOR" in part_name or "door" in part_name.to_lower() or shared_lining:
 			mesh.layers |= 2
@@ -199,7 +209,7 @@ func build_next_car() -> bool:
 			mesh.visibility_range_end_margin = 10.0
 		# Engine-generated mesh LODs handle distant views. Interior-only groups
 		# disappear beyond 100 m, keeping full detail for onboard cameras.
-		if "INTERIOR" in str(mesh.name) and not str(mesh.name).begins_with("Shadow_"):
+		if "INTERIOR" in part_name and not part_name.begins_with("Shadow_"):
 			car_interiors.append(mesh)
 			mesh.visibility_range_end = 100.0
 			mesh.visibility_range_end_margin = 15.0
@@ -207,12 +217,8 @@ func build_next_car() -> bool:
 			var material: Material = mesh.get_active_material(surface)
 			if is_head_lamp(mesh.mesh.surface_get_material(surface)):
 				car_heads.append({node=mesh,surface=surface,lit=material,dark=dark_lamp(material)})
-			if material is ShaderMaterial and material.get_meta("optical_glass",false):
-				var role := material.resource_name.to_lower()
-				if (entry.model != "wap7" and spec.get("detailed_materials",false)) or "laminated_cab_glass" in role or "windscreen" in role:
-					car_glass.append({node=mesh,surface=surface,clear=clear_glass(material),exterior=material})
-			if material is StandardMaterial3D and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-				car_glass.append({node = mesh, surface = surface, clear = clear_glass(material), exterior = material})
+			if seen_through(material,entry.model,spec):
+				car_glass.append({node=mesh,surface=surface,clear=clear_glass(material),exterior=material})
 	var _t5:=Time.get_ticks_usec()
 	glass.append(car_glass)
 	head_lamps.append(car_heads)
@@ -226,6 +232,7 @@ func build_next_car() -> bool:
 	proxy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	proxy.visible=false;proxy.visibility_range_end=400.0
 	car.add_child(proxy);shadow_proxies.append(proxy)
+	far_forms.append(FarTrain.dress(car,model,entry.model,outside))
 	var _t6:=Time.get_ticks_usec()
 	var NightLights:=preload("res://game/train_night_lights.gd")
 	var sides: Dictionary=lamp_sides(entry.model,car_heads,car) if entry.model.begins_with("vb_") else {}
@@ -267,6 +274,12 @@ func finish_build() -> void:
 ## copying a material asks the renderer for its shader's parameters, and with the
 ## renderer on its own thread every question waits for it.)
 static var _clear_glass := {}
+static func seen_through(material: Material,model_name: String,spec: Dictionary) -> bool:
+	if material is ShaderMaterial and material.get_meta("optical_glass",false):
+		var role := material.resource_name.to_lower()
+		return (model_name != "wap7" and spec.get("detailed_materials",false)) or "laminated_cab_glass" in role or "windscreen" in role
+	return material is StandardMaterial3D and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+
 static func clear_glass(material: Material) -> Material:
 	var found: Material = _clear_glass.get(material)
 	if found != null: return found
@@ -288,6 +301,7 @@ static func lamp_sides(model_name: String, heads: Array, car: Node3D) -> Diction
 	_lamp_sides_lock.lock()
 	var known = _lamp_sides.get(model_name)
 	_lamp_sides_lock.unlock()
+	if known == null: known = preload("res://game/train_shapes.gd").of("lamps").get(model_name) # as the build found them
 	if known != null: return known
 	var groups := {}
 	for h: Dictionary in heads:
@@ -435,7 +449,7 @@ func update_interior_lighting() -> void:
 	if _interior_light==null:return
 	var active:=walk_car if walk_car>=0 else (camera_car if camera_car>=0 else (passenger_coach if passenger_on else (cars.size()-1 if train.cab_end==2 else 0)))
 	if active==_lit_car:return
-	_lit_car=active
+	_lit_car=active;_cab_lit=false
 	_interior_light.reparent(cars[active],false)
 	_interior_light.transform=Transform3D.IDENTITY
 	var key: String=formation[active].model
@@ -446,6 +460,7 @@ func update_interior_lighting() -> void:
 			# machine-room fittings never cast shadows.
 			fixture.position=Vector3(0,3.28 if i in [0,3] else 3.55,[-8.3,-5.0,5.0,8.3][i])
 			fixture.omni_range=3.4 if i in [0,3] else 3.8;fixture.light_energy=.85 if i in [0,3] else .50
+			if i in [0,3]:_own_cab_light(fixture,key,i==3)
 			fixture.shadow_enabled=i in [0,3];fixture.light_size=0.0
 		else:
 			fixture.shadow_enabled=i in [1,2];fixture.light_size=0.0
@@ -463,10 +478,38 @@ func update_interior_lighting() -> void:
 		# Bounce source just above the desk, lighting ceiling and upper walls.
 		_cab_bounce[i].visible=key in Stock.LOCOMOTIVES
 		_cab_bounce[i].position=Vector3(0,2.35,end*8.55)
-		_instrument_lamps[i].visible=key in Stock.LOCOMOTIVES
-		_instrument_lamps[i].position=Vector3(0,2.55,end*8.75)
+		# (`desk_lamp` of a working cab's description puts it where that desk wants it: docs/cabs/system.md.)
+		var own: Dictionary=CabClasses.desk(key).get("desk_lamp",{})
+		var at: Vector3=own.get("at",Vector3(0,2.55,-8.75))
+		_instrument_lamps[i].visible=key in Stock.LOCOMOTIVES or (not own.is_empty() and (end<0.0 or specs[active].eyes.size()>1))
+		_instrument_lamps[i].position=at if end<0.0 else Vector3(-at.x,at.y,-at.z)
+		_instrument_lamps[i].omni_range=own.get("range",1.15)
+		_instrument_lamps[i].set_meta("night_energy",own.get("energy",.7))
 	_light_neighbours(active,true)
 	tune_interior_lighting()
+
+## A locomotive's cab lamp where the description of its working cab hangs it (`cab_light`: docs/cabs/system.md).
+static func _own_cab_light(lamp: OmniLight3D,key: String,back: bool) -> void:
+	var own: Dictionary=CabClasses.desk(key).get("cab_light",{})
+	if own.is_empty():return
+	lamp.position=Vector3(-own.at.x,own.at.y,-own.at.z) if back else own.at
+	lamp.omni_range=own.get("range",3.4);lamp.light_energy=own.get("energy",.85)
+
+## The same for a unit, while the player is in its cab: the saloon's first lamp hangs there then, before the
+## cab's rear wall, and the light of the next one ends at that wall.
+var _cab_lit:=false
+func _light_unit_cab(on: bool) -> void:
+	_cab_lit=on
+	var d: Dictionary=CabClasses.desk(formation[_lit_car].model)
+	if not d.has("cab_light"):return
+	var lamp:=_interior_fixtures[0]
+	if on:
+		_own_cab_light(lamp,formation[_lit_car].model,false)
+		lamp.set_meta("base_energy",lamp.light_energy)
+		if d.has("room"):_interior_fixtures[1].omni_range=minf(6.6,_interior_fixtures[1].position.z-d.room.to.z)
+	else:
+		lamp.position=Vector3(0,3.14,-8.1);lamp.omni_range=6.6;lamp.set_meta("base_energy",.95)
+		_interior_fixtures[1].omni_range=6.6
 
 ## The two cars either side of the lit one keep their ceiling lamps on as well (the user,
 ## 8 December 2026: "keep at least the 2 coaches before and after camera lit to not suddenly
@@ -501,7 +544,9 @@ func _light_neighbours(active: int, on: bool) -> void:
 			var lamp:=rig.get_child(i) as OmniLight3D
 			if loco:
 				lamp.position=Vector3(0,3.28 if i in [0,3] else 3.55,[-8.3,-5.0,5.0,8.3][i])
-				lamp.omni_range=3.4 if i in [0,3] else 3.8;lamp.set_meta("base_energy",.85 if i in [0,3] else .50)
+				lamp.omni_range=3.4 if i in [0,3] else 3.8;lamp.light_energy=.85 if i in [0,3] else .50
+				if i in [0,3]:_own_cab_light(lamp,key,i==3)
+				lamp.set_meta("base_energy",lamp.light_energy)
 			else:
 				lamp.position=Vector3(0,(3.15 if key.begins_with("icf_") else 3.42)-.28,[-8.1,-2.7,2.7,8.1][i])
 				lamp.omni_range=6.6;lamp.set_meta("base_energy",.95)
@@ -517,8 +562,12 @@ func tune_interior_lighting() -> void:
 		fixture.light_energy=float(fixture.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if cab else lerpf(.4,1.15,night))
 		# The locomotive's lamps switched off: the cab ones and the machine room's behind them.
 		if cab and not cab_lamp:fixture.light_energy=0.0
+	# In a unit's driving cab it is the first lamp of the car, just behind the driver (its other three light the saloon).
+	var in_unit:=not cab and _in_unit_cab()
+	if in_unit!=_cab_lit:_light_unit_cab(in_unit)
+	if in_unit and not cab_lamp:_interior_fixtures[0].light_energy=0.0
 	for desk in _instrument_lamps:
-		desk.light_energy=.7*night
+		desk.light_energy=float(desk.get_meta("night_energy",.7))*night
 	for rig in _near_rigs:
 		if not rig.visible:continue
 		var in_cab: bool=rig.get_meta("cab",false)
@@ -529,6 +578,12 @@ func tune_interior_lighting() -> void:
 	for bounce in _cab_bounce:
 		bounce.light_energy=.9*(1.0-night)
 
+
+## The player is in the driving cab of a unit, or looks at that car from outside: not in its saloon.
+func _in_unit_cab() -> bool:
+	if _lit_car<0 or _lit_car>=specs.size() or specs[_lit_car].eyes.is_empty():return false
+	if walk_car>=0:return walk_eye.z<float(specs[_lit_car].eyes[0].position[2])+1.0
+	return not passenger_on and camera_car<0
 
 ## The lit headlight's beam is shaped by a projector that needs the lamp's
 ## shadow, which ends 140 m from the camera; beyond, the lamp is a plain cone.
@@ -925,12 +980,10 @@ func _contact_point(index: int, head: Node3D) -> Vector3:
 
 func cab_transform() -> Transform3D:
 	var i := cars.size() - 1 if train.cab_end == 2 else 0
-	var eyes: Array = specs[i].eyes
 	# Driven from the model's rear cab: a light engine run backwards, or a locomotive that
 	# has run round its rake (it leads with its other end).
 	var opposite := _direction(i) < 0
-	var eye := _v(eyes[1 if opposite and eyes.size() > 1 else 0].position)
-	if opposite and eyes.size() < 2: eye = Vector3(-eye.x, eye.y, -eye.z)
+	var eye := CabClasses.eye(formation[i].model, specs[i].eyes, opposite)
 	var look := Vector3(0, -.06, 1 if opposite else -1)
 	if formation[i].model=="wap7" and specs[i].get("detailed_materials", false):
 		# Driver and assistant sit 1.4 m behind the windscreen (was 1.7 m: the screen was a
@@ -959,8 +1012,7 @@ func head_out_transform(side: int) -> Transform3D:
 		return Transform3D(Basis.looking_at(forward,car.global_basis.y),car.to_global(eye))
 	var i := cars.size() - 1 if train.cab_end == 2 else 0
 	var opposite := _direction(i) < 0
-	var eye := _v(specs[i].eyes[1 if opposite and specs[i].eyes.size() > 1 else 0].position)
-	if opposite and specs[i].eyes.size() < 2: eye = Vector3(-eye.x, eye.y, -eye.z)
+	var eye := CabClasses.eye(formation[i].model, specs[i].eyes, opposite)
 	if formation[i].model=="wap7" and specs[i].get("detailed_materials", false):
 		eye = Vector3(0, 3.05, 7.8 if opposite else -7.8)
 	eye.x = side * 1.90 * (-1.0 if opposite else 1.0)

@@ -99,6 +99,8 @@ func room_exits(point: Vector2) -> Array:
 	var member := {}
 	for index in cells: member[index]=true
 	var exits := []
+	# Pockets between seats lead nowhere; a unit's small cab does.
+	var enough := 20 if data.has("cab_from") else 40
 	for direction in [-1,1]:
 		var best := -INF
 		var edge := point
@@ -115,7 +117,7 @@ func room_exits(point: Vector2) -> Array:
 				var p := center(index)
 				if (p.y-edge.y)*direction<.12 or absf(p.x-edge.x)>.55: continue
 				var d := p.distance_to(edge)
-				if d<distance and component(p,true).size()>40:
+				if d<distance and component(p,true).size()>enough:
 					distance=d;bridge={point=p}
 		exits.append({point=edge,direction=direction,bridge=bridge})
 	# Side compartment door headers come from the source model, not arbitrary walls.

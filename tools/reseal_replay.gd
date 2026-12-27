@@ -8,7 +8,9 @@ extends SceneTree
 ## replay proof.
 ##   <godot> --headless --path . --script res://tools/reseal_replay.gd --
 ##     --state=T043200 [--minutes=10] [--pack=res://art/timetables/kerala-round-the-clock.json]
-##     [--dir=res://data/timetables/round_the_clock/times]
+##     [--dir=res://data/timetables/round_the_clock/times] [--settled]
+## --settled also hashes the world with its finished trains' passenger records reduced
+## (persistence/prepared_state.gd): what a day packed by tools/pack-day.mjs must match.
 ## Needs the native core (TRAIN_GAME_NATIVE_CORE=1), the one the game ships with.
 ## Prints one line `REPLAY {json}`; exits 1 when the replay cannot run.
 const Times := preload("res://persistence/railway_times.gd")
@@ -23,14 +25,18 @@ func fail(text: String) -> void:
 	quit(1)
 
 static func world_sha(w: RailWorld) -> String:
+	return state_sha(Snapshot.capture(w))
+
+static func state_sha(state: Dictionary) -> String:
 	var ctx := HashingContext.new(); ctx.start(HashingContext.HASH_SHA256)
-	ctx.update(var_to_bytes(Snapshot.capture(w)))
+	ctx.update(var_to_bytes(state))
 	return ctx.finish().hex_encode()
 
 func run() -> void:
 	var directory := "res://data/timetables/round_the_clock/times"
 	var pack := "res://art/timetables/kerala-round-the-clock.json"
-	var id := ""; var minutes := 10
+	var id := ""; var minutes := 10; var settled := []
+	var settle := "--settled" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--state="):id = arg.trim_prefix("--state=")
 		if arg.begins_with("--minutes="):minutes = int(arg.trim_prefix("--minutes="))
@@ -57,10 +63,12 @@ func run() -> void:
 	var hashes := []
 	for minute in minutes:
 		for i in 60 * HZ:w.step(1.0 / HZ)
-		hashes.append(world_sha(w))
+		var state := Snapshot.capture(w)
+		hashes.append(state_sha(state))
+		if settle:settled.append(state_sha(preload("res://persistence/prepared_state.gd").reduce(state)))
 	# The native mirror is built at the first step.
 	if w._core == null:fail("the native core did not run (is .local/native_bin/railcore.dll built?)");return
-	print("REPLAY ", JSON.stringify({state=id, clock=row.clock, state_sha256=row.sha256, hashes=hashes, sha=hashes[-1],
+	print("REPLAY ", JSON.stringify({state=id, clock=row.clock, state_sha256=row.sha256, hashes=hashes, sha=hashes[-1], settled=settled,
 		hz=HZ, save_version=Snapshot.VERSION, engine=Engine.get_version_info().string,
 		native=RailWorld.native_core and w._core != null, native_mismatches=RailWorld.native_mismatches,
 		sources_digest=Sources.listing_digest(sealed), native_digest=Sources.listing_digest(Sources.native()),

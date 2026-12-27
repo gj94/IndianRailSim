@@ -19,13 +19,8 @@ const float GRAVITY = 9.81;
 const float DROPS = 4.0;
 uniform vec2 wind = vec2(0.0);       // world x, z drift, metres a second
 uniform float brightness = 1.0;      // 0 hides everything (dry), 1 full
-// Trains running near the camera (weather_drips.gd): each one's head and tail (world) and its
-// velocity. The air a train drags along beside it and behind it takes the water falling from
-// a platform shed's eave with it as it rushes through.
-uniform int train_count = 0;
-uniform vec3 train_head[3];
-uniform vec3 train_tail[3];
-uniform vec3 train_velocity[3];
+// The air passing trains drag along takes the water falling from a platform shed's eave with it.
+#include "res://game/shaders/weather_passing.gdshaderinc"
 uniform vec3 sky_glint = vec3(.05);  // the sky's light on a drop (set by weather_drips.gd: faint by day, none at night)
 varying float glow;
 varying vec2 corner;
@@ -36,23 +31,6 @@ varying float wiggle;     // a stream's own number: where its bends and bulges f
 varying float body;       // 0 a thin clear thread .. 1 a cloudburst's overflow: a rope of broken water, pale with the sky's light
 
 float drip_hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
-
-// The air a passing train drags along at a point: about half its speed against its side, dying
-// away over a couple of metres out from it, and trailing off behind its last coach.
-vec3 slipstream(vec3 p) {
-	vec3 total = vec3(0.0);
-	for (int i = 0; i < train_count; i++) {
-		vec3 ab = train_tail[i]-train_head[i];
-		float t = clamp(dot(p-train_head[i], ab)/max(dot(ab, ab), 1.0), -.03, 1.5);
-		vec3 near = train_head[i]+ab*t;
-		float d = length((p-near).xz);
-		float up = p.y-near.y;
-		float k = .5*exp(-max(d-1.7, 0.0)/1.6)*(1.0-smoothstep(4.5, 7.0, up));
-		if (t > 1.0) k *= exp(-(t-1.0)*5.0);
-		total += train_velocity[i]*k;
-	}
-	return total;
-}
 
 void vertex() {
 	vec3 start = MODEL_MATRIX[3].xyz;
@@ -103,7 +81,7 @@ void vertex() {
 	vec3 wander = (normalize(along)*sin(TIME*(.7+r1)+r2*40.0)+out_dir*sin(TIME*(.5+.8*r2)+r1*30.0)+normalize(along)*.5*sin(TIME*(2.3+r2)+r1*17.0))*.045;
 	// A train rushing past drags the falling water along (not a coach's own gutters: they
 	// carry their car's air already).
-	if (gale < .5) { air += slipstream(top-vec3(0.0, fall*.5, 0.0)); gale = length(air); }
+	if (gale < .5 && passing_any()) { air += passing_air(top-vec3(0.0, fall*.5, 0.0)); gale = length(air); }
 	vec3 to_eye = CAMERA_POSITION_WORLD-top; to_eye.y = 0.0;
 	vec3 side = normalize(cross(vec3(0,1,0), normalize(to_eye+vec3(1e-4,0,0))));
 	if (which > DROPS-1.5 && which < DROPS-.5) {

@@ -28,6 +28,7 @@ render_mode cull_disabled;
 #include "res://game/shaders/weather_ground.gdshaderinc"
 global uniform vec4 line_life_eye;            // xyz the traveller's eye (scene coordinates), w 1 once it is known
 global uniform float train_night_glow;        // 0 by day .. 1.8 at night (game/day_night.gd)
+global uniform vec4 chaos_water;             // a flood on the line (game/chaos/flood.gd): xz its middle, y its surface, w how far it reaches (0: none)
 global uniform float line_life_clock;         // the people's clock in seconds, wrapped (game/line_life_manager.gd)
 global uniform float line_life_hour;          // the railway's hour of the day, 0..24
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -425,6 +426,7 @@ void vertex() {
 		gone = max(gone, 1.0 - there);
 		glow = step(1.5, when) * step(when, 2.5) * step(0.5, fract(UV.y * 4.0));
 	}
+	if (chaos_water.w > 0.0 && MODEL_MATRIX[3].y < chaos_water.y - 0.08 && distance(MODEL_MATRIX[3].xz, chaos_water.xz) < chaos_water.w) { gone = 1.0; } // nobody stands in it
 	VERTEX = v * (1.0 - gone);
 	NORMAL = normalize(n);
 	wet = 0.0;

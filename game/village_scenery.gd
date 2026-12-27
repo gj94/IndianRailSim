@@ -491,16 +491,9 @@ static func _batch(c, kind: String, transforms: Array) -> void:
 		var placed:=[]
 		for t: Transform3D in transforms:placed.append(t*part.transform)
 		for group in Cells.split(placed,128.0).values():
-			var mm:=MultiMesh.new()
-			mm.transform_format=MultiMesh.TRANSFORM_3D
-			mm.use_custom_data=true
-			mm.mesh=part.mesh
-			mm.instance_count=group.transforms.size()
-			for index in group.transforms.size():
-				var t: Transform3D=group.transforms[index]
-				mm.set_instance_transform(index,t)
-				var p: Vector3=group.origin+t.origin+c.origin
-				mm.set_instance_custom_data(index,Color(float(posmod(roundi(p.x*17+p.z*31),127))/126.0,.5,.5,1))
+			var InstanceBuffer:=preload("res://game/instance_buffer.gd")
+			var mm:=InstanceBuffer.make(part.mesh,group.transforms,InstanceBuffer.seeds(group.transforms,group.origin+c.origin))
+			preload("res://game/draw_pace.gd").mesh(part.mesh)
 			var node:=MultiMeshInstance3D.new()
 			node.name="Village_"+kind
 			node.set_meta("scenery_kind",kind)

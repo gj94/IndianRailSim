@@ -40,9 +40,11 @@ static func chainage(w: RailWorld,t: Train) -> float:
 
 static func _calls(w: RailWorld,t: Train,frames: Array,here: float) -> Array:
 	var tt=t.timetable;var calls:=[]
-	for i in range(tt.index+(1 if tt.at_stop else 0),tt.stops.size()):
-		var stop: Dictionary=tt.stops[i];var e: Dictionary=w.graph.edges[stop.block]
-		calls.append({code=str(stop.block).get_slice("_P",0),road=stop.block,s=stop.s,chainage=preload("res://sim/line_frames.gd").seen(frames,lerpf(e.get("chainage_start",0.0),e.get("chainage_end",0.0),stop.s/e.length),here),
+	var first: int=tt.index+(1 if tt.at_stop else 0)
+	var places:=preload("res://sim/dispatch_prediction.gd").call_places(w,t,here,frames,first)
+	for i in range(first,tt.stops.size()):
+		var stop: Dictionary=tt.stops[i]
+		calls.append({code=str(stop.block).get_slice("_P",0),road=stop.block,s=stop.s,chainage=places[i-first],
 			arrival=tt.planned_arrival(i),departure=tt.planned_departure(i),dwell=tt.stand_seconds(i),final=i==tt.stops.size()-1})
 		# A reversal still to be made: the train leaves the call the other way, its
 		# head where its tail stood (sim/reversal.gd, DispatchForecast.arrival).
@@ -52,14 +54,14 @@ static func _calls(w: RailWorld,t: Train,frames: Array,here: float) -> Array:
 
 static func train(w: RailWorld,t: Train) -> Dictionary:
 	var tt=t.timetable;var calls:=[]
-	# Calls on another line are expressed on this train's present axis.
+	# Calls are expressed on this train's present axis, along its booked way.
 	var frames: Array=w.scenery.get("frames",[]);var here:=chainage(w,t)
 	if RailWorld.native_core:
 		# Fast path: the list is the same from one forecast to the next until the
 		# train makes a call, is given another road, or crosses to the other
 		# line's axis. Workers only ever see a copy (Worker.Job).
 		var first: int=tt.index+(1 if tt.at_stop else 0)
-		var side:=preload("res://sim/line_frames.gd").side(frames,here)
+		var side: int=preload("res://sim/line_frames.gd").side(frames,here)*2+(1 if t.path[0].dir>0 else 0)
 		var next_road: String=tt.stops[first].block if first<tt.stops.size() else ""
 		var next_marker: float=tt.stops[first].s if first<tt.stops.size() else 0.0
 		var kept: Dictionary=t.forecast_calls
@@ -181,6 +183,8 @@ static func claims(w: RailWorld) -> Dictionary:
 	var named:={}
 	for p in future.plans:
 		named[p.future_road]=true;named[p.opponent_road]=true;named[p.escape_road]=true
+	for road: String in future.blocked:
+		if not result.has(road):result[road]=future.BLOCKED
 	if named.is_empty():return result
 	for st: Dictionary in w.stations:
 		for road: String in st.platform_tracks:

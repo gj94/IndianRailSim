@@ -16,6 +16,7 @@ shader_type spatial;
 #include "res://game/shaders/weather_ground.gdshaderinc"
 global uniform vec4 line_life_eye;
 global uniform float train_night_glow;
+global uniform vec4 chaos_water;             // a flood on the line (game/chaos/flood.gd): xz its middle, y its surface, w how far it reaches (0: none)
 global uniform float line_life_hour;         // the railway's hour of the day
 global uniform float line_life_clock;        // the people's clock in seconds, wrapped (game/line_life_manager.gd)
 uniform vec3 neck = vec3(0.0, 1.0, -0.6);
@@ -133,6 +134,7 @@ void vertex() {
 	// Breathing flanks.
 	v.x *= 1.0 + 0.012 * sin(t * 1.3 + rnd.x * 9.0) * step(part, 0.5);
 	v.z -= (travel - 0.5) * path / own_scale * walks;
+	if (chaos_water.w > 0.0 && MODEL_MATRIX[3].y < chaos_water.y - 0.08 && distance(MODEL_MATRIX[3].xz, chaos_water.xz) < chaos_water.w) { gone = 1.0; } // nobody stands in it
 	VERTEX = v * (1.0 - gone);
 	// (A sliver of a triangle can come with no normal at all.)
 	NORMAL = dot(n, n) > 1.0e-8 ? normalize(n) : vec3(0.0, 1.0, 0.0);

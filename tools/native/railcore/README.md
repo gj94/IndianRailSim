@@ -94,6 +94,14 @@ These are flag-gated only to keep the script path as the untouched reference; no
 the library except `approach_signals`, the blockers list, `arrivals` and
 `platform_claims`.
 
+## 26 December 2026: even steps (`docs/smooth-steps.md`)
+
+- **`add_mask`, `set_gates`, `trains_through`, `routes_over`, `first_approaching`**: which trains and set routes concern
+  a station or a connected piece of single line. A list may name a train too many, never one too few.
+- **`reaches`**: whether a stop can be reached, kept by block and direction. **`solve_stop`** keeps its last solves.
+- **`set_limits`**: timed speed limits change without a new mirror.
+- **`RailThread.set_priority`** (`rail_thread.cpp`): the calling thread's priority, which Godot does not set on Windows.
+
 ## Switching it on
 
 - `--native-core` after `--` on any Godot command line, or the environment variable

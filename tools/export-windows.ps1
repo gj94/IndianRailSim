@@ -39,6 +39,19 @@ foreach ($name in @('windows_release_x86_64.exe', 'windows_debug_x86_64.exe')) {
 if ((Test-Path -LiteralPath $Out) -and @(Get-ChildItem -LiteralPath $Out -Force).Count -gt 0) { throw "$Out is not empty: remove it or pass -Out." }
 New-Item -ItemType Directory -Force $Out | Out-Null
 
+# The railway, the scenery and the trains' shapes laid out beforehand (docs/load-time.md): without them the game
+# works them out at every start and as trains come near. A packaged game trusts them, so they are always made anew.
+Write-Host '== Laying out the railway and the scenery (about a minute)'
+foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin')) {
+    $old = Join-Path $root "data/prepared/$name"
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
+}
+& $Godot --headless --path $root --script res://tools/prepare_railway.gd
+if ($LASTEXITCODE -ne 0) { throw 'The railway could not be laid out (tools/prepare_railway.gd).' }
+foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $root "data/prepared/$name"))) { throw "data/prepared/$name was not made: see the errors above (tools/prepare_railway.gd)." }
+}
+
 Write-Host '== Exporting (several minutes)'
 & $Godot --headless --path $root --export-release 'Windows Portable' (Join-Path $Out 'TrainGame.exe')
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $Out 'TrainGame.pck'))) { throw 'Export failed.' }
@@ -46,6 +59,6 @@ Copy-Item -LiteralPath $dll -Destination (Join-Path $Out 'railcore.dll')
 & $Godot --headless --path $root --script res://tools/write_export_notices.gd -- ((Join-Path $Out 'ENGINE-LICENSES.txt').Replace('\', '/'))
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $Out 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'docs/assets.md') -Destination (Join-Path $Out 'ASSET-SOURCES.md')
-$notice = (Get-ChildItem -LiteralPath (Join-Path $root 'data/routes') -Directory | ForEach-Object { Join-Path $_.FullName 'README.md' } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { [IO.File]::ReadAllText($_) }) -join "`n---`n`n"
+$notice = (@(Get-ChildItem -LiteralPath (Join-Path $root 'data/routes') -Directory) + @(Get-Item -LiteralPath (Join-Path $root 'data/scenery/open_trackside')) | ForEach-Object { Join-Path $_.FullName 'README.md' } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { [IO.File]::ReadAllText($_) }) -join "`n---`n`n"
 [IO.File]::WriteAllText((Join-Path $Out 'MAP-DATA-LICENSE.md'), $notice)
 Write-Host "Ready: $(Join-Path $Out 'TrainGame.exe')"

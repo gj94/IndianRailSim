@@ -18,6 +18,10 @@ pairs, looking at their watch and fanning themselves, a real school bag, shoulde
 office bag, shirt collars, umbrellas held in each person's own raised hand, and light that
 lets a face be read under one platform lamp. "Second pass" below lists it all.
 
+Third pass on 24 December 2026: clothes that hang and are sewn, a real sari, hair in
+strands, faces with the lamp behind them; and the waiting crowd moves: back from the edge
+while a fast train passes, under the roof when it rains. "Third pass" below.
+
 ## Figures
 
 | Person | Clothes | Where |
@@ -127,7 +131,7 @@ neighbours move together.
 
 ## Levels of detail and cost
 
-`passenger_figures.gd` `lod_for`: full mesh to 25 m, about 2800 triangles to 70 m, about 700
+`passenger_figures.gd` `lod_for`: full mesh to 16 m, about 2800 triangles to 70 m, about 700
 to 240 m, nothing beyond; a person keeps the finer mesh 8% further out than they gained it,
 so nobody flickers on a boundary. The Passengers graphics option scales the distances.
 
@@ -307,13 +311,88 @@ fewer primitives: the old boxes cast shadows at every distance). GPU ms were tak
 agents rendered and are noise (4.8-15 ms either way); measure on a quiet PC. `--who=bags[n]` in
 `look_people.gd` goes to the n-th group with luggage.
 
+## Third pass (24 December 2026, agent people)
+
+### Looks
+
+| What was wrong | Why | Now |
+|---|---|---|
+| Hair shone like a helmet | one round highlight on a smooth shell | strands and locks, lighter and darker, by where on the head they are; light makes a dull band across them, never a spot (`light()`), tight and bright only when wet; in full sun hair stays black (what it gives back of the sky is kept out of the sun's share); a little of the sky's light always comes back, so that hair no lamp reaches is not a hole at dusk |
+| Skin patches down the back of the sari, a band of cloth like a sash | the pallu was a shell of the body and tore where the body bends | `sari_front()` lays a sheet round the posed trunk, tight over hollows, from the right hip to the left shoulder with its gold edge; `pallu_tail()` lets the end fall down the back in folds with a gold band; bare waist behind, blouse with a hem |
+| The chest showed through blouse, shirt and kurta | not its shape: about 100 vertices in one square centimetre with the breast bones' weights, posed apart | weights evened out and those vertices merged (`soften_body`, `TIPS`); `bridge()` pulls the cloth straight between what stands out |
+| A long shirt stood proud of the mundu, slits of shirt in it | the shirt followed each thigh, and leaned with the trunk while the mundu did not | below the waist the shirt is one hanging drape (`shirt_tail`), the mundu ends under it, and in the shader whatever is fastened at the waist leans with the trunk above the hip |
+| Saw-tooth necks, no collars | the shell cut along the body's triangles | cut on a line; turned-down collars with a stand and an open button (`shirt_collar`), front edge, buttons, a breast pocket |
+| Clothes like balloons | nothing on them within 15 m | `folds()` in the shader: gathers falling from the waist, creases at waist, elbow and knee, the sari's gathers along its edge |
+| Checks swelled into rings at the sides | the pattern went by x alone | it follows the way the cloth faces |
+| Plates of skin standing out of the hair, a spike at the back of the head, ears half gone, a light arc on the neck | reducing the body to its triangle budget bridged the hole there is under the hair with triangles up to 17 cm long, and collapsed ears and nape | the whole head is kept like the face (`looked_at` in the builder); same number of triangles |
+| A knee through the kurta | leggings as wide as the skirt | thinner above its hem (`slim_under`) |
+| Faces black with the lamp behind them | too little came back from the lit ground; and where no lamp in the scene reaches a face, only the night sky lit it | more of a lamp's light comes back on skin (`returned` in `light()`; the sun's share is as before), and at night skin gives back a little of what a lit station scatters (`night_scatter`, 0 by day through `train_night_glow`): readable at 1.5 to 4 m, still dark at the unlit end of a platform |
+
+The noise behind folds and strands hashes whole numbers: a sine's last digits differ with how
+the compiler adds up, which gave one lattice point two values and dotted seams on the cloth.
+
+### The crowd moves
+
+`game/platform_crowd_moves.gd`, one per station, made by `platform_crowd_view.gd`. Presentation
+only: nothing under `sim/` knows; boarding is counted as before. Everybody still has the home
+the plan gives them (`platform_crowd_plan.gd`), and `nav.allowed()`, which checks saved places,
+still asks the plan; walkers and passengers finding their way ask `nav.clear()`, which knows who has gone where.
+
+- **Back from a train.** From 8 m/s, fully at 30 m/s, a train on the road beside a platform
+  sends whoever stands near the edge back: 3 to 5 s before the nose comes, each at their own
+  moment, to 0.55 to 1.9 m from the edge (0.75 m more on a wet track), facing the train. They
+  brace while it passes (lean away, head aside, arms in, clothes and hair blown), wait a
+  second to four after the tail and drift home. Those who sit, sell or stroll only lean; a porter waiting with
+  his load steps back past it (71 of the 76 porters have the room, `platform_life_plan.gd`). In the rain those of them with no
+  roof over them and nothing in their hands draw the head in and fold their arms. How far
+  each can go is worked out once (`plan_steps`), rear ones first, so that anybody may be at
+  any point of their own way at once and still be half a metre from everybody.
+- **In from the rain.** Whoever stands in the open within 45 m of a roof (75 m for those with nothing
+  to put up) has a place under it and a way there, worked out on a worker the first time it
+  rains at that station (0.04 to 0.2 s): paths round pillars, benches, luggage and people, and a time to
+  set off at which they meet nobody. All of it is one clock per platform road (`tau`), so it can be
+  run backwards when the rain has stopped for 22 s, from wherever they are. A station is in
+  within half a minute to a minute. Whoever has luggage stays by it. Under the roof they face the track; the others put umbrellas up,
+  hold a towel over the head, or stand hunched with their arms drawn in (`hunch`).
+- **No jump.** A station first seen, or a clock put forward, is settled at once out of sight:
+  in rain they are already in.
+- Checked at all 199 stations of the shipped map (11,150 people, 410 with a way in, the sellers' beats kept free; 24 December 2026):
+  nobody's steps back or way in goes through anybody or anything, every place is under a roof, the
+  last one is in after 62 s at most, the slowest plan took 0.55 s on its worker. The tests do four.
+- `TRAIN_GAME_STILL_CROWD=1` keeps everybody where they stand, for comparing.
+- Custom data alpha: `+256 x hunch (0..15) + 4096 x brace (0..15)`, taken off first in the shader.
+
+- **Passengers getting on and off** were not there when the ways in were worked out. They go round
+  whoever has left home (`nav.clear`), and when one is within a metre ahead of a walker the clock of
+  that road stops, so everybody walking on it stops, until they have passed (`_give_way`; a minute
+  at most, after which two may brush past each other).
+
+### Cost (24 December 2026)
+
+GPU at 2560x1440, noon, the same view drawn in turn with this shader, with the one before, and with
+the crowd out of sight (28 rounds, the median of each; the GPU lock held):
+
+| View | this shader | the one before | nobody |
+|---|---|---|---|
+| Ernakulam Junction, 1.5 m from a group | 7.05 ms | 7.11 | 6.96 |
+| Ernakulam Junction, 4 m | 6.76 | 6.75 | 6.55 |
+| Thiruvananthapuram Central, 1.5 m | 7.27 | 7.50 | 7.44 |
+| Thiruvananthapuram Central, 4 m | 7.33 | 7.41 | 7.21 |
+
+Differences under about 0.2 ms are noise (at 1.5 m in Thiruvananthapuram the crowd
+comes out cheaper than nobody at all). Main thread, the crowd's whole share (moving, writing, upload), while a train runs through Ernakulam
+Junction: 0.14 to 0.16 ms a frame, at most 0.67 ms (`film_crowd.gd --stats`, other agents' work
+running beside it). Whoever is farther off is moved on every second, fourth or eighth frame by level
+of detail; before that it was 0.43 ms and at most 1.19 ms. With no train near and no rain the step alone
+takes 0.007 ms (headless, 225 to 286 people); the first two or three frames at a station take
+0.5 to 0.7 ms. Single frames of 2 to 8 ms in that headless run fell somewhere else each time, with other
+heavy jobs on the PC: taken for the machine's, not proved.
+
 ## Known limits
 
 - The arm is two rigid segments turned in the shader: folded arms and a hand on the hip are
   close but not anatomically exact, and a broad figure's forearm can touch the shirt.
 - Faces do not move: people who talk do it with their heads and hands. Nobody reads or eats.
-- A long shirt still stands a little proud of the mundu at the hips, and a blouse can show
-  the chest under it more than cloth would. Collars are a simple turned-down band.
 - The arm that takes an umbrella up moves in eight steps, five a second.
 - Most people wait under the sheds, so at a big station in rain few umbrellas are up (at
   Thiruvananthapuram Central 29 of 51 people near the open end stand in the open, at
@@ -339,6 +418,9 @@ agents rendered and are noise (4.8-15 ms either way); measure on a quiet PC. `--
 - `tools/look_people.gd`: `tools/look.gd` with views standing on a platform among the
   waiting crowd (`--at=ERS --views=pf3,pf10,pf40 [--time=22:00] [--gpu] [--rain=1] [--who=open]`;
   `--who=open` stands by people with no roof over them, and the tool prints how many there are).
+- `tools/film_crowd.gd`: the crowd's movements as contact sheets in time, beside one person:
+  a train running through (`--at=TVC --levels=clear|stormy --views=near,wide --shots=-7,-4,-2,0,2,8,14,20`)
+  or rain coming and going (`--person=open --rain=0,4,8,12,16,20,30 --dry=40`).
 - `tools/capture_passengers.gd` (boards a journey: point `APPDATA` at a scratch folder):
   boarding, four `stride` frames a quarter of a second apart, seated, close-up, side;
   `--gpu` prints the cost of each view. `--seq=96 --dt=0.125` instead watches the stop from

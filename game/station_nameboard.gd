@@ -23,14 +23,11 @@ static func measure(text: String, size: int=96) -> Vector2:
 	var out:=Vector2(f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x,f.get_height(size))
 	_font_lock.unlock()
 	return out
-## Hindi rows whose sealed sign data was saved double-encoded (the Guruvayur
-## branch's line file shows mojibake there; data/routes is sealed, so the right
-## spelling lives here, keyed by station code).
-const HINDI_FIXES := {"GUV":"गुरुवायूर","AMLR":"अमला नगर"}
+const Names := preload("res://game/station_board_names.gd")
 static func lines(station: Dictionary) -> Array:
-	var local: String=station.get("board_local_name",station.get("local_name",""))
+	var local:=Names.local(station)
 	var english: String=station.get("board_name",station.name).to_upper()
-	var hindi: String=HINDI_FIXES.get(str(station.get("code","")),station.get("board_hindi",""))
+	var hindi:=Names.hindi(station)
 	var result: Array=[]
 	if not local.is_empty():result.append(local)
 	if not hindi.is_empty():result.append(hindi)

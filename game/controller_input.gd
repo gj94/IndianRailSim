@@ -386,6 +386,7 @@ func _back() -> void:
 		"progress": game._close_progress()
 		"pause": game._ui_action("resume")
 		"sound_mix": preload("res://game/audio_menu.gd").back(game)
+		"journey_report": game.journey_tools.book.page.back()
 		"":
 			game.dispatcher.set_open(false)
 			neutralize()
@@ -442,6 +443,8 @@ func _process(delta: float) -> void:
 			game.hud.control_guide.scroll.scroll_vertical+=roundi(right.y*650*delta)
 		elif game.hud.modal=="graphics:weather" and game.hud.weather_prompt.visible:
 			game.hud.weather_prompt.scroll(right.y*650*delta)
+		elif game.hud.modal=="journey_report":
+			game.journey_tools.book.page.scroll(right.y*650*delta)
 		elif not game.hud.modal.is_empty():
 			game.hud._body.get_v_scroll_bar().value += right.y*650*delta
 		elif game.dispatcher.timetable_open:

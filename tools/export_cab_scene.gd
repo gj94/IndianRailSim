@@ -30,7 +30,7 @@ func _init() -> void:
 		if Stock.gj94(key): preload("res://game/stone_guards.gd").apply(model)
 		var textures := 0
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			if key == "wap7" and str(mesh.name).begins_with("Visual_CAB_") and "INTERIOR" in str(mesh.name):
+			if key == "wap7" and str(mesh.name).begins_with("Visual_CAB_") and ("INTERIOR" in str(mesh.name) or "DESK_REST" in str(mesh.name)):
 				mesh.material_overlay = View.cab_wear(mesh, model)
 			if not _made.has(mesh.mesh):
 				_made[mesh.mesh] = true

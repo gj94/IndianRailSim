@@ -31,9 +31,21 @@ var _crossings := {}          # 64 m cell -> level crossing points
 var _furniture := {}          # 64 m cell -> km posts, boxes and gradient posts
 static var _tuft: ArrayMesh
 
-func _init(world: RailWorld, geo=null, exclusion=null) -> void:
+const STATE := ["jobs","_crossings","_furniture"]
+## `saved`: what _place() worked out before (state(), game/prepared_scenery.gd).
+func _init(world: RailWorld, geo=null, exclusion=null, saved: Dictionary={}) -> void:
 	graph=world.graph
-	clearance=Clearance.new(world.graph)
+	clearance=Clearance.of(world.graph)
+	if saved.is_empty():_place(world,geo,exclusion)
+	else:
+		for name: String in STATE:set(name,saved[name])
+		preload("res://game/level_crossing_view.gd").prepare() # (jobs() does it otherwise)
+	_make_materials()
+
+func state() -> Dictionary:
+	return {jobs=jobs,_crossings=_crossings,_furniture=_furniture}
+
+func _place(world: RailWorld, geo, exclusion) -> void:
 	var best := {} # km -> {edge, s, lateral}
 	var axes:=LineKm.axes(world.scenery.get("lines",[]))
 	for id: String in world.graph.edges:
@@ -53,6 +65,7 @@ func _init(world: RailWorld, geo=null, exclusion=null) -> void:
 			var km: int=group+number
 			if not best.has(km) or lateral>best[km].lateral:best[km]={edge=id,s=s,lateral=lateral,chainage=at,number=number}
 	for km: int in best:
+		preload("res://game/start_screen.gd").beat()
 		var pick: Dictionary=best[km]
 		if geo!=null and not geo.bridge_at(pick.chainage).is_empty():continue
 		var point: Vector3=world.graph.position(pick.edge,pick.s)
@@ -65,6 +78,7 @@ func _init(world: RailWorld, geo=null, exclusion=null) -> void:
 	for sid in world.signals:
 		var sig: Dictionary=world.signals[sid]
 		if "_DEPOT_" in str(sig.edge):continue
+		preload("res://game/start_screen.gd").beat()
 		var forward: Vector3=world.graph.tangent(sig.edge,sig.s,sig.get("dir",1))
 		var at: Vector3=world.graph.position(sig.edge,sig.s)-forward*3.0
 		var spot:=_clear_spot(clearance,exclusion,at,forward,4.2)
@@ -72,13 +86,15 @@ func _init(world: RailWorld, geo=null, exclusion=null) -> void:
 		jobs.append({id="location-box:"+str(sid),kind="lineside",item="location_box",point=spot.point,forward=forward,side=spot.side,rail_y=at.y})
 	_gradient_posts(world,geo,exclusion)
 	for job in jobs:_furniture_cell(job.point).append(job.point)
-	if world.scenery.get("geographic",false):jobs.append_array(preload("res://game/level_crossing_view.gd").jobs())
+	if world.scenery.get("geographic",false):jobs.append_array(preload("res://game/level_crossing_view.gd").jobs(world))
 	for job in jobs:
 		if job.item=="level_crossing":
 			var cell:=Vector2i(floori(job.point.x/64),floori(job.point.z/64))
 			if not _crossings.has(cell):_crossings[cell]=[]
 			_crossings[cell].append(job.point)
 	_cess_jobs(world)
+
+func _make_materials() -> void:
 	var grass:=StandardMaterial3D.new()
 	grass.vertex_color_use_as_albedo=true;grass.vertex_color_is_srgb=true
 	grass.roughness=.92;grass.cull_mode=BaseMaterial3D.CULL_DISABLED

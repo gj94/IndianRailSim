@@ -42,6 +42,16 @@ memo tables marked "main thread only" (`tools/native/railcore/src/rail_track.cpp
 the day. **Never ship or measure with `--simulation-workers` above 0 until those tables are
 locked or per thread.**
 
+## Found on 22 December 2026: white cards among the trees
+
+A `QuadMesh` (every tree's distant card) is only made at its first use, with no lock. Used first
+by several builders at once, one cleared its surface while another set the material: "Index
+p_surface = 0 is out of bounds" and white cards for the rest of the run, seen once in two runs on
+the Madurai line. Stress script, 3,000 rounds of six threads: 142 of that error; none when the mesh
+was made first. `scenery_library.gd build_primitives` now makes them all on the main thread before
+the builders start. Any new shared `PrimitiveMesh` outside `assets.meshes`, `assets.impostors` and the houses' shadow boxes
+needs the same.
+
 ## A trap for new scenery
 
 `scenery_library` fills its mesh and finish tables lazily with no lock. That is safe only

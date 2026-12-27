@@ -16,6 +16,7 @@ instance uniform vec4 train_air : instance_index(14);
 #include "res://game/shaders/weather_wet.gdshaderinc"
 // Service wear (docs/stock-weathering.md): stock_frame maps vehicle_pos to the vehicle frame.
 #include "res://game/shaders/stock_wear.gdshaderinc"
+#include "res://game/shaders/train_streams.gdshaderinc"
 varying vec3 rest_pos;
 varying vec3 vehicle_pos;
 varying vec3 vehicle_normal;
@@ -80,34 +81,25 @@ void fragment() {
 	float spec=.5;
 	if(stock_age>0.0 && stock_part!=0) {
 		float spx=max(length(dFdx(VERTEX)),length(dFdy(VERTEX)));
-		stock_wear_apply(color,rough,spec,metal,(stock_frame*vec4(vehicle_pos,1.0)).xyz,normalize(mat3(stock_frame)*vehicle_normal),spx,false);
+		stock_wear_apply(color,rough,spec,metal,(stock_frame*vec4(vehicle_pos,1.0)).xyz,normalize(mat3(stock_frame)*vehicle_normal),spx,false,train_sky.w>0.0 ? train_wash((stock_frame*vec4(vehicle_pos,1.0)).x) : vec2(0.0));
 	}
 	SPECULAR=spec;
 	float rough_floor=.2;
 	float wet_glint=0.0;
-	if(weather_wetness>0.0 && finish!=2) {
-		// Rain (docs/wet-weather.md): soaked paint darker and deeper, a glossy film that
-		// runs down the sides in moving threads, a grimy roof darker still. The running
-		// gear under the frame stays as it is.
-		float up=vehicle_normal.y;
-		float wet=weather_wetness*(up<-.5 ? .2 : 1.0);
-		bool across=abs(vehicle_normal.x)>abs(vehicle_normal.z);
-		float along=across ? vehicle_pos.z : vehicle_pos.x;
-		// The air past this car slants the running water; the rain says how much of the
-		// side runs (train_wet.gdshaderinc train_water_flow, game/train_water_model.gd).
+	vec3 shine=vec3(0.0);
+	// (weather_wetness>0.0 or a wet train near: else none of this runs.)
+	if(train_is_wet() && finish!=2) {
+		// Rain (docs/wet-weather.md): the vehicle's own water, as on the detailed stock.
+		bool framed=stock_part!=0;
+		vec3 vp=framed ? (stock_frame*vec4(vehicle_pos,1.0)).xyz : vehicle_pos;
+		vec3 vn=normalize(framed ? mat3(stock_frame)*vehicle_normal : vehicle_normal);
 		float gale=length(train_air.xyz);
 		vec3 air=gale>.01 ? normalize(mat3(vehicle_from_mesh)*transpose(mat3(MODEL_MATRIX))*train_air.xyz)*gale : vec3(0.0);
-		float air_along=across ? air.z : air.x;
-		float cover=clamp(.12+.88*smoothstep(.1,.85,weather_water.y),0.0,1.0);
-		float run=along+sign(air_along)*min(pow(abs(air_along)/36.0,1.7),2.5)*vehicle_pos.y;
-		float threads=wet_noise(vec2(run*9.0,vehicle_pos.y*.9+TIME*.35))*.6+wet_noise(vec2(run*23.0,vehicle_pos.y*2.1+TIME*.8))*.4;
-		float side=1.0-abs(up);
-		float film=mix(1.0,mix(mix(.30,.62,cover),1.0,smoothstep(mix(.66,.44,cover),mix(.84,.72,cover),threads)),side);
-		float lum=dot(color,vec3(.299,.587,.114));
-		color=mix(color,mix(vec3(lum),color,1.18),wet*.8);
-		color*=mix(1.0,finish==1 ? .62 : .82,wet);
-		// (An even gloss: bands of sheen moving down the side read as the paint flowing.)
-		rough=mix(rough,.10,wet);
+		if(framed) air=mat3(stock_frame)*air;
+		float tilt;
+		float wet=train_wet_surface(color,rough,spec,metal,shine,tilt,vp,vn,VERTEX,1.0,1.0,air.z,framed ? stock_box.z : 99.0);
+		SPECULAR=spec;
+		NORMAL=train_bump(NORMAL,VERTEX,tilt);
 		rough_floor=mix(.2,.04,wet);
 		if(finish==0) { CLEARCOAT=mix(CLEARCOAT,.8,wet); CLEARCOAT_ROUGHNESS=mix(CLEARCOAT_ROUGHNESS,.08,wet); }
 		wet_glint=wet;
@@ -119,5 +111,6 @@ void fragment() {
 	float micro=(fine-.5)*.0015*(1.0-smoothstep(.005,.025,length(fwidth(p))));
 	NORMAL=normalize(NORMAL-vec3(dFdx(micro),dFdy(micro),0.0));
 	// Lamps and signals in the wet paint (weather_reflections.gd).
-	if(wet_glint>0.0) EMISSION=wet_glint*wet_light_reflections(VERTEX,NORMAL,VIEW_MATRIX,ROUGHNESS);
+	EMISSION=shine;
+	if(wet_glint>0.0) EMISSION+=wet_glint*wet_light_reflections(VERTEX,NORMAL,VIEW_MATRIX,ROUGHNESS);
 }

@@ -31,6 +31,9 @@ func prepare(w: RailWorld, fresh: bool) -> void:
 	for rule in option("disable-rule").split(",", false):
 		if w.dispatcher().rules.has(rule):w.dispatcher().rules[rule] = false
 		else:printerr("Unknown rule " + rule)
+	for rule in option("enable-rule").split(",", false):
+		if w.dispatcher().rules.has(rule):w.dispatcher().rules[rule] = true
+		else:printerr("Unknown rule " + rule)
 
 func run() -> void:
 	var load_path := option("load")
@@ -62,11 +65,10 @@ func save() -> void:
 	print("REPLAY saved %s at %s events=%d native=%s wall=%.0fs" % [path, w.clock_text(), w.events.size(), RailWorld.native_core, (Time.get_ticks_msec() - began) * .001])
 
 func replay(path: String) -> void:
-	# Its own states are plain; the day tool's (--save-at) are compressed.
-	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null:file = FileAccess.open(path, FileAccess.READ)
-	if file == null:printerr("No saved state " + path); return
-	var restored: Dictionary = Snapshot.restore(file.get_var(false)); file.close()
+	if not FileAccess.file_exists(path):printerr("No saved state " + path); return
+	# Its own states are plain; the day tool's (--save-at) and a prepared day's are compressed.
+	var saved := preload("res://persistence/prepared_state.gd").read(path)
+	var restored: Dictionary = Snapshot.restore(saved.data if saved.ok else FileAccess.open(path, FileAccess.READ).get_var(false))
 	if not restored.ok:printerr(restored.reason); return
 	var w: RailWorld = restored.world
 	prepare(w, false)
@@ -75,6 +77,7 @@ func replay(path: String) -> void:
 	var every := float(option("every", "120"))
 	var waits := {}; var longest := {}; var where := {}
 	var next_print := w.clock_seconds()
+	var told := {}
 	print("REPLAY from %s to %s native=%s" % [w.clock_text(), option("until", "23:59"), RailWorld.native_core])
 	while w.clock_seconds() < until - .001 and w.events.is_empty():
 		if w.clock_seconds() >= next_print - .001:
@@ -86,6 +89,11 @@ func replay(path: String) -> void:
 				var state: Dictionary = w.dispatcher().states.get(id, {})
 				print("  %s %s %-22s %5.1f m/s  %s | %s" % [w.clock_text(), id, t.path[0].edge, t.speed, str(state.get("status", "")), str(state.get("reason", t.status)).left(120)])
 		w.step(2.0)
+		for id: String in w.dispatch_holds:
+			var hold: Dictionary = w.dispatch_holds[id]
+			var key := "%s %s %s" % [id, hold.other, hold.station]
+			if hold.get("over_follow", false) and not told.has(key):
+				told[key] = true; print("  NOT BEHIND %s %s stands at %s for %s" % [w.clock_text(), id, hold.station, hold.other])
 		for t: Train in w.active_trains():
 			var waiting: bool = not t.service_complete and t.speed < .1 and t.timetable != null and (not t.timetable.at_stop or w.clock_seconds() > t.timetable.release_time() + 2)
 			waits[t.id] = float(waits.get(t.id, 0.0)) + 2.0 if waiting else 0.0
@@ -98,3 +106,12 @@ func replay(path: String) -> void:
 	print("REPLAY ended %s events=%d; waits of ten minutes or more in the window:" % [w.clock_text(), w.events.size()])
 	for row in rows:print("  WAIT %s %.1f min at %s" % [row[1], row[0] / 60.0, where[row[1]]])
 	if rows.is_empty():print("  none")
+	# --late=V: each such train's lateness at the last call it made, for comparing two replays.
+	if not option("late").is_empty():
+		for id in w.trains:
+			var t: Train = w.trains[id]
+			var tt = t.completed_timetable if t.completed_timetable != null else t.timetable
+			if not str(id).left(1) in option("late").split(",") or tt == null:continue
+			for i in range(tt.stops.size() - 1, -1, -1):
+				if i < tt.actual_arrivals.size() and float(tt.actual_arrivals[i]) > 0.0:
+					print("LATE %s %.1f at %s" % [id, (tt.actual_arrivals[i] - tt.planned_arrival(i)) / 60.0, str(tt.stops[i].block).get_slice("_P", 0)]); break

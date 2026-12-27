@@ -21,6 +21,10 @@ extends RefCounted
 ## kept as `nominal_width`. The data itself is never changed.
 const EDGE:=2.02
 const ISLAND_GAP:=2.0*EDGE
+## The same for the stations of the Dindigul and Pollachi lines: there the space between two
+## platforms that turn their backs on each other is up to 6.6 m, with no track in it, and drawn
+## apart they left a sunken alley with a fence each side (Aralvaimozhi, Madurai, Dindigul).
+const ISLAND_GAP_EXTENSION:=7.0
 ## Narrower than this, a drawn face is only a strip of slab: no furniture, no
 ## waiting crowd, no stair landing, no canopy of its own.
 const USABLE:=1.5
@@ -32,6 +36,7 @@ static func faces(station: Dictionary) -> Array:
 	var raw: Array=preload("res://sim/platform_faces.gd").entries(station)
 	var roads: Array=station.get("operating_roads",[])
 	var out:=[]
+	var island_gap:=ISLAND_GAP_EXTENSION if str(station.get("line","")) in preload("res://game/scenery_regions.gd").EXTENSION else ISLAND_GAP
 	for face: Dictionary in raw:
 		var f: Dictionary=face.duplicate()
 		var nominal: float=face.platform_width
@@ -50,7 +55,7 @@ static func faces(station: Dictionary) -> Array:
 			var partner={}
 			for other: Dictionary in raw:
 				if int(other.get("road",-1))==int(nearest_road.get("road",-2)) and is_equal_approx(float(other.platform_side),-side):partner=other
-			if not partner.is_empty() and nearest-2.0*EDGE-nominal-float(partner.platform_width)<ISLAND_GAP:
+			if not partner.is_empty() and nearest-2.0*EDGE-nominal-float(partner.platform_width)<island_gap:
 				far=nearest*.5
 				f.island=true;f.partner=partner.edge;f.primary=String(face.edge)<String(partner.edge)
 			elif nearest-EDGE<far:

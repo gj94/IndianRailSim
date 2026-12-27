@@ -104,7 +104,7 @@ func test_sky_cells_outlive_their_queued_task():
 			return "tick started no task"
 		var ref: WeakRef = weakref(cells)
 		cells = null
-		var queued := not WorkerThreadPool.is_task_completed(task)
+		var queued := not preload("res://game/pool_job.gd").is_task_completed(task)
 		if queued and ref.get_ref() == null:
 			for b in blockers: WorkerThreadPool.wait_for_task_completion(b)
 			return "round %d: freed while its task was still queued" % round
@@ -220,7 +220,7 @@ func test_frame_post_draw_waits_return_to_the_main_thread():
 func test_train_build_queue_joins_its_materials_task():
 	var done := [false]
 	var q = Queue.new()
-	q._preparing = WorkerThreadPool.add_task(func(): OS.delay_msec(150); done[0] = true)
+	q._preparing = preload("res://game/pool_job.gd").add_task(func(): OS.delay_msec(150); done[0] = true)
 	q = null
 	return true if done[0] else "the queue was freed with its materials task still running"
 
@@ -256,3 +256,14 @@ func test_library_tables_are_closed_before_the_builders():
 	var d := {a = 1}
 	d.make_read_only()
 	return true if d.is_read_only() else "make_read_only did not take"
+
+## Every QuadMesh and BoxMesh the builders share is made before they start: made by two of
+## them at once it lost its material (white cards among the trees, 22 December 2026).
+func test_shared_primitives_are_made_before_the_builders():
+	var body := _body("res://game/geographic_world.gd", "build")
+	var builders := body.find("for i in performance.workers:")
+	for table in ["assets.impostors.values()", "assets.meshes.values()", "building_impostors.gd\").hulls.values()"]:
+		var at := body.find(table)
+		if at < 0 or at > builders: return "%s is not made before the builders start" % table
+	var made: int = preload("res://game/scenery_library.gd").build_primitives([QuadMesh.new(), [{mesh = BoxMesh.new()}], ArrayMesh.new()])
+	return true if made == 2 else "%d primitives made, 2 expected" % made

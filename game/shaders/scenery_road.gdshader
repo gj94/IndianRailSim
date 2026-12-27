@@ -12,6 +12,8 @@ uniform bool loose_surface = false;
 uniform vec3 route_origin = vec3(0.0);
 #include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
+#define PASSING_WASH
+#include "res://game/shaders/weather_passing.gdshaderinc"
 varying vec3 world_pos;
 varying vec3 extreme_local_position_m;
 void vertex() {
@@ -88,14 +90,30 @@ void fragment() {
   float rut=road_surface ? (1.0-smoothstep(.04,.10,abs(edge-.27)))*loose : 0.0;
   float low=land_gather(xz);
   float gather=verge*.50+rut*.40+loose*.22-(road_surface ? .10 : 0.0)+low*.6;
-  float wet=weather_ground_patchy(xz,max(g.r,g.g*.6),gather);
+  // The first minute: drops dark on the dust, blotches joining. Then soaked; drying in patches.
+  float damp=max(g.r,g.g*.6);
+  float wet=g.a>.02 ? wet_first_drops(xz,damp,footprint) : weather_ground_patchy(xz,damp,gather);
+  float sheet=film_sheet(g); // the film joined into a sheet: gloss comes with minutes of rain
+  // At a level crossing: what a train has just thrown over the road stands as a ragged sheet for a
+  // quarter of a minute, then runs off to the edges (game/weather_spray.gd).
+  float thrown=0.0;
+  if(passing_state.z>.5) {
+   float w0=passing_wash(xz)*(1.0-smoothstep(48.0,58.0,length(VERTEX)));
+   if(w0>.01) {
+    float ragged=wet_noise(wet_cells(xz,2.0))*.6+wet_noise(wet_cells(xz,8.0))*.4;
+    float wash=smoothstep(ragged*.62,ragged*.62+.22,w0);
+    thrown=smoothstep(.45,.9,w0)*wash;
+    wet=max(wet,wash);sheet=max(sheet,thrown);
+   }
+  }
   float supply=g.b;
   float rain_now=g.a;
-  ALBEDO*=mix(1.0,mix(mix(.55,.72,dust),.58,loose),wet);
+  ALBEDO*=mix(1.0,mix(mix(.55,.72,dust),.58,loose)*mix(1.0,.82,sheet),wet);
   // Soaked asphalt is dark with a broken sheen (its grain stands through the film); the
   // puddles on it are the mirrors, and that contrast is what reads in daylight.
-  ROUGHNESS=mix(ROUGHNESS,mix(mix(.32,.45,dust),.40,loose),wet);
-  SPECULAR=mix(SPECULAR,.36,wet);
+  ROUGHNESS=mix(ROUGHNESS,mix(mix(.50,.62,dust),.55,loose),wet);
+  ROUGHNESS=mix(ROUGHNESS,mix(mix(.20,.30,dust),.28,loose),wet*sheet);
+  SPECULAR=mix(SPECULAR,.44,wet);
   NORMAL_MAP_DEPTH*=mix(1.0,.75,wet);
   // The way along the road (across is UV2.x): for water running along the edges.
   vec2 dx=dFdx(xz),dy=dFdy(xz);
@@ -107,9 +125,8 @@ void fragment() {
   // Standing water, as wet_puddle with this place's supply.
   float amount=supply;
   vec2 pw=xz;
-  float n=wet_noise(wet_cells(pw,.25))*.52+wet_noise(wet_cells(pw,1.0))*.32+wet_noise(wet_cells(pw,4.0))*.16;
-  float lift=n+gather*.42;
-  float line=mix(1.12,.50,sqrt(max(amount,0.0)));
+  float lift=wet_puddle_level(pw,gather);
+  float line=puddle_line(amount);
   float soft=max(.018,fwidth(lift)*1.2);
   vec2 water=amount>.002 ? vec2(smoothstep(line,line+soft,lift),smoothstep(line-.10,line,lift))*level : vec2(0.0);
   if(loose_surface) {
@@ -127,13 +144,32 @@ void fragment() {
    run_slope=along*(stream-.5)*.18*fade+vec2(-along.y,along.x)*(wet_noise(wet_cells(rp*vec2(1.2,6.0)-vec2(TIME*1.4,0.0),1.0))-.5)*.10*fade;
   }
   water.x=max(water.x,run*.85);
+  water.x=max(water.x,thrown*.75*level);
   vec2 slope=wet_ripples_at(xz,rain_now,TIME,footprint)*(water.x+(1.0-water.x)*.15*wet);
   // Drops bouncing off the film in heavy rain (the shimmer of a road in a downpour).
   slope+=wet_splash_craters(xz,rain_now*smoothstep(.45,.9,rain_now)*wet,TIME,footprint)*.6+run_slope;
+  // A train going by: its air drives the water on the road before it and away from the rails.
+  if(passing_any()) {
+   float push=passing_push(xz);
+   float near_eye=1.0-smoothstep(.04,.16,footprint);
+   // (what has just landed is still running out from the rails, in ragged tongues)
+   if(thrown>.02) slope+=(vec2(wet_noise(wet_cells(xz+vec2(TIME*.7,TIME*.4),2.0)),wet_noise(wet_cells(xz-vec2(TIME*.5,TIME*.8)+7.3,2.0)))-.5)*.34*thrown*near_eye;
+   slope+=passing_water_slope(xz)*(water.x+(1.0-water.x)*.45*wet)*mix(.12,1.0,near_eye);
+   ROUGHNESS=mix(ROUGHNESS,min(ROUGHNESS+.10,.3),push*water.x);
+  }
   // A dark soaked rim round each puddle, and its dark bed under the mirror.
   ALBEDO*=mix(1.0,mix(.42,.40,loose),water.y*.7+water.x*.3);
   // Laterite washed off an earth lane turns its puddles and runnels brown.
-  ALBEDO=mix(ALBEDO,vec3(.085,.055,.030),water.x*loose*.6);
+  // After an hour of it every road's water is brown with what the verges shed.
+  ALBEDO=mix(ALBEDO,vec3(.085,.055,.030),water.x*max(loose*.6,smoothstep(.55,.95,supply)*.45));
+  // Going down: silt and tide lines where the water stood.
+  vec2 tide=tide_mark(lift,g)*level*(1.0-water.x);
+  if(tide.x+tide.y>0.0) {
+   float dried=1.0-.45*wet;
+   ALBEDO=mix(ALBEDO,vec3(.20,.155,.105)*dried,tide.x*.38);
+   ALBEDO=mix(ALBEDO,vec3(.26,.205,.14)*dried,tide.y*.45);
+   ROUGHNESS=mix(ROUGHNESS,mix(.85,.5,wet),tide.x*.7);
+  }
   ROUGHNESS=mix(ROUGHNESS,.015+.05*rain_now,water.x);
   SPECULAR=mix(SPECULAR,.9,water.x);
   AO=min(AO,wet_puddle_ambient(water.x));
@@ -141,5 +177,10 @@ void fragment() {
   NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),water.x)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
   // Lamps, signals and headlights in the wet: the asphalt's grain breaks them into streaks.
   EMISSION=wet*wet_light_reflections(VERTEX,wet_mapped_normal(NORMAL,TANGENT,BINORMAL,NORMAL_MAP,NORMAL_MAP_DEPTH),VIEW_MATRIX,ROUGHNESS);
+  // The splash haze of a downpour on the hard road.
+  float haze=loose_surface ? 0.0 : wet_splash_haze(xz,rain_now,dot((VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz,VIEW),TIME)*level;
+  ALBEDO=mix(ALBEDO,WET_HAZE_ALBEDO,haze);
+  ROUGHNESS=mix(ROUGHNESS,1.0,haze);
+  EMISSION*=1.0-haze;
  }
 }

@@ -6,6 +6,8 @@ const ENTRIES:=[
 	[
 		["resume","Resume journey","Return to the railway with your current driving mode."],
 		["progress","Journey progress","Your completed calls, next stop and remaining journey."],
+		["report:open","Journey report","How this journey is going: stops, time, speed and signals. The full report opens when it ends."],
+		["report:logbook","Logbook","Your finished journeys, their totals and your bests."],
 		["skip:open","Skip ahead","Advance to your next event, a chosen time or a future stop."],
 		["game_speed","Time speed","Choose normal speed or fast-forward the whole railway."],
 		["save:quick","Quick save","Keep this railway and your current viewpoint in a quick-save slot."],
@@ -27,6 +29,7 @@ const ENTRIES:=[
 		["graphics","Graphics & performance","Choose a preset or tune scenery, shadows, reflections and detail."],
 		["audio:open","Sound mixer","Balance rail joints, rolling hiss, wind, traction and other layers."],
 		["assists:open","Assists","Choose the driving aids and notices the HUD shows: speed, limits, signals, platform and hints."],
+		["trouble:open","Things that go wrong","Whether signals, points, trains and the line can fail today: not at all, a few, or a bad day. It counts at once."],
 		["journey:open","Recovery & tools","Recovery saves, viewpoints, the dispatcher and local diagnostics."],
 		["controllers","Controller preferences","Sensitivity, deadzones, inverted look and vibration."],
 		["skip:settings","Time-skip events","Choose the events that bring you back to your journey."],
@@ -174,6 +177,9 @@ func set_page(value: int, move_focus: bool=true) -> void:
 ## An entry as it stands now: on no train, the journey's entries are the station's or wait
 ## for a train (a fourth item true: shown, not usable).
 func _entry(entry: Array) -> Array:
+	if entry[0]=="trouble:open" and str(context.get("chaos","off"))!="off":
+		# Chosen with the service (docs/chaos-screens.md): here it can only be ended.
+		return [entry[0],preload("res://game/disruption_chaos.gd").journey_words(context.chaos),"What is put in your way on this journey. You chose it with the service; here you can end it."]
 	if not context.get("untied",false):return entry
 	match entry[0]:
 		"progress":return ["progress","Departure boards","You are on no train: the departures and arrivals of the station you are at, every platform. F12 or hold View during play."]

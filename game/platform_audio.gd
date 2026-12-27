@@ -161,6 +161,9 @@ var _standing_positions: Array = []
 var _standing_odometer := -1.0
 var _standing_signature := ""
 signal contact_event(event: Dictionary)
+## The bridges and crossings (game/structure_audio.gd), which adds a deck's own thud to a clack
+## on it; null without one (tools, tests).
+var decks = null
 var listener_owner: Node
 var reference_mode := false
 var squeal_amount := .6
@@ -245,9 +248,7 @@ static func shared_squeal_waves() -> Array:
 		for i in 4:
 			var pair := []
 			for side in ["left","right"]:
-				var wav: AudioStreamWAV=load(EnhancedData.ROOT+"squeal-%d-%s.wav"%[i,side]).duplicate()
-				wav.loop_mode=AudioStreamWAV.LOOP_FORWARD; wav.loop_begin=0; wav.loop_end=EnhancedData.SQUEAL_FRAMES
-				pair.append(wav)
+				pair.append(preload("res://game/sound_loop.gd").over(load(EnhancedData.ROOT+"squeal-%d-%s.wav"%[i,side]).duplicate()))
 			_shared_squeal.append(pair)
 	return _shared_squeal
 
@@ -873,6 +874,8 @@ func _cancel_events(all: bool) -> void:
 		if mix_log!=null:_log(["cancel",event.key,event.ids.size()])
 		for id in event.ids: event.playback.stop_stream(id)
 		_stop_body(event)
+		if event.has("deck") and not event.deck.is_empty():
+			for id in event.deck[1]: event.deck[0].stop_stream(id)
 		_recent.erase(event.key)
 		_events.remove_at(i)
 
@@ -1047,6 +1050,7 @@ func _start_event(event: Dictionary) -> void:
 			for side in (2 if body!=null else 0):event.body_ids.append(body.play_stream(_kernel(event.variant,side),offset,linear_to_db(maxf(.000001,gains[side]))+((LOCO_BODY_INSIDE.gain_db if _inside() else LOCO_BODY.gain_db) if experiment_body_db==INF else experiment_body_db),1.0))
 			if mix_log!=null:_log(["locobody",event.key,body!=null])
 
+		if decks!=null: event.deck=decks.strike(self,event,offset,gains)
 		if timed:began=_part("st_play",began)
 		route.until=maxf(route.until,event.end); route.priority=event.priority
 		if -1 in event.ids:

@@ -80,7 +80,7 @@ func show_info(info: Dictionary, pad: bool, clock: String = "", day: int = 0) ->
 	var rows: Array = info.get("rows", [])
 	for row: Dictionary in rows: _row(row, on_platform)
 	_empty.visible = rows.is_empty()
-	_empty.text = "No train is booked here in the next four hours." if not station.is_empty() else "Return on foot at a platform to see its trains."
+	_empty.text = (str(info.empty) + "." if info.has("empty") else "No train is booked here in the next four hours.") if not station.is_empty() else "Return on foot at a platform to see its trains."
 	for child in _footer.get_children():
 		_footer.remove_child(child)
 		child.queue_free()

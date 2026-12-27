@@ -51,7 +51,7 @@ global_illumination/gi/use_half_resolution=true
 global_illumination/sdfgi/probe_ray_count=0
 environment/volumetric_fog/volume_size=48
 environment/volumetric_fog/volume_depth=48
-anti_aliasing/quality/msaa_3d=3.0
+anti_aliasing/quality/msaa_3d=1
 anti_aliasing/quality/screen_space_aa=1.0
 
 [shader_globals]
@@ -59,6 +59,14 @@ anti_aliasing/quality/screen_space_aa=1.0
 detail_hand_over={
 "type": "vec4",
 "value": Vector4(1, 1, 2, 12)
+}
+train_sky={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+chaos_water={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 train_night_glow={
 "type": "float",
@@ -84,6 +92,18 @@ weather_wind={
 weather_lights={
 "type": "sampler2D",
 "value": ""
+}
+line_life_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+line_life_hour={
+"type": "float",
+"value": 12.0
+}
+line_life_clock={
+"type": "float",
+"value": 0.0
 }
 weather_ground_atlas={
 "type": "sampler2D",
@@ -120,4 +140,24 @@ weather_sun={
 weather_detail={
 "type": "float",
 "value": 1.0
+}
+passing_state={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+passing_0={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+passing_1={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+passing_2={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+passing_wash_map={
+"type": "sampler2D",
+"value": ""
 }

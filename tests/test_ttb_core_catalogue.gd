@@ -68,7 +68,10 @@ func test_path_runs_without_turning_round_and_through_vias():
 	if "ALLP" not in coast.stations or "KTYM" in coast.stations:return "ERS-TVC does not take the coast"
 	if "KTYM" not in inland.stations or "ALLP" in inland.stations:return "ERS-TVC via Kottayam: %s" % [inland.stations]
 	if inland.length_m <= coast.length_m:return "Via Kottayam is not longer"
-	if c.path("ERS", "NOPE").ok or c.path("SRR", "PGT", ["TCR"]).ok:return "Impossible paths found"
+	if c.path("ERS", "NOPE").ok or c.path("SRR", "PGT", ["NIL"]).ok:return "Impossible paths found"
+	# By Thrissur the train goes all the way round: Nagercoil, Madurai, Dindigul, Pollachi.
+	var round: Dictionary = c.path("SRR", "PGT", ["TCR"])
+	if not round.ok or not round.reverses.is_empty() or "DG" not in round.stations or "POY" not in round.stations:return "SRR-PGT via TCR: %s" % round
 	var turning: Dictionary = c.path("SRR", "PGT", ["TCR!"])
 	if not turning.ok or turning.reverses != ["TCR"]:return "SRR-PGT turning round at TCR: %s" % turning
 	if c.path("ERS", "TCR", [], 1).ok:return "ERS-TCR leaving southwards found a way without turning round"

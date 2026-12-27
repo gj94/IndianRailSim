@@ -10,6 +10,7 @@ const Days:=preload("res://persistence/operating_days.gd")
 const Facts:=preload("res://persistence/service_facts.gd")
 const DepotStart:=preload("res://game/depot_start.gd")
 const DevLaunch:=preload("res://game/dev_launch.gd")
+const Chaos:=preload("res://game/disruption_chaos.gd")
 const SORTS:=["Departure · earliest first","Average speed · fastest first","Average speed · slowest first","Service name · A–Z",
 	"Traffic met · busiest first","Overtakes · most first","Overtaken · most first"]
 ## The sorts that read the day's service facts (service-traffic.json); disabled without them.
@@ -65,6 +66,8 @@ var cancel_button: Button
 var content: MarginContainer
 var worker: Thread
 var save_worker: Thread
+var _ahead: Thread
+const ReadAhead:=preload("res://game/read_ahead.gd")
 var cancelled:=false
 var quitting:=false
 var starting:=false
@@ -98,6 +101,7 @@ var filter_row: HBoxContainer
 
 func _ready() -> void:
 	picker_input.use_explicit_controller_navigation()
+	preload("res://game/frame_trace.gd").watch_presents() # only under TRAIN_GAME_FRAME_TRACE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	# Development: `-- --ui-tour=<file>` walks the screens and saves pictures (not in the package).
 	if ResourceLoader.exists("res://tools/ui_tour.gd"):load("res://tools/ui_tour.gd").start(get_tree())
@@ -124,6 +128,11 @@ func _ready() -> void:
 	home.chosen.connect(_home_action);home.update_saves([],true)
 	home.developer_start.connect(_developer_start)
 	content.hide();home.open()
+	# What every journey reads, from now on while Home is on the screen (docs/load-time.md).
+	_ahead=Thread.new()
+	if _ahead.start(func():load("res://game/prepared_scenery.gd").begin())!=OK:_ahead=null
+	ReadAhead.begin()
+	preload("res://game/pipelines_ahead.gd").begin(get_tree())
 	if get_tree().has_meta("benchmark_result"):
 		var measured: Dictionary=get_tree().get_meta("benchmark_result");get_tree().remove_meta("benchmark_result")
 		home.show_benchmark(measured)
@@ -136,12 +145,17 @@ func _ready() -> void:
 		if not dev.is_empty() and not dev.ok:home.load_feedback(DevLaunch.report(dev.reason,true),true)
 		elif not dev.is_empty() and dev.launch:
 			get_tree().set_meta("service_argument_used",true)
-			begin_dev(dev.request);return
+			# TRAIN_GAME_HOME_SECONDS: as a player does, who takes a while to choose (first_start_probe.py).
+			var pause:=float(OS.get_environment("TRAIN_GAME_HOME_SECONDS")) if OS.has_environment("TRAIN_GAME_HOME_SECONDS") else 0.0
+			if pause>0:get_tree().create_timer(pause).timeout.connect(begin_dev.bind(dev.request))
+			else:begin_dev(dev.request)
+			return
 	# Development: `-- --service=V016` boards that service straight from the launch (once).
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--service=") and not get_tree().has_meta("service_argument_used"):
 			get_tree().set_meta("service_argument_used",true);get_tree().set_meta("launch_service",arg.trim_prefix("--service="))
 	var restart: String=get_tree().get_meta("launch_service","")
+	var chaos: String=Chaos.taken(get_tree(),Chaos.RESTART) # the level goes on, what happens is drawn anew
 	if not restart.is_empty():
 		get_tree().remove_meta("launch_service")
 		var passenger: bool=get_tree().get_meta("launch_passenger",false)==true
@@ -151,7 +165,7 @@ func _ready() -> void:
 		if get_tree().has_meta("launch_depot"):get_tree().remove_meta("launch_depot")
 		for row in services:
 			if row.id==restart:
-				var choice: Dictionary=row.duplicate(true);choice.passenger_start=passenger
+				var choice: Dictionary=row.duplicate(true);choice.passenger_start=passenger;choice.chaos=chaos
 				_begin("depot" if in_depot and not passenger and not depot_of(row).is_empty() else "service",choice);break
 
 func _set_status(message: String) -> void:
@@ -485,12 +499,7 @@ static func _route_km(chainage: float) -> String:
 		var axes:=LineKm.axes([merged.line]+merged.get("extras",[]))
 		var axis:=LineKm.axis(axes,chainage)
 		if not axis.is_empty():
-			var id:=str(axis.id) if str(axis.id)!="" else "kottayam"
-			var names:={kottayam="Kottayam line",palakkad="Palakkad line",nilambur="Nilambur line",guruvayur="Guruvayur line",
-				shoranur_chord="Shoranur chord",ernakulam_chord="Ernakulam chord",ernakulam_chord_up="Ernakulam chord"}
-			var name:=str(names.get(id.get_slice(":",0),id.capitalize()))
-			if ":" in id:name+=" (B line)"
-			return "%s km %.1f" % [name,LineKm.route_metres(axes,chainage)/1000.0]
+			return "%s km %.1f" % [preload("res://game/map_words.gd").line_name(str(axis.id)),LineKm.route_metres(axes,chainage)/1000.0]
 	if chainage<0.0:return "%.1f km north of Ernakulam" % (-chainage/1000.0)
 	return "route km %.1f" % (chainage/1000.0)
 
@@ -542,6 +551,8 @@ func _make_weather_prompt() -> void:
 		weather_page.hide()
 		var graphics=preload("res://game/graphics_options.gd").new();graphics.restore(false)
 		preload("res://game/weather_prompt.gd").hand(chosen,chosen_seed,chosen_tuning,graphics)
+		_prompt_row.chaos=weather_prompt.chaos_level # how much is to go wrong on the way (docs/chaos-screens.md)
+		if not weather_prompt.chaos_level.is_empty():Chaos.remember(weather_prompt.chaos_level)
 		_begin(_prompt_kind,_prompt_row)
 		preload("res://game/journey_load_log.gd").mark("weather chosen: %s, map %d, sliders %s" % [chosen,chosen_seed,str(chosen_tuning)]))
 	weather_prompt.back_requested.connect(_close_weather)
@@ -556,6 +567,7 @@ func _ask_weather(kind: String,row: Dictionary,passenger: bool=false) -> void:
 	_make_weather_prompt()
 	_prompt_kind=kind;_prompt_row=row
 	var graphics=preload("res://game/graphics_options.gd").new();graphics.restore(false)
+	weather_prompt.offer_chaos(Chaos.chosen())
 	weather_page.show();weather_prompt.open(row,passenger,str(graphics.values.weather))
 
 func _close_weather() -> void:
@@ -600,6 +612,7 @@ func _load_finished_without_entry(message: String,failed: bool=false) -> void:
 func _read_request(kind: String,row: Dictionary) -> Dictionary:
 	preload("res://game/journey_load_log.gd").mark("reading the "+("saved journey" if kind=="save" else "prepared railway for this start"))
 	var read:=_read_request_now(kind,row)
+	if kind in ["service","depot"] and not str(row.get("chaos","")).is_empty():read.chaos=row.chaos
 	preload("res://game/journey_load_log.gd").mark("railway read: "+("ok" if read.get("ok",false) else str(read.get("reason","failed"))))
 	return read
 
@@ -670,13 +683,14 @@ func _process(delta: float) -> void:
 		preload("res://game/journey_load_log.gd").mark("loader thread joined; handing the railway to the journey scene")
 		if result.get("dev",false):
 			DevLaunch.stage(get_tree(),result,dev_request);dev_request={}
-			get_tree().change_scene_to_file.call_deferred("res://game/main.tscn")
+			preload("res://game/start_screen.gd").enter(get_tree(),"res://game/main.tscn")
 			return
 		if result.has("service"):
 			if not result.get("passenger_start",false):Starts.select(result.world,result.service)
 			Days.stage_start(get_tree(),result)
+			if result.has("chaos"):get_tree().set_meta(Chaos.META,result.chaos)
 		else:get_tree().set_meta("resume_session",result)
-		get_tree().change_scene_to_file.call_deferred("res://game/main.tscn")
+		preload("res://game/start_screen.gd").enter(get_tree(),"res://game/main.tscn")
 		return
 	if not _focused or starting or roster==null:return
 	if picker_input.update(delta,[sort_button,timetable_picker,stock_picker]):_axes=Vector2.ZERO;_scroll_axis=0;return
@@ -809,7 +823,7 @@ func _home_action(action: String) -> void:
 			get_tree().set_meta("benchmark_request",{arrival_only=action=="benchmark_quick"})
 			home.hide();busy_panel.show();cancel_button.hide()
 			busy_label.text="Preparing the benchmark…\nThe %s railway, all services running." % preload("res://game/performance_benchmark.gd").ARRIVAL.clock
-			get_tree().change_scene_to_file.call_deferred("res://game/main.tscn")
+			preload("res://game/start_screen.gd").enter(get_tree(),"res://game/main.tscn")
 		"quit":_quit()
 
 func _restore_browser() -> void:
@@ -853,3 +867,7 @@ func _exit_tree() -> void:
 	_save_browser()
 	if worker!=null:worker.wait_to_finish();worker=null
 	if save_worker!=null:save_worker.wait_to_finish();save_worker=null
+	if _ahead!=null:
+		_ahead.wait_to_finish();_ahead=null
+		if not starting:load("res://game/prepared_scenery.gd").finish()
+	ReadAhead.collect(not starting)

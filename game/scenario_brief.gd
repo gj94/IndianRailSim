@@ -5,11 +5,8 @@ const Clock := preload("res://sim/world_clock.gd")
 static func describe(world: RailWorld, train: Train, traffic: bool, auto_dispatch: bool, hold: bool) -> String:
 	var text := "[b]YOUR SCENARIO · " + train.id + "[/b]\n" + train.service_name + "\n\n"
 	if world.scenery.get("geographic",false):
-		# The map has grown twice since this was first written: say what is built.
-		var way := "Ernakulam Jn → Alappuzha → Kayamkulam → Kollam → Thiruvananthapuram Central → Nagercoil Jn"
-		if world.scenery.has("north"): way = "Kozhikode → Shoranur → Thrissur → " + way
-		if world.scenery.has("lines"): way += ", and the inland line from Ernakulam through Kottayam to Kayamkulam"
-		text += "[b]KERALA COAST[/b] " + way + (". %d named stations." % world.stations.size()) + "\nOn single-line sections, wait at a station while opposing traffic clears the section. The whole journey takes several hours. D selects another service; F7 changes route.\n\nTrack alignment, buildings and waterways: © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Elevation: NASA/USGS SRTM. Station architecture, platform roads, signals, grades and timetables are game reconstructions, not surveyed current railway infrastructure.\n\n"
+		var way := preload("res://game/map_words.gd").way(world)
+		text += "[b]KERALA COAST[/b] " + way + (". %d named stations." % world.stations.size()) + "\nOn single-line sections, wait at a station while opposing traffic clears the section. The whole journey takes several hours. D selects another service; F7 changes route.\n\nTrack alignment, buildings and waterways: © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Elevation: NASA/USGS SRTM. Buildings Kollam–Kayamkulam: Google Open Buildings v3; tree heights: High Resolution Canopy Height Maps v2, WRI and Meta, source imagery © 2016 Vantor; both CC BY 4.0, adapted. Station architecture, platform roads, signals, grades and timetables are game reconstructions, not surveyed current railway infrastructure.\n\n"
 	var expectation: String=preload("res://sim/priority_dispatch.gd").hold_reason(world,train,true)
 	if not expectation.is_empty():text+="[b]DISPATCH EXPECTATION[/b] "+expectation+"\n\n"
 	if world.scenery.get("geographic",false):

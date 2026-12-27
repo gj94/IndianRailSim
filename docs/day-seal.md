@@ -89,12 +89,21 @@ changes, after which the day needs a reseal (the replays run again on the new da
   compare with `tools/native/railcore/compare-day.py`, install with
   `tools/install_overtake_day.mjs`, verify. Then record a new proof:
   `node tools/reseal-day.mjs --bootstrap` (it replaces a proof about the old states).
+  Since 22 December 2026 pack the installed day first, `node tools/pack-day.mjs --before-proof`
+  (`docs/small-day.md`): the proof is about the packed files.
 - Any change to `data/routes/kerala_coast/` or the pack.
 - A save-format change (`sim/world_snapshot.gd` `VERSION` or what it captures).
 - A new engine version.
 
 The full re-make with `compare-day.py` stays the strong proof for deliberate
 simulation changes; the reseal is for changes meant to change nothing.
+
+## Packing a sealed day
+
+`node tools/pack-day.mjs` (22 December 2026, `docs/small-day.md`) changes the state files and so
+their checksums and the recorded hashes, not what the day does. It carries the seal over
+itself, by replaying every state from the old and the new file; the history then has a `pack`
+line. `persistence/` is not sealed.
 
 ## Limits
 

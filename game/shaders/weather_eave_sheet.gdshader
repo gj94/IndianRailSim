@@ -35,12 +35,14 @@ varying vec3 sheet;        // x metres along the edge, y 0..1 down the fall / ac
 varying float part;
 varying float amount;
 varying float kind;
-varying float on_track;    // 1: it lands on the track bed (no foam, no spray wall: a darker wet strip, small splashes)
+varying float on_track;    // 1: it lands on the track bed (nothing drawn there: no foam, no spray, no strip)
 varying float seed;
 varying float far_fade;
 varying float near_fade;
 varying float eye_m;      // metres from the eye: beyond 40 the threads are their mean (cheap)  // the falling water fades within a few metres of the eye (seen from inside it, its threads were slabs)
 varying vec3 plane_normal; // world, towards the camera
+varying float torn;        // 0..1: a passing train's air is tearing the falling water up here
+#include "res://game/shaders/weather_passing.gdshaderinc"
 
 // An integer hash of the float's bits: sin() hashes of large arguments are coarse on the GPU
 // (Direct3D 12) and laid the curtain's noise out in blocks (night picture, 9 Dec 2026).
@@ -105,6 +107,20 @@ void vertex() {
 	float section = floor((u*len+seed*7.0)/3.0);
 	float sway = sin(TIME*1.7-u*len*.35+start.x*.31+seed)*.45+sin(TIME*.73+u*len*.11+seed*3.0)*.3+sin(TIME*2.3+section*2.7)*.25*smoothstep(.2, .8, gust);
 	drift += (out_dir*1.8+normalize(along+vec3(1e-5))*.7)*sway*(.25+gust*1.6);
+	// A train rushing by: its bow pushes the curtain out, its slipstream drags it along beside the
+	// coaches in shivers and tears it up, and behind the last coach it swings back.
+	torn = 0.0;
+	if (passing_any()) {
+		vec3 train_air = passing_air(top-vec3(0.0, drop*.55, 0.0));
+		float gale = length(train_air);
+		if (gale > .05) {
+			float shiver = sin(TIME*7.3-u*len*1.1+seed*2.0)*.6+sin(TIME*12.7+u*len*2.3+seed*5.0)*.4;
+			drift += train_air*(1.0+.32*shiver)+out_dir*shiver*min(gale, 9.0)*.12;
+			torn = smoothstep(1.5, 9.0, gale);
+			// The blow shakes loose what the sheet and its gutter were holding.
+			amount *= 1.0+torn*.25;
+		}
+	}
 	vec3 at;
 	vec3 land = trajectory(top, out_dir, speed, drift, landing);
 	land.y = top.y-drop;
@@ -133,6 +149,11 @@ void vertex() {
 	eye_m = dist;
 	// Far away the spray is a few pixels and the bed hardly more: not drawn (cost, review 9 Dec).
 	if ((part > 1.5 && dist > 45.0) || (part > .5 && part < 1.5 && dist > 90.0)) at = start;
+	// On the track bed the landing water leaves nothing to see but the wet stones, which the ground
+	// already darkens (geographic_ground, track ballast): a strip drawn here, meant as the darker
+	// wet line, was paler than they are by day and lay along the rail as a white band (23 Dec 2026).
+	// On a coach's roof under the eave it stays.
+	if (part > .5 && part < 1.5 && on_track > .5 && drop >= fall-.01) at = start;
 	if (amount <= .001 || far_fade <= 0.0 || (part > 1.5 && (spray < .5 || on_track > .5))) at = start;
 	plane_normal = normalize(cross(normalize(along+vec3(1e-5)), vec3(0.0, 1.0, 0.0)));
 	if (dot(plane_normal, CAMERA_POSITION_WORLD-at) < 0.0) plane_normal = -plane_normal;
@@ -144,7 +165,8 @@ void vertex() {
 // Threads across the edge: (coverage, signed place across the nearest thread -1..1, its width in
 // pixels). `x` metres along, `y_m` metres fallen, `px` metres a pixel along.
 // `heavy`: this part of the edge runs heavy (thicker threads).
-vec3 threads(float x, float y_m, float px, float pitch, float width, float density, float heavy) {
+vec3 threads(float x, float y_m, float px, float pitch, float width, float density, float heavy, out float which) {
+	which = floor(x/pitch);
 	float k0 = floor(x/pitch);
 	float best = 0.0, across = 0.0, pixels = 1.0;
 	for (int j = -1; j <= 1; j++) {
@@ -158,11 +180,13 @@ vec3 threads(float x, float y_m, float px, float pitch, float width, float densi
 		// It leaves the edge as a rope, necks within half a metre, then thickens again as it
 		// breaks into a train of drops; each thread its own size and fullness.
 		float neck = mix(1.7, .65, smoothstep(0.0, .45, y_m))+smoothstep(.8, 2.5, y_m)*.6;
-		float w = width*(.45+1.1*h3)*neck*(1.0+heavy*1.2);
+		// (Near the eye at its own size: the wider one is for reading from across the tracks, and at
+		// 2-4 m made strips of glass a hand wide.)
+		float w = width*(.45+1.1*h3)*neck*(1.0+heavy*1.2)*mix(.40, 1.0, smoothstep(2.5, 9.0, eye_m));
 		float drawn = max(w, px*1.4);
 		float d = (x-centre)/(drawn*.5);
 		float c = on*max(0.0, 1.0-d*d)*min(1.0, w/drawn*1.25)*(.55+.6*h2);
-		if (c > best) { best = c; across = clamp(d, -1.0, 1.0); pixels = drawn/px; }
+		if (c > best) { best = c; which = k; across = clamp(d, -1.0, 1.0); pixels = drawn/px; }
 	}
 	return vec3(best, across, pixels);
 }
@@ -175,7 +199,7 @@ void fragment() {
 	vec3 colour = vec3(0.0);
 	float rim_light = 0.0;
 	vec3 n_world = plane_normal;
-	float aerated = 0.0;
+	float aerated = 0.0, single = 0.0;
 	float view_cos = abs(dot(normalize(CAMERA_POSITION_WORLD-(INV_VIEW_MATRIX*vec4(VERTEX, 1.0)).xyz), plane_normal));
 	if (part < .5) {
 		float y = sheet.y, y_m = y*sheet.z;
@@ -195,6 +219,7 @@ void fragment() {
 		density *= mix(.25, 1.35, smoothstep(.2, .8, run))*step(.12, run);
 		float heavy = smoothstep(.62, .85, run);
 		vec3 t;
+		float which = 0.0, apart = 0.0; // apart: 1 where single threads can be told from one another
 		if (rope) {
 			// Across the rope: UV.x runs 0..1 over its width (the strip is the rope).
 			float s = (UV.x-.5)*2.0;
@@ -207,31 +232,44 @@ void fragment() {
 			// grey streaks, its moving beads smeared by the eye; review 2.)
 			t = vec3(min(density*max(clamp(width*1.1/pitch, 0.0, 1.0)*2.4, .3), .55), 0.0, 1.0);
 		} else {
-			t = threads(x, y_m, px, pitch, width, clamp(density, 0.0, 1.0), heavy);
+			t = threads(x, y_m, px, pitch, width, clamp(density, 0.0, 1.0), heavy, which);
 			// Unresolved threads (closer together than a couple of pixels): their mean coverage.
 			float mean = min(density*max(clamp(width*1.1/pitch, 0.0, 1.0)*2.4, .3), .55);
 			float res = smoothstep(1.2, 3.5, pitch/px);
 			t.x = mix(mean, t.x, res);
 			t.y *= res;
+			apart = res;
+			// Close to, a stream is a bundle of strands running down, never one smooth strip.
+			if (eye_m < 12.0) t.x *= mix(1.0, smoothstep(.15, .75, sh_noise(vec2(x*260.0, y_m*1.1-TIME*6.0))), .55*(1.0-smoothstep(5.0, 12.0, eye_m)));
 		}
 		// A downpour's sheet between the threads, torn into gaps and tongues.
 		float sheet_fill = (kind < 1.5) ? smoothstep(.72, .97, amount)*smoothstep(.38, .62, sh_noise(vec2(x*2.2+seed*13.0, y_m*.45-TIME*1.4)))*.32 : 0.0;
 		// Edge-on, the sheet's torn tongues are stretched into slabs: their mean instead.
 		sheet_fill = mix(smoothstep(.72, .97, amount)*.14, sheet_fill, smoothstep(.12, .45, view_cos));
-		float cov = max(t.x, sheet_fill);
 		// The stream necks into beads a metre or so down, and breaks up lower still.
 		// Lower down the beads are drops with gaps between them.
 		float gap = smoothstep(.8, 2.2, y_m);
-		float beads = mix(.35, 0.0, gap)+mix(.65, 1.0, gap)*smoothstep(.25+gap*.25, .7, fract(y_m*mix(2.6, 1.6, gap)-TIME*7.5+sh_hash(floor(x/pitch)+seed)));
+		float bead = fract(y_m*mix(2.6, 1.6, gap)-TIME*7.5+sh_hash(which+seed));
+		float beads = mix(.35, 0.0, gap)+mix(.65, 1.0, gap)*smoothstep(.10+gap*.20, .50, bead)*(1.0-smoothstep(.82, 1.0, bead));
 		// Threads closer than a few pixels: their beads average out (each its own phase made a
 		// mosaic of blocks).
 		// (Beyond 25 m too: each thread's beads in its own phase made a checkerboard over a dark
 		// slope at 40-60 m.)
 		beads = mix(.66, beads, rope ? 1.0 : smoothstep(2.0, 5.0, pitch/px)*(1.0-smoothstep(18.0, 30.0, eye_m)));
-		cov *= mix(1.0, beads, smoothstep(.6, 1.8, y_m));
+		// The beads are the threads' own, each in its phase. (Laid over the sheet between them as well,
+		// by the thread's place along the edge, they cut it into upright slabs of glass one pitch wide
+		// with hard sides, plain to see from a platform in a downpour: 23 Dec 2026.)
+		float broken = smoothstep(.6, 1.8, y_m);
+		float cov = max(t.x*mix(1.0, beads, broken), sheet_fill*mix(1.0, .6, broken));
+		// Torn up by a train's air: gaps blown through it, what is left broken into spray lower down.
+		if (torn > .0) {
+			float rip = sh_noise(vec2(x*1.7-TIME*5.0*torn, y_m*2.2-TIME*6.0))*.6+sh_noise(vec2(x*6.0-TIME*9.0*torn, y_m*5.0-TIME*9.0))*.4;
+			cov *= mix(1.0, smoothstep(.30, .62, rip)*1.15, torn*smoothstep(.1, .9, y_m));
+		}
+		single = apart*smoothstep(sheet_fill*.5, sheet_fill+.05, t.x);
 		cov *= smoothstep(0.0, .04, y)*(1.0-smoothstep(.9, 1.0, y));
 		// (A rope's aerated foot at .55 read as an opaque white bar: never whiter than the sky.)
-		aerated = smoothstep(.35, 1.0, y)*smoothstep(.55, 1.0, amount)*(rope ? .25 : .4);
+		aerated = smoothstep(.35, 1.0, y)*smoothstep(.55, 1.0, amount)*(rope ? .25 : .4)+torn*smoothstep(.15, .7, y)*.35;
 		a = cov;
 		// The thread's round normal: its rims face across the view, so they mirror the sky.
 		vec3 along_w = normalize(cross(vec3(0.0, 1.0, 0.0), plane_normal));
@@ -252,7 +290,7 @@ void fragment() {
 		float across = sheet.y;
 		float line = exp(-pow((across-.45)*3.2, 2.0));
 		float churn = sh_noise(vec2(x*5.0+TIME*.7, across*9.0-TIME*3.1))*.6+sh_noise(vec2(x*13.0-TIME*1.3, across*21.0+TIME*4.0))*.4;
-		// On the track bed no foam: the stones only darken where the water lands.
+		// Over the track only a coach's roof has a bed (see vertex()): no foam there.
 		// (A rope's foam drawn whole lay as a white disc round a downpipe's shoe: broken churn only.)
 		bool rope_bed = kind > 1.5 && kind < 2.5;
 		float foam = line*smoothstep(rope_bed ? .55 : .35, .8, churn)*.8*amount*(1.0-on_track)*(rope_bed ? .5 : 1.0);
@@ -279,7 +317,9 @@ void fragment() {
 	// transmission to the power of the path through it.
 	// (Capped at four layers: seen right along a platform, eight made a white wall of the
 	// curtain over the next platform.)
-	if (part < .5 && !(kind > 1.5 && kind < 2.5)) a = 1.0-pow(max(1.0-a, 0.0), 1.0/max(view_cos, .25));
+	// (Only where they cannot be told apart: a single thread is as thick from any side, and at the
+	// fourth power each stood out as a flat strip with hard sides along a wall.)
+	if (part < .5 && !(kind > 1.5 && kind < 2.5)) a = 1.0-pow(max(1.0-a, 0.0), mix(1.0/max(view_cos, .25), 2.0, single));
 	a *= far_fade;
 	if (part < .5) {
 		// Out = behind x (1 - darkening) + mirrored light: alpha the darkening (or the aerated

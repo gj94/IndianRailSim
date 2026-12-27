@@ -11,6 +11,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+#include "res://game/shaders/glass_holes.gdshaderinc"
 uniform float time = 0.0;
 uniform float speed = 0.0;      // m/s
 uniform float wet = 0.0;        // 0 dry .. 1 soaked (rises with rain, falls slowly)
@@ -41,13 +42,16 @@ void fragment() {
 		// soft, with a dark rim; the slope (m.xy, in radii) turns into a screen direction.
 		vec2 dir_px = normalize(to_px * m.xy + vec2(1e-7)) * length(m.xy);
 		vec2 o = -dir_px * (1.0 + 0.8 * m.w * m.w) * VIEWPORT_SIZE.y * 0.22;
-		col = textureLod(screen_tex, clamp(SCREEN_UV + o * px, vec2(0.001), vec2(0.999)), 1.6).rgb;
-		col *= mix(1.0, 0.3, smoothstep(0.55, 1.0, m.w));
+		vec2 uv = clamp(SCREEN_UV + o * px, vec2(0.001), vec2(0.999));
+		// Leaves are not in the copy (glass_holes.gdshaderinc): there the picture shows through.
+		float hole = GLASS_HOLE(screen_tex, uv, px * 3.0);
+		float shade = mix(1.0, 0.3, smoothstep(0.55, 1.0, m.w));
+		col = textureLod(screen_tex, uv, 1.6).rgb / max(1.0 - hole, 0.4) * shade;
 		col += vec3(0.25) * (1.0 - smoothstep(0.0, 0.25, length(m.xy - vec2(-0.3, 0.4)))) * (1.0 - 0.6 * night);
-		alpha = m.z * (1.0 - smoothstep(0.85, 1.0, m.w));
+		alpha = m.z * (1.0 - smoothstep(0.85, 1.0, m.w)) * mix(1.0, max(1.0 - shade, 0.25), hole);
 	} else {
 		col = textureLod(screen_tex, SCREEN_UV, 0.6 * wet).rgb;
-		alpha = wet * 0.12;
+		alpha = wet * 0.12 * (1.0 - GLASS_HOLE_AT(screen_tex, SCREEN_UV));
 	}
 	// Lights outside bloom in the wet glass.
 	float threshold = light_threshold * mix(5.0, 1.0, night);

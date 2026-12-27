@@ -8,14 +8,14 @@ const NAMES:={"master":"Master volume","traction":"Traction (motors & cooling fa
 	"impacts":"Clacks (rail joints)","squeal":"Curve screech","wind":"Wind","brake_air":"Brake hiss","horn":"Horn","own_horn":"Horn: your own train",
 	"announcements":"Station announcements",
 	"life":"Platform life","life_line":"Lineside life","life_coach":"Fellow passengers",
-	"brake_squeal":"Brake squeal","flange":"Flange squeal at points","points":"Points clatter","flats":"Wheel flats","buffers":"Buffer clank",
+	"brake_squeal":"Brake squeal","flange":"Flange squeal at points","points":"Points clatter","flats":"Wheel flats","structures":"Bridges & crossings","buffers":"Buffer clank",
 	"rain":"Rain","rain_roof":"Rain on roofs & glass","thunder":"Thunder","gusts":"Wind gusts","wipers":"Wipers","spray":"Wet wheels & spray","night":"Frogs & crickets",
 	"rain_hiss":"Rain: hiss","rain_drops":"Rain: drops & pelting","rain_puddles":"Rain: puddle splashes","rain_drips":"Rain: drips from trees",
 	"shed_drum":"Roofs: shed drumming","shed_runoff":"Roofs: water off shed edges","cab_roof":"Roofs: cab roof","windscreen":"Roofs: windscreen","coach_roof":"Roofs: coach roof & windows"}
 ## The order on the mixer page.
 const ORDER := ["traction","rolling","impacts","squeal","wind","brake_air","horn"]
 ## The detail sounds, listed after the seven.
-const DETAIL_ORDER := ["brake_squeal","flange","points","flats","buffers","own_horn","announcements","life","life_line","life_coach"]
+const DETAIL_ORDER := ["brake_squeal","flange","points","flats","structures","buffers","own_horn","announcements","life","life_line","life_coach"]
 ## The weather sounds, listed after the details.
 ## Each rain group is followed by its layers (audio_preferences.gd RAIN_LAYERS).
 const WEATHER_ORDER := ["rain","rain_hiss","rain_drops","rain_puddles","rain_drips",
@@ -26,6 +26,7 @@ const DETAILS := {
 	"flange":"Wheel flanges screeching against the switch rails on the diverging road of points. Curve screech still sets the screech on plain curves.",
 	"points":"The second hit as each wheel drops from the wing rail onto the crossing nose, and the check rail's rub on the diverging road. The clacks control sets the points' other hits.",
 	"flats":"A thump once a wheel turn from the few coaches running with a flat on a wheel; it grows with speed.",
+	"structures":"What the track runs on and past: a steel girder bridge's roar, a concrete one's rumble, a level crossing's panels, and the train's own sound thrown back by a road bridge overhead, a platform and its roof, a cutting or a train alongside. Strongest at an open window or door and from beside the bridge.",
 	"buffers":"Buffers and screw couplings knocking as the slack runs in under braking and out when starting, on ICF rakes; a softer knock on LHB couplers.",
 	"announcements":"The station's public address announcing trains arriving, standing and leaving, and late running, from the speakers on the platform you are near. Quieter from inside a train.",
 	"life":"The platform's people: vendors calling as they walk past a standing train, the crowd's murmur, a luggage trolley, the tea stall's glasses, the guard's whistle. Quieter under an announcement and from inside a closed coach or cab.",
@@ -61,7 +62,7 @@ const DETAILS := {
 const GROUPS := [
 	{id="overall",name="Overall",all="",keys=["master","announcements","life","life_line","life_coach"]},
 	{id="train",name="Train",all="All train sounds",keys=["traction","horn","own_horn","brake_air","brake_squeal","buffers","wind"]},
-	{id="track",name="Track",all="All track sounds",keys=["rolling","impacts","squeal","flange","points","flats"]},
+	{id="track",name="Track",all="All track sounds",keys=["rolling","impacts","squeal","flange","points","flats","structures"]},
 	{id="weather",name="Weather",all="All weather sounds",keys=["rain","rain_roof","thunder","gusts","wipers","spray","night"]}]
 ## The layers under a sound: shown indented below it once it is opened.
 const LAYERS_OF := {"rain":["rain_hiss","rain_drops","rain_puddles","rain_drips"],

@@ -13,6 +13,7 @@ var horn_player: AudioStreamPlayer3D
 var _level := Vector3.ZERO
 var _pitch := 1.0
 const Layers := preload("res://game/audio_layers.gd")
+const SoundLoop := preload("res://game/sound_loop.gd")
 const Space := preload("res://game/listening_space.gd")
 var acoustic_bus := {}
 var channel_buses := {}
@@ -48,8 +49,8 @@ static func _make_loops() -> void:
 			pcm.encode_s16(i*2,roundi(sample*32760))
 		var wav:=AudioStreamWAV.new()
 		wav.format=AudioStreamWAV.FORMAT_16_BITS;wav.mix_rate=RATE;wav.stereo=false
-		wav.loop_mode=AudioStreamWAV.LOOP_FORWARD;wav.loop_begin=0;wav.loop_end=RATE;wav.data=pcm
-		_loops.append(wav)
+		wav.data=pcm
+		_loops.append(SoundLoop.over(wav))
 
 func setup(owner,train_view,track_sound) -> void:
 	game=owner;view=train_view;train=view.train;track=track_sound
@@ -134,7 +135,7 @@ func _process(delta: float) -> void:
 func _update(delta: float) -> void:
 	if game==null: return
 	var paused: bool=track._paused
-	var state:=parameters(train.speed,train.controller,train.max_speed,train.emergency)
+	var state:=parameters(train.speed,preload("res://game/cab_brake.gd").drive(train),train.max_speed,train.emergency)
 	var blend:=1-exp(-5*delta)
 	_level=_level.lerp(state.level,blend)
 	_pitch=lerpf(_pitch,state.pitch,blend)

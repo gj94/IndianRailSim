@@ -18,14 +18,14 @@
 // Options: --jobs=12 (Godot processes at once), --godot=<console exe> (or GODOT),
 //   --only=T043200,T045000 (reseal: run just these, record nothing: a diagnosis).
 // Logs: .local/reseal/<time>/<state>.log
-import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
-import {spawn,execFileSync} from 'node:child_process';
-import {setPriority,constants} from 'node:os';
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {ROUND_THE_CLOCK_PACK} from './install_overtake_day.mjs';
 import {PROOF,FORMAT,currentSources,currentNative,listingDigest,assessSeal,readProof,isSim,put} from './lib/day-seal.mjs';
+import {runReplay} from './lib/day-replay.mjs';
 
 const arg=name=>process.argv.find(a=>a.startsWith(`--${name}=`))?.slice(name.length+3);
 const flag=name=>process.argv.includes('--'+name);
@@ -80,21 +80,7 @@ const logs=`.local/reseal/${stamp}`;await mkdir(logs,{recursive:true});
 const currentDigest=listingDigest(current),nativeDigest=listingDigest(native);
 console.log(`${bootstrap?'Bootstrap':'Reseal'} ${dayId}: ${plan.length} replays of ${minutes} simulated minutes, ${jobs} at once. Logs in ${logs}`);
 
-function replay(row){
-  return new Promise(resolve=>{
-    const args=['--headless','--path','.','--script','res://tools/reseal_replay.gd','--',`--state=${row.state}`,`--minutes=${minutes}`,`--pack=res://${pack}`,`--dir=res://${folder}/times`];
-    const child=spawn(GODOT,args,{env:{...process.env,TRAIN_GAME_NATIVE_CORE:'1'},stdio:['ignore','pipe','pipe']});
-    // Every CPU-heavy process on this PC runs above normal priority (the user's wish).
-    try{setPriority(child.pid,constants.priority.PRIORITY_ABOVE_NORMAL);}catch{}
-    let out='';child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>out+=d);
-    child.on('close',async code=>{
-      await writeFile(`${logs}/${row.state}.log`,out);
-      const line=out.split(/\r?\n/).find(l=>l.startsWith('REPLAY '));
-      const errors=out.split(/\r?\n/).filter(l=>/^(SCRIPT ERROR|ERROR|REPLAY-ERROR)/.test(l));
-      resolve(code===0&&line&&!errors.length?{ok:true,...JSON.parse(line.slice(7))}:{ok:false,state:row.state,error:errors[0]??`exit ${code}`});
-    });
-  });
-}
+const replay=row=>runReplay(row,{godot:GODOT,minutes,pack,times:folder+'/times',logs});
 
 const began=Date.now(),results=new Map();let next=0,done=0;
 async function worker(){

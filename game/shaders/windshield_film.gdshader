@@ -11,6 +11,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+#include "res://game/shaders/glass_holes.gdshaderinc"
 uniform sampler2D state_tex : filter_linear, repeat_disable;
 uniform vec2 glass_size = vec2(2.4, 0.9);
 // The air over the glass for the micro-droplets: direction, stretch of the streaks, distance run.
@@ -145,7 +146,11 @@ void fragment() {
 	float lod = 1.4 * mist * mist + 3.2 * sheet * (0.5 + riv) + 1.6 * smear + 1.2 * cover + 1.0 * haze;
 	vec2 uv = clamp(SCREEN_UV + offset_px * px, vec2(0.001), vec2(0.999));
 	vec3 col = textureLod(screen_tex, uv, lod).rgb;
-	col *= mix(1.0, 0.45, rimdark * cover) * (1.0 - line_dark);
+	// Leaves are not in the copy (glass_holes.gdshaderinc): there the picture shows through.
+	float hole = GLASS_HOLE(screen_tex, uv, px * exp2(lod));
+	col /= max(1.0 - hole, 0.4);
+	float shade = mix(1.0, 0.45, rimdark * cover) * (1.0 - line_dark);
+	col *= shade;
 	// Lights: halos in the mist and running water, streaks across the wiper arcs. A lamp is a
 	// small bright thing against its surroundings: a fine mip level less a coarse one finds it
 	// (and its spread light) at night and by day alike, where a fixed threshold would either
@@ -208,10 +213,15 @@ void fragment() {
 	// At night the headlight below the screen lights the water on it from outside: a faint
 	// milky veil, strongest low on the glass and where it is wettest.
 	float veil = spill * wet * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.8, g.y / glass_size.y))) * 0.035;
-	col += spill_color * veil;
-	ALBEDO = col;
 	float film = clamp(mist * 0.3 + smear * 0.55 + sheet * 0.85 + haze * 0.25, 0.0, 1.0);
 	float glow_alpha = clamp(dot(halo + streak, vec3(0.33)) * 2.0 + veil * 6.0, 0.0, 1.0);
-	ALPHA = clamp(max(max(max(cover * 0.95, line_dark * 5.0), film), glow_alpha), 0.0, 1.0);
+	float water = max(max(cover * 0.95, line_dark * 5.0), film);
+	float alpha = clamp(max(mix(water, 1.0 - shade, hole), glow_alpha), 0.0, 1.0);
+	// The veil lies on the glass, so over leaves too, where the glass is otherwise let clear (hole):
+	// without its share made up there, shrubs beside a lit track were black shapes in the milky
+	// night glass (24 December 2026).
+	col += spill_color * veil * clamp(max(water, glow_alpha), 0.0, 1.0) / max(alpha, 0.01);
+	ALBEDO = col;
+	ALPHA = alpha;
 	if (debug_state == 1) { ALBEDO = vec3(mist, smear, sheet); ALPHA = 1.0; }
 }

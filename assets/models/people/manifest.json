@@ -1,13 +1,13 @@
 {
   "pax_man_mundu": {
-    "triangles": 14641,
+    "triangles": 15919,
     "lod_triangles": [
       2800,
       700
     ],
     "seated": false,
     "godot_min": [
-      -0.27344924211502075,
+      -0.27033889293670654,
       -6.631016846725402e-10,
       -0.20844580233097076
     ],
@@ -119,19 +119,19 @@
     ]
   },
   "pax_seated_man_mundu": {
-    "triangles": 14567,
+    "triangles": 14945,
     "lod_triangles": [
       2800,
-      699
+      698
     ],
     "seated": true,
     "godot_min": [
-      -0.2749020755290985,
-      -0.008314392529428005,
+      -0.27489203214645386,
+      -0.00758334482088685,
       -0.7131906747817993
     ],
     "godot_max": [
-      0.27392610907554626,
+      0.27503108978271484,
       1.3468117713928223,
       0.18122737109661102
     ],
@@ -238,21 +238,21 @@
     ]
   },
   "pax_woman_sari": {
-    "triangles": 19548,
+    "triangles": 19812,
     "lod_triangles": [
       2759,
-      653
+      654
     ],
     "seated": false,
     "godot_min": [
       -0.22232256829738617,
       2.6822088994293836e-10,
-      -0.20106497406959534
+      -0.2108500599861145
     ],
     "godot_max": [
       0.25767093896865845,
       1.574571967124939,
-      0.11463458091020584
+      0.1351105272769928
     ],
     "source": "MPFB 2.0.18 body and CC0 MakeHuman skins/hair/eyes; garments generated",
     "front": "-Z",
@@ -350,6 +350,10 @@
       0.9216,
       0.9216
     ],
+    "pallu_line": [
+      1.7687,
+      1.1286
+    ],
     "tone": [
       150,
       103,
@@ -357,21 +361,21 @@
     ]
   },
   "pax_seated_woman_sari": {
-    "triangles": 19400,
+    "triangles": 19712,
     "lod_triangles": [
       2759,
-      654
+      655
     ],
     "seated": true,
     "godot_min": [
-      -0.22282972931861877,
+      -0.2168811708688736,
       0.054018814116716385,
       -0.5504087209701538
     ],
     "godot_max": [
-      0.22602961957454681,
+      0.22131484746932983,
       1.2956440448760986,
-      0.14264188706874847
+      0.17467713356018066
     ],
     "source": "MPFB 2.0.18 body and CC0 MakeHuman skins/hair/eyes; garments generated",
     "front": "-Z",
@@ -469,6 +473,10 @@
       0.9216,
       0.9216
     ],
+    "pallu_line": [
+      1.6468,
+      0.8582
+    ],
     "tone": [
       150,
       103,
@@ -476,21 +484,21 @@
     ]
   },
   "pax_man_trousers": {
-    "triangles": 12104,
+    "triangles": 13568,
     "lod_triangles": [
       2799,
-      699
+      700
     ],
     "seated": false,
     "godot_min": [
-      -0.26266440749168396,
+      -0.2606908977031708,
       -6.631016846725402e-10,
       -0.1929803490638733
     ],
     "godot_max": [
       0.2926969528198242,
       1.717052936553955,
-      0.11800957471132278
+      0.10441220551729202
     ],
     "source": "MPFB 2.0.18 body and CC0 MakeHuman skins/hair/eyes; garments generated",
     "front": "-Z",
@@ -595,21 +603,21 @@
     ]
   },
   "pax_seated_man_trousers": {
-    "triangles": 12000,
+    "triangles": 12565,
     "lod_triangles": [
-      2800,
-      697
+      2799,
+      698
     ],
     "seated": true,
     "godot_min": [
-      -0.2648634612560272,
+      -0.26443779468536377,
       -0.0061738272197544575,
       -0.6180046200752258
     ],
     "godot_max": [
-      0.26485303044319153,
+      0.2648683190345764,
       1.3227238655090332,
-      0.12860652804374695
+      0.12459850311279297
     ],
     "source": "MPFB 2.0.18 body and CC0 MakeHuman skins/hair/eyes; garments generated",
     "front": "-Z",
@@ -714,10 +722,10 @@
     ]
   },
   "pax_man_phone": {
-    "triangles": 14688,
+    "triangles": 15883,
     "lod_triangles": [
-      2799,
-      700
+      2800,
+      698
     ],
     "seated": false,
     "godot_min": [
@@ -726,9 +734,9 @@
       -0.4361189007759094
     ],
     "godot_max": [
-      0.2464514672756195,
+      0.24568022787570953,
       1.7830346822738647,
-      0.12019435316324234
+      0.10707228630781174
     ],
     "source": "MPFB 2.0.18 body and CC0 MakeHuman skins/hair/eyes; garments generated",
     "front": "-Z",
@@ -834,21 +842,21 @@
     ]
   },
   "pax_seated_man_phone": {
-    "triangles": 14584,
+    "triangles": 14881,
     "lod_triangles": [
-      2799,
+      2800,
       697
     ],
     "seated": true,
     "godot_min": [
-      -0.26307061314582825,
+      -0.253509521484375,
       -0.010117502883076668,
       -0.7039183974266052
     ],
     "godot_max": [
-      0.24648991227149963,
+      0.24509793519973755,
       1.357053279876709,
-      0.12853434681892395
+      0.12490037828683853
     ],
     "source": "MPFB 2.0.18 body and CC0 MakeHuman skins/hair/eyes; garments generated",
     "front": "-Z",
@@ -954,14 +962,14 @@
     ]
   },
   "pax_woman_churidar": {
-    "triangles": 18117,
+    "triangles": 18366,
     "lod_triangles": [
       2798,
-      697
+      698
     ],
     "seated": false,
     "godot_min": [
-      -0.22021012008190155,
+      -0.21590352058410645,
       -6.631016846725402e-10,
       -0.18710675835609436
     ],
@@ -1073,19 +1081,19 @@
     ]
   },
   "pax_seated_woman_churidar": {
-    "triangles": 17941,
+    "triangles": 18314,
     "lod_triangles": [
       2798,
-      697
+      696
     ],
     "seated": true,
     "godot_min": [
-      -0.22101765871047974,
-      0.06269606947898865,
-      -0.5378761291503906
+      -0.21960821747779846,
+      0.06198694929480553,
+      -0.537367045879364
     ],
     "godot_max": [
-      0.22101768851280212,
+      0.21957142651081085,
       1.266599416732788,
       0.1668003499507904
     ],
@@ -1192,16 +1200,16 @@
     ]
   },
   "pax_elder_mundu": {
-    "triangles": 14628,
+    "triangles": 15924,
     "lod_triangles": [
       2800,
-      700
+      699
     ],
     "seated": false,
     "godot_min": [
       -0.2509075999259949,
       -6.631016846725402e-10,
-      -0.2089977115392685
+      -0.2092112898826599
     ],
     "godot_max": [
       0.28779691457748413,
@@ -1311,7 +1319,7 @@
     ]
   },
   "pax_seated_elder_mundu": {
-    "triangles": 14526,
+    "triangles": 14922,
     "lod_triangles": [
       2800,
       700
@@ -1319,7 +1327,7 @@
     "seated": true,
     "godot_min": [
       -0.2523036599159241,
-      -0.010613247752189636,
+      -0.009966691955924034,
       -0.6986926794052124
     ],
     "godot_max": [
@@ -1430,10 +1438,10 @@
     ]
   },
   "pax_school_boy": {
-    "triangles": 16266,
+    "triangles": 17763,
     "lod_triangles": [
       2799,
-      698
+      695
     ],
     "seated": false,
     "godot_min": [
@@ -1550,14 +1558,14 @@
     ]
   },
   "pax_woman_bag": {
-    "triangles": 17951,
+    "triangles": 18186,
     "lod_triangles": [
       2798,
       694
     ],
     "seated": false,
     "godot_min": [
-      -0.20283327996730804,
+      -0.20622357726097107,
       -6.631016846725402e-10,
       -0.17978307604789734
     ],
@@ -1670,9 +1678,9 @@
     ]
   },
   "pax_man_office": {
-    "triangles": 13547,
+    "triangles": 15006,
     "lod_triangles": [
-      2799,
+      2800,
       698
     ],
     "seated": false,
@@ -1684,7 +1692,7 @@
     "godot_max": [
       0.29874110221862793,
       1.7590317726135254,
-      0.12758535146713257
+      0.12201545387506485
     ],
     "source": "MPFB 2.0.18 body and CC0 MakeHuman skins/hair/eyes; garments generated",
     "front": "-Z",

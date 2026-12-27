@@ -15,6 +15,7 @@ extends RefCounted
 ## them on by their own drift since then, fades cells in and out over a few seconds, keeps
 ## the nearest SLOTS and packs them far to near, relative to the camera. With no field it
 ## fades what was shown and then stops.
+const PoolJob := preload("res://game/pool_job.gd")
 const WeatherState := preload("res://game/weather_state.gd")
 ## Cells the sky shows, and the rows per cell. The texture is one texel wider: its last
 ## column holds what all the cells share (the noise anchor, the curtains' lean).
@@ -86,9 +87,9 @@ func tick(clock: float) -> bool:
 	var began:=Time.get_ticks_usec()
 	var changed:=false
 	if _task>=0:
-		if not WorkerThreadPool.is_task_completed(_task):
+		if not PoolJob.is_task_completed(_task):
 			_cost(began);return false
-		WorkerThreadPool.wait_for_task_completion(_task);_task=-1;_task_self=null
+		PoolJob.wait_for_task_completion(_task);_task=-1;_task_self=null
 		_image.set_data(WIDTH,ROWS,false,Image.FORMAT_RGBAF,_bytes)
 		texture.update(_image)
 		count=_count_next;storms=_storms_next;strike_rate=_rate_next;storms_clock=_clock_next;anchor=_anchor_next
@@ -98,13 +99,13 @@ func tick(clock: float) -> bool:
 		_cost(began);return changed
 	_last_start=began
 	_task_self=self
-	_task=WorkerThreadPool.add_task(_work.bind(cells,WeatherState.cells_clock,WeatherState.place,clock,began*1e-6),false,"Weather sky cells")
+	_task=PoolJob.add_task(_work.bind(cells,WeatherState.cells_clock,WeatherState.place,clock,began*1e-6),false,"Weather sky cells")
 	_cost(began)
 	return changed
 
 ## Wait for the worker (closing, tests).
 func finish() -> void:
-	if _task>=0:WorkerThreadPool.wait_for_task_completion(_task);_task=-1
+	if _task>=0:PoolJob.wait_for_task_completion(_task);_task=-1
 	_task_self=null
 
 func _cost(began: int) -> void:

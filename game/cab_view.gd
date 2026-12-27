@@ -1,6 +1,7 @@
 extends Node3D
 ## Rendering only: mechanical instruments read the existing train state.
-## Power/brake dials show handle demand, not simulated current or air pressure.
+## The power dial shows the handle's demand; the brake dial the brake as it has built up
+## (game/cab_brake.gd), and the brake lamp is lit while any of it is on.
 
 const MODEL := preload("res://assets/models/memu_cab.glb")
 
@@ -52,8 +53,8 @@ func setup(t: Train) -> void:
 func update_instruments() -> void:
 	if not is_instance_valid(_speed):
 		return
-	var power := maxf(train.controller, 0.0) if not train.emergency else 0.0
-	var brake := 1.0 if train.emergency else maxf(-train.controller, 0.0)
+	var power: float = preload("res://game/cab_brake.gd").power(train)
+	var brake: float = preload("res://game/cab_brake.gd").effort(train)
 	# Blender Z axes become Godot Y axes in the exported local pivot transforms.
 	_speed.rotation.y = deg_to_rad(225.0 - clampf(train.speed * 3.6 / 120.0, 0.0, 1.0) * 270.0)
 	_power.rotation.y = deg_to_rad(225.0 - power * 270.0)

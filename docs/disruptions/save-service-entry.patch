@@ -1,0 +1,76 @@
+diff --git a/sim/world_snapshot.gd b/sim/world_snapshot.gd
+index 2250cdf..ab5c5f8 100644
+--- a/sim/world_snapshot.gd
++++ b/sim/world_snapshot.gd
+@@ -112,6 +112,10 @@ static func capture(w: RailWorld, session: Dictionary = {}, cache = null) -> Dic
+ 	if w.dispatcher().predictive.enabled:result.predictive=w.dispatcher().predictive.checkpoint()
+ 	if w.scenery.get("boundary_network",false):result.boundary_network=true
+ 	if w.disruptions!=null:result.disruptions=w.disruptions.checkpoint()
++	# Optional extension: when services next enter (RailWorld.step asks once a second). Without it a
++	# loaded railway asks at once, and a train enters up to a second before its time in the unsaved one.
++	# Only in a player's save and where things go wrong: a prepared day's states stay byte-identical.
++	if w.disruptions!=null or not session.is_empty():result.service_entry=w._next_service_entry
+ 	return result
+ 
+ static func restore(data) -> Dictionary:
+@@ -202,6 +206,10 @@ static func restore(data) -> Dictionary:
+ 	if data.has("predictive"):
+ 		var issue: String=w.dispatcher().predictive.restore(w,data.predictive)
+ 		if not issue.is_empty():return error(issue)
++	if data.has("service_entry"):
++		var entry=data.service_entry
++		if not entry is float or not is_finite(entry) or entry>w.time+1.001:return error("Invalid service entry time")
++		w._next_service_entry=entry
+ 	# Optional extension: only a save of a railway on which things go wrong has it.
+ 	if data.has("disruptions"):
+ 		var wrong: String=load("res://disruptions/control.gd").restore(w,data.disruptions)
+diff --git a/tests/test_save_service_entry.gd b/tests/test_save_service_entry.gd
+new file mode 100644
+index 0000000..382a139
+--- /dev/null
++++ b/tests/test_save_service_entry.gd
+@@ -0,0 +1,44 @@
++extends RefCounted
++## A railway saved and loaded goes on as the unsaved one: a scheduled service enters at the same moment.
++## The world asks once a second who enters; a save that leaves out when it asks next makes the loaded
++## railway ask at once, and every later service enter up to a second early or late.
++const Snapshot := preload("res://sim/world_snapshot.gd")
++const Trial := preload("res://tests/disruption_trial.gd")
++const Disruptions := preload("res://disruptions/control.gd")
++
++func _run(w: RailWorld, slices: int) -> void:
++	for i in slices: w.step(.05)
++
++## Saved half a second after the world last asked; T6 is due in between its next two questions.
++func _enters_alike(session: Dictionary, wrong: bool):
++	var w := Trial.small_line()
++	w.trains["T6"].lifecycle = "scheduled"
++	w.trains["T6"].timetable.departure = w.clock_seconds() + 120.0 + .8
++	if wrong: Disruptions.choose(w, {mode = "few", seed = 1})
++	_run(w, 10)
++	var loaded := Snapshot.restore(bytes_to_var(var_to_bytes(Snapshot.capture(w, session))))
++	if not loaded.ok: return loaded.reason
++	Trial.steady(w)
++	Trial.steady(loaded.world)
++	for i in 80:
++		_run(w, 1)
++		_run(loaded.world, 1)
++		if w.trains["T6"].lifecycle != loaded.world.trains["T6"].lifecycle: return "%.2f s after the save T6 is %s, in the loaded railway %s" % [(i + 1) * .05, w.trains["T6"].lifecycle, loaded.world.trains["T6"].lifecycle]
++	if w.trains["T6"].lifecycle != "active": return "T6 never entered: the test shows nothing"
++	return var_to_bytes(Snapshot.capture(w)) == var_to_bytes(Snapshot.capture(loaded.world))
++
++func test_a_service_enters_at_the_same_moment_after_a_players_save(): return _enters_alike({kept = true}, false)
++func test_a_service_enters_at_the_same_moment_where_things_go_wrong(): return _enters_alike({}, true)
++
++## A prepared day's states, captured without a session, stay as they are (the day's seal).
++func test_a_prepared_state_has_no_new_field():
++	return not Snapshot.capture(Trial.small_line()).has("service_entry")
++
++func test_a_save_without_it_still_loads_and_nonsense_does_not():
++	var data := Snapshot.capture(Trial.small_line(), {kept = true})
++	data.erase("service_entry")
++	if not Snapshot.restore(data).ok: return "an older save does not load"
++	for bad in ["x", NAN, 1e9]:
++		data.service_entry = bad
++		if Snapshot.restore(data).ok: return "%s was taken" % bad
++	return true

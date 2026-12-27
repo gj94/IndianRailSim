@@ -103,6 +103,7 @@ func _render_pages() -> void:
 	var groups: Array=Screens.groups(st)
 	_lay_pages(groups.size())
 	var rows:={departures=Board.rows(game.world,_live,"departures",now),arrivals=Board.rows(game.world,_live,"arrivals",now)}
+	var empty:=Board.empty_text(game.world,_live,now)
 	for k in _pages.size():
 		var page=_pages[k]
 		page.station_name=st.name
@@ -110,6 +111,7 @@ func _render_pages() -> void:
 		page.here=groups[k/2].numbers if k/2<groups.size() else []
 		page.here_rows=groups[k/2].rows if k/2<groups.size() else []
 		page.rows=rows[page.kind]
+		page.empty_text=empty
 		page.queue_redraw()
 	for m in [_materials().board_departures,_materials().board_arrivals]:
 		m.set_shader_parameter("group_count",float(_pages.size()/2))
@@ -239,6 +241,7 @@ func _update_panel() -> void:
 	_display.station_name=st.name
 	_display.now=now
 	_display.rows=Board.rows(game.world,_open,_display.kind,now,_display.platform)
+	_display.empty_text=Board.empty_text(game.world,_open,now)
 	_display.selected=clampi(_display.selected,0,maxi(0,_display.rows.size()-1))
 	_display.queue_redraw()
 	_tabs[0].button_pressed=_display.kind=="departures"
@@ -251,7 +254,7 @@ func _update_panel() -> void:
 		else "←/→ or Tab departures/arrivals · ↑/↓ or wheel select · P platform · Esc close")
 
 func _detail_text() -> String:
-	if _display.rows.is_empty():return "[color=#9aa4b0]Select a train to see its calling points.[/color]"
+	if _display.rows.is_empty():return "[color=#9aa4b0]%s.[/color]" % _display.empty_text
 	var r: Dictionary=_display.rows[_display.selected]
 	var t=game.world.trains.get(r.id)
 	var lines:=["[b][color=#ffb32a]%s[/color]  %s[/b]" % [r.id,r.name]]

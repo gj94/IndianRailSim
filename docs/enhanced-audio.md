@@ -1,5 +1,10 @@
 # Enhanced platform acoustics and passenger views
 
+## Bridges, crossings and what stands beside the line — 24 December 2026
+
+The approved sounds here are unchanged; the decks a train runs over add their own, in
+`game/structure_audio.gd`: `docs/structure-sounds.md`.
+
 ## The seven-sound mix — 2 December 2026
 
 The user: "Keep only the hiss on brake release. Nothing else. So the sound mix is Traction,

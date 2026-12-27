@@ -112,7 +112,8 @@ func test_the_writer_starts_in_stride_then_eases_and_dries():
 	var failure := ""
 	if WeatherState.level != "stormy" or WeatherState.choice != "stormy": failure = "level %s choice %s" % [WeatherState.level, WeatherState.choice]
 	elif absf(WeatherState.rain - 1.0) > .001: failure = "a journey should start in the rain at once, rain %f" % WeatherState.rain
-	elif WeatherState.wetness < .99 or WeatherState.puddles < .5: failure = "a stormy start should be wet with puddles: %f %f" % [WeatherState.wetness, WeatherState.puddles]
+	# (Since 23 Dec 2026 a journey starts three minutes into its rain, not at the most water there can be.)
+	elif WeatherState.wetness < .95 or WeatherState.puddles < .05 or WeatherState.puddles > .3: failure = "a stormy start should be wet with its first puddles: %f %f" % [WeatherState.wetness, WeatherState.puddles]
 	elif WeatherState.darkness < .6: failure = "storm darkness %f" % WeatherState.darkness
 	if failure.is_empty():
 		# Now clear: the rain eases off over seconds, the ground dries over many minutes.
@@ -128,13 +129,52 @@ func test_the_writer_starts_in_stride_then_eases_and_dries():
 		game.time_scale = 10
 		for i in 600: driver._process(.1) # ten minutes of railway time at x10
 		if failure.is_empty() and not (WeatherState.wetness < wet and WeatherState.wetness > .2): failure = "after ten minutes wetness %f (from %f)" % [WeatherState.wetness, wet]
-		if failure.is_empty() and WeatherState.puddles > WeatherState.wetness: failure = "puddles above wetness"
+		if failure.is_empty() and (WeatherState.puddles <= 0.0 or WeatherState.soil <= WeatherState.puddles): failure = "ten minutes on, puddles %f and soil %f" % [WeatherState.puddles, WeatherState.soil]
 		if failure.is_empty() and WeatherState.wind.length() > 4.0: failure = "clear-weather wind %f m/s" % WeatherState.wind.length()
 	game.queue_free()
 	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
-	WeatherState.wetness = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
 	RenderingServer.global_shader_parameter_set("weather_wetness", 0.0)
 	return true if failure.is_empty() else failure
+
+## 23 Dec 2026 (the user: the weather is not "accumulative"): the ground goes on changing for more
+## than an hour of steady heavy rain, each stage clearly past the last, and comes back over hours.
+func test_the_ground_builds_up_for_an_hour_and_dries_over_hours():
+	const Ground := preload("res://game/weather_ground.gd")
+	var s := Vector3.ZERO
+	var water := {}; var minute := 0
+	for want in [2, 5, 10, 20, 40, 90]:
+		while minute < want: s = Ground.step_point(s, .75, 60.0, 0.0); minute += 1
+		water[want] = s
+	var was := Vector3(0, 0, 0)
+	for want in [5, 10, 20, 40, 90]:
+		var g: Vector3 = water[want]
+		if g.z - was.z < .08 or g.y - was.y < .08: return "minute %d is hardly past the stage before: %s after %s" % [want, g, was]
+		was = g
+	var line := func(b: float) -> float: return lerpf(1.02, .36, pow(b, .62)) # puddle_line (weather_ground.gdshaderinc)
+	if not "return mix(1.02,.36,pow(clamp(amount,0.0,1.0),.62))" in FileAccess.get_file_as_string("res://game/shaders/weather_ground.gdshaderinc"): return "puddle_line changed: change it here too"
+	if line.call(water[2].z) < .86 or line.call(water[10].z) > .75 or line.call(water[90].z) > .45: return "the puddles' line does not follow the water: %f %f %f" % [line.call(water[2].z), line.call(water[10].z), line.call(water[90].z)]
+	for m in 30: s = Ground.step_point(s, 0.0, 60.0, 0.0)
+	if s.z < .35 or s.y < .6: return "half an hour after the rain the water is gone: %s" % s
+	for m in 90: s = Ground.step_point(s, 0.0, 60.0, 0.0)
+	return true if s.x < .02 and s.z < .2 and s.y > .3 else "two hours after the rain: %s" % s
+
+## A skip through steady rain lands on ground that has had that rain, not on the ground of before.
+func test_a_time_skip_through_rain_brings_its_water():
+	var game := Stand.new()
+	game.world = Clock.new()
+	Engine.get_main_loop().root.add_child(game)
+	Weather.apply(game, "heavy", {begin=300.0, end=2200.0})
+	var driver = game.get_node("Weather")
+	driver._process(.1)
+	var before := WeatherState.puddles
+	game.world.now += 3600.0
+	driver._process(.1)
+	var after := WeatherState.puddles
+	game.queue_free()
+	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
+	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	return true if before < .2 and after > .7 else "puddles %f before the skip, %f an hour on" % [before, after]
 
 func test_a_paused_railway_holds_the_wetness():
 	var game := Stand.new()
@@ -148,7 +188,7 @@ func test_a_paused_railway_holds_the_wetness():
 	var held := absf(WeatherState.wetness - wet) < 1e-6
 	game.queue_free()
 	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
-	WeatherState.wetness = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
 	return true if held else "wetness moved while paused"
 
 class Clock extends RefCounted:
@@ -169,8 +209,8 @@ func test_a_time_skip_lands_in_the_weather_of_then():
 	var after := WeatherState.wetness
 	game.queue_free()
 	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
-	WeatherState.wetness = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
-	if before < .9: return "still wet before the skip expected, %f" % before
+	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	if before < .89: return "still wet before the skip expected, %f" % before
 	return true if after < .01 else "three hours after the rain the ground is still %f wet" % after
 
 func test_lightning_flickers_in_strokes_and_fades():
@@ -233,7 +273,7 @@ func test_the_sky_darkens_and_the_wind_rises_before_a_shower():
 	var after = WeatherState.field
 	game.queue_free()
 	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
-	WeatherState.wetness = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
 	if field == null or field.preset != "changing": return "Monsoon (changing) did not make the weather field"
 	if after != null: return "a fixed level kept the field"
 	if heavy_look != steady: return "a steady level should keep its preset"

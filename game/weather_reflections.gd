@@ -139,6 +139,7 @@ func pick(eye: Vector3, ahead: Vector3, night: float) -> Array:
 			var to: Vector3 = (known[1] as Vector3) - eye
 			var d := to.length()
 			if d > SIGNAL_REACH or d < .5 or not (heads[0] as Node3D).is_visible_in_tree(): continue
+			if int(heads[0].get_meta("aspect", 0)) < 0: continue # gone out: no light to reflect
 			var lit := 2 - clampi(int(heads[0].get_meta("aspect", 0)), 0, 2)
 			var lens: Node3D = heads[lit]
 			_offer(found, known[1], SIGNAL_COLOURS[lit] * SIGNAL_RADIANCE * signal_level, SIGNAL_RADIUS, d, Vector2(to.x, to.z), flat_ahead, lens)

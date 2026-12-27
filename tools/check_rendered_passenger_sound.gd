@@ -38,9 +38,9 @@ func run() -> void:
 	if not catalogue is Dictionary:printerr("Missing fixture provenance");quit(1);return
 	var rows: Array=catalogue.get("states",[]).filter(func(row):return row.file==source.get_file())
 	if rows.size()!=1 or rows[0].sha256!=FileAccess.get_sha256(source):printerr("Fixture hash mismatch");quit(1);return
-	var file:=FileAccess.open_compressed(source,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
-	if file==null:printerr("Missing diagnostic snapshot");quit(1);return
-	var restored:=Snapshot.restore(file.get_var());file.close()
+	var saved:=preload("res://persistence/prepared_state.gd").read(source)
+	if not saved.ok:printerr("Missing diagnostic snapshot");quit(1);return
+	var restored:=Snapshot.restore(saved.data)
 	if not restored.ok:printerr(restored.reason);quit(1);return
 	var w: RailWorld=restored.world
 	report.source=source;report.source_sha256=FileAccess.get_sha256(source);report.rotating=rotating

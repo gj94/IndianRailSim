@@ -68,13 +68,14 @@ func _screen(anchor: Node3D, pixel: float, font: int) -> Label3D:
 
 
 func update_instruments() -> void:
-	var power := maxf(train.controller, 0.0) if not train.emergency else 0.0
-	var brake := 1.0 if train.emergency else maxf(-train.controller, 0.0)
+	var power: float = preload("res://game/cab_brake.gd").power(train)
+	var brake: float = preload("res://game/cab_brake.gd").effort(train) # as it has built up
+	var ordered := 1.0 if train.emergency else maxf(-train.controller, 0.0)
 	_speed.rotation.y = deg_to_rad(225.0 - clampf(train.speed * 3.6 / 160.0, 0, 1) * 270)
 	_power.rotation.y = deg_to_rad(225.0 - power * 270)
 	_brake.rotation.y = deg_to_rad(225.0 - brake * 270)
 	_controller.rotation.y = -train.controller * .85
-	_brake_handle.rotation.y = -brake * .9
+	_brake_handle.rotation.y = -ordered * .9
 	for pair in [["PowerLamp", power > .001], ["CoastLamp", absf(train.controller) <= .001 and not train.emergency],
 		["BrakeLamp", brake > .001], ["EmergencyLamp", train.emergency]]:
 		_lamps[pair[0]].material_override = _lit[pair[0]] if pair[1] else _dark

@@ -27,6 +27,7 @@ extends Node
 ##
 ## Code that places things (splashes, drips, crowds, sound): `WeatherGround.at(scene_xz)` gives the
 ## same four values as the shader (a Color), from the last map published; any thread may read it.
+const PoolJob := preload("res://game/pool_job.gd")
 const WeatherState := preload("res://game/weather_state.gd")
 const WeatherField := preload("res://game/weather_field.gd")
 const WeatherGroundScript := preload("res://game/weather_ground.gd")
@@ -95,7 +96,6 @@ var _here_written := Color(-1, -1, -1, -1)
 var _point := Vector3.ZERO # the soil's saturation and standing water at the camera with a fixed level
 var _field_was = null
 var _stale := false
-var _last_clock := -INF
 var _field_clock := -INF
 ## Development: worker milliseconds of the last near and far update and of the last replay,
 ## and the main thread's microseconds of the last frame.
@@ -318,11 +318,12 @@ static func sky(field, place: Vector2, clock: float) -> Vector2:
 
 ## How long the film takes to wet (e-folding, s) under rain `rain` (9 Dec 2026, REVIEW's films of
 ## fronts: real ground darkens within seconds of heavy drops): a drizzle (.05) about 50 s, the edge
-## of a shower (.2-.25) 5-9 s, a downpour 2-3 s; so a front moving at 5-9 m/s leaves a wet line
-## 50-90 m wide on the ground, about one texel of the near map. (It was 80 s at drizzle to 22 s.)
+## of a shower (.2-.25) 20-25 s, a downpour 12 s; so a front moving at 5-9 m/s leaves a wet line
+## 100 m wide on the ground, and a player standing in the first minute of a shower sees its drops
+## darken the dust, join and close (23 Dec 2026; at 2-3 s it was soaked at once and nothing built up).
 static func film_wet_time(rain: float) -> float:
-	if rain <= .25: return exp(lerpf(log(60.0), log(5.0), clampf((rain - .03) / .22, 0.0, 1.0)))
-	return exp(lerpf(log(5.0), log(2.0), clampf((rain - .25) / .45, 0.0, 1.0)))
+	if rain <= .25: return exp(lerpf(log(90.0), log(25.0), clampf((rain - .03) / .22, 0.0, 1.0)))
+	return exp(lerpf(log(25.0), log(12.0), clampf((rain - .25) / .45, 0.0, 1.0)))
 
 ## How long the film takes to dry (e-folding, s) on dry soil: a quarter of an hour under an
 ## overcast day (as R119), under seven minutes in sunshine, twenty-five at night.
@@ -372,6 +373,23 @@ static func step_point(state: Vector3, rain: float, dt: float, night: float, cle
 	if W < .002 and rain <= .02: W = 0.0
 	return Vector3(clampf(F, 0.0, 1.0), clampf(S, 0.0, 1.0), clampf(W, 0.0, 1.0))
 
+## Film, soil and standing water at one place as the rain there over the last hours made them: the
+## map's own model for a single point (the writer's ground until the map is in, and with no maps).
+static func point_history(field, place: Vector2, clock: float) -> Vector3:
+	const SPAN := 21600.0
+	const STEP := 60.0
+	var windows := PackedFloat64Array()
+	var cells: PackedFloat64Array = field._touching(place, clock - SPAN, clock, windows)
+	if cells.is_empty(): return Vector3.ZERO
+	var count := int(SPAN / STEP)
+	var series: PackedFloat64Array = field._rain_series(place, cells, windows, clock - SPAN + STEP * .5, STEP, count)
+	var s := Vector3.ZERO
+	for k in count:
+		if s == Vector3.ZERO and series[k] <= 0.0: continue
+		var light := sky(field, place, clock - SPAN + (k + .5) * STEP)
+		s = step_point(s, series[k], STEP, light.x, light.y)
+	return s
+
 ## Shifts a level's state by whole texels (the map recentred); what comes in is zero till replayed.
 static func _shift(level: Level, dx: int, dz: int) -> void:
 	var n := level.n
@@ -402,10 +420,10 @@ static func attach(world_view, parent: Node) -> Node:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolJob.wait_for_task_completion(_task)
 		_task = -1
 	if _land_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_land_task)
+		PoolJob.wait_for_task_completion(_land_task)
 		_land_task = -1
 	_publish_land({})
 	_publish({})
@@ -497,8 +515,8 @@ func _step(real: float) -> void:
 		_publish({})
 		ready_clock = -INF
 		_frames(Vector4.ZERO, Vector4.ZERO)
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if _task >= 0 and PoolJob.is_task_completed(_task):
+		PoolJob.wait_for_task_completion(_task)
 		_task = -1
 		_task_job = null
 		if not _stale and _job != null: _take()
@@ -532,7 +550,7 @@ func _step(real: float) -> void:
 		_job.do_far = _far_wait <= 0.0 or _job.far == null
 		if _job.do_far: _far_wait = FAR_EVERY
 		_task_job = _job
-		_task = WorkerThreadPool.add_task(_job.run, false, "weather ground")
+		_task = PoolJob.add_task(_job.run, false, "weather ground")
 	# The floating origin moves the scene's coordinates: the frames follow it.
 	if not _published.is_empty() and _origin() != _frames_origin: _write_frames()
 
@@ -598,20 +616,11 @@ func _write_here(c: Color) -> void:
 func _fixed(real: float) -> void:
 	var wet := WeatherState.wetness; var pud := WeatherState.puddles; var rain := WeatherState.rain
 	if override.x >= 0.0: wet = override.x; pud = override.y; rain = override.z
-	# The soil at the camera, stepped here (a few operations a frame; none once dry).
-	if rain > .02 or _point != Vector3.ZERO:
-		var scale: float = float(game.get(&"time_scale")) if game != null and game.get(&"time_scale") != null else 1.0
-		var paused: bool = game != null and bool(game.get(&"paused"))
-		var sim := 0.0 if paused else real * scale
-		if game == null: sim = real
-		var clock := _clock()
-		if _last_clock == -INF or absf(clock - _last_clock) > SKIP:
-			_point = Vector3(wet, wet * .8, pud) # the first frame or a time skip: as if it had always been so
-		_last_clock = clock
-		if sim > 0.0: _point = step_point(_point, rain, sim, WeatherField._night(clock), 1.0 - WeatherState.cover)
-		if override.x >= 0.0: _point.y = maxf(_point.y, wet * .8)
+	# The soil comes with them from the writer (weather_driver.gd _step_ground); a picture tool's
+	# override has none of its own: as if it had long been so.
+	_point = Vector3(wet, WeatherState.soil if override.x < 0.0 else wet * .8, pud)
 	here = Color(wet, _point.y, pud, rain)
-	if here == Color(0, 0, 0, 0) and _point != Vector3.ZERO and wet <= 0.0 and rain <= 0.0: _point = Vector3.ZERO
+	if wet <= 0.0 and rain <= 0.0 and _point.y <= 0.0 and pud <= 0.0: _point = Vector3.ZERO
 	_write_here(here)
 	var any := 1.0 if here != Color(0, 0, 0, 0) else 0.0
 	_frames(Vector4(0, 0, 0, any), Vector4(0, 0, 0, any))
@@ -722,8 +731,8 @@ var _land_frames := {}
 static var _land_published: Dictionary = {}
 
 func _land_step(real: float, wet: bool) -> void:
-	if _land_task >= 0 and WorkerThreadPool.is_task_completed(_land_task):
-		WorkerThreadPool.wait_for_task_completion(_land_task)
+	if _land_task >= 0 and PoolJob.is_task_completed(_land_task):
+		PoolJob.wait_for_task_completion(_land_task)
 		_land_task = -1
 		if _land.changed: _land_take()
 	if not _land_frames.is_empty() and _origin() != _land_origin: _land_write_frames()
@@ -735,7 +744,7 @@ func _land_step(real: float, wet: bool) -> void:
 		_land.geo = wv.geo
 		_land.roots = wv.geo.scenery_roots if wv.geo.elevation_roots == null else wv.geo.elevation_roots
 	_land.place = _place()
-	_land_task = WorkerThreadPool.add_task(_land.run, false, "weather land")
+	_land_task = PoolJob.add_task(_land.run, false, "weather land")
 
 func _land_take() -> void:
 	var up0 := Time.get_ticks_usec()

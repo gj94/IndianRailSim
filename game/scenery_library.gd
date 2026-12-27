@@ -413,17 +413,9 @@ func _flush_geometry() -> void:
 			var transforms:=[]
 			for placement in placements[kind]: transforms.append(placement*part.transform)
 			for group in Cells.split(transforms,48.0 if kind in ["coastal_grass","rice_green","rice_ripe"] else (64.0 if TREES.has(kind) else (128.0 if kind in ["grass_tuft","verge_patch","reeds","shrub","banana_clump"] else 256.0))).values():
-				var mm:=MultiMesh.new()
-				mm.transform_format=MultiMesh.TRANSFORM_3D
-				mm.use_custom_data=true
-				mm.mesh=part.mesh
-				mm.instance_count=group.transforms.size()
-				for index in group.transforms.size():
-					var transform: Transform3D=group.transforms[index]
-					mm.set_instance_transform(index,transform)
-					var p: Vector3=group.origin+transform.origin
-					var seed:=float(posmod(roundi(p.x*17+p.z*31),127))/126.0
-					mm.set_instance_custom_data(index,Color(seed,.5,.5,1))
+				var InstanceBuffer:=preload("res://game/instance_buffer.gd")
+				var mm:=InstanceBuffer.make(part.mesh,group.transforms,InstanceBuffer.seeds(group.transforms,group.origin))
+				preload("res://game/draw_pace.gd").mesh(part.mesh)
 				var batch:=MultiMeshInstance3D.new()
 				batch.name="District_"+kind
 				batch.set_meta("scenery_kind",kind)
@@ -455,6 +447,7 @@ func _range(kind: String) -> float:
 	return 1800
 func prepare_impostors() -> void:
 	for kind in TREES:impostors[kind]=_impostor_mesh(kind)
+	_prepare_middle()
 	# The dry country's grass (game/coastal_vegetation.gd): the rank grass in straw tones.
 	if meshes.has("coastal_grass") and not meshes.has("dry_grass"):
 		var Cover:=preload("res://game/coastal_groundcover.gd")
@@ -464,6 +457,17 @@ func prepare_impostors() -> void:
 		meshes["dry_grass_far"]=[{mesh=Cover.mesh(grass,24,4.0,Cover.DRY_TONES),transform=Transform3D.IDENTITY}]
 	preload("res://game/building_impostors.gd").prepare(self)
 	preload("res://game/village_scenery.gd").prepare(self) # agent village (docs/village-scenery.md)
+
+## A QuadMesh or BoxMesh is only made at its first use, with no lock: used first by two
+## builder threads at once it lost its material, and white cards stood among the trees ("p_surface
+## = 0 is out of bounds"). Made here, on the main thread, before the builders start.
+static func build_primitives(shared: Array) -> int:
+	var made:=0
+	for item in shared:
+		if item is Array:made+=build_primitives(item);continue
+		var mesh=item.get("mesh") if item is Dictionary else item
+		if mesh is PrimitiveMesh:mesh.get_aabb();made+=1
+	return made
 
 func _impostor_mesh(kind: String) -> QuadMesh:
 	var size: Vector2=TREES[kind]
@@ -486,6 +490,10 @@ func _flush_tree(kind: String) -> void:
 	var Lod:=preload("res://game/scenery_lod.gd")
 	var mesh: QuadMesh=impostors[kind] if impostors.has(kind) else _impostor_mesh(kind)
 	var parts: Array=asset(kind).duplicate()
+	var middle: Array=middle_level(kind)
+	if not middle.is_empty():
+		_flush_levelled(kind,parts,middle,mesh)
+		return
 	parts.append({mesh=mesh,transform=Transform3D.IDENTITY,impostor=true})
 	for group in Lod.groups(placements[kind],parts):
 		for part in parts:
@@ -497,3 +505,58 @@ func _flush_tree(kind: String) -> void:
 			else:Lod.level(node,0,Lod.model_end(group,_range(kind)))
 			if silhouette:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			view.root.add_child(node)
+
+## The scanned broadleaf trees' middle level (tools/build_tree_middle.gd): fewer, larger
+## leaves and simpler wood. Loaded with the other models (prepare_impostors, main thread).
+const MIDDLE := ["rain_tree","mango_tree","tree_small_02"]
+const MIDDLE_CELL := 24.0 # small batches: a batch changes level as one, by its middle
+const MIDDLE_REACH := 20.0 # no tree stands farther from the middle of such a batch
+const MIDDLE_FROM := 38.0 # from a batch's middle, so no tree changes nearer than about 20 m
+func middle_level(kind: String) -> Array:
+	return meshes.get("middle:"+kind,[]) # in `meshes`, which every tile builder shares
+func _prepare_middle() -> void:
+	if OS.get_environment("TRAIN_GAME_NO_TREE_MIDDLE")=="1":return # for comparing
+	for kind: String in MIDDLE:
+		var whole: Array=asset(kind)
+		if whole.size()!=1:continue
+		var mesh: ArrayMesh=load(ROOT+"middle/"+kind+".res").duplicate()
+		for s in mesh.get_surface_count():mesh.surface_set_material(s,whole[0].mesh.surface_get_material(s))
+		meshes["middle:"+kind]=[{mesh=mesh,transform=whole[0].transform}]
+		for step in ["shadow_far","shadow_least"]:
+			var light: ArrayMesh=load(ROOT+"middle/"+kind+"_"+step+".res").duplicate()
+			for s in light.get_surface_count():light.surface_set_material(s,whole[0].mesh.surface_get_material(s))
+			meshes[step+":"+kind]=[{mesh=light,transform=whole[0].transform}]
+
+## Full model near, middle level beyond, billboard last; the middle level casts the shadow
+## at every distance, so it does not change when the model does (as the palms do it).
+func _flush_levelled(kind: String,near: Array,middle: Array,card: Mesh) -> void:
+	var TracksideAssets:=preload("res://game/trackside_assets.gd")
+	var Lod:=preload("res://game/scenery_lod.gd")
+	var parts:=near.duplicate();parts.append({mesh=card,transform=Transform3D.IDENTITY,impostor=true})
+	var end: float=Lod.model_end({reach=MIDDLE_REACH},_range(kind))
+	for group in Lod.groups(placements[kind],parts,MIDDLE_CELL):
+		for role in 2:
+			var part: Dictionary=[near[0],middle[0]][role]
+			var node:=Lod.instance(group,part)
+			node.name=["District_","Middle_"][role]+kind
+			node.set_meta("scenery_kind",kind);node.set_meta("impostor",false)
+			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if role==0:Lod.level(node,0,MIDDLE_FROM)
+			else:Lod.level(node,MIDDLE_FROM,end)
+			view.root.add_child(node)
+	# One shadow and one billboard batch for the ground of many small ones. A billboard's own
+	# numbers must describe the model batch it takes over from, so a small batch's end is counted
+	# from the large one's: every tree's billboard is whole before its model can go.
+	for group in Lod.groups(placements[kind],parts):
+		for step in TracksideAssets.casters(self,kind,middle):
+			var shadow:=Lod.instance(group,step.parts[0])
+			TracksideAssets.dress_caster(shadow,kind,step,step.end==TracksideAssets.SHADOW_END)
+			shadow.set_meta("scenery_kind",kind);shadow.set_meta("impostor",false)
+			shadow.set_meta("gi_out",true) # these trees were never in the bounced light
+			Lod.level(shadow,step.begin,step.end)
+			view.root.add_child(shadow)
+		var silhouette:=Lod.instance(group,parts[-1])
+		silhouette.name="Canopy_"+kind;silhouette.set_meta("scenery_kind",kind);silhouette.set_meta("impostor",true)
+		silhouette.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Lod.billboard(silhouette,group,end,2700,kind,false,MIDDLE_REACH)
+		view.root.add_child(silhouette)

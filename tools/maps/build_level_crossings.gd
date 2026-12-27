@@ -354,6 +354,10 @@ func _finish(world: RailWorld, geo, sites_at, rows: Array) -> Array:
 		if _in_deep_cut(geo,row):print("LEVEL_CROSSINGS road bridged over a deep cutting, dropped: %s (%s)" % [row.id,row.get("way","")]);continue
 		kept.append(row)
 	_fit(world,kept)
+	# The two tracks run apart here (a split) and none is under the gates' own middle.
+	for row: Dictionary in kept:
+		if (row.get("rails",[]) as Array).is_empty():print("LEVEL_CROSSINGS no track under it, dropped: %s (%s)" % [row.id,row.get("way","")])
+	kept=kept.filter(func(row):return not (row.get("rails",[]) as Array).is_empty())
 	_boards(kept,sites_at)
 	for row: Dictionary in kept:row.approaches=_approaches(geo,row)
 	var boards:=0;var both:=0

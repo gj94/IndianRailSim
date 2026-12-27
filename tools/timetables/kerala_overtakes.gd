@@ -1118,13 +1118,30 @@ static func service(w, e: Dictionary, p: Dictionary) -> Dictionary:
 # "superfast", "vb") or a list of codes.
 
 ## Line speed caps (km/h) of the further lines whose sections carry none.
-const LINE_KMH := {palakkad=110.0, nilambur=85.0, guruvayur=90.0}
+const LINE_KMH := {palakkad=110.0, nilambur=85.0, guruvayur=90.0, dindigul=110.0, nagercoil_bypass=50.0}
 ## Junction links: [a, b, metres, km/h, direction at a and at b running a -> b].
 ## Metres and speeds are the leg as booked (turnouts, single legs, the chords).
 const JUNCTION_LINKS := [["SRR","SRRA",2100.0,50.0,1,1], ["SRRB","SRRA",1100.0,60.0,-1,1], ["SRR","VDKS",3700.0,50.0,-1,1],
-	["PNQ","AMLR",5400.0,60.0,-1,1], ["ERN","ERSD",2400.0,45.0,1,1], ["ERS","ERSD",1600.0,50.0,-1,1], ["MVLK","KYJ",6100.0,100.0,1,1]]
+	["PNQ","AMLR",5400.0,60.0,-1,1], ["ERN","ERSD",2400.0,45.0,1,1], ["ERS","ERSD",1600.0,50.0,-1,1], ["MVLK","KYJ",6100.0,100.0,1,1],
+	# Line A (Kerala.dindigul_line; docs/extension-plan.md): Nagercoil Jn's L fan to its
+	# bypass cabin on line A, and the bypass from the coast cabin. Used only when built.
+	["NCJ","NBPB",2400.0,40.0,-1,1], ["NBPA","NBPB",3100.0,50.0,1,1]]
+## More links, of lines the day's own definitions do not use (tools/timetables/kerala_extension.gd). Empty: as before.
+static var more_links: Array = []
 ## Portals: station beside it, and the running direction out through it.
 const PORTALS := {"@N": ["CLT", -1], "@S": ["NCJ", 1], "@C": ["CBE", 1]}
+## A portal waypoint: "@N"/"@S"/"@C" (PORTALS above), or "@CODE" for the portal beyond
+## station CODE wherever the layout has one (w.scenery.network_portals: the coast's two
+## ends and the far end of any further line that ends in a portal, docs/extension-plan.md):
+## [station, running direction out through it], or [] when there is none.
+static func portal_of(w, token: String) -> Array:
+	if PORTALS.has(token): return PORTALS[token]
+	var code := token.trim_prefix("@")
+	var portals: Dictionary = w.scenery.get("network_portals", {})
+	for road: String in portals:
+		var p: Dictionary = portals[road]
+		if str(p.get("station", "")) == code and str(p.get("kind", "")) == "exit": return [code, int(p.direction)]
+	return []
 const P_MAIL := ["OTP","PGT","PTJ","CBE","ERN","PNQ","GUV","AAM","VNB","NIL"]
 const P_SUPERFAST := ["PGT","CBE","ERN","GUV","NIL"]
 const ROUTE_VB := ["ERS","ERN","TCR","PGT","CBE"]
@@ -1149,7 +1166,7 @@ static func _station_graph(w) -> Dictionary:
 			var m: float = absf(float(w.stations[list[k + 1]].s) - float(w.stations[list[k]].s))
 			adj[list[k]].append([list[k + 1], m, {}]); adj[list[k + 1]].append([list[k], m, {}])
 	var codes: Array = w.stations.map(func(s):return s.code)
-	for j: Array in JUNCTION_LINKS:
+	for j: Array in JUNCTION_LINKS + more_links:
 		var a: int = codes.find(j[0]); var b: int = codes.find(j[1])
 		if a < 0 or b < 0:continue
 		adj[a].append([b, j[2], {m=j[2], kmh=j[3], from_dir=j[4], to_dir=j[5]}])
@@ -1191,7 +1208,9 @@ static func _route_entry(w, row: Dictionary) -> Dictionary:
 	for raw: String in row.route:
 		var wp := {code=raw.trim_prefix("~").trim_suffix("!"), call=not raw.begins_with("~"), reverse=raw.ends_with("!"), portal=raw.begins_with("@")}
 		if wp.portal:
-			wp.code = PORTALS[raw][0]; wp.call = false
+			var portal := portal_of(w, raw)
+			if portal.is_empty():return {ok=false, reason=row.id + ": no portal " + raw}
+			wp.code = portal[0]; wp.call = false
 		wp.index = codes.find(wp.code)
 		if wp.index < 0:return {ok=false, reason=row.id + ": no station " + wp.code}
 		wps.append(wp)
@@ -1306,8 +1325,12 @@ static func _route_road(w, t: Train, n: Dictionary, origin: bool, held: bool, pr
 		var own: bool = x.get("platform_numbers", []).any(func(p):return int(p) in n.get("prefer", []))
 		return (-500 if own else 0) + (0 if x.lane == lane else 100) + (0 if (origin or held) != main else 10) + (1000 if held and main else 0) + int(x.road) + _off_line(w, st, x, previous, onward) + _other_main_cost(st, r, dir, held, n.get("refuge_clear", false))
 	candidates.sort_custom(func(a, b):return score.call(a) < score.call(b))
+	# A start keeps to its own side's roads; where none of them leads to the next call
+	# (Tirunelveli for Tenkasi: only the western roads, 24 Dec 2026), any road that does.
+	if origin:
+		var own_side: Array = candidates.filter(func(c):return preload("res://sim/depot_workings.gd").terminal_road_compatible(w, st, c, dir))
+		candidates = own_side + candidates.filter(func(c):return c not in own_side)
 	for c: String in candidates:
-		if origin and not preload("res://sim/depot_workings.gd").terminal_road_compatible(w, st, c, dir):continue
 		var marker := Berth.marker(w, t, c, dir)
 		if not previous.is_empty():
 			var from_dir: int = -int(previous.direction) if previous.reverse else int(previous.direction)

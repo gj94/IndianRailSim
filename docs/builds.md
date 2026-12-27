@@ -1,3 +1,98 @@
+**Play folders kept:** R130, R131, R132 and R133, in `export/` and `D:/Games`. R125 to R129 were deleted from both at the user's word, 27 December 2026.
+
+## R133 — working cabs, lighter trains far away (local, 27 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R133-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R133-Windows` (4.4 GB, 595 files, every one compared by its SHA-256). At the user's word ("Prepare a build, commit and push when all this is done").
+
+- **In it:** `docs/r133-release-notes.md`. Source `b8a692ea5`, no uncommitted changes.
+- **The day:** R130's; nothing under `sim/`, `tools/native/`, `persistence/` or the route data changed, no reseal.
+- **Suite** (native, on `c3e5843eb`): 2,928 passed, 2 failed, both tests that had not been told of the new upright wiper and the far forms; mended, their files passed. Since then only tests, notes, the lists of `gather-shader-cache` and one check of the build changed. Built with `-SkipTests`.
+- **The first try stopped** at `tools/prepare_railway.gd`: no nets to thin. Right so: the three locomotives that had nets before their windscreens have bars now. The MEMU's and EMU's net of the same name is in the saloon and never was thinned.
+- **Against R132**, packages, 3840x2160, High, about 37 s of play each after the first 3 s:
+
+| Place | R132 mean / p99 / worst, ms | R133 | over 25 ms |
+|---|---|---|---|
+| V011 07:06, clear | 18.7 / 21.6 / 29.4 | 16.6 / 19.9 / 25.6 | 2 -> 2 |
+| M124 20:00, Shoranur | 16.7 / 17.2 / 727 (once) | 15.0 / 15.8 / 19.1 | 2 -> 0 |
+| the same, R133 first | 16.4 / 17.2 / 18.4 | 14.8 / 15.7 / 19.0 | 0 -> 0 |
+| M069 13:10, to Ernakulam | 13.0 / 15.8 / 20.8 | 12.2 / 14.9 / 20.0 | 0 -> 0 |
+| M130 21:20, storm | 14.9 / 21.1 / 34.2 | 12.6 / 20.2 / 32.3 | 7 -> 3 |
+| the same, R133 first | 15.1 / 21.9 / 33.3 | 12.5 / 19.6 / 28.3 | 5 -> 3 |
+
+  Graphics memory at Shoranur: +12,622 MB with R132, +12,443 MB with R133. (The one frame of 727 ms in R132 did not come again.)
+- **Saves:** one of R131 (K1 07:45) and one of R132 (V016, a tree across the line) load and go on, no script errors.
+- **Engine errors in the logs:** the same kinds and as many as in R132 (`p_image.is_null()` 161 against 158), and `Invalid Task ID` once in five starts (older than the cabs; no harm seen).
+
+- **Not proven:** each cab was seen in the game from source; of the package WAP7, Vande Bharat, WDM3A and WDM3D were seen. No long drive, no change of ends and no journey driven by hand in the package.
+
+## R132 — chaos mode (local, 27 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R132-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R132-Windows` (4.0 GB; 164 of 164 checksums, 595 of 595 files the same). At the user's word ("Have a build ready to play by tomo noon for me").
+
+- **In it:** `docs/r132-release-notes.md`. Source `1d3a423aa`, no uncommitted changes.
+- **The day:** R130's; nothing under `sim/`, `tools/native/`, `persistence/` or the route data changed, no reseal.
+- **Suite** (native): 2,841 passed, 0 failed, on the joined parts. After it came a mend in `disruptions/edge_limits.gd` (116 disruption tests, 20 slow-order tests passed on it), the list of sounds for the package and the half-seen programs in `game/chaos_view.gd` (76 chaos tests passed on the released code). The full suite was not run again on these. Built with `-SkipTests`.
+- **Found in the first package of the day and mended:** `assets/sounds/chaos/bank.json` was not named for the export (chaos would have been silent; a test holds it now); a freeze of 227 ms when the herdsman's lantern first faded in.
+- **Packaged checks**, before the last rebuild: all seven kinds started, a save with a tree on the line loaded, K1 for 324 s against R131 (16.1 against 16.0 ms on average, 6 and 6 frames over 25 ms). On the released package: cattle, points and flood with no program made while drawing; from the copy, a save from R131 loaded, longest frame 22 ms in 39 s. No script or shader error in any.
+- **Not proven:** nobody has driven it by hand or listened to it; in the package the gang at work and the cleared tree were not passed (they were, in rides from source). A step of 121 ms was seen once in the headless tool when a train came out of the depot at 18:43; not from chaos, not looked into.
+
+## R131 — no more hitches at stations and new trains (local, 26 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R131-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R131-Windows` (4.0 GB; the copy checked file by file, 164 of 164). At the user's word ("Take reasonable decisions and proceed").
+
+- **In it:** `docs/r131-release-notes.md`. Source `8d028df14`.
+- **The day:** R130's; nothing under `sim/` changed, no reseal.
+- **Suite** (native): 2,762 passed, 0 failed, on the code of `e86a4d86f` (only documents since). Built with `-SkipTests` after that.
+- **Packaged check:** M069 13:10 into Ernakulam in heavy rain, 30 s from the copy, with other programs busy: 69 frames a second, longest frame 26 ms, exit 0, no script error.
+- **Compiled shaders:** the build warns that they are older than their sources; two scripts that hold shader text were edited elsewhere, their shader text is the same.
+- **Not proven:** nobody has driven it by hand; a first MEMU or LHB express coming in was not measured; no older save was loaded in it (the save code is unchanged).
+
+## R130 — real water on the windscreen, an even railway (local, 26 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R130-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R130-Windows` (4.0 GB; 458 service starts, 383 time states; the copy checked file by file). At the user's word ("Ship new build commit and push"). Source `6117b711b`, no uncommitted changes.
+
+- **In it:** `docs/r130-release-notes.md`.
+- **The day:** R129's, resealed (64 replays the same), not re-made.
+- **Suite** (native, on the released code): 2,756 passed, 0 failed. Built with `-SkipTests` after that.
+- **Packaged check:** V001 07:30 in a storm from the copy: picture saved, exit 0, no script error; playable after 13 s (63 s the very first time, on an empty profile with other programs busy). 19 measured drives, all exit 0.
+- **Smoothness in every weather:** `docs/smooth-steps.md`, "In the package".
+- **Logged, harmless:** 10 to 40 lines "p_image.is_null()" behind the loading screen (R129 too: a picture, likely `game/weather_sky_cells.gd`, changed while the renderer still has to take it); render-thread lines at exit.
+- **Not proven:** nobody has driven it by hand or listened to it; no save of R128 or R129 was loaded in it (the save code is unchanged).
+
+## R129 — things go wrong, short drives, a brake that takes time (local, 25 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R129-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R129-Windows` (4.0 GB; 458 service starts, 383 time states; the copy checked file by file). At the user's word ("Build it for a playtest"). Source `4941d31aa`, no uncommitted changes.
+
+- **In it:** `docs/r129-release-notes.md`: the other PC's `next/gw-join` (cc8978ac0), train protection starting on Beginner, two hooks, the doors row mended.
+- **The day:** R128's, resealed (64 replays the same), not re-made. An R128 save loads (run from source with this code).
+- **Suite** (native, on the released code): 2,742 passed, 0 failed. Built with `-SkipTests` after that.
+- **Packaged check:** seven starts on fresh profiles: S016 driven by hand 10:47, M130 in a storm 21:20, M069 13:10 in heavy rain (*A bad day* at the desk twice and in the cab once, once without), a save made in the middle of a signal failure: all exit 0, no script error. With nothing else running, start pressed to playable 12 s, with *A bad day* or without (the graphics driver had its programs already).
+- **Speed:** S016 from 10:47, 60 s in the cab at 2560x1440, two runs each: 177 to 178 frames a second in R128 and in R129; 95% of frames within 7.7 to 7.8 ms in both.
+- **Not proven:** nobody has driven it by hand or listened to it; power failures, animals and the engine faults were seen by tests only, not on a screen.
+
+## R128 — a quick start, hitches mended, the day re-made (local, 25 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R128-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R128-Windows` (4.0 GB; 458 service starts, 383 time states). At the user's word ("We need to fix two things": the cold start and the hitches). Source `16941f59a`, no uncommitted changes.
+
+- **In it:** `docs/r128-release-notes.md`. The benchmark arrival is M069 at 13:10. R127's saves do not load.
+- **The day:** re-made with `next/vb-late` (992f74938), exactly the other PC's trial figures: Vande Bharats 16 of 16 within 10 min, all trains 5.55 min late, longest wait 31 min. 64 replays sealed.
+- **Suite** (native, on the released source): 2,556 passed, 0 failed.
+- **Packaged check:** 18 starts one after another (7 with nothing kept, 11 later ones; M069 13:10 heavy rain and M130 21:24 storm, 4K): all exit 0, no script error, no "uniform_set" line, no driver dropout. Start pressed to playable 50 to 60 s with nothing kept (32 s after 20 s on Home), 12 to 23 s later; R127 151 s and 43 s.
+- **Drives of the package:** M069's arrival, 190 s: longest frame in play 52 ms (145 ms on an empty driver cache). M130's stormy arrival on an empty driver cache, 130 s: longest 68 ms.
+- **Found on the way, in trial packages:** three faults of the engine's threads (`docs/train-hitches.md`): a crash as the loading screen lifts, half-seen things whose graphics program was asked for too late, a shader compiled twice.
+- **Not proven:** that the shader compiled twice is what made the driver drop the game in one forced run (likely). One harmless "Invalid Task ID" line in one of the 18 starts. Nobody has listened to it or played it by hand.
+
+## R127 — rain that builds up, trains that get wet, the lines to Madurai and Pollachi (local, 23 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R127-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R127-Windows` (3.7 GB, R126 was 7.9: the day is packed; 458 service starts, 383 time states). At the user's word ("Have a new build ready by morning 10"). Source `08eda4876`, no uncommitted changes.
+
+- **In it:** `docs/r127-release-notes.md`. The benchmark arrival is M035 at 15:05.
+- **The day:** all 458 finish, no events; Vande Bharats within 10 min 88% (81% with K1 ten minutes late), worst 15 min (49, V008); longest wait 33.0 min (29.0). 64 replays sealed. R126's saves do not load.
+- **Suite** (native): 2,468 passed, 1 failed (a scratch file two tests share; passes alone). After it only the shaders of water on glass changed (their 74 tests pass); built with `-SkipTests`.
+- **Packaged check:** started three times on a scratch profile: M035's cab in heavy rain at 15:05, Ambalappuzha's platform in a storm at 11:55 with V009 running through, V008 head out at 16:00: each loaded, saved its picture, exit 0, no script or shader errors.
+- **First start on a new profile** (no shader cache): 143 s, then 110 s on another; R126 90 s. Both freeze for 32 s in it. Later starts 30 to 50 s.
+- **Not proven:** nobody has listened to it. (Cost of the rain, measured from source after the build: `docs/r127-release-notes.md`, Known.)
+
 ## R126 — Vande Bharats on time: three dispatcher rules (local, 14 December 2026)
 
 Local play folder: `export/TrainGame-Kerala-Coast-R126-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R126-Windows` (7.9 GB; pack audit: 458 service starts, 383 time states). At the user's word ("Build and push"). Source `e859f61d9`, no uncommitted changes.

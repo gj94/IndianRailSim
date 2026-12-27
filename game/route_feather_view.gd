@@ -50,6 +50,13 @@ static func _prepare() -> void:
 	_dark=StandardMaterial3D.new();_dark.albedo_color=Color("15191a");_dark.roughness=.62
 	_trim=StandardMaterial3D.new();_trim.albedo_color=Color("2c3133");_trim.roughness=.4;_trim.metallic=.4
 
+## Every arm's meshes, made behind the loading screen: made for the first signal with arms in
+## play, each lamp's disc was read back from the renderer on the main thread.
+static func warm() -> void:
+	_prepare()
+	for side: String in ["left","right"]:
+		for position in range(1,4):_backing_mesh(side,position);_bezel_mesh(side,position);_lamp_mesh(side,position)
+
 static func _key(side: String, position: int) -> String:
 	return "%s%d" % [side,position]
 

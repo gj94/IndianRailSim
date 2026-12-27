@@ -344,8 +344,33 @@ func _strike(dt: float) -> void:
 		strike_seed[_strike_next] = rng.randf()
 		_strike_next = (_strike_next + 1) % STRIKES
 
+## The cab roof's standing water thrown forward down the glass as the train brakes, 0..1
+## (game/train_wetness.gd; 23 December 2026): heavy runs from a few places along the top edge.
+var roof_pour := 0.0
+const POUR_RATE := 42.0
+func _pour(dt: float) -> void:
+	if roof_pour <= 0.02: return
+	var expected := POUR_RATE * roof_pour * width * dt
+	var count := int(expected)
+	if rng.randf() < expected - count: count += 1
+	for i in count:
+		# (Places of their own, more of them the more there is.)
+		var place := rng.randi() % maxi(int(4.5 * width * (0.35 + 0.65 * roof_pour)), 1)
+		var x := fposmod(float(place) * 0.618 + 0.13, 1.0) * width + rng.randf_range(-0.012, 0.012)
+		var y := height - 0.015
+		# (The glass's outline may stand lower there.)
+		for k in 12:
+			if on_glass(x, y): break
+			y -= 0.03
+		var landed := add_drop(x, y, rng.randf_range(0.0042, 0.0066))
+		if landed >= 0:
+			moving[landed] = 1
+			vy[landed] = -0.45
+			born[landed] = time
+
 func _spawn(dt: float) -> void:
 	_strike(dt)
+	_pour(dt)
 	var rate := impact_rate() * area()
 	if rate <= 0.0: return
 	# A full glass takes fewer new drops: the rest lands on those there (_move grows them).

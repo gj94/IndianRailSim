@@ -61,7 +61,7 @@ float land_puddle_level(vec2 xz, float gather) {
 vec2 land_puddle(vec2 xz, float gather, float supply) {
  if (supply <= .002) return vec2(0.0);
  float level = land_puddle_level(xz, gather);
- float line = mix(1.12, .50, sqrt(supply));
+ float line = puddle_line(supply) + .03;
  // A softer rim than wet_puddle's: over soil and grass the water's edge is a wet margin,
  // not a cut-out (on paving it can be sharp).
  float soft = max(.045, fwidth(level) * 1.5);
@@ -73,7 +73,7 @@ vec2 land_puddle(vec2 xz, float gather, float supply) {
 vec3 land_puddle_depth(vec2 xz, float gather, float supply) {
  if (supply <= .002) return vec3(0.0);
  float level = land_puddle_level(xz, gather);
- float line = mix(1.12, .50, sqrt(supply));
+ float line = puddle_line(supply) + .03;
  float soft = max(.045, fwidth(level) * 1.5);
  return vec3(smoothstep(line, line + soft, level), smoothstep(line - .14, line + soft * .5, level), smoothstep(line, line + .22, level));
 }

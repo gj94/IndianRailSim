@@ -310,8 +310,8 @@ static func crew_seats(train_id: String, eye: Vector3, facing: float) -> Array:
 	var key := train_key(train_id)
 	var out := []
 	for n in 2:
-		# (Inside the cab: the driver's eye of a hood unit is out of its side window.)
-		var x := clampf(eye.x, -.9, .9) * (1.0 if n == 0 else -1.0)
+		# (In the seat: the driver of a hood unit sits close to the side and leans to the window.)
+		var x := clampf(eye.x, -1.02, 1.02) * (1.0 if n == 0 else -1.0)
 		if absf(eye.x) < .3 and n == 1: break
 		# The seated figure's eyes are 1.12 m over its seat marker and a little ahead of it.
 		var at := Vector3(x, eye.y - 1.14, eye.z - facing * .16)
@@ -909,9 +909,7 @@ class Manager extends Node:
 		var eyes: Array = view.specs[c].eyes
 		if c == lead and not eyes.is_empty():
 			var opposite: bool = view._direction(c) < 0
-			var e: Array = eyes[1 if opposite and eyes.size() > 1 else 0].position
-			var eye := Vector3(e[0], e[1], e[2])
-			if opposite and eyes.size() < 2: eye = Vector3(-eye.x, eye.y, -eye.z)
+			var eye: Vector3 = preload("res://game/cab/classes.gd").eye(model, eyes, opposite)
 			var facing := 1.0 if opposite else -1.0
 			var crew: Array = Life.crew_seats(id, eye, facing)
 			_seat_crew(node, "Crew", crew)

@@ -510,18 +510,21 @@ static func _items(c,zone: Dictionary,all: Array,out: Array,limit: float=-INF) -
 		if _hs(code,4)<.5:_place(c,all,out,zone,"forecourt_banner",_spots(zone,-sx*(bw+1.5),front_b-1.0,1,-sx*2.0,station,-sx,.5,Vector2.ZERO,false),{},false,limit)
 		return
 	var major:=cls=="major"
+	# No train of the day calls (station_calls.gd): one auto on the hope, no taxis, no rows of
+	# two-wheelers left for the day; the stalls and boards stand as they are.
+	var quiet: bool=zone.get("quiet",false)
 	# The prepaid auto stand: the board facing the road (or along the end ground), its autos
 	# side by side before it.
 	var stand:=_place(c,all,out,zone,"forecourt_auto_stand",_spots(zone,sx*(9.0+4.0*_hs(code,5)),z_o-3.0,2,sx*3.0,road,sx,1.0,Vector2(1,0)),{board=Signs.AUTO_STAND},false,limit)
 	if not stand.is_empty():
-		var n:=3+int(_hs(code,6)*(4.0 if major else 2.0))
+		var n:=1 if quiet else 3+int(_hs(code,6)*(4.0 if major else 2.0))
 		var f: Vector2=stand.facing
 		var across:=Vector2(-f.y,f.x)
 		for i in n:
 			var at: Vector2=stand.abs+f*2.9+across*(float(i)-(n-1)*.5)*2.25
 			_try(c,all,out,"auto_rickshaw",[at],f.rotated((_h(at.x,at.y,41)-.5)*.2))
 	# Taxis on the other side of the gate (major stations; one in two town stations).
-	if major or _hs(code,7)<.5:
+	if not quiet and (major or _hs(code,7)<.5):
 		for i in (3 if major else 2):
 			_place(c,all,out,zone,"hatchback",_spots(zone,-sx*(10.0+3.0*_hs(code,8)+i*2.7),z_o-5.0,1,-sx*2.7,road,-sx,1.0,Vector2(0,-1)),{},false,limit)
 	# The two-wheeler shed at an end of the site, long side along the line, open toward the
@@ -530,7 +533,7 @@ static func _items(c,zone: Dictionary,all: Array,out: Array,limit: float=-INF) -
 		var ex:=(-sx if k==0 else sx)
 		_place(c,all,out,zone,"forecourt_bike_shed",_spots(zone,ex*(half+6.0),z_o-4.0,1,ex*3.0,road,ex,2.8,Vector2(0,-1)),{},false,limit)
 	# Loose rows of two-wheelers.
-	for k in (2 if major else 1):
+	for k in (0 if quiet else (2 if major else 1)):
 		_place(c,all,out,zone,"forecourt_bikes_loose",_spots(zone,-sx*(half*.55+k*6.0),z_o-2.5,2,-sx*2.0,station,-sx,1.2,Vector2(0,1)),{},false,limit)
 	# Stalls facing the way in.
 	var stalls:=(2+int(_hs(code,9)*1.99)) if major else (1+int(_hs(code,10)*1.99))

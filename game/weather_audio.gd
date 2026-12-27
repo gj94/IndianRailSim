@@ -13,6 +13,7 @@ const State := preload("res://game/weather_state.gd")
 const Space := preload("res://game/listening_space.gd")
 const Prefs := preload("res://game/audio_preferences.gd")
 const Layers := preload("res://game/audio_layers.gd")
+const SoundLoop := preload("res://game/sound_loop.gd")
 const Stock := preload("res://sim/stock/ported_stock.gd")
 const ROOT := "res://assets/sounds/weather/"
 
@@ -120,10 +121,7 @@ static func wave(name: String, loop: bool) -> AudioStreamWAV:
 	var key := name + ("~" if loop else "")
 	if not _waves.has(key):
 		var sound: AudioStreamWAV = load(ROOT + name + ".wav")
-		if loop:
-			sound = sound.duplicate()
-			sound.loop_mode = AudioStreamWAV.LOOP_FORWARD; sound.loop_begin = 0
-			sound.loop_end = sound.data.size() / (2 * (2 if sound.stereo else 1))
+		if loop: sound = SoundLoop.over(sound.duplicate())
 		_waves[key] = sound
 	return _waves[key]
 
@@ -187,7 +185,7 @@ func _ready() -> void:
 			["pelt", "rain-drops", rain], ["drips", "rain-drips", rain], ["canopy", "canopy-drum", roof], ["canopy_drops", "canopy-drops", roof],
 			["cab_roof", "cab-roof", roof], ["cab_glass", "cab-glass", roof], ["cab_glass2", "cab-glass", roof], ["cab_spatter", "cab-glass-dense", roof],
 			["coach_roof", "coach-roof", roof], ["coach_glass", "cab-glass", roof],
-			["roar", "wind-roar", gusts], ["rustle", "wind-rustle", gusts], ["chorus", "night-chorus", _buses.night.name],
+			["roar", "wind-roar", gusts], ["roar2", "wind-roar", gusts], ["rustle", "wind-rustle", gusts], ["rustle2", "wind-rustle", gusts], ["chorus", "night-chorus", _buses.night.name],
 			["motor", "wiper-motor", wipers], ["swish", "wiper-swish", wipers]]:
 		var player := AudioStreamPlayer.new()
 		player.stream = wave(spec[1], true); player.bus = spec[2]; player.volume_db = -80.0
@@ -198,6 +196,10 @@ func _ready() -> void:
 	_layers.cab_glass2.player.pitch_scale = 1.061
 	_layers.pelt.player.pitch_scale = 1.17
 	_layers.coach_glass.player.pitch_scale = .88
+	# The wind's beds swell by 8 and 9 dB within their 5.5 s. Whole recordings loop since 22 December
+	# 2026, so one alone breathes in and out every 5.5 s; two that never come round together do not.
+	_layers.roar.player.pitch_scale = 1.05; _layers.roar2.player.pitch_scale = .86
+	_layers.rustle.player.pitch_scale = 1.04; _layers.rustle2.player.pitch_scale = .89
 	# Water pouring off the shed's edge: placed on the drip line nearest you.
 	var runoff := _player3d(roof, 3.0, 60.0)
 	runoff.stream = wave("canopy-runoff", true)
@@ -575,8 +577,9 @@ func _gusts(wind: float, gust: float, space: Dictionary, delta: float) -> void:
 	if inside > .01:
 		where += (place.cab * .6 + place.coach) * shell.x * 2.5
 	var tunnel := 1.0 - _tunnel(space)
-	_level("roar", roar * where * tunnel * db(LEVEL.roar), delta, .15)
-	_level("rustle", rustle * where * tunnel * db(LEVEL.rustle), delta, .15)
+	# (Two voices each, 3 dB down: together the level of one.)
+	for key in ["roar", "roar2"]: _level(key, roar * where * tunnel * db(LEVEL.roar - 3.0), delta, .15)
+	for key in ["rustle", "rustle2"]: _level(key, rustle * where * tunnel * db(LEVEL.rustle - 3.0), delta, .15)
 	if _buses.gusts.filter != null:
 		var bright := lerpf(1200.0, 12000.0, gust)
 		_buses.gusts.filter.cutoff_hz = minf(bright, lerpf(20000.0, shell.y, clampf(inside, 0.0, 1.0)))

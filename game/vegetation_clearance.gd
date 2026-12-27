@@ -3,9 +3,7 @@ extends RefCounted
 static func build(world: RailWorld):
 	var result=preload("res://game/geographic_scenery_occupancy.gd").new()
 	for edge in world.graph.edges.values():
-		var points: PackedVector3Array=edge.points
-		for i in range(1,points.size()):
-			result.add_road(Vector2(points[i-1].x,points[i-1].z),Vector2(points[i].x,points[i].z),3.15)
+		result.add_line(edge.points,3.15)
 	for station in world.stations:
 		for face in preload("res://sim/platform_faces.gd").entries(station):
 			var span:=preload("res://sim/berth_clearance.gd").platform_span(world,face.edge)

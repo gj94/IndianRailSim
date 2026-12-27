@@ -24,7 +24,7 @@ func test_pool_warm_up_finishes_and_is_waited_for():
 	Warmup.start()
 	var began:=Time.get_ticks_msec()
 	while Warmup._task>=0 and Time.get_ticks_msec()-began<5000:
-		if WorkerThreadPool.is_task_completed(Warmup._task):Warmup._join()
+		if preload("res://game/pool_job.gd").is_task_completed(Warmup._task):Warmup._join()
 		OS.delay_msec(5)
 	return Warmup._task<0 or "the warm-up task did not finish"
 

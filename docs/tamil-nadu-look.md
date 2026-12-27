@@ -79,6 +79,22 @@ registered so homes keep out.
 - Font: Nirmala UI (Windows 10/11 system font) has Tamil, Malayalam and Devanagari;
   `tests/test_tamil_nadu_look.gd` checks the board font has all three.
 
+## The Madurai and Pollachi lines (December 2026)
+
+- Beyond the lines' own reach (about 5 km) the plain is still dry: `sample()` takes the state's
+  border and the plain's height there, so a free camera flown off the line near Kayathar no longer
+  comes to Kerala's coconut groves (22 December 2026).
+- The two lines count as Tamil Nadu's plain wherever `scenery_regions.gd on_extension` says the
+  nearest line is one of theirs. Dryness follows the country, not the state: 1 at Tirunelveli,
+  Madurai, Dindigul, Pollachi and Palani, 0 at Nagercoil (paddy and coconut), rising through the
+  Aralvaimozhi gap. Coconut farms are planted on the Pollachi side only.
+- Towns: Madurai, Tirunelveli, Dindigul and the others have weights in `kerala_towns.gd`
+  (`NEW_TOWNS`) and `tamil_towns.gd`; halts get no mills or godowns.
+- Back-to-back platforms up to 7 m apart are one island there (`station_platform_bands.gd
+  ISLAND_GAP_EXTENSION`), and paths mapped along a platform are not laid again on the ballast
+  (`geographic_road_surface.gd _along_the_track`).
+- Boards: `game/station_board_names.gd`.
+
 ## Tamil on signs (`game/tamil_sign_words.gd`)
 The words, with the English beside each, are drawn once by
 `tools/make_tamil_sign_atlas.gd` (windowed Godot, its own HarfBuzz shaping, Nirmala UI

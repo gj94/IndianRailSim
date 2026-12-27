@@ -14,7 +14,7 @@ static func begin(what: String) -> void:
 	_lock.lock()
 	_start = Time.get_ticks_usec(); _last = _start; _main = OS.get_main_thread_id(); open = true
 	_lock.unlock()
-	print("LOAD ==== %s · %s" % [what, Time.get_datetime_string_from_system()])
+	print("LOAD ==== %s · %s · program up for %.1f s" % [what, Time.get_datetime_string_from_system(), Time.get_ticks_msec() * .001])
 
 static func mark(what: String) -> void:
 	if not open: return

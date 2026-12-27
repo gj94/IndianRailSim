@@ -73,7 +73,8 @@ brightness +-2 dB. Fitted so the A-weighted level falls steadily through the ban
 `wind` (m/s, gusts included: stormy 10 rising to 21.5) and `gust` 0..1. Two beds: the low
 roar of the air (amplitude (wind/12)^1.5: wind noise's power grows about as its speed cubed)
 and the thrash of palm fronds and leaves ((wind/12)^2, more in a gust). Silent under about
-3 m/s (clear and hazy weather). A gust also opens a low-pass (1.2 -> 12 kHz). Outside 1,
+3 m/s (clear and hazy weather). Two voices of each at different pitches, so that the beds' own swell never repeats
+(docs/sound-loops.md). A gust also opens a low-pass (1.2 -> 12 kHz). Outside 1,
 under a shed 1.15, head out 1.6, inside through the shell.
 
 ## Wipers
@@ -212,15 +213,15 @@ coach and head out at 90 km/h; the wind of each level, no gust):
 
 | Place | Light | Medium | Heavy | Stormy |
 |---|---|---|---|---|
-| Outside | -45.1 | -41.4 | -37.9 | -34.1 |
-| Under a shed | -42.9 | -38.7 | -34.6 | -29.2 |
-| Cab, 90 km/h | -44.7 | -40.6 | -36.5 | -34.9 |
-| Cab, at a stand | -51.9 | -46.0 | -41.1 | -36.2 |
-| Coach (closed) | -51.8 | -46.1 | -40.6 | -35.1 |
-| Coach, at an open window | -46.7 | -42.8 | -38.5 | -34.1 |
-| Head out, 90 km/h | -39.6 | -35.9 | -32.2 | -29.5 |
+| Outside | -45.3 | -40.9 | -37.5 | -33.9 |
+| Under a shed | -43.0 | -38.6 | -34.6 | -29.0 |
+| Cab, 90 km/h | -45.8 | -42.0 | -36.5 | -34.8 |
+| Cab, at a stand | -52.0 | -46.4 | -41.4 | -35.7 |
+| Coach (closed) | -52.6 | -46.8 | -41.0 | -35.2 |
+| Coach, at an open window | -47.7 | -44.3 | -39.5 | -34.5 |
+| Head out, 90 km/h | -40.0 | -36.0 | -32.3 | -29.5 |
 
-A stormy gust (21.5 m/s) on its own, outside: -31.0. The wipers on their own in the cab at a
+A stormy gust (21.5 m/s) on its own, outside: -32.3 (over 45 s). The wipers on their own in the cab at a
 stand: about -38 to -40 (fast, slow; wet), -35.6 on a dry screen at fast (the motor's load,
 the squeaks).
 

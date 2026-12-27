@@ -4,9 +4,11 @@ extends RefCounted
 const Planner := preload("res://sim/dispatch_planner.gd")
 const Berths := preload("res://sim/receiving_berths.gd")
 const Prediction := preload("res://sim/dispatch_prediction.gd")
+const Reversal := preload("res://sim/reversal.gd")
 const HORIZON := 1200.0
 ## The longest a planned crossing may hold its opponent for the incoming train.
 const MAX_OPPONENT_WAIT := 600.0
+const MAX_VB_WAIT := 120.0
 ## Rule crossing_outsider_wait (8 Dec 2026): the longest a plan's reserved sections may
 ## hold back a train that takes no part in it. A plan is made when its three trains are
 ## close; when one of them is then late, the plan kept the escape section closed for the
@@ -156,6 +158,13 @@ func propose(w, engine, t: Train) -> Dictionary:
 			var escape_claims:=_planner._station_claims(w,escape.station).filter(func(c):return c.id not in [v.id,o.id])
 			var available_escape:=escape_roads.filter(func(r):return Planner._can_berth(escape_claims+[{id=v.id,roads=[r]}]))
 			if available_escape.is_empty():continue
+			# And from that berth the trains at the escape station must still have a way past
+			# those coming to meet them: ordinary admission asks it of every train that enters
+			# a single line, but passes over one with a road assigned by a plan. The opponent
+			# is not counted there, it leaves first (Palliyadi's last road given to L025 with
+			# Eraniel full of trains the other way, 22 Dec 2026: four trains stood for good).
+			available_escape=available_escape.filter(func(r):return _planner._escape_capacity(w,v,escape.station,Reversal.out_direction(v,escape.station,v.path[0].dir),[r],{},0,o.id).is_empty())
+			if available_escape.is_empty():continue
 			# No optimistic chain of future vacancies: the escape berth is free NOW.
 			var actors: Array=[t.id,o.id,v.id]
 			if actors.any(func(id):return engine.platform_preferences.has(id)):continue
@@ -172,17 +181,26 @@ func propose(w, engine, t: Train) -> Dictionary:
 			if _departure_committed(w,o,approach.section):continue
 			var opposing_eta:=Prediction.arrival_seconds(w,o,st.s)
 			var incoming_eta:=Prediction.arrival_seconds(w,t,st.s)
+			var opposing_there:=opposing_eta
+			if engine.rules.get("crossing_booked",false):
+				incoming_eta=maxf(incoming_eta,_booked_before(w,t,st))
+				opposing_there=maxf(opposing_eta,_booked_before(w,o,st))
 			var exit_signal: Dictionary=w.next_signal(v)
 			if exit_signal.is_empty():continue
 			var tail_clearance:=Prediction.travel_seconds(exit_signal.distance+v.length,0,minf(v.max_speed,40.0/3.6),v.max_accel)
-			var ready:=maxf(release,opposing_eta)+tail_clearance
+			var ready:=maxf(release,opposing_there)+tail_clearance
 			if opposing_eta>HORIZON or incoming_eta>HORIZON or incoming_eta>ready+300:continue
 			# Rule crossing_wait_cap (2 Dec 2026): the opponent is held here until the
 			# incoming train arrives. Not when that is a long wait: Cherthala, M064 held
 			# 25 min for L057, still on a 23-minute booked call at Vayalar.
 			if engine.rules.get("crossing_wait_cap",false):
-				var opponent_ready: float=opposing_eta+preload("res://sim/priority_dispatch.gd").dwell_left(w,o,st)
-				if incoming_eta+_call_being_made(w,t)>opponent_ready+MAX_OPPONENT_WAIT:continue
+				var opponent_ready: float=opposing_there+preload("res://sim/priority_dispatch.gd").dwell_left(w,o,st)
+				# Rule crossing_vb_wait (23 Dec 2026): and not a Vande Bharat for a lower class
+				# longer than an ordinary crossing takes (V010 stood 8 min at Punnapra for L032 to
+				# come up behind L018; without the plan L032 waits for it one station back).
+				var longest:=MAX_OPPONENT_WAIT
+				if o.dispatch_priority>=90 and t.dispatch_priority<90 and engine.rules.get("crossing_vb_wait",false):longest=MAX_VB_WAIT
+				if incoming_eta+_call_being_made(w,t)>opponent_ready+longest:continue
 			# Rule crossing_opponent_ready (below): nor when the opponent stands at a call booked
 			# to leave that long after the vacater could go.
 			if engine.rules.get("crossing_opponent_ready",false) and _opponent_booked_later(w,o,release):continue
@@ -191,6 +209,26 @@ func propose(w, engine, t: Train) -> Dictionary:
 				approach_section=approach.section,escape_section=escape.section,direction=t.path[0].dir,
 				received=false,opponent_received=false,escaped=false,created=w.time,opponent_due=w.time+opposing_eta}
 	return {}
+
+## Rule crossing_booked (24 Dec 2026): the seconds until t can be at st at the earliest by its
+## timetable: it leaves no call on the way before the time booked there, and the arrival
+## estimate counts only the length of a call. Asked of the opponent too. At Tumboli a Vande Bharat (V010) was made to
+## wait for L086, whose empty rake was still running into Alappuzha at 14:22 for a
+## departure at 14:40: 18 min.
+func _booked_before(w,t: Train,st: Dictionary) -> float:
+	var tt=t.timetable
+	if tt==null:return 0.0
+	var least:=0.0
+	var frames: Array=w.scenery.get("frames",[])
+	for i in range(tt.index,tt.stops.size()):
+		var there: Dictionary=preload("res://sim/line_frames.gd").by_code(w,str(tt.stops[i].block).get_slice("_P",0))
+		if there.is_empty():break
+		# To go from there to st. (A train that does not call at st: its next call is beyond.)
+		var left: float=(float(st.s)-preload("res://sim/line_frames.gd").seen(frames,there.s,st.s))*int(tt.stops[i].direction)
+		if left<=0.0:break
+		var run: float=left/maxf(5.0,t.max_speed)
+		least=maxf(least,tt.planned_departure(i)-w.clock_seconds()+run)
+	return least
 
 ## The rest of the call 	 is drawing in to make, in seconds: the arrival estimate
 ## leaves out a call less than 100 m ahead (L057 drawing into Vayalar for 23 minutes
@@ -366,7 +404,13 @@ func controls_order(id: String) -> bool:
 static func _contained(t: Train,road: String) -> bool:
 	return t.path.size()==1 and t.path[0].edge==road
 
+## Roads a disruption keeps out of use (disruptions/control.gd fills it; empty without any):
+## their owner is no train, so no plan counts on them.
+const BLOCKED := "@blocked"
+var blocked := {}
+
 func owner(road: String) -> String:
+	if not blocked.is_empty() and blocked.has(road):return BLOCKED
 	for p in plans:
 		if road==p.future_road:return p.incoming
 		if road==p.opponent_road:return p.opponent

@@ -10,7 +10,8 @@ extends Node
 ## head-out view get their own water (game/coach_window_rain.gd, game/lens_drops.gd).
 ##
 ## Evidence flags (after --): --glass-rain=0.75 sets the rain while nothing else does,
-## --glass-wipers=slow sets the switch, --glass-wind=x,z (m/s), --glass-shots=<prefix>:<count>:
+## --glass-wipers=slow sets the switch, --glass-wind=x,z (m/s), --glass-speed=120 (km/h, the glass
+## only: a standing train's view with a fast one's water, for measuring), --glass-shots=<prefix>:<count>:
 ## <interval s>:<first after s> saves a frame series of the game's own picture.
 const WeatherState := preload("res://game/weather_state.gd")
 const Wipers := preload("res://game/wipers.gd")
@@ -23,12 +24,14 @@ var wipers := Wipers.new()
 var view: WindshieldView
 var coach_rain
 var lens
+var _lights := preload("res://game/glass_lights.gd").new()
 var _cab_key := ""
 ## The cab you drive has no glass in front of the eye (the WDM-3A/3D): rain reaches the eye.
 var _no_screen := false
 var _was_automatic := true
 var _rain_override := -1.0
 var _wind_override := Vector2.INF
+var _speed_override := -1.0
 var _shots := {}
 var _clock := 0.0
 ## Per frame cost on the main thread, ms (render_telemetry / the bench read it).
@@ -39,12 +42,18 @@ var suppressed := false
 ## time, draw calls and primitives of each (back to back, so other load cancels out).
 var _gpu := {}
 var _timing
+## With --glass-water=both: the water before 26 December 2026 first, then the new, in the one run.
+## --glass-trace=<file.csv>: every frame, what the water and its lamps cost in it.
+var _trace: FileAccess
+var _lights_ms := 0.0
+var _both := OS.get_cmdline_user_args().has("--glass-water=both")
 ## --glass-debug=state (the film's state as colour), drops (drops solid red), nofilm, nodrops,
 ## nowipers (the wipers not turned): for finding which layer draws what.
 var _debug := ""
 
 func _ready() -> void:
 	name = "WindshieldRain"
+	if _both: WindshieldView.old_water = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--glass-rain="): _rain_override = clampf(float(a.trim_prefix("--glass-rain=")), 0.0, 1.0)
 		if a.begins_with("--glass-wipers="):
@@ -53,9 +62,16 @@ func _ready() -> void:
 		if a.begins_with("--glass-wind="):
 			var p := a.trim_prefix("--glass-wind=").split(",")
 			if p.size() == 2: _wind_override = Vector2(float(p[0]), float(p[1]))
+		if a.begins_with("--glass-speed="): _speed_override = float(a.trim_prefix("--glass-speed=")) / 3.6
 		if a.begins_with("--glass-debug="): _debug = a.trim_prefix("--glass-debug=")
 		if a.begins_with("--glass-gpu="):
-			_gpu = {seconds = float(a.trim_prefix("--glass-gpu=")), t = 0.0, on = [], off = [], calls_on = [], calls_off = [], prims_on = [], prims_off = [], main_on = [], main_off = []}
+			_gpu = {seconds = float(a.trim_prefix("--glass-gpu=")), t = 0.0, on = [], off = [], calls_on = [], calls_off = [], prims_on = [], prims_off = [], main_on = [], main_off = [], frame_on = [], frame_off = [], water_on = [], water_off = [], hand_on = [], hand_off = []}
+			preload("res://game/glass_water.gd").timing = true
+		if a.begins_with("--glass-trace="):
+			_trace = FileAccess.open(a.trim_prefix("--glass-trace="), FileAccess.WRITE)
+			if _trace != null:
+				_trace.store_line("ticks_us,frame_ms,main_ms,lights_ms,water_gpu_ms,hand_over_ms,parts")
+				preload("res://game/glass_water.gd").timing = true
 		if a.begins_with("--glass-shots="):
 			var p := a.trim_prefix("--glass-shots=").split(":")
 			# A Windows path has its own colon: rejoin the drive letter.
@@ -68,6 +84,10 @@ func _ready() -> void:
 	lens = preload("res://game/lens_drops.gd").new()
 	lens.game = game
 	add_child(lens)
+
+func _exit_tree() -> void:
+	_drop_view()
+	preload("res://game/glass_water.gd").forget()
 
 func rain_now() -> float:
 	return _rain_override if _rain_override >= 0.0 else WeatherState.rain
@@ -92,7 +112,7 @@ func _process(delta: float) -> void:
 	var tv = game.tv
 	var train: Train = game.train
 	var rain := rain_now()
-	var speed := absf(train.speed)
+	var speed := absf(train.speed) if _speed_override < 0.0 else _speed_override
 	var paused: bool = game.paused
 	var step := 0.0 if paused else delta
 	# The AI driver works the wipers by the rain; taking over again resets to auto.
@@ -107,7 +127,7 @@ func _process(delta: float) -> void:
 	# dropped when the glass dried, the body got its own model wipers back (the Vande Bharat's
 	# short ones, halfway up the glass) until the next rain put the long ones on again.
 	var wanted: bool = tv is PortedView and not tv.cars.is_empty()
-	var water: bool = rain > 0.0 or wipers.mode != "off" or wipers.phase > 0.0 or (view != null and view.drops != null and view.drops.n > 0)
+	var water: bool = rain > 0.0 or wipers.mode != "off" or wipers.phase > 0.0 or (view != null and view.built() and view.wet())
 	if wanted:
 		var lead: int = tv.cars.size() - 1 if train.cab_end == 2 else 0
 		var cab := _cab(tv, lead)
@@ -132,9 +152,11 @@ func _process(delta: float) -> void:
 			var w3 := Vector3(wind.x, 0.0, wind.y)
 			view.idle = not water
 			view.rain = rain
+			view.roof_pour = preload("res://game/train_wetness.gd").cab_pour
 			view.speed = speed
 			view.headwind = -w3.dot(Vector3(fwd.x, 0.0, fwd.z).normalized())
 			view.crosswind = -w3.dot(right)
+			view.gust = WeatherState.gust
 			view.night = NightLights._night
 			# The headlight lights the water on the glass from outside (L: off / dim / bright).
 			view.spill = NightLights._night * [0.05, 0.2, 0.35][clampi(int(tv.headlight_mode), 0, 2)]
@@ -142,6 +164,9 @@ func _process(delta: float) -> void:
 			# Standing up and walking about the cab, the glass is still in front of you.
 			var walking_here: bool = walking and int(tv.get("walk_car")) == lead and not game.walker.platform.outside
 			view.set_cab_visible((in_cab or walking_here) and not suppressed)
+			var lamps := Time.get_ticks_usec()
+			view.lights = _lights.update(delta, game, tv.cars[lead].to_global(Vector3.ZERO) if game.cam == null else game.cam.global_position, fwd, view.night, tv.cars[lead]) if view.cab_visible and water else []
+			_lights_ms = (Time.get_ticks_usec() - lamps) * 0.001
 			view.update(step)
 			if not _debug.is_empty(): _apply_debug()
 	elif view != null:
@@ -154,10 +179,15 @@ func _process(delta: float) -> void:
 		lens.update(step, rain, speed)
 	_take_shots()
 	cost_ms = (Time.get_ticks_usec() - began) * 0.001
+	if _trace != null and not paused:
+		const Water := preload("res://game/glass_water.gd")
+		if _gpu.is_empty(): Water.read_timing()
+		_trace.store_line("%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d" % [began, delta * 1000.0, cost_ms, _lights_ms, Water.gpu_ms, Water.cpu_ms, Water.parts_done])
 	if not _gpu.is_empty(): _gpu_ab(delta)
 
 func _gpu_ab(delta: float) -> void:
-	if game.paused: return
+	game.benchmarking = true # (it goes on when its window is not in front)
+	if game.paused or game.wv.loading or (game.wv.has_method("has_pending_work") and game.wv.has_pending_work() and _gpu.t == 0.0 and _clock < 60.0): return
 	if _timing == null:
 		_timing = preload("res://game/render_telemetry.gd").new()
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -166,11 +196,15 @@ func _gpu_ab(delta: float) -> void:
 	suppressed = phase % 2 == 1
 	var into := fmod(_gpu.t, 2.0)
 	var ms: Vector2 = _timing.sample(get_viewport().get_viewport_rid())
+	preload("res://game/glass_water.gd").read_timing()
 	# Skip the first half second of each phase (the water warms up, timings settle).
 	if into > 0.6 and ms.x > 0.0:
 		var key := "off" if suppressed else "on"
 		_gpu[key].append(ms.x)
 		_gpu["main_" + key].append(cost_ms)
+		_gpu["frame_" + key].append(delta * 1000.0)
+		_gpu["hand_" + key].append(preload("res://game/glass_water.gd").cpu_ms)
+		_gpu["water_" + key].append(preload("res://game/glass_water.gd").gpu_ms)
 		_gpu["calls_" + key].append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		_gpu["prims_" + key].append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	if _gpu.t >= _gpu.seconds:
@@ -181,7 +215,23 @@ func _gpu_ab(delta: float) -> void:
 			_gpu.seconds, str(WeatherState.level), rain_now(), absf(game.train.speed) * 3.6, wipers.mode,
 			med.call(_gpu.on), _gpu.on.size(), med.call(_gpu.calls_on), med.call(_gpu.prims_on), med.call(_gpu.main_on),
 			med.call(_gpu.off), _gpu.off.size(), med.call(_gpu.calls_off), med.call(_gpu.prims_off), med.call(_gpu.main_off)])
+		var mean := func(a: Array) -> float: return a.reduce(func(x, y): return x + y, 0.0) / maxf(a.size(), 1)
+		var worst := func(a: Array) -> float:
+			var b := a.duplicate(); b.sort(); return float(b[int(b.size() * .99)]) if not b.is_empty() else 0.0
+		print("GLASS %s water, whole frame (run with --disable-vsync): on median %.2f ms, mean %.2f, 99th %.2f / off median %.2f, mean %.2f, 99th %.2f; the water's own GPU work: mean %.3f ms a frame, 99th %.3f; handing it over on the render thread: median %.3f" % [
+			"old" if view != null and view.drops != null else "new", med.call(_gpu.frame_on), mean.call(_gpu.frame_on), worst.call(_gpu.frame_on), med.call(_gpu.frame_off), mean.call(_gpu.frame_off), worst.call(_gpu.frame_off),
+			mean.call(_gpu.water_on), worst.call(_gpu.water_on), med.call(_gpu.hand_on)])
+		if _both:
+			_both = false
+			WindshieldView.old_water = false
+			_drop_view()
+			for k in _gpu:
+				if _gpu[k] is Array: _gpu[k] = []
+			_gpu.t = 0.0
+			return
+		print("GLASS measured")
 		_gpu = {}
+		preload("res://game/glass_water.gd").timing = false
 		suppressed = false
 
 func _apply_debug() -> void:
@@ -207,9 +257,7 @@ static func _cab(tv, lead: int) -> Dictionary:
 	var eyes: Array = spec.eyes
 	var opposite: bool = tv._direction(lead) < 0
 	if eyes.is_empty(): return {eye = Vector3(0, 3, -8), forward = -1.0}
-	var e: Array = eyes[1 if opposite and eyes.size() > 1 else 0].position
-	var eye := Vector3(e[0], e[1], e[2])
-	if opposite and eyes.size() < 2: eye = Vector3(-eye.x, eye.y, -eye.z)
+	var eye: Vector3 = preload("res://game/cab/classes.gd").eye(tv.formation[lead].model, eyes, opposite)
 	var forward := 1.0 if opposite else -1.0
 	var model: Node3D = tv.models[lead]
 	return {eye = model.transform.affine_inverse() * eye, forward = forward}
@@ -258,4 +306,4 @@ func _save(path: String) -> void:
 	if preload("res://game/render_thread.gd").separate(): await get_tree().process_frame # back on the main thread (thread audit, 10 Dec 2026)
 	get_viewport().get_texture().get_image().save_png(path)
 	print("GLASS picture saved: %s (rain %.2f, wipers %s %.2f, drops %d, %.0f km/h)" % [path, rain_now(), wipers.mode, wipers.phase,
-		view.drops.n if view != null and view.drops != null else 0, absf(game.train.speed) * 3.6])
+		view.drop_count() if view != null else 0, absf(game.train.speed) * 3.6])

@@ -131,20 +131,7 @@ func apply() -> void:
 	preload("res://game/vehicle_ride.gd").motion_scale={"off":0.0,"gentle":0.5,"realistic":1.0}[values.ride_motion]
 	if game==null:return
 	var vp: Viewport=game.get_viewport()
-	var fsr2: bool=values.upscaler=="fsr2"
-	vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2 if fsr2 else (Viewport.SCALING_3D_MODE_FSR if values.scale<1.0 else Viewport.SCALING_3D_MODE_BILINEAR)
-	vp.scaling_3d_scale=values.scale
-	# FSR 2 is its own temporal anti-aliasing; MSAA and TAA underneath it only cost time.
-	vp.msaa_3d=Viewport.MSAA_DISABLED if fsr2 else values.msaa
-	vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if values.fxaa and not fsr2 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.use_taa=values.taa and not fsr2
-	vp.mesh_lod_threshold=values.mesh_detail
-	# Development: `--viewport-override=fsr_sharpness=1.0` (GPU experiments only).
-	for argument in OS.get_cmdline_user_args():
-		if argument.begins_with("--viewport-override="):
-			for pair in argument.trim_prefix("--viewport-override=").split(",",false):
-				var kv:=pair.split("=")
-				if kv.size()==2 and kv[0] in vp:vp.set(kv[0],str_to_var(kv[1]))
+	_apply_viewport(vp)
 	Engine.max_fps=values.fps
 	# Development: `--frame-cap=55` tries a limit the menu does not offer (pacing experiments).
 	for argument in OS.get_cmdline_user_args():
@@ -152,7 +139,7 @@ func apply() -> void:
 	if DisplayServer.get_name()!="headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
 		RenderingServer.directional_shadow_atlas_set_size(maxi(2048,values.shadows),true)
-		RenderingServer.directional_soft_shadow_filter_set_quality(values.shadow_filter)
+		set_shadow_filter(values.shadow_filter)
 		# Interior ceiling lights and headlights cast omni/spot shadows. The default
 		# atlas gave each a small slice: jagged, shimmering coach shadows. Give the
 		# nearest light a whole quadrant of a larger atlas and filter it well.
@@ -166,7 +153,6 @@ func apply() -> void:
 		vp.positional_shadow_atlas_quad_1=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4
 		vp.positional_shadow_atlas_quad_2=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16
 		vp.positional_shadow_atlas_quad_3=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64
-		RenderingServer.positional_soft_shadow_filter_set_quality(values.shadow_filter)
 	var haze:=_haze()
 	if game.cam!=null:game.cam.far=haze.far
 	preload("res://game/weather.gd").apply(game,values.weather,haze)
@@ -174,6 +160,45 @@ func apply() -> void:
 	if game.wv!=null and game.wv.root!=null:apply_tree(game.wv.root)
 	# Train visibility re-evaluates camera distance on each presentation update.
 	if game.passenger_crowd!=null:game.passenger_crowd.render_budget=values.passengers
+
+## The renderer throws away every graphics program it has made when it is told a shadow filter,
+## also when it is told the one it already has (docs/load-time.md): each surface is then asked
+## for again, and the picture stands still. So it is told only when the filter changes.
+static var _shadow_filter:=-1
+static func set_shadow_filter(filter: int) -> void:
+	if filter==_shadow_filter or DisplayServer.get_name()=="headless":return
+	_shadow_filter=filter
+	RenderingServer.directional_soft_shadow_filter_set_quality(filter)
+	RenderingServer.positional_soft_shadow_filter_set_quality(filter)
+
+const PROJECT_MSAA:="rendering/anti_aliasing/quality/msaa_3d"
+func _apply_viewport(vp: Viewport) -> void:
+	var fsr2: bool=values.upscaler=="fsr2"
+	vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2 if fsr2 else (Viewport.SCALING_3D_MODE_FSR if values.scale<1.0 else Viewport.SCALING_3D_MODE_BILINEAR)
+	vp.scaling_3d_scale=values.scale
+	# FSR 2 is its own temporal anti-aliasing; MSAA and TAA underneath it only cost time.
+	vp.msaa_3d=Viewport.MSAA_DISABLED if fsr2 else values.msaa
+	# The renderer makes the pipelines of a new model ahead for the project's anti-aliasing,
+	# not for this view's. With another value there every one of them was made for nothing,
+	# and made again, with the picture standing still, when the model was first drawn
+	# (24 December 2026, docs/first-start.md).
+	if ProjectSettings.get_setting(PROJECT_MSAA)!=int(vp.msaa_3d):ProjectSettings.set_setting(PROJECT_MSAA,int(vp.msaa_3d))
+	vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if values.fxaa and not fsr2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa=values.taa and not fsr2
+	vp.mesh_lod_threshold=values.mesh_detail
+	# Development: `--viewport-override=fsr_sharpness=1.0` (GPU experiments only).
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--viewport-override="):
+			for pair in argument.trim_prefix("--viewport-override=").split(",",false):
+				var kv:=pair.split("=")
+				if kv.size()==2 and kv[0] in vp:vp.set(kv[0],str_to_var(kv[1]))
+
+## What decides which pipelines the renderer builds (anti-aliasing, the screen effects), set
+## before the first model is read: a later change has every one of them built again. The
+## rest of apply() follows once there is a journey (docs/first-start.md).
+func apply_early(vp: Viewport,world_root: Node) -> void:
+	_apply_viewport(vp)
+	if world_root!=null:apply_tree(world_root)
 
 func _haze() -> Dictionary:
 	var hills: bool=values.distant_hills and game!=null and game.wv!=null and game.wv.get("horizon")!=null
@@ -240,6 +265,11 @@ func apply_geometry(node: GeometryInstance3D) -> void:
 		node.visibility_range_begin=0
 		node.visibility_range_end=values.shadow_distance
 		node.visibility_range_end_margin=minf(40.0,values.shadow_distance*.2)
+		if node.has_meta("shadow_band"):
+			# One of two casters for the same trees: near and far from the eye (trackside_assets.gd).
+			var band: Vector2=node.get_meta("shadow_band")
+			node.visibility_range_begin=band.x
+			if band.y<values.shadow_distance:node.visibility_range_end=band.y;node.visibility_range_end_margin=0.0
 		node.visible=values.shadows>0
 	if vegetation and node is MultiMeshInstance3D:
 		var total: int=node.multimesh.instance_count if base.count<0 else base.count

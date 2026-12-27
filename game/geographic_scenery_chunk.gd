@@ -46,6 +46,10 @@ const Homesteads := preload("res://game/kerala_homesteads.gd")
 ## The new lines' regions (docs/regional-scenery.md): {} on plain coast, where nothing changes.
 const Flora := preload("res://game/regional_flora.gd")
 var flora: Dictionary = {}
+## Real footprints and canopy where open data covers the tile (docs/open-trackside-data.md);
+## {} elsewhere, where nothing changes.
+const Open := preload("res://game/open_trackside.gd")
+var open: Dictionary = {}
 const PLANTING_ATTEMPTS := 3200
 const UNDERGROWTH_ATTEMPTS := 4200
 const LANDSCAPE_CANOPY_ATTEMPTS := 6800
@@ -54,6 +58,14 @@ func _init(data, shared_materials: Dictionary, shared_assets) -> void:
 	geo=data
 	materials=shared_materials
 	assets=shared_assets
+
+## Milliseconds a detailed tile spent on each part (tools/profile_regional_tiles.gd --stages).
+var stage_times:={}
+var _stage_began:=0
+func _stage(what: String) -> void:
+	var now:=Time.get_ticks_usec()
+	if _stage_began>0:stage_times[what]=stage_times.get(what,0.0)+(now-_stage_began)*.001
+	_stage_began=now
 
 func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=true) -> Dictionary:
 	near_tiles=holes
@@ -81,17 +93,22 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 				root.add_child(patch);patches[tile]=patch
 		origin=base
 		return {node=root,origin=origin,terrain_patches=patches}
+	_stage("")
 	var tile: Dictionary=geo.tile(key)
 	tile_features=tile.get("features",[])
+	open=Open.read(key)
+	if detailed and not open.is_empty():
+		if open.full:tile_features=Open.without_replaced(tile_features)
+		else:open={}
 	mask=Marshalls.base64_to_raw(tile.get("mask",""))
 	rng.seed=hash(str(key))
 	flora=Flora.field(origin)
 	for feature in tile.get("features",[]):
 		if feature.kind=="water":
 			water_levels.append({geometry=feature.geometry,height=feature.get("water_height",0.0)})
-	_index_shores()
+	_index_shores();_stage("read")
 	# Shared 8 m edge samples keep landscape/detail tile seams watertight.
-	_terrain(512,64,false)
+	_terrain(512,64,false);_stage("terrain")
 	preload("res://game/industry_view.gd").add(self) # built: ghat.json industry, before homes take the plots
 	if not detailed:
 		# Preserve mapped backwaters and land cover without off-route objects.
@@ -119,31 +136,35 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 	library.impostors=assets.impostors
 	library.finishes=assets.finishes
 	library.catalog=assets.catalog
-	_register_occupied(tile.get("features",[]))
-	_register_border_roads(key)
+	_register_occupied(tile_features)
+	_register_border_roads(key);_stage("occupied")
 	# Kerala homestead infill where OSM has no outlines (registers its own plots).
-	var infill: Array=Homesteads.infill(self,tile_features)
-	_register_occupied(infill)
-	for feature in tile.get("features",[])+infill:
+	var infill: Array=Homesteads.infill(self,tile_features) if open.is_empty() else Open.features(self,open)
+	_register_occupied(infill);_stage("homesteads")
+	for feature in tile_features+infill:
 		match feature.kind:
 			"water": _water(feature)
 			"road": _road(feature)
 			"stream": _stream(feature)
 			"building": _building(feature)
 			"rail": _mapped_rail(feature)
-	Kerala.dress(self,tile_features)
-	root.set_meta("roadside",preload("res://game/kerala_roadside.gd").add(self))
-	preload("res://game/trackside_dressing.gd").add(self)
+		_stage(feature.kind)
+	Kerala.dress(self,tile_features);_stage("dress")
+	root.set_meta("roadside",preload("res://game/kerala_roadside.gd").add(self));_stage("roadside")
+	preload("res://game/trackside_dressing.gd").add(self);_stage("trackside dressing")
 	# Culverts, the railway's boundary walls and fences, material on the cess.
-	preload("res://game/trackside_details.gd").add(self)
+	preload("res://game/trackside_details.gd").add(self);_stage("trackside details")
 	preload("res://game/pway_scenery.gd").add(self) # gang huts, ballast stacks, boundary pillars (docs/pway-scenery.md)
+	_stage("pway")
 	preload("res://game/village_scenery.gd").add(self) # backyards, lanes, hoardings (docs/village-scenery.md)
+	_stage("village")
 	preload("res://game/line_life.gd").add(self) # people and animals beside the line (docs/line-life.md)
-	batch.finish(root,materials,"Geography")
-	root.set_meta("homesteads",{infill=infill.size(),garden_trees=Homesteads.gardens(self)})
-	_planting()
+	_stage("line life")
+	batch.finish(root,materials,"Geography");_stage("meshes")
+	root.set_meta("homesteads",{infill=infill.size(),garden_trees=Homesteads.gardens(self) if open.is_empty() else 0})
+	_stage("gardens");_planting();_stage("planting")
 	var night_sites: Array=preload("res://game/night_windows.gd").porch_sites(library)
-	library.flush()
+	library.flush();_stage("flush")
 	library=null
 	return {node=root,origin=origin,night_sites=night_sites}
 
@@ -184,7 +205,11 @@ func _shade_garden_floor(tints: PackedColorArray,weights: Array) -> PackedColorA
 	for cz in 64:
 		for vx in 65:
 			var sum:=0.0
-			for k in 4:sum+=GARDEN_WEIGHT.get(mask[cz*64+clampi(vx-2+k,0,63)],0.0)*weights[k]
+			for k in 4:
+				var cell:=cz*64+clampi(vx-2+k,0,63)
+				# Where the canopy is mapped, its own cover shades the ground.
+				var shade:=smoothstep(.12,.70,open.share[cell]/255.0) if not open.is_empty() else 1.0
+				sum+=GARDEN_WEIGHT.get(mask[cell],0.0)*weights[k]*shade
 			rows[cz*65+vx]=sum
 	for vz in 65:
 		for vx in 65:
@@ -195,7 +220,7 @@ func _shade_garden_floor(tints: PackedColorArray,weights: Array) -> PackedColorA
 			var w:=garden*smoothstep(17.0,40.0,rail)
 			if w<=0.0:continue
 			# Unmapped open flats (the local floor) read as paddy, not garden.
-			if mask[clampi(vz,0,63)*64+clampi(vx,0,63)]==0:w*=1.0-.8*open_flat(_relief_at(vx*8.0,vz*8.0))
+			if open.is_empty() and mask[clampi(vz,0,63)*64+clampi(vx,0,63)]==0:w*=1.0-.8*open_flat(_relief_at(vx*8.0,vz*8.0))
 			var t:=tints[vz*65+vx]
 			var shaded:=Color(GARDEN_FLOOR.r,GARDEN_FLOOR.g,GARDEN_FLOOR.b,lerpf(t.a,GARDEN_FLOOR.a,.6))
 			tints[vz*65+vx]=t.lerp(shaded,w*.85)
@@ -547,27 +572,29 @@ func _building(feature: Dictionary) -> void:
 	var geometry: Dictionary=feature.geometry
 	var polygons: Array=geometry.coordinates if geometry.type=="MultiPolygon" else [geometry.coordinates]
 	var seed_value:=absi(hash(feature.id))
+	var surveyed:=feature.has("open") # a footprint from the open data: its site is tested already
+	if surveyed and Open.Houses.build(self,feature,geo.nearest_rail(origin.x+feature.open.x,origin.z+feature.open.y).distance):return
 	for poly in polygons:
 		if poly.is_empty() or poly[0].size()<4: continue
 		var ring:=PackedVector2Array()
 		for p in poly[0]: ring.append(Vector2(p[0],p[1]))
 		if ring[0].is_equal_approx(ring[-1]): ring.remove_at(ring.size()-1)
 		if StationSites.intersect(geo.station_sites,ring,origin):continue
-		if not mapped_rail_clearance.clear_polygon(ring,1.2):continue
+		if not surveyed and not mapped_rail_clearance.clear_polygon(ring,1.2):continue
 		# Mapped building heights and reconstructed flyovers are not a surveyed
 		# shared volume. Keep their full road corridor clear rather than putting
 		# a facade/roof through the carriageway or its piers.
-		if not mapped_road_clearance.clear_polygon(ring,1.0):continue
+		if not surveyed and not mapped_road_clearance.clear_polygon(ring,1.0):continue
 		var centre:=Vector2.ZERO
 		for p in ring: centre+=p
 		centre/=ring.size()
 		var rail: Dictionary=geo.nearest_rail(origin.x+centre.x,origin.z+centre.y)
 		# Keep a whole footprint if any of its envelope reaches the corridor.
-		if rail.distance>Budget.CORRIDOR_WIDTH and not Array(ring).any(func(p):return _corridor(p.x,p.y)):continue
-		if rail.distance<(60 if rail.get("depot",false) else 22): continue # reconstructed track/workshop clearance
+		if not surveyed and rail.distance>Budget.CORRIDOR_WIDTH and not Array(ring).any(func(p):return _corridor(p.x,p.y)):continue
+		if not surveyed and rail.distance<(60 if rail.get("depot",false) else 22): continue # reconstructed track/workshop clearance
 		# Use the complete footprint against every actual running road, depot lead,
 		# platform and signal. The route centre misses outer yards and large roofs.
-		if geo.vegetation_clearance!=null:
+		if geo.vegetation_clearance!=null and not surveyed:
 			var envelope:=PackedVector2Array()
 			for p in ring:envelope.append(centre+(p-centre)*1.06+Vector2(origin.x,origin.z))
 			if not geo.vegetation_clearance.clear_polygon(envelope,.8):continue
@@ -807,12 +834,16 @@ func _outer_canopy(attempts: int,inner: float=IMPOSTOR_RAIL) -> void:
 		# The 8 m cover raster paints whole cells for every road and building, so
 		# town land reads as 40 % "built". The exact footprints are in occupancy:
 		# trees go between them (a little sparser than in the open gardens).
-		if kind in [6,7] and i%3==0:continue
+		if open.is_empty() and kind in [6,7] and i%3==0:continue
 		var absolute:=Vector2(p.x+origin.x,p.z+origin.z)
 		# Paddy tracts stay open: palms only in lines on the main bunds.
-		if kind==2 and not _main_bund(absolute,i):continue
-		if canopy_openness(absolute)>rng.randf():continue
-		if kind==0 and open_flat(_relief_at(p.x,p.z))>rng.randf():continue
+		if open.is_empty() and kind==2 and not _main_bund(absolute,i):continue
+		if not open.is_empty():
+			# The mapped canopy decides: open where it is open.
+			if Open.share_at(open,p.x,p.z)<rng.randf():continue
+		else:
+			if canopy_openness(absolute)>rng.randf():continue
+			if kind==0 and open_flat(_relief_at(p.x,p.z))>rng.randf():continue
 		var rail: Dictionary=geo.nearest_rail(absolute.x,absolute.y)
 		if rail.distance<inner:continue
 		if StationSites.contains(geo.station_sites,absolute.x,absolute.y,12):continue
@@ -822,6 +853,7 @@ func _outer_canopy(attempts: int,inner: float=IMPOSTOR_RAIL) -> void:
 		p.y=_ground(p.x,p.z)
 		if wet_samples.get(Vector2(p.x,p.z),false) or not is_finite(p.y):continue
 		var pick:=canopy_tree(rng,kind==3 or rail.get("s",0.0)>230000.0,kind==2)
+		if not open.is_empty():Open.fit_height(pick,Open.tall_at(open,p.x,p.z),rng.randf())
 		if rail.distance<IMPOSTOR_RAIL:
 			# Inside the full-mesh band only a sparse broadleaf/banana under-
 			# storey is billboarded (palms there are meshes; a billboard palm
@@ -1048,7 +1080,9 @@ func _boundary_hedges() -> void:
 		var absolute:=Vector2(p.x+origin.x,p.z+origin.z)
 		var rail: Dictionary=geo.nearest_rail(absolute.x,absolute.y)
 		if rail.distance<15.0 or rail.distance>21.0:continue
-		if canopy_openness(absolute)>.3 or (kind==0 and open_flat(_relief_at(p.x,p.z))>.5):continue
+		if not open.is_empty():
+			if Open.cover_near(open,p.x,p.z)<.25:continue
+		elif canopy_openness(absolute)>.3 or (kind==0 and open_flat(_relief_at(p.x,p.z))>.5):continue
 		if StationSites.contains(geo.station_sites,absolute.x,absolute.y,8):continue
 		if _near_mapped_rail(Vector2(p.x,p.z),7):continue
 		if geo.vegetation_clearance!=null and not geo.vegetation_clearance.clear(absolute,2.5):continue
@@ -1069,7 +1103,8 @@ func _planting() -> void:
 	# Home-garden density: the first 1800 attempts keep the measured near-line
 	# density; the rest plant only beyond 75 m, where trees are billboards
 	# (switch at 95 m, was 175 m).
-	for i in PLANTING_ATTEMPTS:
+	if not open.is_empty():Open.plant(self,open)
+	for i in (PLANTING_ATTEMPTS if open.is_empty() else 0):
 		var p:=Vector3(rng.randf_range(0,512),0,rng.randf_range(0,512))
 		var kind:=_class_at(p.x,p.z)
 		if kind in [4,5,6,7,8]: continue
@@ -1117,9 +1152,9 @@ func _planting() -> void:
 			# As above: no tall crowns in the first 22 m.
 			if rail.distance<NEAR_CROWNS and choice in Flora.TALL:continue
 		library.place(choice,p,rng.randf()*TAU,scale)
-	_corridor_groves()
+	if open.is_empty():_corridor_groves()
 	_boundary_hedges()
-	_outer_canopy(CORRIDOR_CANOPY_ATTEMPTS,UNDERSTOREY_RAIL)
+	if open.is_empty():_outer_canopy(CORRIDOR_CANOPY_ATTEMPTS,UNDERSTOREY_RAIL)
 	if not flora.is_empty():Flora.forest_fill(self,flora);Flora.avenues(self,flora)
 	# Undergrowth: the extra attempts (past 2200) fill only the 12-65 m strip
 	# beside the line, which otherwise reads as mown lawn from the cab.
@@ -1132,6 +1167,7 @@ func _planting() -> void:
 		var rail: Dictionary=geo.nearest_rail(p.x+origin.x,p.z+origin.z)
 		if rail.distance<8 or rail.distance>130:continue
 		if i>=2200 and (rail.distance<12 or rail.distance>65):continue
+		if not open.is_empty() and rail.distance>14 and Open.cover_near(open,p.x,p.z)*1.4+.15<rng.randf():continue
 		if geo.vegetation_clearance!=null and not geo.vegetation_clearance.clear(Vector2(p.x+origin.x,p.z+origin.z),2.5):continue
 		if not occupancy.clear(Vector2(p.x,p.z),2.5) or _near_mapped_rail(Vector2(p.x,p.z),5):continue
 		p.y=preload("res://game/geographic_planting_site.gd").height(self,Vector2(p.x,p.z),.35)

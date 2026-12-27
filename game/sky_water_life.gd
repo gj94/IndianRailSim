@@ -439,6 +439,8 @@ static func _boats(c, counts: Dictionary) -> void:
 	var o := Vector2(c.origin.x, c.origin.z)
 	var sets := {}
 	var fishers := 0
+	# On the Madurai and Pollachi lines' tanks and rivers only a fisherman's canoe now and then.
+	var plain := preload("res://game/scenery_regions.gd").on_extension(o.x + 256.0, o.y + 256.0)
 	for feature: Dictionary in c.tile_features:
 		if feature.kind != "water": continue
 		var water := WaterSurface.kind_of(feature)
@@ -455,17 +457,17 @@ static func _boats(c, counts: Dictionary) -> void:
 				var cell := Vector2(x, z)
 				x += BOAT_CELL
 				if counts.boats >= (BOATS_A_TILE * 2 if wide else BOATS_A_TILE): break
-				if _h(cell, 901) > (.7 if wide else .5): continue
+				if _h(cell, 901) > (.16 if plain else .7 if wide else .5): continue
 				var p := cell + Vector2(_h(cell, 903) - .5, _h(cell, 905) - .5) * 60.0 - o
 				if not _in_tile(p, 12.0) or not _in(c, p, geometry): continue
 				var rail := _rail(c, p + o)
 				if float(rail.distance) < 36.0 or float(rail.distance) > 520.0: continue
 				if Sites.contains(c.geo.station_sites, p.x + o.x, p.y + o.y, 20.0): continue
 				# What sails here: the big boats only on wide water in their own country.
-				var kind := "canoe" if _h(cell, 907) < .55 else "vallam"
+				var kind := "canoe" if plain or _h(cell, 907) < .55 else "vallam"
 				# Ducks: Kuttanad's flocks on any water, a few village ducks elsewhere.
 				if _h(cell, 919) < .07 + .3 * float(Land.kuttanad(float(rail.s))): kind = "ducks"
-				elif wide:
+				elif wide and not plain:
 					var roll := _h(cell, 909)
 					if roll < .22 * float(Land.barge_country(float(rail.s))) + .08: kind = "houseboat"
 					elif roll > 1.0 - .16 * maxf(float(Land.barge_country(float(rail.s))), float(Land.net_country(float(rail.s)))): kind = "ferry"
@@ -507,7 +509,7 @@ static func _boats(c, counts: Dictionary) -> void:
 				var cell := Vector2(fx, fz)
 				fx += 48.0
 				if fishers >= 6: break
-				if _h(cell, 931) > (.3 if wide else .14): continue
+				if _h(cell, 931) > (.05 if plain else .3 if wide else .14): continue
 				var p := cell + Vector2(_h(cell, 933) - .5, _h(cell, 935) - .5) * 36.0 - o
 				if not _in_tile(p, 8.0): continue
 				var open := true

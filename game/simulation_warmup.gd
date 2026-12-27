@@ -34,9 +34,15 @@ static func warm(w: RailWorld) -> Dictionary:
 	# seconds of the new day's play. Layout only, the same values whenever made.
 	began = Time.get_ticks_usec()
 	if w.scenery.get("geographic", false):
-		for sid: String in w.signals:w.route_options(sid)
+		const Screen := preload("res://game/start_screen.gd")
+		const Prepared := preload("res://sim/prepared_railway.gd")
+		Prepared.warm(w)
+		for sid: String in w.signals:w.route_options(sid);Screen.beat() # (those a timed speed limit bears on)
 		var planner = w.dispatcher()._planner
 		planner.gates(w)
-		for st: Dictionary in w.stations:planner._adjacent_sections(w, st)
+		for st: Dictionary in w.stations:planner._adjacent_sections(w, st);Screen.beat()
+		planner.warm(w);Screen.beat()
+		planner.share_layout(w.dispatcher().future_clearances._planner)
+		w._station_move_signals()
 	done.topology_ms = (Time.get_ticks_usec() - began) * .001
 	return done

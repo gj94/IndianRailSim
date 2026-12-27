@@ -158,3 +158,22 @@ func test_handing_to_ai_before_opening_lets_ai_serve_the_call():
 	run(w,t,300)
 	tt.observe(t,w.clock_seconds(),true)
 	return not tt.stops[1].get("unserved",false)
+
+## Taken over while AI's exchange runs (every short drive begins so): the strip says that the stop
+## counts, not "Closed early" or "Open them", and that is what becomes of it.
+func test_a_stop_ai_has_begun_reads_as_counted_after_the_player_takes_over():
+	const Control_:=preload("res://game/door_control.gd")
+	var w:=fixture();var t: Train=w.trains.PAX
+	t.automatic=true;run(w,t,10);t.automatic=false
+	var shown: Dictionary=Control_.as_shown(Pax.door_state(w,t),t)
+	if shown.state!="open" or not shown.served or not shown.get("by_itself",false):return "boarding: %s" % shown
+	run(w,t,t.passengers.duration)
+	shown=Control_.as_shown(Pax.door_state(w,t),t)
+	if shown.state!="closed" or not shown.served:return "after it: %s" % shown
+	# The player's own doors are worded as before.
+	var o:=fixture();var u: Train=o.trains.PAX
+	Pax.update(o,u,.05)
+	if Control_.as_shown(Pax.door_state(o,u),u).served:return "counted before they were opened"
+	Pax.open_doors(o,u);run(o,u,5);Pax.close_doors(o,u)
+	shown=Control_.as_shown(Pax.door_state(o,u),u)
+	return shown.state=="closing" and not shown.served

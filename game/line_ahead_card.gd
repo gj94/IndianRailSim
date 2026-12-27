@@ -15,7 +15,7 @@ const PITCH := 8.0                    # between the strokes of neighbouring road
 const NEAR := 14.0                    # from the badge's centre to its first neighbour
 const BADGE := Vector2(17, 21)
 const TRAIN := Color("a5d2ff")
-const HEIGHTS := {train = 20.0, feather = 30.0, here = 58.0, run = 34.0, gap = 22.0, stop = 62.0, later = 34.0, note = 28.0}
+const HEIGHTS := {train = 20.0, feather = 30.0, trouble = 28.0, here = 58.0, run = 34.0, gap = 22.0, stop = 62.0, later = 34.0, note = 28.0}
 const FOOT := 46.0
 var height := 0.0
 var _items: Array = []
@@ -58,6 +58,8 @@ static func countdown(seconds: float) -> String:
 ## The rows of the card, top to bottom, from the journey's facts and the line ahead
 ## (`game/line_ahead.gd`). At most two stations run through, then the next stop,
 ## then the stop after it; anything left out is counted, never silently dropped.
+## `line.trouble` = {text, metres, stop}: something the driver has been told of on the way
+## (docs/chaos-screens.md), put where it lies among the stations.
 ## `show` answers whether an assist is on (game/assists.gd, by default): with the
 ## line-ahead card off only the clock stays; the feather row and the held marks are
 ## assists of their own.
@@ -96,6 +98,7 @@ static func plan(journey: Dictionary, line: Dictionary, show: Callable = Callabl
 			break
 	if not live:
 		for i in mini(rows.size(), 3): items.append({kind = "run", row = rows[i]})
+		_put_trouble(items, line)
 		items.append({kind = "note", text = str(Journey.parts(journey).detail)})
 		return items
 	var through := rows.size() if first < 0 else first
@@ -111,6 +114,8 @@ static func plan(journey: Dictionary, line: Dictionary, show: Callable = Callabl
 		stop.note = "Missed · F12"; stop.warn = true; stop.eta = ""; stop.far = ""
 	elif not is_finite(distance) or not is_finite(seconds):
 		stop.note = "Awaiting route"; stop.eta = ""; stop.far = ""
+	elif not str(journey.get("held", "")).is_empty(): # no time that could be told (game/journey_estimate.gd)
+		stop.eta = str(journey.held); stop.waiting = false
 	elif line.has("late_seconds"):
 		var late: float = line.late_seconds
 		stop.late = late
@@ -122,7 +127,19 @@ static func plan(journey: Dictionary, line: Dictionary, show: Callable = Callabl
 			if rows[i].stop:
 				items.append({kind = "later", row = rows[i], between = i - first - 1})
 				break
+	_put_trouble(items, line)
 	return items
+
+## Before the first station that lies beyond it.
+static func _put_trouble(items: Array, line: Dictionary) -> void:
+	var trouble: Dictionary = line.get("trouble", {})
+	if trouble.is_empty(): return
+	var at := items.size()
+	for i in items.size():
+		if items[i].kind in ["run", "stop", "later"] and float(items[i].row.get("distance_m", INF)) > float(trouble.metres):
+			at = i
+			break
+	items.insert(at, {kind = "trouble", text = str(trouble.text), far = far(trouble.metres), stop = bool(trouble.stop)})
 
 # --- Keeping it current ---------------------------------------------------------
 
@@ -320,7 +337,7 @@ func _draw() -> void:
 	var y := PAD - 2.0
 	var anchors: Array = []          # {y, item}
 	for item: Dictionary in _items:
-		var centre: float = y + {train = 9.0, feather = 17.0, here = 16.0, run = 17.0, gap = 11.0, stop = 16.0, later = 17.0, note = 14.0}[item.kind]
+		var centre: float = y + {train = 9.0, feather = 17.0, trouble = 14.0, here = 16.0, run = 17.0, gap = 11.0, stop = 16.0, later = 17.0, note = 14.0}[item.kind]
 		anchors.append({y = centre, top = y, item = item})
 		y += HEIGHTS[item.kind]
 	var foot := y
@@ -363,6 +380,15 @@ func _draw() -> void:
 				var edge := right
 				if not reach.is_empty(): edge = _right(Vector2(right, at + 5), reach, figures, 12, Look.MUTED) - 10.0
 				_left(Vector2(text_x, at + 5), _fit("Diverging route", plain, 13, edge - text_x), plain, 13, Look.TEXT.darkened(.14))
+			"trouble":
+				# A diamond on the line: red where he has to stand, gold where he has to go slowly.
+				var tint := Look.DANGER if item.stop else Look.GOLD
+				var points := PackedVector2Array([Vector2(line_x, at - 7), Vector2(line_x + 7, at), Vector2(line_x, at + 7), Vector2(line_x - 7, at)])
+				draw_colored_polygon(points, Color(Look.INK, 1.0))
+				points.append(points[0]); draw_polyline(points, tint, 1.8, true)
+				draw_circle(Vector2(line_x, at), 2.0, tint)
+				var edge := _right(Vector2(right, at + 5), str(item.far), figures, 12, Look.MUTED) - 10.0
+				_left(Vector2(text_x, at + 5), _fit(str(item.text), names, 13, edge - text_x), names, 13, tint)
 			"here":
 				_roads(row, line_x, at, "here")
 				_board(Vector2(text_x, at - 12), str(row.name), right - text_x)

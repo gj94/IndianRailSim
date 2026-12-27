@@ -294,6 +294,8 @@ static func _tree(c, kind: String, at: Vector3, angle: float, scale: Vector3, ra
 ## Arecanut in tight groups beside the houses: two to four rows of three to six palms
 ## 2.7 m apart on the house's side or back, a share of them carrying pepper vines.
 static func _areca(c, out: Dictionary, counts: Dictionary) -> void:
+	# Where the canopy is mapped (game/open_trackside.gd) the palms are planted from it.
+	if c.get("open") is Dictionary and not c.open.is_empty(): return
 	for house: Dictionary in c.rendered_buildings:
 		if str(house.tags.get("building", "")) in ["train_station", "station", "industrial", "warehouse", "commercial", "retail"]: continue
 		var centre: Vector2 = house.centre
@@ -646,16 +648,9 @@ static func _emit(c, out: Dictionary) -> void:
 			var transforms := []
 			for placement: Transform3D in out[kind]: transforms.append(placement * part.transform)
 			for group: Dictionary in Cells.split(transforms, 128.0).values():
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.use_custom_data = true
-				mm.mesh = part.mesh
-				mm.instance_count = group.transforms.size()
-				for index in group.transforms.size():
-					var transform: Transform3D = group.transforms[index]
-					mm.set_instance_transform(index, transform)
-					var at: Vector3 = group.origin + transform.origin
-					mm.set_instance_custom_data(index, Color(float(posmod(roundi(at.x * 17 + at.z * 31), 127)) / 126.0, .5, .5, 1))
+				var InstanceBuffer := preload("res://game/instance_buffer.gd")
+				var mm := InstanceBuffer.make(part.mesh, group.transforms, InstanceBuffer.seeds(group.transforms, group.origin))
+				preload("res://game/draw_pace.gd").mesh(part.mesh)
 				var node := MultiMeshInstance3D.new()
 				node.name = "Land_" + kind
 				node.set_meta("scenery_kind", kind)

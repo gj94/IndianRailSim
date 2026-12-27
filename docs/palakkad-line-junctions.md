@@ -283,8 +283,17 @@ road. The Bypass leaves at the lower right.
 - **The Pollachi line ("Pollachi - Palakkad", 648926036 / 184943614 / 184943611) leaves the
   west end, towards Shoranur.** It joins the two Up-side roads at their west end (1453154552)
   and the Up main through two crossovers (554711453, 554711452). It then curves away south to
-  Palakkad Town. So Shoranur to Pollachi is a straight run, and Coimbatore to Pollachi would mean
-  reversing at Palakkad Jn, as `docs/reversing.md` says.
+  Palakkad Town. ~~So Shoranur to Pollachi is a straight run, and Coimbatore to Pollachi would mean
+  reversing at Palakkad Jn.~~ **Corrected 14 December 2026 (docs/extension-plan.md 9l): the
+  other way round.** A line that leaves the west end heading west is reached straight only from
+  the east: a Coimbatore-side train runs through onto it, and a Shoranur-side train, arriving
+  from the west, has to back out the way it came, so it **reverses** at Palakkad Jn. The mapped
+  track says so (line B's route runs 143 m west along road 4's own way, 1453154551, before it
+  leaves by the Pollachi line's 184943611), and so do the timetables, the press on the Amritha
+  Express's 20-minute engine reversal and the approved Palakkad Town - Parli bypass meant to end
+  it (docs/palakkad-nagercoil-extension.md 2.6). The geometry above was right; the conclusion
+  drawn from it was wrong. Line B is built that way (`tools/maps/pollachi_line.py`: it runs
+  straight on from road 4's west end).
 - **Crossovers between the mains:** one at the west end (554711470). Within 6 km east of the
   station the map shows **none**.
 

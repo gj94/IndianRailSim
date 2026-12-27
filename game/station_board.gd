@@ -74,6 +74,13 @@ static func _calls(world, st: Dictionary, now: float) -> Dictionary:
 	_found[key]=had
 	return had
 
+## What a board says when it has no rows: a station no train of the day calls at (every
+## station of the Dindigul and Pollachi lines) says so, not "in the next four hours".
+static func empty_text(world, code: String, now: float) -> String:
+	var st:=station(world,code)
+	if st.is_empty() or _calls(world,st,now).calls.is_empty():return "No trains call at this station today"
+	return "No trains in the next four hours"
+
 ## Board rows. kind is "departures" or "arrivals". Sorted by expected time.
 ## Each row: {id, name, category, other (destination or origin), platform,
 ## road, booked, expected, status, calls (remaining calling points after this

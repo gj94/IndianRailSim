@@ -6,7 +6,9 @@ A Railway Simulator for the Indian Railways built from scratch.
 A 3D train simulation of the railways of Kerala and their neighbours, built with Godot 4: drive any
 train from its cab, ride as a passenger, or run the dispatcher's desk. The map follows the real
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
-Coimbatore and along the Nilambur and Guruvayur branches. One operating day ships: **Kerala Long
+Coimbatore and along the Nilambur and Guruvayur branches, and on into Tamil Nadu: Nagercoil to
+Tirunelveli, Madurai and Dindigul, and Palakkad and Podanur by Pollachi and Palani to Dindigul
+(built to be explored; no trains are booked there yet). One operating day ships: **Kerala Long
 Haul**, 458 services from midnight to midnight: mails, superfasts and Vande Bharats on long routes,
 most of them to or from beyond the map, with MEMUs and locals between them, all running on signals,
 interlocking and a predictive dispatcher.
@@ -17,7 +19,7 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 
 | | |
 |---|---|
-| ![The driver's cab with its instruments, running into Aroor](docs/readme/cab.jpg) **Drive from the cab.** Working instruments, the speed, the next signal and the line ahead. | ![Inside a Vande Bharat chair car](docs/readme/passenger.jpg) **Ride as a passenger.** Take a seat, walk the train, lean out of the door. |
+| ![The driver's desk of a Vande Bharat at 109 km/h, an express coming the other way](docs/readme/cab.jpg) **Drive from the cab.** Desks that follow the train, the next signal and the line ahead. | ![Inside a Vande Bharat chair car](docs/readme/passenger.jpg) **Ride as a passenger.** Take a seat, walk the train, lean out of the door. |
 | ![An Antyodaya Express standing at a platform with passengers waiting](docs/readme/platform.jpg) **Stand on any platform.** Watch the day's trains come and go, and board one. | ![The dispatcher's desk with the map at Cherthala](docs/readme/desk.jpg) **Run the railway.** The dispatcher's desk: every train, route and reason on the map. |
 | ![Head out of the door in a thunderstorm, water running down a rock cutting](docs/readme/storm.jpg) **Weather over the whole map.** Storms you drive into and out of; cuttings that run with water. | ![Rain on the cab's windscreen at a station in a storm](docs/readme/windscreen-rain.jpg) **Rain on the glass.** Drops, streaks and wipers on the windscreen. |
 | ![A station at night in heavy rain, lamps on the wet platform](docs/readme/night-rain.jpg) **Day and night.** Kottayam at half past eight on a wet night. | ![A double-decker passing a level crossing at dusk with a car waiting at the barrier](docs/readme/level-crossing-dusk.jpg) **A living lineside.** Road traffic waits at the barriers as a train goes by at dusk. |
@@ -27,7 +29,13 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 ### Ways to play
 - **Drive** any train of the day from its cab: a combined power and brake handle, emergency brake,
   horn, headlights, wipers, cab lamps, doors at stations. Hand your train to the AI driver and take
-  it back at any time.
+  it back at any time. How strictly signals are enforced is yours to choose, from Beginner to Strict.
+- **Short drives:** 69 drives of 20 to 45 minutes out of the real day, each with something to do, 20
+  of them when things go wrong. A report comes at the end.
+- **When things go wrong** (off until you choose it): failed signals and points, overhead line and
+  engine trouble, animals, slow stretches and more, with a card in the cab that says what to do.
+  **Chaos mode** puts seven kinds of trouble on your own route, with people at work on them: track
+  work, a signal stuck at red, a rockfall, a flood, a fallen tree, cattle, stuck points.
 - **Ride as a passenger:** take a seat, look out of the window or lean out of the door, walk
   through the gangways from coach to coach, stand in the cab behind the driver.
 - **On foot:** start on any platform or beside the track, watch trains come and go, read the
@@ -44,6 +52,8 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 - **The real map:** the coast line from Kozhikode through Ernakulam, Alappuzha and
   Thiruvananthapuram to beyond Nagercoil, the Kottayam line, the Palakkad line through the Walayar
   ghat to Coimbatore, the Nilambur and Guruvayur branches and the chords at Shoranur and Ernakulam.
+  In Tamil Nadu, Nagercoil–Tirunelveli–Virudhunagar–Madurai–Dindigul and
+  Palakkad/Podanur–Pollachi–Palani–Dindigul, without booked trains so far.
   Track, curves, gradients, bridges, tunnels and station layouts follow OpenStreetMap and SRTM
   terrain.
 - **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
@@ -62,7 +72,11 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 - **Stock:** LHB and ICF rakes in several classes, Vande Bharat (8 and 16 cars), Amrit Bharat
   push-pull, Tejas, Humsafar, Garib Rath, Antyodaya, Double Decker, Vistadome, MEMU, DEMU and
   suburban EMU sets, each running to its own performance.
-- **Inside:** modelled cabs with working instruments, coach interiors with seats you can sit in,
+- **Working cabs** in all eleven vehicles that lead the day's trains: WAP-4, WAP-5, WAP-7, WDM-3A, WDM-3D,
+  WDP-4, WDP-4B, WDP-4D, Vande Bharat, MEMU and DEMU. Speedometers, handles, screens and lamps follow
+  the train; what the game does not simulate, such as air pressure, rests at zero. What is known and
+  what is guessed is written down for each (`docs/cabs/`).
+- **Inside:** coach interiors with seats you can sit in,
   doors that open at stations, vestibules, passengers boarding and alighting at stations.
 - **People:** passengers who walk with a real stride, shift their weight while they wait, glance
   along the line and doze in their seats; a waiting crowd on every platform.
@@ -108,7 +122,7 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 - Graphics presets from Performance to Epic with every option adjustable, a benchmark with a
   results page, and Direct3D 12 or Vulkan.
 - A development launcher (`-- --dev-service=K1 --dev-time=07:20 --dev-view=headout`) that starts
-  straight in a journey, tools to look at any place on the map, and about two thousand headless
+  straight in a journey, tools to look at any place on the map, and about 2,900 headless
   tests of the simulation, signalling and game.
 
 ## Licence
@@ -117,7 +131,8 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 **selling it or anything made from it, or any other commercial use, is not permitted**. Anyone who
 passes on any part of it must pass on the licence and its `Required Notice` line. Third-party parts
 keep their own licences: map data © OpenStreetMap contributors (ODbL 1.0, see the READMEs under
-`data/routes/`), SRTM terrain (public domain), Poly Haven textures (CC0), the Godot engine (MIT).
+`data/routes/`), SRTM terrain (public domain), buildings from Google Open Buildings v3
+and tree heights from the WRI and Meta canopy height maps v2 (both CC BY 4.0, see `data/scenery/open_trackside/`), Poly Haven textures (CC0), the Godot engine (MIT).
 Every asset's source is listed in [docs/assets.md](docs/assets.md).
 
 ## What you need
@@ -125,7 +140,7 @@ Every asset's source is listed in [docs/assets.md](docs/assets.md).
 - **Godot 4.7.2** (the standard build, not .NET), from godotengine.org's download archive or
   WinGet (`GodotEngine.GodotEngine`, version 4.7.2). The tools use the console exe `Godot_v4.7.2-stable_win64_console.exe`;
   set the `GODOT` environment variable to its path if it is not under WinGet's folder.
-- **Node.js 22 or later** (the day's preparation and checks).
+- **Node.js 22.15 or later** (the day's preparation and checks).
 - **Visual Studio 2022 Build Tools** with the *Desktop development with C++* workload (it brings
   CMake and Ninja) and **Python 3**, to build the native core.
 - About 15 GB free: the repository is about 4 GB, Godot's import cache and the prepared day add
@@ -167,7 +182,7 @@ imports (F5 service designer, Import). See `docs/tt-builder.md`.
 ## Contributing
 
 Issues and pull requests are welcome. Layout: `sim/` is the simulation (no rendering; it runs
-headless), `game/` the rendering, cameras, sound and UI, `persistence/` saves and prepared days,
+headless), `disruptions/` what goes wrong on it, `game/` the rendering, cameras, sound and UI, `persistence/` saves and prepared days,
 `tests/` the headless tests, `tools/` the build and data tools, `docs/` the design notes.
 
 Tests (with the native core built and the day prepared):

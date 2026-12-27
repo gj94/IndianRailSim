@@ -50,12 +50,13 @@ static func site(code: String,x: float,halt: bool,major: bool) -> Dictionary:
 		solid_centre=p,solid_extent=size,height=p.y-.09,building=p,footprint=size,
 		half=half,front=front,outer=outer,back=back,major=major,halt=halt,access=[]}
 
-func _chunk(tile_x: int,major:=false) -> Chunk:
+func _chunk(tile_x: int,major:=false,quiet:=false) -> Chunk:
 	var assets:=Assets.new()
 	assets.catalog=JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/scenery/manifest.json"))
 	var land:=Land.new()
 	var town:=site("TOWN",200.0,false,major)
 	var halt:=site("HALT",520.0,true,false)
+	if quiet:town.quiet=true
 	for zone in [town,halt]:
 		var key:=Vector2i(floori(zone.centre.x/512),floori(zone.centre.z/512))
 		if not land.station_sites.has(key):land.station_sites[key]=[]
@@ -69,9 +70,9 @@ func _chunk(tile_x: int,major:=false) -> Chunk:
 	c._register_occupied(c.tile_features)
 	return c
 
-func _plan(tile_x: int,major:=false) -> Array:
+func _plan(tile_x: int,major:=false,quiet:=false) -> Array:
 	Forecourt.record=true
-	var c:=_chunk(tile_x,major)
+	var c:=_chunk(tile_x,major,quiet)
 	var plan:=Forecourt.plan(c)
 	Forecourt.record=false
 	return [plan,c]
@@ -122,6 +123,16 @@ func test_a_town_station_has_its_stand_shed_and_stalls_and_a_halt_almost_nothing
 			halt+=kinds[k]
 			if k.ends_with("bike_shed") or k.ends_with("auto_stand") or k.ends_with("water_tank"):return "A halt has a %s" % k
 	if halt>5:return "Too much at a halt: %s" % kinds
+	return true
+
+## Where no train of the day calls (game/station_calls.gd): the stand with one auto, no taxis.
+func test_a_quiet_station_has_one_auto_and_no_taxis():
+	for major in [false,true]:
+		var kinds:={}
+		for item in _plan(0,major,true)[0].items:
+			if item.ring[0].x<400:kinds[item.kind]=int(kinds.get(item.kind,0))+1
+		if int(kinds.get("auto_rickshaw",0))!=1 or kinds.has("hatchback") or kinds.has("forecourt_bikes_loose"):return "Not quiet: %s" % kinds
+		if not kinds.has("forecourt_auto_stand"):return "The stand's board is gone: %s" % kinds
 	return true
 
 func test_a_major_station_has_more():

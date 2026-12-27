@@ -13,6 +13,10 @@ static var _found := {}   # model key -> [{centre, size, side}]
 ## The side boards of one model, in the model's own frame.
 static func boards(model: Node3D, key: String) -> Array:
 	if _found.has(key):return _found[key]
+	var kept = preload("res://game/train_shapes.gd").of("boards").get(key) # as the build found them
+	if kept is Array and kept.all(func(b):return model.has_node(NodePath(b.from[0]))):
+		_found[key]=kept.map(func(b):return b.merged({material=(model.get_node(NodePath(b.from[0])) as MeshInstance3D).get_active_material(b.from[1])}))
+		return _found[key]
 	var pieces := []   # connected pieces of board paint: [{box: AABB, material}]
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var part := str(mesh.name)
@@ -47,7 +51,7 @@ static func boards(model: Node3D, key: String) -> Array:
 				var p: Vector3=to_model*verts[v]
 				boxes[r]=AABB(p,Vector3.ZERO) if not boxes.has(r) else (boxes[r] as AABB).expand(p)
 			for box: AABB in boxes.values():
-				if absf(box.get_center().x)>1.2:pieces.append({box=box,material=material})
+				if absf(box.get_center().x)>1.2:pieces.append({box=box,material=material,from=[str(model.get_path_to(mesh)),surface]})
 	var result := []
 	for piece: Dictionary in pieces:
 		var box: AABB=piece.box
@@ -57,7 +61,7 @@ static func boards(model: Node3D, key: String) -> Array:
 			var twin:=-1
 			for k in result.size():
 				if result[k].side==side and absf(result[k].centre.z-box.get_center().z)<.3 and absf(result[k].centre.y-box.get_center().y)<.2:twin=k;break
-			var entry:={centre=box.get_center(),size=box.size,side=side,outer=box.end.x if side>0 else box.position.x,material=piece.material}
+			var entry:={centre=box.get_center(),size=box.size,side=side,outer=box.end.x if side>0 else box.position.x,material=piece.material,from=piece.from}
 			if twin<0:result.append(entry)
 			elif absf(entry.outer)>absf(result[twin].outer):result[twin]=entry   # its outer face
 	_found[key]=result

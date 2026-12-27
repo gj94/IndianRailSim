@@ -186,6 +186,7 @@ func panel_info() -> Dictionary:
 	for road: String in ([here.road] if not here.road.is_empty() else w.stations[here.station].get("platform_tracks", [])):
 		standing.append_array(standing_on(w, road))
 	result.rows = rows(w, here.code, here.platform, w.clock_seconds(), standing)
+	if result.rows.is_empty(): result.empty = preload("res://game/station_board.gd").empty_text(w, here.code, w.clock_seconds())
 	return result
 
 # --- While untied ------------------------------------------------------------------

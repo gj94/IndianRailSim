@@ -75,6 +75,7 @@ static func _tri(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, normal:
 static func build(world, parent: Node3D, coordinate_origin: Vector3, geo = null) -> Array:
 	var built := []
 	for t in all():
+		preload("res://game/start_screen.gd").beat()
 		var samples := _centreline(world, t.start, t.end)
 		if samples.size() < 2: continue
 		var anchor: Vector3 = samples[0].p

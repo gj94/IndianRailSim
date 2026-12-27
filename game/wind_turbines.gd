@@ -8,11 +8,11 @@ extends Node3D
 ## The farms here are placed plausibly, not surveyed (OpenStreetMap maps no turbine
 ## in the railway's corridor): rows across the wind, rotors facing west.
 ##
-## All turbines are one MultiMesh (one draw, plus its depth pass): the rotors turn
-## and the far ones widen in game/shaders/wind_turbine.gdshader, so nothing runs
+## Each line's farms are one MultiMesh (one draw, plus its depth pass), so a farm beyond
+## the far clip costs nothing: the rotors turn and the far ones widen in game/shaders/wind_turbine.gdshader, so nothing runs
 ## per frame here. A child of the distant hills (game/geographic_horizon.gd): hidden
 ## with them (graphics setting), rebased with them, built once behind the loading
-## screen. Only with the Palakkad line on.
+## screen. Each farm only with its line on (`line`; the gap's with the Palakkad line).
 const Regions := preload("res://game/scenery_regions.gd")
 const HORIZON := "res://data/terrain/horizon/"
 const SINK := 8.0 # the tower foot stands this far below the coarse (minimum-filtered) relief
@@ -46,41 +46,63 @@ const FARMS := [
 	# Chettipalayam, south-east of Podanur, on the road to Palladam.
 	{name = "chettipalayam", from = Vector2(80600, -108600), row = Vector2(0, 1), rows = 4, per_row = 8,
 		spacing = 300.0, gap = 1450.0, hub = 80.0, radius = 44.0, rpm = 15.0, keep = .8},
+	# Tamil Nadu's own wind country, beside the Dindigul and Pollachi lines (each with its
+	# line; placed plausibly, not surveyed). Muppandal, where the Aralvaimozhi gap opens on
+	# the plain, is one of the largest wind farms in the world: rows on both sides of the line.
+	{name = "muppandal", line = "dindigul_line", from = Vector2(137600, 188300), row = Vector2(0, 1), rows = 6, per_row = 8,
+		spacing = 260.0, gap = 950.0, hub = 65.0, radius = 30.0, rpm = 21.0, keep = .85},
+	{name = "panakudi", line = "dindigul_line", from = Vector2(143800, 178400), row = Vector2(0, 1), rows = 4, per_row = 7,
+		spacing = 280.0, gap = 1100.0, hub = 65.0, radius = 30.0, rpm = 21.0, keep = .8},
+	# Kayathar, on the black-cotton upland between Kadambur and Kovilpatti.
+	{name = "kayathar", line = "dindigul_line", from = Vector2(163200, 99800), row = Vector2(0, 1), rows = 5, per_row = 7,
+		spacing = 300.0, gap = 1200.0, hub = 65.0, radius = 30.0, rpm = 21.0, keep = .75},
+	# The Udumalai and Palladam belt, north of the line between Gomangalam and Maivadi Road.
+	{name = "udumalai", line = "pollachi_line", from = Vector2(93500, -81200), row = Vector2(0, 1), rows = 6, per_row = 8,
+		spacing = 320.0, gap = 1500.0, hub = 78.0, radius = 41.0, rpm = 15.0, keep = .75},
 ]
 const CLEAR_OF_LINE := 1100.0 # metres from the railway's axis (a farm's `clear` overrides)
 const TOWNS := [[Vector2(72874, -114409), 6500.0], [Vector2(75320, -110726), 2600.0], [Vector2(70313, -103676), 1500.0]]
 
-var multimesh_instance: MultiMeshInstance3D
 var count := 0
 
 ## Wanted with the Palakkad line on (today's railway, the R101 map, has no gap).
 static func wanted() -> bool:
 	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
-	if Regions.GAP_OFF: return false
-	return Kerala.branch_lines and Kerala.switch_on("palakkad_line") and FileAccess.file_exists(HORIZON + "index.json")
+	if Regions.GAP_OFF or not Kerala.branch_lines or not FileAccess.file_exists(HORIZON + "index.json"): return false
+	for farm: Dictionary in FARMS:
+		if Kerala.switch_on(_line(farm)): return true
+	return false
+
+static func _line(farm: Dictionary) -> String:
+	return str(farm.get("line", "palakkad_line"))
 
 func build(origin: Vector3) -> void:
 	name = "WindTurbines"
 	position = -origin
 	var all := sites()
 	count = all.size()
-	if count == 0: return
+	var by_line := {}
+	for site: Dictionary in all: by_line.get_or_add(site.line, []).append(site)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://game/shaders/wind_turbine.gdshader")
+	var mesh := turbine_mesh() if count > 0 else null
+	for line: String in by_line: _group(line, by_line[line], mesh, material)
+
+func _group(line: String, all: Array, mesh: ArrayMesh, material: Material) -> void:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
-	multimesh.mesh = turbine_mesh()
-	multimesh.instance_count = count
-	for i in count:
+	multimesh.mesh = mesh
+	multimesh.instance_count = all.size()
+	for i in all.size():
 		var site: Dictionary = all[i]
 		multimesh.set_instance_transform(i, site.transform)
 		multimesh.set_instance_custom_data(i, site.custom)
-	multimesh_instance = MultiMeshInstance3D.new()
-	multimesh_instance.name = "Turbines"
+	var multimesh_instance := MultiMeshInstance3D.new()
+	multimesh_instance.name = "Turbines_" + line
 	multimesh_instance.multimesh = multimesh
 	multimesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	multimesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://game/shaders/wind_turbine.gdshader")
 	multimesh_instance.material_override = material
 	add_child(multimesh_instance)
 
@@ -92,7 +114,9 @@ func rebase(origin: Vector3) -> void:
 static func sites() -> Array:
 	var out := []
 	var heights := {}
+	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 	for farm: Dictionary in FARMS:
+		if not Kerala.switch_on(_line(farm)): continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(farm.name)
 		var points: Array = farm.get("points", [])
@@ -118,7 +142,7 @@ static func sites() -> Array:
 				var centre := Vector3(p.x, ground + hub, p.y) + facing * radius * .13
 				var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * radius)
 				var speed: float = 0.0 if stopped else float(farm.rpm) * TAU / 60.0 * rng.randf_range(.85, 1.1)
-				out.append({farm = farm.name, base = Vector3(p.x, ground, p.y), hub = hub, radius = radius,
+				out.append({farm = farm.name, line = _line(farm), base = Vector3(p.x, ground, p.y), hub = hub, radius = radius,
 					transform = Transform3D(basis, centre),
 					custom = Color(speed, phase, (hub + SINK) / radius - .05, 0)})
 	return out

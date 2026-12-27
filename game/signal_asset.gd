@@ -21,15 +21,15 @@ static func material(colour: Color, metallic: float=0.0) -> StandardMaterial3D:
 	var m:=StandardMaterial3D.new();m.albedo_color=colour;m.roughness=.68;m.metallic=metallic;return m
 ## A primitive into a batch with one vertex colour (BoxMesh etc. carry none of their own).
 static func shape(batch: SurfaceTool, mesh: PrimitiveMesh, xf: Transform3D, colour: Color) -> void:
-	var arrays:=mesh.get_mesh_arrays()
-	var verts: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
-	var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	_add(batch,preload("res://game/primitive_arrays.gd").of(mesh),xf,colour)
+static func _add(batch: SurfaceTool, arrays: Dictionary, xf: Transform3D, colour: Color) -> void:
+	var verts: PackedVector3Array=arrays.vertices
+	var normals: PackedVector3Array=arrays.normals
+	var indices: PackedInt32Array=arrays.indices
 	for i in indices:
 		batch.set_color(colour);batch.set_normal((xf.basis*normals[i]).normalized());batch.add_vertex(xf*verts[i])
 static func box(batch: SurfaceTool, size: Vector3, pos: Vector3, colour: Color=BLACK) -> void:
-	var b:=BoxMesh.new();b.size=size
-	shape(batch,b,Transform3D(Basis.IDENTITY,pos),colour)
+	_add(batch,preload("res://game/primitive_arrays.gd").box(size),Transform3D(Basis.IDENTITY,pos),colour)
 static func cylinder(batch: SurfaceTool, radius: float, height: float, pos: Vector3, basis: Basis=Basis.IDENTITY, colour: Color=BLACK) -> void:
 	var c:=CylinderMesh.new();c.top_radius=radius;c.bottom_radius=radius
 	c.height=height;c.radial_segments=16;c.rings=1
@@ -106,8 +106,15 @@ static func build(parent: Node3D, lift: float=0.0, ladder: bool=true) -> Array:
 		lamp.material_override=unlit;parent.add_child(lamp);lamps.append(lamp)
 	return lamps
 
+## What signal `sid` shows a driver: RailWorld.Aspect, or -1 when it has gone out (to the railway
+## it is at danger then; docs/disruptions/signals.md).
+static func shown(world, sid: String) -> int:
+	if world.disruptions!=null and preload("res://disruptions/signal_working.gd").look(world,sid)=="dark":return -1
+	return world.aspect(sid)
+
+## `aspect`: RailWorld.Aspect; -1: no light at all (a signal that has gone out).
 static func apply(lamps: Array, aspect: int) -> void:
-	if lamps[0].get_meta("aspect",-1)==aspect:return
+	if lamps[0].get_meta("aspect",-2)==aspect:return # (-2: never set yet)
 	lamps[0].set_meta("aspect",aspect)
-	var lit:=2-clampi(aspect,0,2)
+	var lit:=2-clampi(aspect,0,2) if aspect>=0 else -1
 	for i in 3:lamps[i].material_override=lenses[i] if i==lit else unlit

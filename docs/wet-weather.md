@@ -98,6 +98,37 @@ game (a root node with `world` and `cam`) is found by itself.
 `WeatherGround.land_at(scene_xz) -> Vector4(gather, flow, downhill x slope)`, any thread, from
 the last published maps. `TRAIN_GAME_GROUND_LOG=<s>` prints costs and the values at the camera.
 
+## Stages: how the wet builds up and goes (23 Dec 2026)
+The user, playing: the weather effects are not "accumulative and satisfactory enough". Time-lapse
+pictures from fixed cameras showed two minutes and ninety of heavy rain hardly told apart, for four
+reasons: a journey began with all the water there could be; the film, full within seconds, drove
+every surface's darkness and gloss; the puddles' line left ten minutes of heavy rain at about two
+per cent cover, so the standing water in the map never reached the picture; and puddles were cut to
+the film, so they vanished as the stone dried. Now each number of the map has its own look:
+
+| Heavy rain for | film / soil / water | What is seen |
+| --- | --- | --- |
+| a minute | .89 / .03 / .04 | first drops dark on the dust, blotches joining (`wet_first_drops`), still matt |
+| 5 min | .90 / .14 / .17 | dark; a sheen where the film joins (`film_sheet`); water in ruts and drains |
+| 10-20 min | .90 / .26-.45 / .30-.52 | puddles in the low spots, then joining; the cess stands in patches; the ballast darkens |
+| 40 min | .90 / .70 / .78 | sheets on platforms and roads, brown water along the earth cess |
+| 90 min | .90 / .93 / .91 | the low places under brown water, the ballast near black, its toe washed with silt |
+| 15 min dry | .51 / .87 / .73 | floors drying in patches round the pools; the sleepers going pale |
+| an hour dry | .07 / .70 / .35 | shrunken puddles inside their tide lines and silt (`tide_mark`); pale dry sleepers on dark ballast |
+| two hours | 0 / .53 / .11 | the silt, damp soil, the deepest drains |
+
+All surfaces draw their puddles by one curve, `puddle_line(water)` in `weather_ground.gdshaderinc`;
+a new one takes it from there. The high mark is remembered through the soil, so no new channel is
+needed. On the **track bed** no water stands (the user's rule, `tests/test_land_wet.gd`): its stages are
+how dark it is, by the soil and not the film: dulled in minutes, near black after most of an hour,
+dark for an hour or two after while the sleepers dry pale on it. Standing water between the tracks
+was made and looked at that night and is **off** (`track_water.gdshaderinc`
+`TRACK_STANDING_WATER`), for the user to choose by the pictures.
+**Splash haze** (`wet_splash_haze`): a downpour's drops burst on stone and asphalt into a thin layer
+of spray. Its optical depth is its thickness over the cosine of the view, so the surface draws it
+itself: nothing looking down, pale towards a platform's far end. Hard ground only, never the track.
+`tools/weather_timelapse.gd` makes the pictures; `tests/test_weather_levels.gd` holds the stages.
+
 ## Surfaces (`game/shaders/weather_wet.gdshaderinc`)
 Soaked finishes darken by porosity (water fills the pores: soil, laterite, raw concrete
 most, granite and cement floors less, paint and metal hardly) and turn glossy:
@@ -129,8 +160,8 @@ most, granite and cement floors less, paint and metal hardly) and turn glossy:
 **Puddles** (`wet_puddle`): three octaves of value noise in world metres plus the floating
 origin's phase (exact: the origin is a multiple of 1024 m and every frequency times 1024 is
 whole), so puddles stay put when the origin moves. A `gather` bias lifts where water
-collects; the threshold falls with `puddles`: none below about .1, low spots first, wide
-sheets in a storm. A soaked shore darkens round each. Water: near-mirror roughness, a flat
+collects; the threshold falls with the standing water (`puddle_line`): only drains below about .1,
+low spots first, wide sheets after an hour. A soaked shore darkens round each. Water: near-mirror roughness, a flat
 normal, darker bed. At night the ambient a mirror gets (SDFGI's blurred bounce and the
 fog-lit sky, which read as a grey film) is damped so puddles stay black and show the lamps.
 
@@ -227,7 +258,7 @@ lands (churned foam on a dark glossy band) and a low spray with splash flecks.
 - A car's roof under an edge cuts the fall (the cars within reach are passed to the shader), so the
   curtain over the track lands on the coach roofs, not inside the cab.
 - Over the track the water lands on the ballast's top (.3 m over the datum), and there it leaves
-  only a matt darker wet strip while it falls: no foam, no spray, no drip splashes (the user's rule:
+  nothing of its own but the wet stones: no foam, no spray, no drip splashes (the user's rule:
   nothing splashes on rails, sleepers or ballast). Foam and spray are for platforms and ground.
 - Timing: the roofs drain in railway time (`runoff()` stepped by the clock: fast-forward drains them
   faster), and after a jump of the clock (a time skip, a picture tool) the runoff follows the rain
@@ -271,12 +302,97 @@ supply, along the coping, the drip line and sagging bays; the open ends dry in p
 longer it rains (the map's soaking) and splash at their feet while it pours; furniture and the
 yellow strip wet by the film.
 
-**People** (`game/weather_umbrellas.gd`, presentation only): the waiting crowd keeps its places (the
-walker's navigation blocks exactly those, `platform_crowd_plan.gd`), so nobody moves under cover;
-people standing in the open put umbrellas up as the rain over them passes their own threshold (the
+**People** (`game/weather_umbrellas.gd`, presentation only): since 24 December the waiting crowd
+goes in under the roof when it rains and comes out again after it, and steps back from a train that
+throws spray (`game/platform_crowd_moves.gd`, `docs/people.md` "The crowd moves");
+people still standing in the open put umbrellas up as the rain over them passes their own threshold (the
 black Kerala umbrella mostly), a few pull a towel over their heads, under the roof nothing is held;
 people getting on and off in the open (`passenger_crowd.gd` hands them over as `walkers`) do the
 same; umbrellas fold slowly when it stops.
+
+## A train goes past in the rain (23 Dec 2026, the PASSING work)
+
+A train running through a station on a wet track throws the water about, and everything near it
+answers. One description of the trains nearby drives all of it.
+
+**The field** (`game/weather_passing.gd`, `game/shaders/weather_passing.gdshaderinc`): up to three
+running trains near the camera, each with its nose, tail, way, bend, speed and strength (the square
+of the speed over 30 m/s, times the water there is to lift: the rain now and what stands on the
+ground). Scripts read `trains` and `air_at(p)`; shaders `passing_air(p)`, `passing_beside()`,
+`passing_water_slope(xz)`, `passing_push(xz)`, `passing_wash(xz)`, all behind `passing_any()`, a uniform
+branch: dry weather or no train costs nothing. The air: a push outwards at the nose, a layer
+dragged along beside the train that thickens towards the tail, a wake that closes in behind.
+Shader globals: `passing_state`, `passing_0/1/2`, `passing_wash_map`. A jump of the floating origin is
+not movement, and slots keep their place on the map.
+
+**Spray** (`game/weather_spray.gd`, `weather_spray_plume.gdshader`, `weather_spray_drops.gdshader`,
+`weather_spray_wheels.gdshader`):
+- The nose lays a slot every 1.25 m (within 95 m of the eye; from a coach far down the train, 88 m
+  ahead of the eye), the tail closes it. The vertex shader works everything out from those two
+  times. Each slot is drawn twice:
+  - *mist* (`plume`): flat ribbons drawn out along the track, density falling with the height over the
+    rail (e-fold .3-.4 m beside the train, .6-1 m in the wake), torn into holes higher up and gone 1 to
+    2.6 s after the tail; behind the tail the wake rolls low over the track, most of it falls out in
+    2 s and the last shreds drift off on the wind within 12 s. (The first version was round puffs up
+    to the windows: it read as steam.)
+  - *drops* (`drops`): bursts of 3-4 mm streaks off the wheels, higher ones here and there that clear a
+    platform's edge, and the nose's throw, on real paths (9.8 m/s2), down within a second. Added light,
+    marked for temporal anti-aliasing as the rain is: unmarked, a burst hung in the air for a third of
+    a second while the train went on. Their picture: `assets/weather/spray_drops.res`
+    (`tools/make_spray_drops.gd`).
+- By preset: Performance the drops and the wheels only; Balanced fewer wake ribbons; High and Epic all.
+- Low streaks of water off the wheels of every bogie within 75 m. Rain alone still splashes nothing
+  on the track (the user's rule).
+- A train that stops throws less and less and leaves no wake; its brakes steam for half a minute.
+- Mist and drops are lit at their corners, not at each pixel: tens of ribbons lie over one another, and every
+  lamp of a station worked out for each was most of the cost. The nodes' `sorting_offset` puts them
+  among the other transparent things by their distance to the track (their boxes span the map).
+
+- Cost at 2560x1440 in a storm, High: +.13 ms at the nose, +.25 to +.38 ms just behind the tail;
+  main thread about .1 ms a train.
+
+**What answers**: puddles shiver, with a pulse running out from the nose; a ragged band of floor
+behind the coping is wetted through a third of a second after the nose, stands as a sheet, runs off
+and dries over a quarter of an hour (the wash map: 128 m of 1 m cells round the camera, so its reader
+fades out by 58 m); the platform's face runs with water; eave curtains and drips are pushed out,
+torn and dragged along, then swing back; umbrellas lean and flap; the falling rain bends with the air.
+
+**Crossings and bridges** (24 December 2026). A slot knows what it lies on, each side
+(`weather_spray.gd _walls()`, a code in the slot's colour; `game/structure_field.gd deck_at()`, the
+same field the sound reads):
+- *A level crossing*: a film on a hard road and full flangeways give more to throw. The nose's throw
+  goes lower and nearly twice as far, the mist beside the wheels is denser, and what lands wets the
+  road beside the rails (the wash map, 5.5 m out): it stands as a sheet, runs off and dries. The
+  road's puddles shiver and are pushed aside, and the flangeways are emptied by the wheels and
+  fill again (`scenery_road.gdshader`, `crossing_water.gdshader`).
+- *An open steel bridge*: no bed to hold water, so less than half the spray at the wheels.
+- *Any bridge* with more than 0.8 m under it sheds water (`weather_shed.gdshader`, a second multimesh of
+  200 slots): between the sleepers and off the girders and footways of an open deck, over the kerb
+  and in streams from the spouts of a concrete one, on real paths down to the river (where the drops
+  mark the water) or the ground. It starts under the nose and dies away over some 7 s after the tail.
+  A deck that carries both lines sheds from its open side only.
+Cost at 2560x1440 in a storm, High, all of a passing train's water on against off: beside or under a
+bridge +.06 to +.08 ms with the train on it and +.15 to +.17 just behind the tail; at a crossing
++.26 and +.31 ms. Dry weather: nothing drawn, one hidden node more.
+The interface of the field (`trains`, `air_at()`, the shader functions) is unchanged.
+
+**Roof runoff over the track** (`weather_eave_sheet.gdshader`): where it lands on the bed nothing is
+drawn (23 Dec 2026). The strip there was meant as a darker wet line; it was light grey, and on stones
+that rain now darkens it lay along the rail as a white band, with or without a train.
+The falling water itself, near the eye: the beads belong to the threads alone, each in its own phase
+(they were laid over the sheet between them too, and cut it into upright slabs of glass one pitch
+wide); the edge-on thickening is only for threads too fine to tell apart; and within 9 m a thread
+is thinner and made of strands.
+
+**Tools**: `tools/film_passing.gd` runs one train past a platform and saves nine moments of each view
+(its header lists the views; `--stop`, `--soak=<minutes of rain>`, `--gpu`; `--serve` keeps the window
+and re-reads the shaders for each new request; `--at=lc#<n>` or `--at=edge:<EDGE>:<s>` a crossing or a bridge, with the views gate, gate-low, below, below-far, deck; `--meet` a second train, `--preset=` the graphics
+preset, `--env=`, `--gi=off`, `--walk=` for the light). It settles the bounced light (SDFGI) once
+before its first film: the voxels are made as the camera arrives, which in a tool is before the
+station's roofs have streamed in, and daylight then falls through them, a third too bright. With
+bounced light on, `ambient_light_energy` does nothing near the camera; `sdfgi_energy` does. `TRAIN_GAME_PASSING_LOG=1` prints the trains and the
+main thread's cost; `TRAIN_GAME_NO_PASSING=1` switches it all off for a comparison. Tests:
+`tests/test_weather_passing.gd`.
 
 ## Rivers, backwaters and the sea; roads and crossings (9 Dec 2026, the WATER work)
 Open water and roads answer the ground water map (`weather_ground(xz)`, above) place by place
@@ -325,7 +441,7 @@ puddles on earth lanes. **Road vehicles** (`game/road_traffic_sim.gd`,
 lit by the scene, thick with the water on the road and the speed), headlights on in heavy rain
 by day (.45 of night), the headlight pools dimmer on a wet road and each lamp's streak in the wet
 road towards the camera (`road_vehicle_glow.gdshader` `streak`). **Level crossings**
-(`game/level_crossing_view.gd`, `crossing_water.gdshader`): water rises in the flangeways.
+(`game/level_crossing_view.gd`, `crossing_water.gdshader`): water rises in the flangeways; a passing train throws it out (above).
 
 Pictures: `TRAIN_GAME_WATER=<standing water>,<soil>[,<rain>]` forces the ground the water answers,
 here and upstream (with `tools/look_wet.gd --wet=...`). Tests: `tests/test_weather_water.gd`.
@@ -352,7 +468,7 @@ here and upstream (with `tools/look_wet.gd --wet=...`). Tests: `tests/test_weath
   locomotives) clear drops bead, run down (back at speed) and leave the body as drops, broken
   streams, an ICF's corner spouts, a unit's rain-strip shedding (`train_body_*.gd`,
   `shaders/train_body_*`; those, `weather_train_water.gd` and `shaders/train_wet.gdshaderinc`
-  are the lab's, kept byte-identical: `tools/compare-with-game.ps1 -Copy` in the lab).
+  came from the lab; several differ on purpose since 23 December 2026, below).
   `game/weather_body_water.gd` (game only) dresses the trains near the camera:
   - one simulation per train and simulated shape (a `train_body_water.gd` "leader" under the
     nearest car's model, handed on as the train or the camera moves, never seen itself); cars
@@ -373,8 +489,8 @@ here and upstream (with `tools/look_wet.gd --wet=...`). Tests: `tests/test_weath
   A dressed car has meta `train_body_water`: `train_air.w` gets +2 and the body shader leaves
   its own running drops out; `weather_drips.gd` hangs nothing (roof edge, corner spouts, door
   mouldings) from a model with a shape unless its profile has `roof_streams = true`; the
-  LHB-bodied ir_ cars have no gutter, and the ICF gutter edge is 1.643 m out, 3.385 m up. Not yet: shelter under platform roofs
-  (a car's side under a canopy gets the full rain).
+  LHB-bodied ir_ cars have no gutter, and the ICF gutter edge is 1.643 m out, 3.385 m up. (Shelter under platform roofs:
+  "A train's water history" below.)
   Known oddity, not the layer's: in `.local/water-game-shots/s_vb_night_open_4m.png` (9 Dec)
   a wide pale column with sharp edges crosses the whole frame, sky to ballast; four reshoots of
   the same view (with the layer, the volumetric fog, the beams and the drips each off) never
@@ -388,6 +504,69 @@ here and upstream (with `tools/look_wet.gd --wet=...`). Tests: `tests/test_weath
   `TRAIN_GAME_BODY_WATER_OFF=all` or a list of `falls,spray,fronts,drops,marks,beams,drips,volfog`
   (that part not drawn), and an eye field `walk<m/s>` (the eye walks in from 260 m).
 - **Road vehicles** (`road_vehicle.gdshader`): paint and glass glossier, tyres darker.
+
+### A train's water history (23 December 2026)
+The user, 22 December: "I still don't find the weather effects accumulative and satisfactory
+enough especially when it comes to water physics on train body". Until then every vehicle was as
+wet as the ground at the camera, and past about 8 m a train in a downpour looked dry.
+
+**What each vehicle remembers** (`game/train_wetness.gd`, pure sums, `tests/test_train_wetness.gd`;
+stepped by `game/weather_train_water.gd` in railway seconds, any step, so a time skip and
+fast-forward come out right): how wet its two sides and roof are, how much runs down each side,
+what stands on the roof, how far the rain has washed each side, how much dirt the wheels have
+thrown up it.
+- Rain wets the roof in under a minute, the windward side next, the lee side last; running water
+  builds over one to three minutes and goes on for minutes after the rain; the body then dries by
+  its speed, the sun and the hour, last under the gutter, below the windows, at the ends and low.
+- A side under a platform roof gets none of the rain (`sheds()` reads the roofs' extents, once a
+  map, on a worker), and nothing falls in a tunnel.
+- Kept for trains within 420 m and always for your own; with changing weather a train first seen
+  is taken back 20 minutes along its way through the weather field, so it arrives as wet as the
+  shower it came through left it. A wet train in a dry place stays wet (`train_film.w`).
+- Written as instance uniforms `train_film` (12), `train_flow` (11), `train_dirt` (10), at most
+  about 0.15 ms of writing a frame and only what changed; global `train_sky` (rgb the sky's light, w 0 in clear
+  weather: nothing below runs then).
+
+**The body** (`shaders/train_streams.gdshaderinc`, shared by `train_wet.gdshaderinc`,
+`fleet_surface.gdshader` and `door_cut_body.gdshader`): first drops as dark spots, streaks from
+the top down, then threads of running water in uneven lanes fed in surges, joining into a broken
+sheet in a downpour; slanted by the air. The lanes double in width as they fall under a few
+pixels, so a coach still streams across a yard. Dark paint shows them by the sky in them, pale
+paint by a darker line beside a lighter one. Two finds: the gj94 bodies with textured paint (MEMU,
+DEMU, Tejas, Humsafar, Amrit Bharat...) had no rain in their shader at all, and a Vande Bharat's
+side sheets were modelled inside out (the outer one faced inwards), so its baked sky light called
+them indoors and only its roof and skirts got wet; part of a WAP-7's side is baked as in shade
+and stayed dry too. The wet shader takes the outermost sheet
+seen from outside as the skin, whichever way it faces. The Vande Bharat's sheets themselves have
+been turned since (23 December, `docs/train-fidelity.md` "Sides turned the right way out").
+`stock_wear.gdshaderinc` takes the
+washing (clean streaks, then a clean side) and the brown wheel spray on the lower panels.
+
+**The roof.** Water standing on it tips with the train's acceleration (a damped swing, 2.6 s):
+braking pours it off the forward end of every coach, starting off the rear end
+(`train_body_spouts.gd` `roof_ends`; an ICF's corner spouts of that end run fuller), some goes
+over the shoulders, and in the cab it comes down the windscreen (`glass_drops.gd` `roof_pour`).
+`shaders/train_roof_mist.gdshader`: rain bursting on the roofs, a ragged haze a hand high along
+the roofline within 240 m (one ribbon a vehicle, set on the roof's outline in the vertex stage).
+
+**The simulated drops** follow the same history: `body_keep` thins a side's share of the shared
+drops (a sheltered or lee side, the first minute of a shower), and what still runs after the rain
+feeds them as a light rain that dwindles (`weather_body_water.gd` `seep()`).
+
+These files now differ from the train water lab's on purpose: `train_body_water.gd`,
+`train_body_drops.gd`, `train_body_spouts.gd`, `weather_train_water.gd`, `train_wet.gdshaderinc`,
+`train_body_drop/fall.gdshader`, `train_body_holes.gdshaderinc`. Do not copy the lab's over them.
+
+**Presets.** The roof haze, the thin threads close by and the crests of the sheet are High's and
+Epic's (`weather_detail`); everything else is drawn at every preset.
+
+**Work a frame.** Vehicles take turns (eight a frame, all trains together) and the values are written for at
+most about 0.15 ms a frame. `TRAIN_GAME_TRAIN_WET_AB=<seconds>` prints the frame with
+and without all wet shading of the trains and the roof haze, and this script's own time. (Give it
+a start after the journey is in view, and 2,160 frames before the run ends.)
+
+`tools/look_body.gd` drives a real rake past a camera with a scripted speed, rain and clock (its
+header has the options), for pictures and films of water building, pouring and drying.
 
 ## Tools and tests
 - `tools/look_wet.gd`: `tools/look.gd` with `--wet=<w>,<p>,<r>`, `--weather=<preset>`,

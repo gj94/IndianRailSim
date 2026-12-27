@@ -87,7 +87,7 @@ void fragment() {
 		float wet = land_wetness(wpos.xz, gw, gather, footprint);
 		ALBEDO *= mix(1.0, mix(.50, .62, spill_now), wet);
 		ALBEDO = mix(ALBEDO, ALBEDO*vec3(1.05,.95,.88), wet*(1.0-spill_now));
-		ROUGHNESS = mix(ROUGHNESS, mix(.32, .38, spill_now), wet);
+		ROUGHNESS = mix(ROUGHNESS, mix(mix(.55, .32, film_sheet(gw)), mix(.55, .34, film_sheet(gw)), spill_now), wet);
 		SPECULAR = mix(SPECULAR, .45, wet);
 		float mud = (1.0-spill_now)*smoothstep(.35, .85, gw.y)*wet;
 		ROUGHNESS = mix(ROUGHNESS, .15, mud*.8);
@@ -100,13 +100,19 @@ void fragment() {
 				// A soaked darker shore; the mirror only where the water is whole (no pale rim).
 				float whole = water.x*mix(.5, 1.0, water.z);
 				ALBEDO *= mix(1.0, .52, max(water.y*.75, water.x));
-				ALBEDO = mix(ALBEDO, land_muddy_water(0.0)*.8, water.z*smoothstep(.45,.95,gw.z)*.6);
+				ALBEDO = mix(ALBEDO, land_muddy_water(0.0)*.8, mix(water.z, 1.0, .4)*water.x*smoothstep(.30,.85,gw.z)*.75);
 				ROUGHNESS = mix(mix(ROUGHNESS, .26, water.y), .03+.05*gw.w, whole);
 				AO = min(AO, wet_puddle_ambient(water.x));
 				NORMAL_MAP = mix(NORMAL_MAP, vec3(.5,.5,1.0), whole);
 				NORMAL = normalize(mix(NORMAL, wet_water_normal(vec2(0.0), VIEW_MATRIX), whole)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
 				water_now = water.x;
 			}
+		}
+		// The water going down leaves silt and tide lines along the path.
+		vec2 tide = tide_mark(land_puddle_level(wpos.xz, gather+mud*.3)-.03, gw)*(1.0-water_now)*(1.0-spill_now*.7);
+		if(tide.x+tide.y>0.0) {
+			ALBEDO = mix(ALBEDO, vec3(.235,.165,.105)*(1.0-.4*wet), clamp(tide.x*.45+tide.y*.4, 0.0, 1.0));
+			ROUGHNESS = mix(ROUGHNESS, .8, tide.x*(1.0-wet)*.7);
 		}
 		EMISSION = max(wet, water_now)*wet_light_reflections(VERTEX, wet_mapped_normal(NORMAL, TANGENT, BINORMAL, NORMAL_MAP, NORMAL_MAP_DEPTH), VIEW_MATRIX, ROUGHNESS);
 	}

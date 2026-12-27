@@ -14,6 +14,8 @@ func _ready() -> void:
 			if not ProjectSettings.load_resource_pack(OS.get_executable_path().get_base_dir().path_join(relative), false):
 				_fail("Missing or damaged game assets: " + relative)
 				return
+	# (load, not preload: the packs above come first.)
+	load("res://game/shader_group.gd").switch_on(self)
 	get_tree().change_scene_to_file.call_deferred("res://game/launch.tscn")
 
 func _fail(message: String) -> void:

@@ -136,7 +136,8 @@ func _init(model: Node3D, key: String, spec: Dictionary, connected: Array=[]) ->
 				material.set_shader_parameter("passage_count",boxes.size())
 				_materials[identity]=material
 			mesh.set_surface_override_material(i,_materials[identity])
-	# Every leaf cut out of the body, trimmed from each mesh in one pass.
+	# Every leaf cut out of the body, trimmed from each mesh in one pass (the build did it: train_shapes.gd).
+	preload("res://game/train_shapes.gd").give_doors(key,_trimmed)
 	var pieces:=[]
 	for side in [-1,1]:
 		for index in indices(side):

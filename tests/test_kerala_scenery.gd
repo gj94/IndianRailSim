@@ -9,6 +9,16 @@ class FlatData:
 	func nearest_rail(_x: float,_z: float) -> Dictionary:return {distance=100.0}
 class RecordedMesh:
 	var points:=[]
+	# The ground is written through the batch's SurfaceTool: as in tests/test_shore_cells.gd.
+	var tool:=SurfaceTool.new()
+	var begun:=false
+	func surface(_kind) -> SurfaceTool:
+		if not begun:tool.begin(Mesh.PRIMITIVE_TRIANGLES);begun=true
+		return tool
+	func all_points() -> Array:
+		var out:=points.duplicate()
+		if begun:out.append_array(Array(tool.commit_to_arrays()[Mesh.ARRAY_VERTEX]))
+		return out
 	func quad(_kind,a,b,c,d,_normal,_colour,_uvs) -> void:points.append_array([a,b,c,d])
 	func quad_normals(_kind,quad_points,_normals,_colour,_uvs) -> void:points.append_array(Array(quad_points))
 func catalog() -> Dictionary:return JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/scenery/manifest.json"))
@@ -79,7 +89,9 @@ func test_refined_shore_perimeter_matches_coarse_neighbour_edges():
 	c.batch=RecordedMesh.new()
 	c.water_levels=[{height=.8,geometry={type="Polygon",coordinates=[[[64,64],[69,64],[69,69],[64,69],[64,64]]]}}]
 	c._shore_cell(Vector2(64,64),8,[Vector3(64,3,64),Vector3(72,4,64),Vector3(72,4,72),Vector3(64,3,72)])
-	for p: Vector3 in c.batch.points:
+	var edges:=0
+	for p: Vector3 in c.batch.all_points():
 		if p.x==64 or p.x==72 or p.z==64 or p.z==72:
+			edges+=1
 			if not is_equal_approx(p.y,3+(p.x-64)/8):return "Adaptive shoreline splits the coarse edge"
-	return true
+	return true if edges>4 else "The shore cell wrote no ground"

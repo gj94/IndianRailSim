@@ -27,6 +27,7 @@ extends Node
 ## Under TAA or FSR 2 the drops and the falling water draw a mark (game/weather_rain_taa.gd).
 const BodyWater := preload("res://game/train_body_water.gd")
 const Profiles := preload("res://game/train_body_profiles.gd")
+const Wetness := preload("res://game/train_wetness.gd")
 ## Metres from the camera to a car's middle within which the car is drawn with the water
 ## (within train_body_water.gd's own reach, REACH + 14 m). (60 m: the drop shader fades its drops
 ## out between 28 and 45 m from the eye, so a car whose middle is further than 45 m and half a car
@@ -113,6 +114,7 @@ class Copy:
 	var source_key := ""
 	var turned := false
 	var placed := false
+	var keeps := {}            # node name -> the body_keep it was last given
 	var shown_as := -1         # what _show last applied (skipped while nothing changed)
 
 class Group:
@@ -125,6 +127,7 @@ class Group:
 	var sources := {}          # "<model>|<open door side>|<turned>" -> Source
 	var carried := {}          # car index -> true while it has meta train_body_water
 	var distance := INF        # the nearest car's, at the last scan
+	var seep := 0.0            # the light rain that stands for what the bodies still shed
 	var z_middle := 0.0        # the middle of the shape's straight (where a turn mirrors)
 	## Looked at 4 times a second, not every frame: the nearest car, the last car, which cab ends
 	## are outer ends, the doors.
@@ -402,7 +405,9 @@ func update(delta: float, rain: float, wet: float) -> void:
 	if game == null or camera == null or off.has("all"):
 		_set_hidden(true)
 		return
-	if wet <= 0.0 and rain <= 0.02:
+	# (A train still wet from a shower it has left behind keeps its water.)
+	var still: bool = train_water != null and train_water.get("_any_wet") == true and not _measuring()
+	if wet <= 0.0 and rain <= 0.02 and not still:
 		_dry += delta
 		_set_hidden(true)
 		if _dry > DRY_HOLD and not _groups.is_empty():
@@ -587,8 +592,16 @@ func _run(g: Group, delta: float, eye: Vector3, rain: float, wet: float, night: 
 	# The simulation, with the air past the leader's car (game/weather_train_water.gd's).
 	var leader_car: Node3D = cars[g.leader_car]
 	var lead = g.leader
-	lead.rain = rain
-	lead.wetness = wet
+	# What the bodies still shed after the rain (game/train_wetness.gd): fed as a light rain
+	# that dwindles over minutes, so the gutters and ledges drip on.
+	lead.rain = maxf(rain, g.seep)
+	lead.wetness = maxf(wet, minf(g.seep * 5.0, 1.0))
+	var tip = train_water.tip_of(g.view) if train_water != null and train_water.has_method("tip_of") else null
+	if tip != null:
+		var ahead: bool = train_water.faces_ahead(g.view, g.leader_car)
+		lead.pour_plus = tip.pour_front if ahead else tip.pour_rear
+		lead.pour_minus = tip.pour_rear if ahead else tip.pour_front
+		lead.roof_surge = tip.shoulder
 	lead.air = leader_car.get_meta("train_air", Vector3.ZERO)
 	lead.night = night
 	lead.sky_light = _sky
@@ -599,6 +612,7 @@ func _run(g: Group, delta: float, eye: Vector3, rain: float, wet: float, night: 
 	if g.refresh <= 0.0:
 		g.refresh = 0.25
 		_plan(g, eye)
+		_share(g, rain)
 		leader_car = cars[g.leader_car]
 	# The sources' per-frame uniforms, once for all the cars that draw with them.
 	var tq := Time.get_ticks_usec()
@@ -651,6 +665,41 @@ func _run(g: Group, delta: float, eye: Vector3, rain: float, wet: float, night: 
 		_carry(g, i, car, drawn)
 		if drawn: dressed += 1
 	return builds
+
+func _measuring() -> bool:
+	var owner = get_parent()
+	return owner != null and owner.get("_ab_off") == true
+
+## Four times a second: how much of the shared water each side of each car has, by its own
+## history: little on a side in the lee or under a platform roof, more as the rain goes on; and
+## what the train still sheds after the rain.
+func _share(g: Group, rain: float) -> void:
+	if train_water == null or not train_water.has_method("water_of"): return
+	var most := 0.0
+	for i in g.copies:
+		var c = train_water.water_of(g.view, i)
+		if c == null: continue
+		var copy: Copy = g.copies[i]
+		most = maxf(most, maxf(c[Wetness.RUN_P], c[Wetness.RUN_N]))
+		for name: String in copy.nodes:
+			var node = copy.nodes[name][0]
+			var side: float = (copy.nodes[name][1] as Node).get_meta("side", 0.0) if is_instance_valid(copy.nodes[name][1]) else 0.0
+			var keep := 1.0
+			if side != 0.0: keep = side_share(c[Wetness.RUN_P if side > 0.0 else Wetness.RUN_N], c[Wetness.FILM_P if side > 0.0 else Wetness.FILM_N], maxf(rain, g.seep))
+			if absf(float(copy.keeps.get(name, 1.0)) - keep) > .02:
+				copy.keeps[name] = keep
+				(node as GeometryInstance3D).set_instance_shader_parameter("body_keep", keep)
+	g.seep = seep(most)
+
+## The rain that stands for what a body sheds with this much still running down it.
+static func seep(run: float) -> float:
+	return .34 * smoothstep(.03, Wetness.TAIL_SHARE, run)
+
+## The share of the simulated drops a side shows: all of them once it runs as this rain makes a
+## side run in the open.
+static func side_share(run: float, film: float, rain: float) -> float:
+	var full := maxf(Wetness.run_goal(rain, .42), .02)
+	return clampf(maxf(run / full, film * .35 if run > .02 else 0.0), 0.0, 1.0)
 
 ## Four times a second: the leader handed on to the nearest car (only between worker steps:
 ## moving the node waits for one), and each car of the group's shape: [index, drawn (within
@@ -821,7 +870,7 @@ func _carry(g: Group, i: int, car, on: bool) -> void:
 ## True when the leader has no worker step in hand (moving or freeing it then waits for nothing).
 static func _idle(lead: Node3D) -> bool:
 	var task = lead.get("_task")
-	return task == null or int(task) < 0 or WorkerThreadPool.is_task_completed(int(task))
+	return task == null or int(task) < 0 or preload("res://game/pool_job.gd").is_task_completed(int(task))
 
 func _retire(g: Group) -> void:
 	for i in g.carried.keys():

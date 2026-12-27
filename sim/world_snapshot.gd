@@ -33,6 +33,25 @@ static func signature(w: RailWorld, legacy_depot_limits: bool=false) -> String:
 	hash.update(var_to_bytes([Pack.signature(w,legacy_depot_limits),platforms,w.depots,w.single_line_sections,w.automatic_signals]))
 	return hash.finish().hex_encode()
 
+## fields(w, WORLD), with the signals (3,326 of them, most unchanged from one autosave to
+## the next) taken from the last capture's copies where they are equal to them: comparing
+## costs a quarter of copying. Kept copies are shared like the trains' (see capture()).
+const KEPT_SIGNALS := "\nsignals"
+static func _world_fields(w: RailWorld, cache) -> Dictionary:
+	if cache==null:return fields(w,WORLD)
+	var kept: Dictionary=cache.get(KEPT_SIGNALS,{})
+	var copies:={}
+	for id in w.signals:
+		var sig: Dictionary=w.signals[id]
+		var copy=kept.get(id)
+		copies[id]=copy if copy!=null and copy==sig else sig.duplicate(true)
+	cache[KEPT_SIGNALS]=copies
+	var result:={}
+	for key in WORLD:result[key]=copies if key=="signals" else w.get(key)
+	for key in WORLD:
+		if key!="signals" and (result[key] is Array or result[key] is Dictionary):result[key]=result[key].duplicate(true)
+	return result
+
 static func fields(object, names: Array) -> Dictionary:
 	var result:={}
 	for key in names:result[key]=object.get(key)
@@ -43,7 +62,7 @@ static func _stamp(t: Train) -> Array:
 	var stamp:=[t.lifecycle]
 	for key in TRAIN:stamp.append(hash(t.get(key)))
 	for key in ARRIVAL:stamp.append(hash(t.get(key)))
-	stamp.append(hash(t.journey));stamp.append(hash(t.lookahead_cache))
+	stamp.append(hash(t.journey));stamp.append(hash(t.lookahead_cache));stamp.append(hash(t.cab))
 	for timetable in [t.timetable,t.completed_timetable]:
 		if timetable==null:
 			stamp.append(0)
@@ -78,6 +97,8 @@ static func capture(w: RailWorld, session: Dictionary = {}, cache = null) -> Dic
 		data.merge(fields(t,ARRIVAL))
 		# Optional extension: a held AI driver decision (see RailWorld._drive_automatic).
 		if not t.lookahead_cache.is_empty():data.lookahead_cache=t.lookahead_cache.duplicate(true)
+		# Optional extension: a train driven by hand, its brake part applied (Train.cab).
+		if not t.cab.is_empty():data.cab=t.cab.duplicate(true)
 		data.timetable=fields(t.timetable,TIMETABLE) if t.timetable!=null else null
 		data.completed_timetable=fields(t.completed_timetable,TIMETABLE) if t.completed_timetable!=null else null
 		data.shared_timetable=t.timetable!=null and t.timetable==t.completed_timetable
@@ -87,11 +108,19 @@ static func capture(w: RailWorld, session: Dictionary = {}, cache = null) -> Dic
 			else:cache[t.id]={stamp=stamp,data=data}
 	for id in w.graph.switches:switches[id]=w.graph.switches[id].reversed
 	var result:={format="train-game-save",version=VERSION,layout=Pack.layout_id(w),layout_signature=kept_signature(w),
-		world=fields(w,WORLD),trains=trains,switches=switches,dispatcher=fields(w.dispatcher(),DISPATCH),
+		world=_world_fields(w,cache),trains=trains,switches=switches,dispatcher=fields(w.dispatcher(),DISPATCH),
 		future=fields(w.dispatcher().future_clearances,FUTURE),session=session.duplicate(true)}
 	# Optional extension: original Classic checkpoints remain byte-identical.
 	if w.dispatcher().predictive.enabled:result.predictive=w.dispatcher().predictive.checkpoint()
 	if w.scenery.get("boundary_network",false):result.boundary_network=true
+	if w.disruptions!=null:result.disruptions=w.disruptions.checkpoint()
+	# Optional extension: when services next enter (RailWorld.step asks once a second). Without it a
+	# loaded railway asks at once, and a train enters up to a second before its time in the unsaved one.
+	# Only in a player's save and where things go wrong: a prepared day's states stay byte-identical.
+	if w.disruptions!=null or not session.is_empty():
+		result.service_entry=w._next_service_entry
+		# And since when a train gives way to a Vande Bharat (DispatchEngine.VB_YIELD_MAX counts from there).
+		if not w.dispatcher()._vb_yield.is_empty():result.vb_yield=w.dispatcher()._vb_yield.duplicate(true)
 	return result
 
 static func restore(data) -> Dictionary:
@@ -105,9 +134,8 @@ static func restore(data) -> Dictionary:
 	var boundaries=data.get("boundary_network",false)
 	if not boundaries is bool or (boundaries and data.layout!="kerala_coast"):return error("Invalid saved boundary network")
 	var w:=Pack.blank(data.layout,boundaries)
-	var current:=signature(w)
+	var current:=kept_signature(w) # (a prepared railway brings its own)
 	if data.get("layout_signature")!=current and data.get("layout_signature")!=signature(w,true):return error("The track, platforms or signalling layout has changed; this save cannot be resumed in this build")
-	w.set_meta(KEPT_SIGNATURE,current) # this railway's own, for its later saves
 	if not matches(w,data.world,WORLD) or not matches(w.dispatcher(),data.dispatcher,DISPATCH) or not matches(w.dispatcher().future_clearances,data.future,FUTURE):return error("Invalid railway state")
 	if not is_finite(data.world.time) or data.world.time<0 or not is_finite(data.world.clock_start):return error("Invalid saved clock")
 	if data.switches.size()!=w.graph.switches.size() or data.world.signals.size()!=w.signals.size():return error("Incomplete points or signals")
@@ -143,6 +171,7 @@ static func restore(data) -> Dictionary:
 		var held=entry.get("lookahead_cache",{})
 		if not valid_lookahead_cache(held):return error("Invalid held driver decision")
 		t.lookahead_cache=held.duplicate(true)
+		if entry.get("cab") is Dictionary:t.cab=entry.cab # (checked where it is read, game/cab_protection.gd)
 		if t.horn_sequence<0 or not is_finite(t.horn_pending_at) or not is_finite(t.horn_emitted_at) or not is_finite(t.horn_ready_at):return error("Invalid departure cue")
 		# R20 and earlier built-in K1 saves retain the retired scenario cap.
 		# Authored packs (including deliberately slower services) remain untouched.
@@ -183,6 +212,20 @@ static func restore(data) -> Dictionary:
 	if data.has("predictive"):
 		var issue: String=w.dispatcher().predictive.restore(w,data.predictive)
 		if not issue.is_empty():return error(issue)
+	if data.has("service_entry"):
+		var entry=data.service_entry
+		if not entry is float or not is_finite(entry) or entry>w.time+1.001:return error("Invalid service entry time")
+		w._next_service_entry=entry
+	if data.has("vb_yield"):
+		if not data.vb_yield is Dictionary:return error("Invalid yield")
+		for id in data.vb_yield:
+			var row=data.vb_yield[id]
+			if not w.trains.has(id) or not row is Dictionary or not w.signals.has(row.get("source","")) or not row.get("since") is float or not is_finite(row.since):return error("Invalid yield")
+		w.dispatcher()._vb_yield=data.vb_yield.duplicate(true)
+	# Optional extension: only a save of a railway on which things go wrong has it.
+	if data.has("disruptions"):
+		var wrong: String=load("res://disruptions/control.gd").restore(w,data.disruptions)
+		if not wrong.is_empty():return error(wrong)
 	return {ok=true,reason="",world=w,session=data.session.duplicate(true)}
 
 static func matches(object, data: Dictionary, names: Array) -> bool:

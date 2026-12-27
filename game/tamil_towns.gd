@@ -160,7 +160,12 @@ static func house_size(roll: float,village: bool) -> Vector2:
 ## Coimbatore's built-up area (centre near the junction, about 5 km across the
 ## line's side of the city) and Podanur's, in absolute metres: the stations'
 ## positions on the Palakkad line (lines/palakkad.json at CBE and PTJ).
-const URBAN := [[Vector2(72864,-114405),5200.0],[Vector2(75367,-110703),2600.0],[Vector2(70317,-103659),1100.0]]
+const URBAN := [[Vector2(72864,-114405),5200.0],[Vector2(75367,-110703),2600.0],[Vector2(70317,-103659),1100.0],
+	# The Dindigul line's towns (Madurai and Tirunelveli are cities) and the Pollachi line's.
+	[Vector2(199108,3868),5600.0],[Vector2(155999,135475),4200.0],[Vector2(159142,138133),2600.0],[Vector2(153656,137058),1800.0],
+	[Vector2(173755,85692),1900.0],[Vector2(178977,66203),1500.0],[Vector2(182670,39861),1900.0],[Vector2(186035,14579),1300.0],
+	[Vector2(194128,8539),1900.0],[Vector2(185016,-44101),3000.0],[Vector2(76869,-76321),2300.0],[Vector2(104246,-68308),1900.0],
+	[Vector2(133954,-55265),1700.0],[Vector2(158611,-58334),1200.0]]
 
 ## 0..1: how urban a point in Tamil Nadu is (1 in Coimbatore, fading out).
 static func urban(abs_at: Vector2) -> float:
@@ -588,6 +593,8 @@ static func _industry(c,counts: Dictionary,towns: Array) -> void:
 			if tn(c,cell)<.75:continue
 			var town: float=maxf(Town.intensity(towns,cell),urban(cell))
 			if town<.12:continue
+			# A halt on the Dindigul and Pollachi lines has no mill or goods shed.
+			if town<.4 and Regions.on_extension(cell.x,cell.y):continue
 			var rail: Dictionary=c.geo.nearest_rail(cell.x,cell.y)
 			var roll:=_h(cell.x,cell.y,139)
 			var along:=_rail_along(c,at)

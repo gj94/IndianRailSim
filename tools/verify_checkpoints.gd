@@ -38,8 +38,7 @@ func run() -> void:
 		var restored: Dictionary = Times.load_state(row, folder) if kind == "times" else Starts.load_start(row, folder)
 		if not restored.ok:
 			printerr("VERIFY ", kind, "/", row.get("file", "?"), " does not restore: ", restored.get("reason", "")); quit(1); return
-		var file := FileAccess.open_compressed(folder + "/" + row.file, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-		var data = file.get_var(false); file.close()
+		var data: Dictionary = preload("res://persistence/prepared_state.gd").read(folder + "/" + row.file).data
 		if var_to_bytes(Snapshot.capture(restored.world)) != var_to_bytes(data):
 			printerr("VERIFY ", kind, "/", row.file, " restores to a different state"); quit(1); return
 		checked += 1

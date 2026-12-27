@@ -56,6 +56,9 @@ func _shoot() -> void:
 	var error := image.save_png(path)
 	if error == OK: Launch.report("picture saved: %s (%s, %s)" % [path, game.world.clock_text(), game.train.id])
 	else: Launch.report("could not save the picture to %s: %s" % [path, error_string(error)], true)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--note-resources="): preload("res://game/read_ahead.gd").note(arg.trim_prefix("--note-resources="))
+		if arg.begins_with("--note-pipelines="): preload("res://game/pipelines_ahead.gd").note(get_tree().root, arg.trim_prefix("--note-pipelines="))
 	get_tree().quit(0 if error == OK else 1)
 
 func _shot() -> bool:

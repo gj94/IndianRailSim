@@ -197,3 +197,26 @@ func test_a_locomotives_parts_are_drawn_on_its_copy():
 			if (n as VisualInstance3D).layers != 0: result = "the leader's parts are not seen either"
 	root.free()
 	return result
+
+func test_a_train_leaving_the_map_does_not_stop_the_others_water():
+	# Its cars are freed up to a quarter of a second before it leaves the list (seen at x32,
+	# 23 December 2026: "Trying to cast a freed object" stopped every train's water that frame).
+	var made := _scene()
+	var root: Node3D = made[0]; var gone: FakeView = made[1]; var layer = made[2]
+	var stays := FakeView.new()
+	for i in 2:
+		var car := Node3D.new()
+		car.position = Vector3(4.0, 0.0, i * 24.0)
+		root.add_child(car); stays.cars.append(car); stays.models.append(car)
+		stays.formation.append({model = "vb_mc"})
+	var air = preload("res://game/weather_train_water.gd").new()
+	air.game = layer.game
+	root.add_child(air)
+	air._near = [gone, stays]; air._scan = 10.0
+	gone.cars[0].free()
+	air.update(1.0 / 60.0, 1.0)
+	var result = true
+	if not air._histories.has(stays.get_instance_id()): result = "the train that stays keeps its water"
+	elif air._histories.has(gone.get_instance_id()): result = "the one leaving is passed over"
+	root.free()
+	return result

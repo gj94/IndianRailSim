@@ -1,17 +1,18 @@
 extends Node3D
 ## People in the rain on the platforms near the camera (docs/wet-weather.md "People in the rain"):
 ## presentation only. Nothing the railway, the timetable, boarding or the walker's platform
-## navigation reads is changed: the waiting crowd keeps its places (game/platform_crowd_plan.gd,
-## where navigation blocks them), the people getting on and off keep their paths
-## (game/passenger_crowd.gd). What changes is what they hold: as a shower reaches a station the
+## navigation reads is changed: the waiting crowd is where game/platform_crowd_moves.gd has it (those
+## with a roof near walk under it), the people getting on and off keep their paths
+## (game/passenger_crowd.gd). What changes here is what they hold: as a shower reaches a station the
 ## people standing in the open put umbrellas up, one after another over half a minute (the
 ## black Kerala umbrella mostly, some coloured), a few pull a towel or a bag over their heads;
 ## under the roof umbrellas stay folded; people stepping off a train into the open put theirs up
 ## as they go. When the rain stops they fold them again, slowly.
-## One MultiMesh of umbrellas and one of towels; the crowd's places are worked out once per
-## station (the plan is deterministic) and re-checked every 0.4 s; the walking passengers'
+## One MultiMesh of umbrellas and one of towels; the crowd near the camera is listed every 0.4 s
+## and looked at five times a second, whoever of it is walking every frame; the walking passengers'
 ## places come from passenger_crowd.gd each frame it draws them (`walkers`).
 const Plan := preload("res://game/platform_crowd_plan.gd")
+const Moves := preload("res://game/platform_crowd_moves.gd")
 const Bands := preload("res://game/station_platform_bands.gd")
 const Civil := preload("res://game/station_platform_civil.gd")
 const WeatherGround := preload("res://game/weather_ground.gd")
@@ -29,9 +30,9 @@ var towel_mm: MultiMesh
 ## id -> how far up its umbrella is 0..1 (eased).
 var _open := {}
 var _grips := {}           # figure and person -> Figures.hold_point (that person's hand and head)
-var _stations := {}        # station code -> [{at: Vector3 absolute, covered: bool, id: int, angle: float, seated: bool}]
 var _wait := 0.0
-var _people: Array = []    # this round's people near the camera: [at (absolute), id, covered, angle]
+var _people: Array = []    # this round's people near the camera: [Moves.Person, the rain over them, Moves]
+var _moved := -1
 var timing := 0.0
 ## Walking passengers this frame (passenger_crowd.gd fills it): [Transform3D (scene), id].
 static var walkers: Array = []
@@ -45,11 +46,12 @@ func _ready() -> void:
 	for n in get_children(): n.visible = false
 	_ubuf.resize(MAX_UMBRELLAS * 16); _tbuf.resize(MAX_TOWELS * 16)
 
-func _material(rough: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = rough
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+## (A shader: an umbrella is caught by the gusts and by the air of a passing train, about the hand
+## that holds it: game/shaders/weather_umbrella.gdshader.)
+func _material(rough: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://game/shaders/weather_umbrella.gdshader")
+	m.set_shader_parameter("rough", rough)
 	return m
 
 func _multimesh(mesh: Mesh, count: int, label: String, material: Material) -> MultiMesh:
@@ -120,63 +122,6 @@ static func _box(st: SurfaceTool, c: Vector3, size: Vector3, colour: Color) -> v
 		for v: Vector3 in q:
 			st.set_color(colour); st.set_normal(n); st.add_vertex(v)
 
-## The waiting crowd's people of one station, absolute, and whether a roof is over each.
-## A station's crowd as worked out (on a worker: the first look at a big station's plan took
-## milliseconds); empty until it is in.
-func _crowd_ready(station: Dictionary) -> Array:
-	var code := String(station.code)
-	_mutex.lock()
-	var have: bool = _stations.has(code)
-	var out: Array = _stations.get(code, [])
-	_mutex.unlock()
-	if have:
-		if _working.has(code):
-			WorkerThreadPool.wait_for_task_completion(_working[code]); _working.erase(code)
-		return out
-	if not _working.has(code):
-		# The station's footbridge plan is cached in a shared dictionary: made here, on the main
-		# thread, so the worker only reads it.
-		if wv != null and wv.get("world") != null: Civil.bridge_plan(wv.world.graph, station)
-		_working[code] = WorkerThreadPool.add_task(func():
-			var list := _crowd_of(station)
-			_mutex.lock(); _stations[code] = list; _mutex.unlock(), false, "umbrella crowd")
-	return []
-
-func _exit_tree() -> void:
-	for code in _working: WorkerThreadPool.wait_for_task_completion(_working[code])
-	_working.clear()
-
-func _crowd_of(station: Dictionary) -> Array:
-	var code := String(station.code)
-	var graph = wv.world.graph if wv != null and wv.get("world") != null else null
-	var out := []
-	if graph != null:
-		var plan: Dictionary = Plan.plan(graph, station)
-		var runs_cache := {}
-		var n := 0
-		for eid in plan:
-			var road_hash := hash(code + eid)
-			var detail: Dictionary = Bands.face(station, eid)
-			var side: float = detail.platform_side
-			for item in plan[eid]:
-				n += 1
-				var forward: Vector3 = graph.tangent(eid, item.s, 1)
-				var out_dir: Vector3 = forward.cross(Vector3.UP) * side
-				var lateral: float = 2.02 + detail.platform_width * .5 + item.across
-				var at: Vector3 = graph.position(eid, item.s) + out_dir * lateral + Vector3.UP * 1.27
-				var facing: Vector3 = forward * cos(item.angle) + out_dir * sin(item.angle)
-				# The id the station's builder gives this person (game/geographic_railway_chunk.gd), so
-				# the umbrella knows whose hand and head it goes with. Seated people face the bench's way.
-				var is_seated: bool = item.get("seated", false)
-				if is_seated: facing = (-out_dir if item.get("facing_track", false) else -forward.cross(Vector3.UP))
-				out.append({at = at, id = road_hash + (n - 1) * 7919, covered = covered(graph, station, eid, item.s, lateral, runs_cache), angle = atan2(-facing.x, -facing.z), seated = is_seated})
-	# People talking in pairs have turned to each other (game/platform_crowd_view.gd).
-	var spots := []
-	for p: Dictionary in out: spots.append([p.at, p.seated, p.id, CrowdView.figure_of(p.id, p.seated)])
-	var pairs := CrowdView.talkers(spots)
-	for i: int in pairs: out[i].angle = atan2(-pairs[i].facing.x, -pairs[i].facing.z)
-	return out
-
 ## Is a roof over this place on a face (road `eid`, `s` along it, `lateral` from its track centre)?
 ## The face's sheds (station_platform_civil.gd shelters()): over the column line +- half the
 ## roof's width, along the shed runs.
@@ -191,11 +136,16 @@ static func covered(graph, station: Dictionary, eid: String, s: float, lateral: 
 	if not runs_cache.has(eid): runs_cache[eid] = Civil.shed_runs(graph, station, face)
 	var runs: Array = runs_cache[eid]
 	if Civil.shade_at(runs, s) < .6: return false
+	var under := roofed_strip(face)
+	return lateral > under.x and lateral < under.y
+
+## From where to where across a face its shed keeps the rain off (metres from the track's centre).
+static func roofed_strip(face: Dictionary) -> Vector2:
+	if face.get("island", false): return Vector2(-INF, INF)
 	var width: float = face.platform_width
-	if face.get("island", false): return true
 	var centre: float = 2.02 + width * .5
-	var half: float = minf(5.0, width + 1.0) * .5
-	return absf(lateral - centre) < half - .3
+	var half: float = minf(5.0, width + 1.0) * .5 - .3
+	return Vector2(centre - half, centre + half)
 
 ## `rain` the rain now at the camera (0..1); every 0.4 s the people near the camera are re-read.
 func update(delta: float, rain: float) -> void:
@@ -210,7 +160,6 @@ func update(delta: float, rain: float) -> void:
 		_wait = .4
 		_people = []
 		_near_stations = []
-		_walker_cache.clear()
 		if rain > .01 or not _open.is_empty():
 			for st in (wv.world.stations if wv.get("world") != null else []):
 				if Vector2(st.origin.x - eye.x, st.origin.z - eye.z).length() > 500.0: continue
@@ -218,10 +167,11 @@ func update(delta: float, rain: float) -> void:
 				# The rain over the station, once a round (a look-up for every person every frame
 				# cost milliseconds: review, 9 Dec 2026).
 				var st_rain := _place_rain(st.origin - origin, rain)
-				for p: Dictionary in _crowd_ready(st):
-					if Vector2(p.at.x - eye.x, p.at.z - eye.z).length() < REACH:
-						p.rain = st_rain
-						_people.append(p)
+				var here = Moves.stations.get(String(st.code))
+				if here == null: continue
+				var local: Vector3 = here.frame.affine_inverse() * camera.global_position
+				for p: Moves.Person in here.people:
+					if Vector2(p.at.x - local.x, p.at.z - local.z).length() < REACH: _people.append([p, st_rain, here])
 	if _people.is_empty() and _open.is_empty() and rain <= .01:
 		if umbrella_mm.visible_instance_count != 0: umbrella_mm.visible_instance_count = 0
 		if towel_mm.visible_instance_count != 0: towel_mm.visible_instance_count = 0
@@ -232,14 +182,21 @@ func update(delta: float, rain: float) -> void:
 	# every frame, after them in the buffers.
 	_static_dt += delta
 	_static_wait -= delta
-	if _static_wait <= 0.0:
+	if _static_wait <= 0.0 or _moved != Moves.version:
+		_moved = Moves.version
 		_static_wait = .2
 		var su := 0; var st_n := 0
 		var seen := _walker_ids
-		for p: Dictionary in _people:
-			var res := _hold(p.id, p.at - origin, p.angle, float(p.get("rain", rain)), p.covered, _static_dt, p.seated, su, st_n, CrowdView.figure_of(p.id, p.seated), p.id)
-			su = res.x; st_n = res.y
+		_walking.clear()
+		for entry: Array in _people:
+			var p: Moves.Person = entry[0]
 			seen[p.id] = true
+			if p.moving:
+				_walking.append(entry)
+				continue
+			var at: Transform3D = entry[2].frame
+			var res := _hold(p.id, at * p.at, atan2(-p.fwd.x, -p.fwd.z), entry[1], p.covered, _static_dt, p.seated, su, st_n, p.figure, p.id)
+			su = res.x; st_n = res.y
 		for id in _open.keys():
 			if not seen.has(id):
 				_open.erase(id)
@@ -248,26 +205,26 @@ func update(delta: float, rain: float) -> void:
 		_static_nu = su; _static_nt = st_n; _static_dt = 0.0
 		_pushed_round = true
 	var nu := _static_nu; var nt := _static_nt
+	for entry: Array in _walking:
+		var p: Moves.Person = entry[0]
+		var at: Transform3D = entry[2].frame
+		var res := _hold(p.id, at * p.at, atan2(-p.fwd.x, -p.fwd.z), entry[1], p.covered, delta, p.seated, nu, nt, p.figure, p.id)
+		nu = res.x; nt = res.y
 	for w: Array in walkers:
 		var xf: Transform3D = w[0]
 		var id: int = int(w[1]) * 31 + 7
 		var abs_at := xf.origin + origin
-		# (Worked out once a round per walker: a station's faces for every walker every frame was
-		# thousands of look-ups.)
-		var cov: bool
-		if _walker_cache.has(id): cov = _walker_cache[id]
-		else:
-			cov = _walker_covered(abs_at)
-			_walker_cache[id] = cov
+		var cov := _roof_over(id, abs_at, t0)
 		var res := _hold(id, xf.origin, atan2(xf.basis.z.x, xf.basis.z.z), rain, cov, delta, false, nu, nt, Figures.STYLE[posmod(int(w[1]), Figures.STYLE.size())], int(w[1]))
 		nu = res.x; nt = res.y
 		_walker_ids[id] = true
 	if _since.size() > 4000: _since.clear()
+	if _walker_cache.size() > 2000: _walker_cache.clear()
 	# One buffer upload a frame for each (a set_instance_* call per person went through the
 	# renderer's command queue one by one: milliseconds with a big station's crowd).
 	# Only when something changed: the waiting crowd's round, or people walking (each push
 	# waits on the renderer).
-	if _pushed_round or not walkers.is_empty() or nu != umbrella_mm.visible_instance_count or nt != towel_mm.visible_instance_count:
+	if _pushed_round or not walkers.is_empty() or not _walking.is_empty() or nu != umbrella_mm.visible_instance_count or nt != towel_mm.visible_instance_count:
 		_pushed_round = false
 		if nu > 0: umbrella_mm.buffer = _ubuf
 		if nt > 0: towel_mm.buffer = _tbuf
@@ -279,11 +236,19 @@ func update(delta: float, rain: float) -> void:
 	timing = maxf(timing, (Time.get_ticks_usec() - t0) * .001)
 
 func _place_rain(at: Vector3, rain: float) -> float:
+	if CrowdView.force_rain >= 0.0: return CrowdView.force_rain
 	if hurry: return rain
 	var g := WeatherGround.at(Vector2(at.x, at.z))
 	return maxf(g.a, rain * .0) if g != Color(0, 0, 0, 0) else rain
 
-var _walker_cache := {}
+var _walking: Array = []   # of `_people`, those walking just now
+var _walker_cache := {}      # walker -> [a roof over them?, when that was asked (microseconds), the platform road]
+var _asking := 0             # microseconds spent on that this frame
+var _asking_frame := 0       # the frame's own time (update()'s start)
+const NOBODY := 1 << 62
+var _waiting := NOBODY       # the oldest answer that had to wait this frame (0: somebody new)
+var _turn := NOBODY          # the same of the frame before: no younger one goes ahead of it
+var _sheds := {}             # station code -> its faces' shed runs (they never change)
 var _walker_ids := {}
 var _ubuf := PackedFloat32Array()
 var _pushed_round := false
@@ -292,16 +257,42 @@ var _static_wait := 0.0
 var _static_dt := 0.0
 var _static_nu := 0
 var _static_nt := 0
-var _mutex := Mutex.new()
-var _working := {}          # station code -> its worker task
 var _since := {}            # id -> when the rain over them passed their mark (real seconds)
 var _near_stations: Array = []
+const ASK_AGAIN := 1000000   # microseconds a walker's answer holds (a step or two)
+const ASK_BUDGET := 500      # microseconds a frame for asking
+## Is there a roof over this walker? Asked again every second, each walker at their own moment and
+## no more than ASK_BUDGET a frame; the old answer holds until then, and somebody new counts as
+## under a roof (nobody opens an umbrella in their first two seconds anyway). Until 25 December
+## 2026 every answer was dropped at once every 0.4 s and all asked again in one frame, the
+## station's shed runs worked out afresh for each: 20 to 40 ms, two and a half times a second,
+## while the passengers of a train standing in the rain walked away (docs/train-hitches.md).
+func _roof_over(id: int, abs_at: Vector3, frame: int) -> bool:
+	if _asking_frame != frame:
+		_asking_frame = frame; _asking = 0; _turn = _waiting; _waiting = NOBODY
+	var known: Array = _walker_cache.get(id, [])
+	var asked: int = 0 if known.is_empty() else known[1]
+	if asked > 0 and frame - asked < ASK_AGAIN: return known[0]
+	if _asking >= ASK_BUDGET or asked > _turn:
+		_waiting = mini(_waiting, asked)
+		return known.is_empty() or known[0]
+	var began := Time.get_ticks_usec()
+	_on_face = known[2] if not known.is_empty() else ""
+	var cov := _walker_covered(abs_at)
+	_walker_cache[id] = [cov, frame, _on_face]
+	_asking += Time.get_ticks_usec() - began
+	return cov
+
+var _on_face := ""           # the platform road that walker was last on: looked at first (in), found (out)
 ## A walking passenger's place: under a roof if a station's shed is over it.
 func _walker_covered(abs_at: Vector3) -> bool:
 	var graph = wv.world.graph
 	for st in _near_stations:
 		if Vector2(st.origin.x - abs_at.x, st.origin.z - abs_at.z).length() > 600.0: continue
-		for eid in st.platform_tracks:
+		var roads: Array = st.platform_tracks
+		if _on_face in roads:
+			roads = roads.duplicate(); roads.erase(_on_face); roads.push_front(_on_face)
+		for eid in roads:
 			var face: Dictionary = Bands.face(st, eid)
 			if face.is_empty() or float(face.get("platform_width", 0.0)) <= 0.0: continue
 			var s: float = Bands.closest_s(graph, eid, abs_at)
@@ -309,7 +300,9 @@ func _walker_covered(abs_at: Vector3) -> bool:
 			var out_dir: Vector3 = graph.tangent(eid, s, 1).cross(Vector3.UP) * float(face.platform_side)
 			var lateral := (abs_at - p).dot(out_dir)
 			if lateral < 1.9 or lateral > 2.1 + float(face.platform_width) * (1.0 if not face.island else 1.0): continue
-			return covered(graph, st, eid, s, lateral)
+			_on_face = eid
+			if not _sheds.has(st.code): _sheds[st.code] = {}
+			return covered(graph, st, eid, s, lateral, _sheds[st.code])
 	return false
 
 ## One instance into a MultiMesh buffer (TRANSFORM_3D with colours: 12 + 4 floats).
@@ -338,9 +331,8 @@ func _let_go(id: int) -> void:
 ## schoolboy's umbrella is not a tall man's.
 func _hold(id: int, at: Vector3, angle: float, rain_here: float, is_covered: bool, delta: float, seated: bool, nu: int, nt: int, figure: int, person: int) -> Vector2i:
 	var h := absi(id)
-	var pick := float(h % 1000) / 1000.0
 	# Who goes for what: most an umbrella, some a towel or a bag, a few just get wet.
-	var carries := 0 if pick < .74 else (1 if pick < .90 else 2)
+	var carries := Moves.carries(id)
 	# Each at their own moment: from a light shower's first minute to its half-minute later.
 	var keen := float((h / 1000) % 97) / 97.0
 	var raining := not is_covered and rain_here > RAIN_UP + keen * .12 and carries < 2

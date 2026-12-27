@@ -2,6 +2,8 @@ extends RefCounted
 ## Immutable, rendering-only bridge/approach elevations shared by tile workers.
 ## Source: tools/maps/road_surfaces.py; simulation never reads these profiles.
 const PATH:="res://assets/models/scenery/road-surfaces.json"
+## The Dindigul and Pollachi lines' own profiles, read only with one of them built.
+const EXTENSION:="res://assets/models/scenery/road-surfaces-extension.json"
 const CELL:=64.0
 var cells:={}
 var way_cells:={}
@@ -10,10 +12,20 @@ var profile_ways:={}
 var station_walkways:={}
 var finishes
 var support_clearance=preload("res://game/geographic_scenery_occupancy.gd").new()
+## The files of the lines that are built.
+static func files() -> Array:
+	const Kerala:=preload("res://sim/layouts/kerala_coast.gd")
+	var out:=[PATH]
+	if Kerala.branch_lines and (Kerala.dindigul_line or Kerala.pollachi_line):out.append(EXTENSION)
+	return out.filter(func(path):return FileAccess.file_exists(path))
+
 func _init(data: Dictionary={}) -> void:
 	finishes=preload("res://game/geographic_road_finishes.gd").new({ways={}} if not data.is_empty() else {})
-	if data.is_empty() and FileAccess.file_exists(PATH):
-		data=JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if data.is_empty():
+		for path in files():_read(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	else:_read(data)
+
+func _read(data: Dictionary) -> void:
 	for way in data.get("station_pedestrian_ways",[]):station_walkways[way]=true
 	for row in data.get("support_posts",[]):
 		var p:=Vector2(row[0],row[1])
@@ -21,7 +33,8 @@ func _init(data: Dictionary={}) -> void:
 	var endpoints:={}
 	for row in data.get("segments",[]):
 		profile_ways[row[0]]=true
-		if not way_cells.has(row[0]):way_cells[row[0]]={};endpoints[row[0]]={}
+		if not way_cells.has(row[0]):way_cells[row[0]]={}
+		if not endpoints.has(row[0]):endpoints[row[0]]={}
 		var a:=Vector2(row[1],row[2]);var b:=Vector2(row[4],row[5])
 		endpoints[row[0]][a]=true;endpoints[row[0]][b]=true
 		var item:={way=row[0],a=a,b=b,ya=row[3],yb=row[6],bridge=bool(row[7])}
@@ -39,6 +52,8 @@ func _init(data: Dictionary={}) -> void:
 	# in every intersecting cell whenever a road ribbon asks for its split points.
 	for way in endpoints:
 		var knots:={}
+		# (A way in both files, where the lines meet, keeps both files' heights.)
+		if knot_cells.has(way):knots=knot_cells[way]
 		for point: Vector2 in endpoints[way]:
 			var key:=Vector2i(floori(point.x/CELL),floori(point.y/CELL))
 			if not knots.has(key):knots[key]=[]

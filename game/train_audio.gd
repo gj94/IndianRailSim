@@ -90,9 +90,7 @@ func setup(t: Train, w: RailWorld, listener: Node3D, axles: Array) -> void:
 	_track_pb = _track.get_stream_playback()
 
 	var roll: AudioStreamWAV = load(ROLLING).duplicate()
-	roll.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	roll.loop_begin = 0
-	roll.loop_end = int(roll.get_length() * roll.mix_rate)
+	preload("res://game/sound_loop.gd").over(roll)
 	_rolling = _player(roll)
 	_rolling.volume_db = -80.0
 	_rolling.play()
@@ -224,7 +222,7 @@ func _process(delta: float) -> void:
 		return
 
 	# Traction: louder with handle deflection (power, or regenerative braking).
-	var traction := absf(train.controller) if not train.emergency else 0.0
+	var traction := absf(train.controller) if not train.emergency and (train.max_power > 0.0 or train.controller < 0.0) else 0.0
 	var moving := smoothstep(0.0, 1.5, v)
 	var target_whine := (0.02 + 0.13 * traction) * lerpf(1.0, 0.55, r) * maxf(moving, 0.35 * traction)
 	var near := lerpf(clampf(_overview_gain(4.0) * 2.0, 0.0, 1.0), 1.0, _cab_mix)   # motor is under the lead car

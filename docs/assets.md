@@ -110,6 +110,8 @@ across the seven masters. Procedural materials are translated to Godot shaders;
 separate reduced shadow meshes and distance LODs manage rendering cost. No
 reference photo pixels or source private audio are added. The source branch is
 labelled a WIP checkpoint, including EC upholstery still under review.
+2026-12-23: the bodysides' inside-out boxes turned and baked again (derived from the
+same masters, no new source): `docs/train-fidelity.md`, `tools/check_side_facing.py`.
 See `docs/imported-fleet.md` for preservation and runtime limits.
 
 2026-10-08 Kerala Coast: `data/routes/kerala_coast/route.json` and `tiles/*.json`
@@ -306,6 +308,11 @@ generate mipmaps for stable distance rendering.
 | MEMU-inspired driving cab and original metal roughness tile | `assets/models/memu_cab*` | built by `tools/blender/build_cab.py` (no third-party reference assets incorporated) | this project (Codex) | own work | 2026-09-30 |
 | Detailed WAP-7 30306 exterior, editable master and inspection renders | `assets/models/wap7.glb`, `art/wap7/` | built by `tools/blender/build_wap7.py`; Chrome photo references and their licences recorded in `docs/wap7.md`, no photo pixels incorporated | this project (Codex) | own work | 2026-09-30 |
 | WAP-7 driving interior, full two-cab master and interior/game renders | `assets/models/wap7_cab.glb`, `art/wap7/wap7_cab.blend`, `art/wap7/wap7_30306_full.blend` | built by `tools/blender/build_wap7_cab.py`; real cab photo viewed in Chrome, reference recorded in `docs/wap7.md`, no pixels incorporated | this project (Codex) | own work | 2026-09-30 |
+| WAP7 working driver's desk: boards, gauges, handles, display housing | `assets/models/cabs/wap7_desk.glb`, `assets/models/cabs/wap7_desk_sheet.png` (its lettering and scales) | built by `tools/blender/build_cab_desk_wap7.py`; colours and finish after gj94's own `wap7_photoreal_v02`; photographs and a manual looked at only (`docs/cabs/wap7.md`), no pixels, drawings or makers' names incorporated. Lettering drawn with Inter (SIL Open Font Licence 1.1), the font in Blender's own data; the font itself is not shipped | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
+| WDM3A and WDM3D working cab: desk, room, seats | `assets/models/cabs/wdm3a_desk.glb`, `assets/models/cabs/wdm3d_desk.glb` (lettering and scales inside) | built by `tools/blender/build_cab_desk_wdm3.py`; photographs, videos and texts looked at only (`docs/cabs/wdm3.md`), no pixels, drawings or makers' names incorporated. Lettering drawn with Inter (SIL Open Font Licence 1.1), the font in Blender's own data; the font itself is not shipped | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
+| WAP4 working cab: desk, instruments, handles, walls, ceiling, seats | `assets/models/cabs/wap4_desk.glb`, `assets/models/cabs/wap4_desk_wap4_sheet.png` (its lettering and scales) | built by `tools/blender/build_cab_desk_wap4.py`; photographs looked at only (`docs/cabs/wap4.md`), no pixels, drawings or makers' names incorporated. Lettering drawn with Inter (SIL Open Font Licence 1.1), the font in Blender's own data; the font itself is not shipped | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
+| WAP5 driver's cab: the whole room and the working desk | `assets/models/cabs/wap5_desk.glb`, `assets/models/cabs/wap5_desk_sheet.png` (its lettering and scales), `assets/models/cabs/wap5_desk_cloth.png` (the check of the seats); parts taken from gj94's model: `tools/blender/parts/cab_fittings.blend` | built by `tools/blender/build_cab_desk_wap5.py`, desk as the WAP7's (`tools/blender/cab_desk_clw.py`); seat, fan, lights, blind, rear door, pedals and other small parts cut out of gj94's own `WAP7_detail_v02` with `tools/blender/pick_cab_parts.py` and made light by `tools/blender/cab_slim.py`; photographs looked at only (`docs/cabs/wap5.md`), no pixels or makers' names incorporated. Lettering drawn with Inter (OFL 1.1), as above | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
+| WDP4, WDP4B and WDP4D working cabs: desks, instruments, handles, screens' housings, walls, ceiling, seats | `assets/models/cabs/wdp4_desk.glb`, `wdp4b_desk.glb`, `wdp4d_desk.glb` and each one's `*_sheet.png` (lettering and scales) | built by `tools/blender/build_cab_desk_wdp4.py`, `build_cab_desk_wdp4d.py` and `cab_gm.py`; photographs and videos looked at only (`docs/cabs/wdp4.md`), no pixels, drawings or makers' names incorporated. Lettering drawn with Inter (SIL Open Font Licence 1.1), the font in Blender's own data; the font itself is not shipped | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
 | LHB AC three-tier / two-tier coaches with complete interiors, native masters and full WAP-7 rake | `assets/models/lhb_3a.glb`, `assets/models/lhb_2a.glb`, `art/lhb/` | built by `tools/blender/build_lhb.py` and `assemble_lhb_rake.py`; Chrome reference credits/limits in `docs/lhb.md`; no third-party pixels or train meshes incorporated | this project (Codex) | own work | 2026-09-30 |
 | Eurostar car (interior loop) → rolling sound | `assets/sounds/interior_eurostar_car.ogg` | https://bigsoundbank.com/eurostar-car-s0635.html | Joseph Sardin (BigSoundBank) | CC0 | 2026-09-27 |
 | Train car (interior, stop + departure) | `assets/sounds/interior_train_car.ogg` | https://bigsoundbank.com/train-car-s2727.html | Joseph Sardin (BigSoundBank) | CC0 | 2026-09-27 |
@@ -364,6 +371,9 @@ against the game's reconstructed railway and station geometry. Map attribution
 remains **© OpenStreetMap contributors, ODbL 1.0**; the source inputs retain their
 notices in `data/routes/kerala_coast/README.md`. Reproduce the derived data with
 `tools/export_scenery_context.gd` and `tools/maps/road_surfaces.py`.
+`assets/models/scenery/road-surfaces-extension.json` is the same for the Madurai and Pollachi lines
+(`road_surfaces.py --extension`), read only when one of them is built; the build's gate
+(`tools/verify-road-surfaces.mjs`) checks both files.
 The profile is an artistic reconstruction for rendering, not a civil survey.
 New road decks, piers, retaining faces and overhead fittings are procedural
 geometry; no new third-party texture or model was introduced for this pass.
@@ -624,3 +634,74 @@ No imagery, map tiles or third-party artwork were added. See `docs/rest-of-map.m
   hand-written bones, plain horns, ears and combs; vertex colours, no textures). The people beside the
   line are the MPFB passenger figures above with props made in code (`game/line_life.gd`). Original
   work for this project. See `docs/line-life.md`.
+- `assets/sounds/structure/*.wav` (a train on a girder bridge, a truss, a concrete deck and a level
+  crossing's panels; the decks' knocks): shaped noise from `tools/audio-source/structure_sounds.py`
+  (numpy, seeded). No recordings, no downloads. Original work for this project. See `docs/structure-sounds.md`.
+- `data/terrain/road_overbridges.json`: worked out by `tools/find_road_overbridges.py` from the road and
+  rail data already registered above (OpenStreetMap, ODbL).
+- `assets/weather/spray_noise.res` (the billows and drops in a passing train's spray): computed by
+  `tools/make_spray_noise.gd`. Original work for this project.
+- `assets/weather/spray_drops.res` (its flying drops): computed by `tools/make_spray_drops.gd`. Original
+  work for this project.
+
+## Real houses and trees, Kollam to Kayamkulam (agent scenery, 2026-12-24)
+- `data/scenery/open_trackside/kollam_kayamkulam.bin` and `.json` (rendering data, 8.9 MB), made by
+  `tools/maps/open_trackside.py` from two downloads of 23 December 2026 and the map already in the
+  repository; the raw downloads stay outside it. All changed; the folder's `README.md` carries the credits
+  and goes into the package's MAP-DATA-LICENSE.md. In the game the loading screen and F1 name them.
+  - Building footprints: **Google Open Buildings v3**, polygon tiles `3b05` and `3b07` (403 + 570 MB
+    compressed). Offered under CC BY 4.0 or ODbL 1.0 at the user's choice; used under **CC BY 4.0**.
+  - Tree cover and heights: **Meta and World Resources Institute (WRI) - 2026, Version 2 High
+    Resolution Canopy Height Maps (CHMv2), source imagery © 2016 Vantor**, accessed 23 December 2026;
+    tiles `1233211203` and `1233211221` (232 + 88 MB). The registry entry kept with the download gives
+    **CC BY 4.0**.
+  - What was dropped or moved was decided with the project's OpenStreetMap data (© OpenStreetMap
+    contributors, ODbL 1.0); that part of the result is offered under ODbL 1.0.
+- The drawn houses, sheds and halls (`game/open_trackside_houses.gd`) are original geometry in code with the
+  materials already registered.
+- `assets/models/scenery/middle/`: the middle detail level of `rain_tree`, `mango_tree` and `tree_small_02` and the
+  lighter far levels and shadow meshes of these, the three coconut palms and the jackfruit, derived by `tools/build_tree_middle.gd` from the models already registered
+  here (same licences and sources, nothing new). The trunk normals of eleven tree models were corrected in place by
+  `tools/blender/trunk_normals.py`.
+
+## Chaos mode (R132, 27 December 2026)
+No downloads. Nothing bought. All of it is made by scripts in the repository.
+- `assets/sounds/chaos/*.wav`, `bank.json`: synthesised by `tools/chaos-sound/synth_chaos.py` (numpy, scipy, seeded). No
+  recordings. Original work for this project. Of these `shout-*.wav` (18) are synthetic voices spoken by
+  **AI4Bharat Indic Parler-TTS** (`ai4bharat/indic-parler-tts`, Apache-2.0, the installed model of the announcements) through
+  `tools/chaos-sound/render_shouts.py`.
+- `assets/textures/chaos/*.png` (noise, mud, scar, gauge, bark, cut wood): drawn by `tools/chaos-textures/make_textures.py` and
+  `tools/chaos-trees/fell_trees.py` (seeded). Original work for this project.
+- `assets/models/chaos/fallen_{mango_tree,neem_tree,coconut_palm}.glb`: the scenery's `mango_tree`, `neem_tree` and `coconut_palm`
+  (registered in `docs/assets.md`; same sources and licences), laid down and cut up by `tools/chaos-trees/dump_trees.gd` and
+  `fell_trees.py`; stems, cut faces and stumps are original geometry. The mango's leaves use the registered maps of **Tree Small
+  02** (Poly Haven, CC0).
+- The boulders, the earth and the water are geometry in code; the earth uses the registered **Red Laterite Soil Stones** (Poly
+  Haven, CC0).
+- The gangs' gear, temporary boards, lamps, the ladder and the points' crank and clamp (`game/chaos/`): original geometry in
+  code. The men, women and cattle are the models already registered here.
+
+2026-12-27: the working driver's desk of the Vande Bharat (docs/cabs/vande-bharat.md):
+
+- `assets/models/cabs/vande_bharat_desk.glb` and its picture `vande_bharat_desk_print.png`: original geometry and an original
+  picture from `tools/blender/build_cab_desk_vande_bharat.py` (background Blender). No downloads. The lettering is drawn into
+  the picture with the PC's Arial; no font file is in the game. The makers' manuals and the photos were looked at for
+  layout, sizes and wording only; no picture, drawing or text block of theirs is used.
+- `game/cab/vande_bharat_screen.gd`: the train screen, drawn in code after the layout in the driver's manual, with the font of
+  the game's menus.
+
+2026-12-27: the driver's cab of the three-phase MEMU (docs/cabs/memu.md):
+
+- `assets/models/cabs/memu_desk.glb` and its picture `memu_desk_memu_sheet.png`: original geometry and an original picture
+  from `tools/blender/build_cab_desk_memu.py` (background Blender). No downloads. The lettering is drawn into the picture with
+  Blender's own Inter (SIL Open Font Licence); no font file is added to the game. Films and gallery pages were looked at for layout and wording only; no picture
+  or drawing of theirs is used, and no maker's name.
+- `game/cab/memu_screen.gd`: the driver's display, drawn in code, with the font of the game's menus.
+
+2026-12-27: the driver's cab of the DEMU's power car (docs/cabs/demu.md):
+
+- `assets/models/cabs/demu_desk.glb` and its picture `demu_desk_demu_sheet.png`: original geometry and an original picture
+  from `tools/blender/build_cab_desk_demu.py` (background Blender). No downloads. Lettering: Blender's own Inter (SIL Open Font
+  Licence), drawn into the picture. Films and gallery pages were looked at for layout and wording only; no picture or drawing of
+  theirs is used, and no maker's name.
+- `game/cab/demu_screen.gd`, `game/cab/demu_table.gd`: the driver's two displays, drawn in code, with the font of the game's menus.

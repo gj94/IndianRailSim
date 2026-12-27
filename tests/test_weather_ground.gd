@@ -243,7 +243,9 @@ func test_a_time_skip_during_a_light_sampling_snaps_to_the_new_clock():
 	driver.snap()
 	driver._finish_task(true) # the light one: not snapped to
 	driver._finish_task(true) # the skip's own
-	var want_ground: Vector2 = field.ground(place, t1)
+	# The writer's ground is the map's own model run for the place (23 Dec 2026), not the quicker one of WeatherField.ground.
+	var soak: Vector3 = Ground.point_history(field, place, t1)
+	var want_ground := Vector2(soak.x, soak.z)
 	var want_rain: float = field.sample(place, t1).rain
 	var got := Vector3(WeatherState.rain, WeatherState.wetness, WeatherState.puddles)
 	game.queue_free()
@@ -313,3 +315,19 @@ func test_the_atlases_sample_as_the_separate_maps():
 			for ch in 4:
 				if absf(a[ch] - b[ch]) > 1e-4: return "land atlas %s at %s: %s, map %s" % [tile[2], uv, a, b]
 	return true
+
+## The writer's own replay of a place (point_history) and the map's (Level) tell the same story, so
+## nothing jumps on the ground when the map takes over a few seconds into a journey.
+func test_the_writers_ground_is_the_maps():
+	var field := WeatherField.make("severe", 31)
+	var seen := 0
+	for hour in [12.0, 14.0, 16.0, 18.0]:
+		for place in [Vector2(20000, 0), Vector2(36225, -92115), Vector2(-24000, -96000)]:
+			var level := Ground.Level.new(16, 32.0)
+			Ground.advance(level, field, place, hour * 3600.0, true)
+			var c := level.n / 2 * level.n + level.n / 2
+			var map := Vector3(level.f[c], level.s[c], level.w[c])
+			var own := Ground.point_history(field, place, hour * 3600.0)
+			if map.z > .1: seen += 1
+			if absf(map.x - own.x) > .12 or absf(map.y - own.y) > .1 or absf(map.z - own.z) > .1: return "at %s, %.0f h: map %s, writer %s" % [place, hour, map, own]
+	return true if seen > 0 else "no standing water anywhere: nothing was compared"

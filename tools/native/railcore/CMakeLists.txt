@@ -8,7 +8,7 @@ set(GODOTCPP_TARGET "template_release" CACHE STRING "")
 set(GODOTCPP_API_VERSION "4.7" CACHE STRING "")
 add_subdirectory("${GODOT_CPP_DIR}" godot-cpp)
 
-add_library(railcore SHARED src/register_types.cpp src/rail_core.cpp src/rail_core.h src/rail_track.cpp src/rail_track.h src/rail_forecast.cpp src/rail_forecast.h)
+add_library(railcore SHARED src/register_types.cpp src/rail_core.cpp src/rail_core.h src/rail_track.cpp src/rail_track.h src/rail_forecast.cpp src/rail_forecast.h src/rail_ground.cpp src/rail_ground.h src/rail_thread.cpp src/rail_thread.h)
 if(MSVC)
     # Bit-identical results with the script: strict IEEE arithmetic, no contraction.
     target_compile_options(railcore PRIVATE /fp:precise)

@@ -6,6 +6,7 @@ extends Node
 ## takes any cue name so callers need not know; only "brake-air" sounds.
 const Layers := preload("res://game/audio_layers.gd")
 const Space := preload("res://game/listening_space.gd")
+const Brake := preload("res://game/cab_brake.gd")
 const CUES := ["brake-air"]
 var game
 var cue: AudioStreamPlayer
@@ -52,7 +53,8 @@ func _update(delta: float) -> void:
 	var space: Dictionary=game.audio_space
 	var inside: bool=space.get("inside",false)
 	bus.filter.cutoff_hz=6500 if inside else 18000
-	var brake: float=maxf(0,-game.train.controller)
+	# The air let out as the brake comes off: the brake itself on a train driven by hand.
+	var brake: float=Brake.effort(game.train) if Brake.real(game.train) else maxf(0,-game.train.controller)
 	if inside and _cooldown<=0 and _brake-brake>.2:
 		play("brake-air",.18);_cooldown=1.5;_brake=brake
 	_brake=maxf(_brake,brake) if inside else brake

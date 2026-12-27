@@ -6,12 +6,18 @@ const CELL:=64.0
 const SHOULDER:=7.0
 const BATTER_END:=27.0
 var bins:={}
+var roads: Array=[] # every segment of `bins`, once
 var fine_cells:={}
 var earth_cells:={} # subset of fine_cells holding cut faces or embankment slopes
 var earthworks_ms:=0.0
 const Earthworks:=preload("res://game/geographic_earthworks.gd")
+const Native:=preload("res://sim/native_core.gd")
+const GeoData:=preload("res://game/geographic_data.gd")
 
 func build(world,geo) -> void:
+	var ends:=[]   # every bridge's two ends, in chainage order
+	for span in geo.bridges:ends.append(float(span.start));ends.append(float(span.end))
+	ends.sort()
 	for eid: String in world.graph.edges:
 		var edge: Dictionary=world.graph.edges[eid]
 		var count:=maxi(1,ceili(edge.length/25.0))
@@ -19,28 +25,62 @@ func build(world,geo) -> void:
 			var a: Vector3=world.graph.position(eid,edge.length*i/float(count))
 			var b: Vector3=world.graph.position(eid,edge.length*(i+1)/float(count))
 			var segment:={a=a,b=b,start=lerpf(edge.chainage_start,edge.chainage_end,i/float(count)),end=lerpf(edge.chainage_start,edge.chainage_end,(i+1)/float(count))}
+			roads.append(segment)
+			if Native.scenery():continue
 			var bounds:=Rect2(Vector2(a.x,a.z),Vector2.ZERO).expand(Vector2(b.x,b.z)).grow(BATTER_END)
 			for x in range(floori(bounds.position.x/CELL),floori(bounds.end.x/CELL)+1):
 				for z in range(floori(bounds.position.y/CELL),floori(bounds.end.y/CELL)+1):
 					var key:=Vector2i(x,z)
 					if not bins.has(key):bins[key]=[]
 					bins[key].append(segment)
-		for span in geo.bridges:
-			for chain in [span.start,span.end]:
-				if chain<edge.chainage_start or chain>edge.chainage_end:continue
-				var distance: float=(chain-edge.chainage_start)/(edge.chainage_end-edge.chainage_start)*edge.length
-				_refine(world.graph.position(eid,distance))
+		for at in range(ends.bsearch(edge.chainage_start),ends.size()):
+			var chain: float=ends[at]
+			if chain>edge.chainage_end:break
+			var distance: float=(chain-edge.chainage_start)/(edge.chainage_end-edge.chainage_start)*edge.length
+			_refine(world.graph.position(eid,distance))
+	_hand_over()
 	var began:=Time.get_ticks_usec()
 	_earthworks(world,geo)
 	earthworks_ms=(Time.get_ticks_usec()-began)*.001
 
 ## Mark 8 m terrain cells along cuttings and embankments for 2 m geometry, so
 ## steep laterite faces and 1:2 banks are not smeared over the coarse grid.
+## Every edge stands alone and the marks are sets, so the edges are shared among a few
+## threads, each with its own route data (the elevation cache is per copy). On one thread
+## it was most of the start-up lane: 7.3 s with every line built.
+const HANDS:=5
 func _earthworks(world,geo) -> void:
-	var bins=geo.get("formation_bins")
-	if bins==null:return
+	if geo.get("formation_bins")==null:return
+	var ids:=[];var metres:=0.0
 	for eid: String in world.graph.edges:
 		if "_DEPOT_" in eid:continue
+		ids.append(eid);metres+=world.graph.edges[eid].length
+	if not geo is GeoData or metres<200000.0:
+		_mark_earthworks(world,geo,ids,fine_cells,earth_cells);return
+	preload("res://game/geographic_horizon.gd").keys_switched_off() # read once here, not by five threads at a time
+	var threads:=[];var marks:=[];var share:=[];var run:=0.0
+	for eid: String in ids:
+		share.append(eid);run+=world.graph.edges[eid].length
+		if run>=metres/HANDS and threads.size()<HANDS-1:
+			threads.append(_hand(world,geo,share,marks));share=[];run=0.0
+	_mark_earthworks(world,geo,share,fine_cells,earth_cells)
+	for thread: Thread in threads:thread.wait_to_finish()
+	for mark: Dictionary in marks:
+		fine_cells.merge(mark.fine);earth_cells.merge(mark.earth)
+
+func _hand(world,geo,ids: Array,marks: Array) -> Thread:
+	var mark:={fine={},earth={}}
+	marks.append(mark)
+	var thread:=Thread.new()
+	thread.start(func() -> void:
+		var own:=GeoData.new(geo.route,geo)
+		own.elevation_roots=geo.elevation_roots
+		_mark_earthworks(world,own,ids,mark.fine,mark.earth))
+	return thread
+
+func _mark_earthworks(world,geo,ids: Array,fine: Dictionary,earth: Dictionary) -> void:
+	var bins=geo.formation_bins
+	for eid: String in ids:
 		var edge: Dictionary=world.graph.edges[eid]
 		var count:=maxi(1,ceili(edge.length/12.0))
 		for i in count+1:
@@ -79,7 +119,7 @@ func _earthworks(world,geo) -> void:
 					for step in [-6.0,0.0,6.0]:
 						var at: Vector2=Vector2(p.x,p.z)+lateral*side*lateral_offset+tangent*step
 						var key:=Vector2i(floori(at.x/8),floori(at.y/8))
-						fine_cells[key]=true;earth_cells[key]=true
+						fine[key]=true;earth[key]=true
 					lateral_offset+=3.0
 
 func _refine(p: Vector3) -> void:
@@ -89,7 +129,27 @@ func _refine(p: Vector3) -> void:
 		for z in range(floori((p.z-24)/8),ceili((p.z+24)/8)):
 			if Vector2(x*8+4,z*8+4).distance_to(Vector2(p.x,p.z))<=24:fine_cells[Vector2i(x,z)]=true
 
+## The index in the native library (rail_ground.cpp), handed over once the roads are in.
+var _native: RefCounted
+func _hand_over() -> void:
+	if not Native.scenery():return
+	var seen:=PackedVector3Array();var ends:=PackedVector3Array();var from:=PackedFloat64Array();var to:=PackedFloat64Array()
+	for segment in roads:seen.append(segment.a);ends.append(segment.b);from.append(segment.start);to.append(segment.end)
+	_take([seen,ends,from,to])
+var _rows: Array=[]
+func _take(rows: Array) -> void:
+	_rows=rows
+	var made: RefCounted=ClassDB.instantiate(&"RailGround")
+	made.set_roads(rows[0],rows[1],rows[2],rows[3],BATTER_END)
+	_native=made
+
+## What build() worked out, and one made from it (game/prepared_scenery.gd).
+func state() -> Dictionary:return {rows=_rows,fine=fine_cells,earth=earth_cells}
+func restore(saved: Dictionary) -> void:
+	fine_cells=saved.fine;earth_cells=saved.earth;_take(saved.rows)
+
 func nearest(p: Vector2) -> Dictionary:
+	if _native!=null:return _native.nearest_road(p)
 	var best:={distance=INF,height=0.0,chain=0.0}
 	for segment in bins.get(Vector2i(floori(p.x/CELL),floori(p.y/CELL)),[]):
 		var a:=Vector2(segment.a.x,segment.a.z);var b:=Vector2(segment.b.x,segment.b.z)

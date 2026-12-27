@@ -1,6 +1,7 @@
 extends RefCounted
 ## Main-thread coach assembly after background resource loading.
 ## A partial formation stays hidden and is never published to cameras/audio.
+const PoolJob := preload("res://game/pool_job.gd")
 const View:=preload("res://game/ported_train_view.gd")
 var pending:={}
 var completed:=0
@@ -30,6 +31,7 @@ static func detail_paths(model: String) -> Array:
 		for entry: Dictionary in index.materials:
 			for path: String in [root+"shaders/"+str(entry.shader)]+entry.get("textures",{}).values().map(func(name):return root+"textures/"+str(name)):
 				if path not in paths:paths.append(path)
+	paths.append_array(preload("res://game/far_train.gd").paths(model))
 	_detail[model]=paths
 	return paths
 
@@ -88,6 +90,7 @@ func advance(game,id: String="",blocking: bool=false) -> bool:
 	var model: String=job.view.formation[car].model
 	var done: bool=job.view.build_next_car()
 	steps+=1
+	if not blocking:preload("res://game/train_visibility.gd").settle(game,job.view,car,game.traffic_presentation.distance_to(id))
 	var assembled:=Time.get_ticks_usec();var finalized:=assembled
 	if done:
 		job.view.finish_build()
@@ -109,8 +112,8 @@ func advance(game,id: String="",blocking: bool=false) -> bool:
 ## True once no preparation is running. A blocking caller waits for it.
 func _preparation_finished(blocking: bool) -> bool:
 	if _preparing<0:return true
-	if not blocking and not WorkerThreadPool.is_task_completed(_preparing):return false
-	WorkerThreadPool.wait_for_task_completion(_preparing)
+	if not blocking and not PoolJob.is_task_completed(_preparing):return false
+	PoolJob.wait_for_task_completion(_preparing)
 	prepared[_preparing_model]=true;_preparing=-1
 	return true
 
@@ -123,7 +126,7 @@ func _materials_ready(job: Dictionary,blocking: bool) -> bool:
 	for model: String in job.models:
 		if prepared.has(model):continue
 		_preparing_model=model
-		_preparing=WorkerThreadPool.add_task(View.prepare_materials.bind(resources["res://assets/models/ported/%s.glb"%model],model,_catalog[model]),false,"Train materials")
+		_preparing=PoolJob.add_task(View.prepare_materials.bind(resources["res://assets/models/ported/%s.glb"%model],model,_catalog[model]),false,"Train materials")
 		return false
 	return true
 
@@ -135,9 +138,9 @@ func cancel(id: String) -> void:
 ## 2026). The task is a static function: it holds nothing of this queue.
 func close() -> void:
 	if _preparing>=0:
-		WorkerThreadPool.wait_for_task_completion(_preparing);_preparing=-1
+		PoolJob.wait_for_task_completion(_preparing);_preparing=-1
 
 func _notification(what: int) -> void:
 	# (No calls to this object's own methods while it is being deleted: inline.)
 	if what==NOTIFICATION_PREDELETE and _preparing>=0:
-		WorkerThreadPool.wait_for_task_completion(_preparing);_preparing=-1
+		PoolJob.wait_for_task_completion(_preparing);_preparing=-1

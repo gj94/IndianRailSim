@@ -14,5 +14,11 @@ __pycache__/
 .local/
 .codex/config.toml
 
+# The prepared day's recorded states (about 5 GB): a release file, not git (node tools/day-release.mjs fetch)
+data/timetables/round_the_clock/**/*.bin
+
+# The railway and scenery laid out beforehand (docs/load-time.md): the build makes them (tools/prepare_railway.gd)
+/data/prepared/*.bin
+
 # The prepared operating day (tools/prepare-day.ps1 makes it on each PC; about 5 GB)
 data/timetables/round_the_clock/

@@ -57,6 +57,7 @@ func build(view) -> void:
 
 func _materials() -> void:
 	preload("res://game/track_detail.gd").prepare()
+	for side in [-1.0,1.0]: rods_mesh(side)
 	for kind in ["ballast", "concrete", "rail"]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://game/shaders/track_" + kind + ".gdshader")
@@ -653,20 +654,41 @@ func _build_points() -> void:
 		var rods := Node3D.new()
 		rods.name = "StretcherRods"
 		assembly.add_child(rods)
-		var rod_mesh := SurfaceTool.new()
-		rod_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-		rod_mesh.set_smooth_group(-1)
-		var m := machine_side
-		# Drive rod from the machine's gland to the stretcher bar across both tongues.
-		_box(rod_mesh,Vector3(2.32,.035,.045),Vector3(m*(1.47-1.16),.298,0))
-		# Detection rods, one to each tongue, either side of the drive rod.
-		_box(rod_mesh,Vector3(.70,.024,.03),Vector3(m*(1.47-.35),.292,.11))
-		_box(rod_mesh,Vector3(2.28,.024,.03),Vector3(m*(1.47-1.14),.292,-.11))
-		for x in [-.79,.79]: _box(rod_mesh,Vector3(.06,.055,.075),Vector3(x,.312,0))
-		for x in [.79,-.79]: _box(rod_mesh,Vector3(.05,.045,.05),Vector3(m*x,.305,.11 if x>0 else -.11))
-		_finish(rod_mesh,rods,materials.hardware,"DriveAndDetectionRods")
-		_fade(rods.get_child(-1),160.0,20.0)
+		var rod := MeshInstance3D.new()
+		rod.name = "DriveAndDetectionRods"
+		rod.mesh = rods_mesh(machine_side)
+		rod.material_override = materials.hardware
+		rods.add_child(rod)
+		_fade(rod,160.0,20.0)
 		point_rods[nid] = rods
+
+## The rods of points whose machine stands on `side` (+1 or -1): one mesh for every such
+## points, both made behind the loading screen (_materials). They were made afresh for each
+## points, and each of their seven boxes was read back from the graphics card, every frame
+## under way finished first: a fifth of a second of late frames as the builders reached a
+## station throat (26 December 2026, docs/smooth-steps.md).
+static var _rods := {}
+static var _rods_lock := Mutex.new()
+static func rods_mesh(side: float) -> ArrayMesh:
+	var m := -1.0 if side<0.0 else 1.0
+	_rods_lock.lock()
+	if not _rods.has(m):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Drive rod from the machine's gland to the stretcher bar across both tongues.
+		_box(st,Vector3(2.32,.035,.045),Vector3(m*(1.47-1.16),.298,0))
+		# Detection rods, one to each tongue, either side of the drive rod.
+		_box(st,Vector3(.70,.024,.03),Vector3(m*(1.47-.35),.292,.11))
+		_box(st,Vector3(2.28,.024,.03),Vector3(m*(1.47-1.14),.292,-.11))
+		for x in [-.79,.79]: _box(st,Vector3(.06,.055,.075),Vector3(x,.312,0))
+		for x in [.79,-.79]: _box(st,Vector3(.05,.045,.05),Vector3(m*x,.305,.11 if x>0 else -.11))
+		st.generate_normals()
+		st.generate_tangents()
+		st.index()
+		_rods[m] = st.commit()
+	var made: ArrayMesh = _rods[m]
+	_rods_lock.unlock()
+	return made
 
 ## Indian Railways electric point machine on two extended turnout bearers, on the
 ## `side` (+1 right, -1 left) of the track: grey-green cast housing with its lid,
@@ -728,12 +750,10 @@ func _fouling_mark(st: SurfaceTool, nid: String, sw: Dictionary, frame: Transfor
 
 ## A box into a vertex-coloured batch (colours are sRGB, see materials.fittings).
 func _part(st: SurfaceTool, size: Vector3, pos: Vector3, colour: Color) -> void:
-	var box := BoxMesh.new()
-	box.size = size
-	var arrays := box.get_mesh_arrays()
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var arrays := preload("res://game/primitive_arrays.gd").box(size)
+	var verts: PackedVector3Array = arrays.vertices
+	var uvs: PackedVector2Array = arrays.uvs
+	var indices: PackedInt32Array = arrays.indices
 	for i in indices:
 		st.set_color(colour)
 		st.set_uv(uvs[i])
@@ -784,6 +804,7 @@ func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Materia
 		var tone := _tone(i)
 		# Worn sleepers carry (tone, use, seed, standing) (game/track_wear.gd).
 		mm.set_instance_color(i,colors[i] if i<colors.size() else Color(tone,tone,tone))
+	preload("res://game/draw_pace.gd").mesh(mm.mesh)
 	var mi := MultiMeshInstance3D.new()
 	mi.name = label
 	mi.multimesh = mm
@@ -826,7 +847,9 @@ func _sleeper_mesh(flat_bearer: bool = false) -> ArrayMesh:
 	st.index()
 	return st.commit()
 
-func _box(st: SurfaceTool, size: Vector3, pos: Vector3) -> void:
+## Reads the box back from the renderer: only for what is made behind the loading screen
+## (_part, or primitive_arrays.gd, for the rest).
+static func _box(st: SurfaceTool, size: Vector3, pos: Vector3) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	st.append_from(box,0,Transform3D(Basis.IDENTITY,pos))

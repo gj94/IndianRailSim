@@ -220,6 +220,7 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 				single_beyond=Frames.tracks_beyond(w,st,direction)==1;single_known=true
 			if not single_beyond:continue
 		var window:=LOOKAHEAD_SECONDS
+		var over:=false
 		if not opposing:
 			var forecast: int=-1
 			if fast:
@@ -259,6 +260,17 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 				var due: float=other_eta+(_dwell_left_in(w,other,st,table) if w.dispatcher().rules.get("overtake_departs",false) else 0.0)
 				if due>until or w.clock_seconds()>until:here=false
 				else:forecast=1
+			# Rule vb_not_behind (23 Dec 2026): the forecast's "follow" (an overtake gains the
+			# railway nothing) does not overrule vb_first where the Vande Bharat would lose more
+			# than VB_FOLLOW_LOSS behind this train before the next passing place. L022 was let
+			# out of Paravur 6.5 min ahead of V009, which then crawled behind it into Kollam (18 to
+			# 45 min late on the enlarged railway). A plan to pass further on still stands.
+			if forecast==0 and vbf and waited<budget and (at-other_at)*direction>0 and w.dispatcher().rules.get("vb_not_behind",false) and predictive.plan(w,t).get("action","pass")=="follow":
+				if not catch_known:
+					catch_next=passing_place(w,t,st,direction) if lossy else next_loop(w,st,direction);catch_known=true
+					if not catch_next.is_empty():catch_slow=_slow_to(w,t,catch_next) if lossy else eta(w,t,catch_next.s)
+				if _loss_at(w,t,other,catch_next,catch_slow)>VB_FOLLOW_LOSS:
+					over=true;forecast=-1
 			if forecast==0:continue
 			if waited>=budget:continue
 			if (other.dispatch_priority<=t.dispatch_priority and not here) or (at-other_at)*direction<0:continue
@@ -306,7 +318,11 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 			if forecast<0 and other.max_speed<=t.max_speed and not (t.timetable!=null and t.timetable.at_stop):continue
 		# Several lines only: no overtake by a train that leaves by another way (below).
 		if not opposing and _ways_part(w,t,other,st):continue
+		# Rule ends_here (24 Dec 2026): nor, where t leaves over a single line, by one that ends
+		# its run here: it goes no further, and t loses its turn on the line for it.
+		if not opposing and _ends_here(w,t,other,st):continue
 		best={other=other.id,station=st.code,chainage=st.s,kind="crossing" if opposing else "overtake",direction=direction,created=w.time,window=window}
+		if not opposing and over:best.over_follow=true
 		best_eta=other_eta
 		best_leaves=other_eta+(_dwell_left_in(w,other,st,table) if not opposing else 0.0)
 	# No overtake where the held train's refuge is the other line's road while
@@ -408,6 +424,11 @@ static func _ways_part(w: RailWorld,t: Train,other: Train,st: Dictionary) -> boo
 	for way: String in ways:
 		if not way.is_empty() and planner.old_coast_section(w,way):return false
 	return true
+
+## Rule ends_here: `other`'s last call is at st, and t goes on from st over a single line.
+static func _ends_here(w: RailWorld,t: Train,other: Train,st: Dictionary) -> bool:
+	if not w.dispatcher().rules.get("ends_here",false) or other.timetable==null or other.timetable.stops.is_empty():return false
+	return str(other.timetable.stops[-1].block).get_slice("_P",0)==st.code and not w.dispatcher()._planner.onward_section(w,t,st).is_empty()
 
 ## Seconds a train will still stand at st for a booked call there: what is left
 ## of the call it is making now, or the booked dwell of a call still ahead.
@@ -553,6 +574,7 @@ const HOLD_WINDOW_CAP := 600.0
 const BOOKED_PATIENCE := 300.0
 const VB_HOLD_AHEAD := 900.0
 const HOLD_CHAIN_AFTER := 600.0
+const VB_FOLLOW_LOSS := 120.0
 static func _pass_cost(w: RailWorld,t: Train,other: Train,st: Dictionary) -> float:
 	if t.timetable==null or other.path.is_empty():return 0.0
 	var mine:=""
@@ -635,7 +657,7 @@ static func maintain(w: RailWorld) -> void:
 		# second check could not refresh the gate's claims, see _no_road).
 		var planned:={}
 		if w.dispatcher().predictive.enabled:planned=w.dispatcher().predictive.plan(w,t)
-		if w.dispatcher().predictive.enabled and w.dispatcher().predictive.can_defer_plan(w,hold,planned):
+		if w.dispatcher().predictive.enabled and not hold.get("over_follow",false) and w.dispatcher().predictive.can_defer_plan(w,hold,planned):
 			w.dispatch_holds.erase(id)
 			continue
 		if hold.kind=="overtake" and departure_committed(w,t):
@@ -691,8 +713,19 @@ static func scan(w: RailWorld) -> void:
 		if decision.is_empty() or decision.kind!="overtake":continue
 		if st.platform_tracks.size()<3 and not _single_both(w,st):continue
 		# A free opposite-line road is not necessarily reachable from this approach.
-		if _passing_road_available(w,w.trains[decision.other],st,t.path[0].edge):
+		if _passing_road_available(w,w.trains[decision.other],st,t.path[0].edge) or _vb_here(w,t,w.trains[decision.other],st):
 			w.dispatch_holds[t.id]=decision
+
+## Rule vb_beside (23 Dec 2026): the overtaker is a Vande Bharat that stands at the station
+## already, on its own road. _passing_road_available looks for a road it could still be
+## received on, finds none, and the slower train beside it was let out first (S034 left
+## Kollam 23 s before V008 was ready, both at their calls: 5 min lost, and V008 behind it
+## from there). Not for one the dispatcher is itself holding. Vande Bharats only: for every
+## faster train, a local at Thrissur let four mails and a Vande Bharat go by, 33 min.
+static func _vb_here(w: RailWorld,t: Train,other: Train,st: Dictionary) -> bool:
+	if not w.dispatcher().rules.get("vb_beside",false) or other.dispatch_priority<90 or t.dispatch_priority>=90:return false
+	var road: String=other.path[0].edge
+	return road!=t.path[0].edge and road in st.platform_tracks and str(w.dispatcher().states.get(other.id,{}).get("status",""))!="held"
 
 ## A road at `st` the overtaking train `other` could be received on while the
 ## held train stands on `held_edge`: not occupied, not promised to another
@@ -705,7 +738,19 @@ static func overtaker_has_road(w: RailWorld,other: Train,st: Dictionary,held_edg
 	var both: bool=_single_both(w,st)
 	var locked:={}
 	var approached:={}
-	for ahead: Dictionary in w.dispatcher()._planner.approach_signals(w,other):approached[ahead.id]=true
+	var last:=""
+	for ahead: Dictionary in w.dispatcher()._planner.approach_signals(w,other):approached[ahead.id]=true;last=ahead.id
+	# Rule road_given_ahead (23 Dec 2026): a road cleared for it further ahead than its next
+	# controlled signal is its own too. The entrance to the station set for a run through the
+	# one before (DispatchEngine._prepare_run_through) carries no owner, and was taken for
+	# another train's: the hold was dropped at the moment its overtaker got the road to pass.
+	if w.dispatcher().rules.get("road_given_ahead",false):
+		while not last.is_empty():
+			var given: Dictionary=w.signals[last]
+			if not given.cleared or given.route.is_empty() or given.owner not in ["",other.id]:break
+			last=str(given.destination)
+			if approached.has(last) or not w.signals.has(last):break
+			approached[last]=true
 	# Only this station's roads are ever looked up in `locked`, so only the routes
 	# that can hold them are looked at (perf, exact; see _locked_roads).
 	locked=_locked_roads(w,other,st,approached)

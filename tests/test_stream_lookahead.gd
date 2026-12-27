@@ -36,7 +36,8 @@ func test_hidden_prefetch_never_widens_visible_footprint_or_blocks_play():
 		if v.wanted[id].get("prefetch",false):predicted=id;continue
 		ok=ok and baseline.has(id)
 		var node:=Node3D.new();v.root.add_child(node);v.loaded[id]={node=node}
-	v._refresh_loading();ok=ok and not v.loading
+	# The screen lifts in the frame's own step, once the sections are in (loading_curtain.gd).
+	v._refresh_loading();v._lift_screen(null);ok=ok and not v.loading
 	var source:=Node3D.new();source.add_child(Node3D.new())
 	v._stage(predicted,{node=source,origin=Vector3.ZERO});v._activate()
 	ok=ok and v.loaded.has(predicted) and not v.loaded[predicted].node.visible
@@ -46,6 +47,21 @@ func test_hidden_prefetch_never_widens_visible_footprint_or_blocks_play():
 	var destination: Vector3=v.wanted[predicted].get("point",eye)
 	v._request(destination);ok=ok and v.loaded[predicted].node.visible
 	v.root.free();return ok
+
+func test_the_screen_waits_for_trains_but_not_for_ever():
+	var v=fixture();v._request(Vector3(1500,0,0))
+	v._refresh_loading();v._lift_screen(null)
+	var missing: bool=v.loading
+	for id in v.wanted:
+		var node:=Node3D.new();v.root.add_child(node);v.loaded[id]={node=node}
+	v.trains_ahead=1
+	v._refresh_loading();v._lift_screen(null)
+	var waits: bool=v.loading
+	v._trains_since=Time.get_ticks_msec()-v.TRAINS_WAIT_MSEC-1000
+	v._lift_screen(null)
+	var lifted: bool=not v.loading
+	v.root.free()
+	return (missing and waits and lifted) or "sections missing: up %s; a train missing: up %s; after the longest wait: down %s" % [missing,waits,lifted]
 
 func test_prediction_cancels_when_camera_detaches_or_direction_changes():
 	var v=fixture();var t:=Train.new("test",100);t.path=[{edge="ab",dir=1}];t.head_s=4000;t.speed=40

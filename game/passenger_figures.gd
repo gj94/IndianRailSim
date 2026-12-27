@@ -188,6 +188,8 @@ static func _configure(material: ShaderMaterial, kind_name: String, info: Dictio
 	material.set_shader_parameter("fill_light", 0.0 if plain else .14)
 	material.set_shader_parameter("border_lower", person in ["man_mundu", "elder_mundu"])
 	material.set_shader_parameter("skirted", wears_skirt(person))
+	var line: Array = info.get("pallu_line", [])
+	material.set_shader_parameter("pallu_line", Vector3(line[0], line[1], 1.0) if line.size() == 2 else Vector3.ZERO)
 	var palettes: Array = PALETTES.get(person, [SHIRTS, TROUSERS])
 	var reference: Array = info.get("reference", [])
 	material.set_shader_parameter("upper_palette", tints(palettes[0], reference))

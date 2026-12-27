@@ -12,6 +12,7 @@ extends Node3D
 ## curtains off unguttered eaves in steady rain and a downpour, gutters brimming over, ropes out
 ## of spouts and downpipe shoes, and where each lands a bed of churned water and spray; station
 ## edges within SHEET_REACH.
+const PoolJob := preload("res://game/pool_job.gd")
 const Edges := preload("res://game/weather_drip_edges.gd")
 const WeatherState := preload("res://game/weather_state.gd")
 const WeatherGround := preload("res://game/weather_ground.gd")
@@ -102,7 +103,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolJob.wait_for_task_completion(_task)
 		_task = -1
 
 func _multimesh(mesh: ArrayMesh, count: int, label: String, override: Material = null) -> MultiMesh:
@@ -235,7 +236,6 @@ func _update(delta: float, rain: float, wet: float, wind: Vector2) -> void:
 			pour = {}
 		return
 	material.set_shader_parameter("wind", wind)
-	_passing_trains(camera.global_position)
 	# The sky's light on a drop: faint grey by day, nothing at night (lamps light them then).
 	var night := 1.0
 	if wv != null and wv.get("day_night") != null and wv.day_night.state.has("night"): night = float(wv.day_night.state.night)
@@ -274,10 +274,10 @@ func _update(delta: float, rain: float, wet: float, wind: Vector2) -> void:
 				reach = reach, limit = MAX_SHEET if epic else (320 if detail >= .75 else 160), forward = looking,
 				view_cos = cos(minf(half_view + deg_to_rad(25.0), PI)), sheets_off = _sheets_off}
 			_job_result = {}
-			_task = WorkerThreadPool.add_task(_pick.bind(job), false, "eave water pick")
+			_task = PoolJob.add_task(_pick.bind(job), false, "eave water pick")
 			timing.pick = maxf(timing.pick, (Time.get_ticks_usec() - t0) * .001)
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if _task >= 0 and PoolJob.is_task_completed(_task):
+		PoolJob.wait_for_task_completion(_task)
 		_task = -1
 		_pending = _job_result.get("lanes", [])
 		_sheet_pending = _job_result.get("sheets", [])
@@ -392,7 +392,7 @@ func _sheet_segments(job: Dictionary) -> Array:
 		var custom := sheet_data(kind, load, float(edge[5]) if edge.size() > 5 else 0.0)
 		if custom.r <= 0.0: continue
 		# Water from a shed's track-side eave (or the footbridge) lands on the track bed: there it
-		# leaves only a darker wet strip and small splashes while it falls (the shader's kind + 10).
+		# leaves nothing of its own but the wet stones (the shader's kind + 10).
 		if kind != Edges.TILES and kind != Edges.SHOE and float(edge[3]) >= 5.5: custom.a += 10.0
 		var a: Vector3 = edge[0] - origin; var b: Vector3 = edge[1] - origin
 		# Far edges in longer pieces (fewer instances; their threads are drawn as their mean there).
@@ -530,43 +530,6 @@ func _write_static() -> void:
 	_written_static = maxi(end, 1)
 	static_count = end
 	static_mm.visible_instance_count = end
-
-## The trains running within 120 m of the camera, for the shader's slipstream (the water off a
-## platform shed's eave is dragged along as a train rushes through): each one's head, tail and
-## velocity, from the movement of its first car (a jump of the floating origin is not movement).
-var _train_last := {}
-var _train_velocity := {}
-func _passing_trains(eye: Vector3) -> void:
-	var heads := PackedVector3Array(); var tails := PackedVector3Array(); var speeds := PackedVector3Array()
-	var views = game.get("train_views") if game != null else null
-	var now := Time.get_ticks_msec() * .001
-	if views is Dictionary:
-		for id in views:
-			var view = views[id]
-			if view == null or not ("cars" in view) or view.cars.is_empty(): continue
-			var first = view.cars[0]; var last = view.cars[-1]
-			if not is_instance_valid(first) or not is_instance_valid(last): continue
-			var a: Vector3 = (first as Node3D).global_position; var b: Vector3 = (last as Node3D).global_position
-			var key: int = view.get_instance_id()
-			var v: Vector3 = _train_velocity.get(key, Vector3.ZERO)
-			if _train_last.has(key):
-				var dt: float = now - float(_train_last[key][1])
-				if dt > .001:
-					var step: Vector3 = (a - _train_last[key][0]) / dt
-					if step.length() < 120.0: v = v.lerp(step, clampf(dt / .2, 0.0, 1.0))
-			_train_last[key] = [a, now]; _train_velocity[key] = v
-			if v.length() < 3.0 or heads.size() >= 3: continue
-			var t := clampf((eye - a).dot(b - a) / maxf((b - a).length_squared(), .01), 0.0, 1.3)
-			if eye.distance_to(a + (b - a) * t) > 120.0: continue
-			# Head first: the end the train moves towards.
-			if (a - b).dot(v) < 0.0: heads.append(b); tails.append(a)
-			else: heads.append(a); tails.append(b)
-			speeds.append(v)
-	material.set_shader_parameter("train_count", heads.size())
-	while heads.size() < 3: heads.append(Vector3.ZERO); tails.append(Vector3.ZERO); speeds.append(Vector3.ZERO)
-	material.set_shader_parameter("train_head", heads)
-	material.set_shader_parameter("train_tail", tails)
-	material.set_shader_parameter("train_velocity", speeds)
 
 ## Writes the edge as segments from instance `n`; returns the next free instance.
 ## `air`: the air past the edge (world, metres a second; a moving coach's), carried in the

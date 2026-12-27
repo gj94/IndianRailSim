@@ -19,6 +19,14 @@ export async function verifyRoadSurfaces(root, data, contextPath) {
   // Line north of Ernakulam (R73).
   const northNames = (await readdir(join(root, 'data/routes/kerala_north/tiles'))).filter(n => n.endsWith('.json')).sort();
   assert.equal(sha(northNames.join('\n')), data.north_tile_names_sha256, 'Northern scenery tile inventory changed. Regenerate road surfaces.');
+  // The Dindigul and Pollachi lines' tiles (their own profile file, same rule).
+  const held = new Set([...tileNames, ...inlandNames, ...northNames]);
+  const extension = new Set();
+  for (const line of ['dindigul', 'pollachi'])
+    for (const n of await readdir(join(root, `data/routes/kerala_${line}/tiles`)).catch(() => []))
+      if (n.endsWith('.json') && !held.has(n)) extension.add(n);
+  if (data.extension_tile_names_sha256 !== undefined || extension.size)
+    assert.equal(sha([...extension].sort().join('\n')), data.extension_tile_names_sha256, 'Dindigul and Pollachi scenery tile inventory changed. Regenerate road surfaces.');
   const context = await readFile(contextPath);
   assert.equal(sha(normalized(context, contextPath)), data.context_sha256, 'Rendered railway/precinct geometry changed. Regenerate road surfaces.');
   for (const [path, hash] of Object.entries(data.inputs)) {
@@ -45,6 +53,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const result = spawnSync(engine, ['--headless','--path',root,'--script','res://tools/export_scenery_context.gd'], {encoding:'utf8',windowsHide:true});
   assert.equal(result.status, 0, result.error?.message || result.stderr || result.stdout);
   assert(!/^(SCRIPT ERROR:|ERROR:)/m.test(result.stdout + result.stderr), 'Cannot build rendering context: ' + result.stderr);
-  const data = JSON.parse(await readFile(join(root, 'assets/models/scenery/road-surfaces.json'), 'utf8'));
-  console.log('Road profiles current:', await verifyRoadSurfaces(root, data, join(root, '.local/scenery-context.json')));
+  for (const name of ['road-surfaces.json', 'road-surfaces-extension.json']) {
+    const data = JSON.parse(await readFile(join(root, 'assets/models/scenery', name), 'utf8'));
+    console.log(name, 'current:', await verifyRoadSurfaces(root, data, join(root, '.local/scenery-context.json')));
+  }
 }

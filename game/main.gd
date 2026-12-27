@@ -4,7 +4,9 @@ extends Node3D
 const SIMULATION_HZ := 30
 const StepPacer := preload("res://game/step_pacer.gd")
 const StartupTrace := preload("res://game/startup_trace.gd")
+const StartScreen := preload("res://game/start_screen.gd") # draws a frame of the loading screen from inside _ready (docs/first-start.md)
 const LoadLog := preload("res://game/journey_load_log.gd")
+const ChaosWords := preload("res://game/disruption_chaos.gd")
 const FirstLine := preload("res://sim/layouts/first_line.gd")
 const Corridor := preload("res://sim/layouts/southern_corridor.gd")
 const DispatchPlan := preload("res://sim/dispatch_plan.gd")
@@ -84,6 +86,7 @@ var display_options := preload("res://game/display_options.gd").new()
 var save_load
 var audio_options := preload("res://game/audio_preferences.gd").new()
 var audio_space := {}
+var structure_audio
 var audio_previous_eye := Vector3(INF,INF,INF)
 var journey_tools
 var interior_sound
@@ -139,6 +142,7 @@ var hang_watch:=preload("res://game/hang_watchdog.gd").new()
 
 func _ready() -> void:
 	StartupTrace.mark("engine start and scene load")
+	StartScreen.beat("Setting out the railway",.08)
 	# Small things, track parts and trains do not feed SDFGI (game/gi_participation.gd).
 	# `--gi-all` keeps the old behaviour for comparison.
 	if "--gi-all" not in OS.get_cmdline_user_args():preload("res://game/gi_participation.gd").install(get_tree())
@@ -300,6 +304,7 @@ func _ready() -> void:
 		get_tree().set_meta("traffic_drive", true)
 		train = world.active_trains()[posmod(seed_value,world.active_trains().size())] if geographic_drive else world.trains[Traffic.selected_service(seed_value)]
 	StartupTrace.mark("services, fleet and options")
+	StartScreen.beat("Reading the map",.17)
 	wv = preload("res://game/geographic_world.gd").new() if geographic_drive else WorldView.new()
 	if geographic_drive: wv.selected_train = train.id
 	wv.graphics_options=graphics_options
@@ -309,6 +314,7 @@ func _ready() -> void:
 	if geographic_drive:contacts.start(func():return preload("res://game/track_contacts.gd").new(world.graph))
 	wv.build(world, self)
 	StartupTrace.mark("scenery set up")
+	StartScreen.beat("Building your train",.88)
 	# The glyphs the lineside and station labels need, drawn now (font_warmup.gd).
 	if geographic_drive and DisplayServer.get_name()!="headless":
 		var Glyphs:=preload("res://game/font_warmup.gd")
@@ -324,6 +330,8 @@ func _ready() -> void:
 		if not geographic_drive or t.id==train.id: traffic_presentation.ensure_view(t.id)
 	tv = train_views[train.id]
 	StartupTrace.mark("train models")
+	StartScreen.beat("Taking your place",1.0)
+	StartScreen.done()
 	cam = CameraRig.new()
 	if geographic_drive: cam.ground_height = wv.terrain_height
 	cam.cab_transform = tv.cab_transform
@@ -416,6 +424,8 @@ func _ready() -> void:
 	walker.game=self
 	add_child(walker)
 	cam.walking_transform=walker.camera_transform
+	# The working desk of the cab you are in: needles, handles, lamps, screens (docs/cabs/system.md).
+	var cab_works=preload("res://game/cab/works.gd").new();cab_works.game=self;add_child(cab_works)
 	station_boards=preload("res://game/station_boards.gd").new()
 	station_boards.game=self
 	add_child(station_boards)
@@ -431,6 +441,8 @@ func _ready() -> void:
 	add_child(sound_recorder)
 	# Rain, thunder, wind gusts, wipers and wet wheels by the weather (docs/weather-sounds.md).
 	var weather_audio=preload("res://game/weather_audio.gd").new();weather_audio.name="WeatherAudio";weather_audio.game=self;add_child(weather_audio)
+	# Bridges, level crossings, road bridges overhead, walls (docs/structure-sounds.md).
+	structure_audio=preload("res://game/structure_audio.gd").new();structure_audio.name="StructureAudio";structure_audio.game=self;add_child(structure_audio)
 	# Vendors, crowds, crossings' bells, birds, fellow passengers (docs/life-sound.md); off: TRAIN_GAME_NO_LIFE_SOUND.
 	if preload("res://game/life_sound.gd").enabled:var life_sound=preload("res://game/life_sound.gd").new();life_sound.name="LifeSound";life_sound.game=self;add_child(life_sound)
 	# Rain on the windscreen and coach windows, the wipers (Z; pad R3 + RB/LB) (docs/windshield-rain.md).
@@ -478,6 +490,7 @@ func _ready() -> void:
 		hud.toast(message+" · "+world.clock_text()+" · Resume when ready")
 	StartupTrace.mark("time skip and view restore")
 	LoadLog.mark("journey scene set up: %d trains on the railway, yours %s; scenery sections now build" % [world.trains.size(),train.id])
+	StartScreen.tell.call_deferred(self) # the close button, or another window, during the set-up
 	_step_start()
 	# Started by the development launcher (game/dev_launch.gd): its view, driver and speed.
 	if get_tree().has_meta("dev_launch"):
@@ -497,6 +510,7 @@ func _ready() -> void:
 			started=Time.get_datetime_string_from_system(),graphics=graphics_options.values})
 		hang_watch.start({build=preload("res://game/build_version.gd").current(),started=Time.get_datetime_string_from_system()})
 		if geographic_drive:wv.hang_watch=hang_watch
+	if geographic_drive:wv.curtain_up()
 
 
 func _exit_tree() -> void:
@@ -756,6 +770,8 @@ func _run_steps(amounts: Array, deadline_usec: int = 0) -> float:
 ## With no display (tests, tools) or `--step-on-main`, steps run in
 ## `_physics_process` as they always did.
 func _step_loop() -> void:
+	preload("res://sim/line_frames.gd").stepping_here()
+	preload("res://game/frame_threads.gd").waited_for()
 	while true:
 		_step_wake.wait()
 		if _step_quit:return
@@ -834,6 +850,8 @@ func _step_after_draw() -> void:
 
 func _step_start() -> void:
 	if not step_in_draw:return
+	preload("res://game/frame_threads.gd").waited_for()
+	preload("res://game/frame_threads.gd").renderer()
 	_step_thread.start(_step_loop)
 	RenderingServer.frame_pre_draw.connect(_step_before_draw)
 	RenderingServer.frame_post_draw.connect(_step_after_draw)
@@ -979,12 +997,15 @@ func _process(delta: float) -> void:
 			hud.log_event(e)
 	# On foot: the platform panel's facts, and an anchor kept near (game/on_foot.gd).
 	on_foot.update(delta)
+	_line_ahead.spread=true;_line_ahead.work()
 	_journey_refresh-=delta
 	if _journey_refresh<=0 and player_tied:
 		var refreshing:=Time.get_ticks_usec() if profiling else 0
-		_journey_snapshot=preload("res://sim/service_progress.gd").snapshot(world,train)
+		_journey_snapshot=preload("res://game/journey_estimate.gd").snapshot(world,train)
 		_journey_snapshot["dispatch_expectation"]=preload("res://sim/priority_dispatch.gd").hold_reason(world,train,true)
 		_journey_snapshot["line"]=_line_ahead.ahead(world,train,_journey_snapshot)
+		var trouble: Dictionary=journey_tools.trouble.on_the_line() if world.disruptions!=null and journey_tools!=null else {}
+		if not trouble.is_empty():_journey_snapshot.line.trouble=trouble
 		_journey_refresh=.25
 		if profiling:frame_costs.journey=(Time.get_ticks_usec()-refreshing)*.001
 	elif profiling:frame_costs.journey=0.0
@@ -995,6 +1016,7 @@ func _process(delta: float) -> void:
 		untied=not tied,
 		place=on_foot.info,
 		journey=_journey_snapshot,
+		chaos=ChaosWords.level_of(world), # for the pause menu's Settings alone
 		route_ahead=journey_tools.route_text if journey_tools!=null else "",
 		dispatch_expectation=_journey_snapshot.get("dispatch_expectation",""),
 		train_id = train.id,
@@ -1003,7 +1025,8 @@ func _process(delta: float) -> void:
 		cab_end = train.cab_end,
 		cars = tv.cars.size(),
 		speed = train.speed,
-		limit = world.speed_limit_for(train),
+		# The train's own limit too: past a failed signal, or with a bad coach (docs/disruptions/slow.md).
+		limit = world.speed_limit_for(train) if world.disruptions==null else minf(world.speed_limit_for(train),world.disruptions.train_limit(train.id)),
 		controller = train.controller,
 		emergency = train.emergency,
 		next_signal = ns,
@@ -1141,6 +1164,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				train.controller = 0.0
 			KEY_H:
 				audio.horn()
+				if player_tied and journey_tools!=null and journey_tools.trouble!=null:journey_tools.trouble.whistled() # cattle on the line hear it
 			KEY_O:
 				door_control.toggle()
 			KEY_L:
@@ -1628,7 +1652,7 @@ func _toggle_progress() -> void:
 		on_foot.refuse("progress");return
 	_paused_before_progress=paused
 	_set_paused(true)
-	var p:=preload("res://sim/service_progress.gd").snapshot(world,train)
+	var p:=preload("res://game/journey_estimate.gd").snapshot(world,train)
 	hud.can_skip_stop=p.get("missed",false) and train.timetable.index<train.timetable.stops.size()-1
 	var text: String="[b]"+train.service_name+"[/b]\n\n"
 	if not p.scheduled:
@@ -1643,7 +1667,8 @@ func _toggle_progress() -> void:
 			if p.missed:text+="This call was not recorded. Stop with the full train at the platform, or use the skip button to continue without credit for this call.\n"
 			elif is_finite(p.distance_m):
 				text+="Distance: %.1f km\n" % (p.distance_m/1000)
-				text+=("Estimated time: about %d in-game min\n" if p.waiting.is_empty() else "After clearance: about %d in-game min travel/dwell\n") % maxi(1,ceili(p.estimated_seconds/60))
+				if not str(p.get("held","")).is_empty():text+="Estimated time: "+str(p.held)+"\n"
+				else:text+=("Estimated time: about %d in-game min\n" if p.waiting.is_empty() else "After clearance: about %d in-game min travel/dwell\n") % maxi(1,ceili(p.estimated_seconds/60))
 			text+="Booked arrival: "+preload("res://sim/world_clock.gd").format_time(p.scheduled_arrival)+"\n"
 			if not p.waiting.is_empty():text+="\n"+p.waiting+"\n"
 			text+="\nEstimate uses the route distance and service speed. Driving and signal waits can change it."
@@ -1711,6 +1736,7 @@ func _confirm_action(discard: bool=false) -> void:
 		elif action=="restart":
 			get_tree().set_meta("launch_service",_prepared_id);get_tree().set_meta("launch_passenger",_prepared_passenger)
 			get_tree().set_meta("launch_depot",_prepared_depot)
+			get_tree().set_meta(ChaosWords.RESTART,ChaosWords.level_of(world))
 		_return_to_landing(timeline)
 		return
 	if action != "restart" and get_tree().has_meta("service_pack"): get_tree().remove_meta("service_pack")

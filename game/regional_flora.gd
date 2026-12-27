@@ -29,6 +29,7 @@ static func field(origin: Vector3, size: float = 512.0) -> Dictionary:
 	if _old: return {}
 	var tn := PackedFloat32Array(); var forest := PackedFloat32Array(); var teak := PackedFloat32Array()
 	var dry := PackedFloat32Array(); var clearance := PackedFloat32Array(); var kinds: Array = []
+	var coconut := 0.0
 	var any := false
 	var step := size / float(N - 1)
 	for j in N:
@@ -38,9 +39,10 @@ static func field(origin: Vector3, size: float = 512.0) -> Dictionary:
 			# flora and ground arrive gradually from Palakkad Jn to Walayar.
 			tn.append(s.east); forest.append(s.forest); teak.append(s.teak); dry.append(s.dry)
 			clearance.append(s.clearance); kinds.append(s.kind)
+			coconut += float(s.coconut)
 			if float(s.tn) > 0.0 or float(s.forest) > 0.0 or float(s.teak) > 0.0 or float(s.dry) > 0.0: any = true
 	if not any: return {}
-	return {tn = tn, forest = forest, teak = teak, dry = dry, clearance = clearance, kinds = kinds, step = step, origin = origin}
+	return {tn = tn, forest = forest, teak = teak, dry = dry, clearance = clearance, kinds = kinds, coconut = coconut / float(N * N), step = step, origin = origin}
 
 ## The blended weights at a tile-local point: {tn, forest, teak, dry, clearance, kind}.
 static func at(f: Dictionary, x: float, z: float) -> Dictionary:
@@ -63,7 +65,9 @@ static func at(f: Dictionary, x: float, z: float) -> Dictionary:
 		var ax := o.x + x; var az := o.z + z
 		var n := sin(ax * .0063 + sin(az * .0037) * 1.7 + 2.1) * sin(az * .0058 + sin(ax * .0044) * 1.5 + .7)
 		# Farms, not town: none in Coimbatore and Podanur (tamil_towns.gd urban).
-		var block := smoothstep(.5, .62, n) * smoothstep(.3, .6, float(out.tn)) * (1.0 - preload("res://game/tamil_towns.gd").urban(Vector2(ax, az)))
+		# On all of the Coimbatore and Pollachi side; few or none on the Tirunelveli plain.
+		var from := lerpf(1.0, .5, float(f.coconut))
+		var block := smoothstep(from, from + .12, n) * smoothstep(.3, .6, float(out.tn)) * (1.0 - preload("res://game/tamil_towns.gd").urban(Vector2(ax, az)))
 		if block > 0.0:
 			out.forest = maxf(float(out.forest), block * .9)
 			out.kind = "coconut_plantation"

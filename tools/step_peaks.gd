@@ -6,7 +6,7 @@ extends SceneTree
 ## phases that made them up, then the phases summed over all slow steps.
 ##   set TRAIN_GAME_NATIVE_CORE=1
 ##   <godot console> --headless --path . --script res://tools/step_peaks.gd --
-##     [--clock=08:50] [--seconds=200] [--over=8] [--sync] [--no-profile] [--top=12] [--cold]
+##     [--clock=08:50] [--seconds=200] [--over=8] [--sync] [--no-profile] [--top=12] [--cold] [--on-main] [--priority=2]
 ## --candidates=N: after the run, ask the dispatcher's planner for every active
 ## train's route alternatives at its next controlled signal N times each (read
 ## only: candidates() changes nothing) and print the dearest trains with the
@@ -15,7 +15,14 @@ extends SceneTree
 ## pass are printed too (per pass).
 const Times := preload("res://persistence/railway_times.gd")
 const HZ := 30
-func _initialize() -> void:call_deferred("run")
+func _initialize() -> void:call_deferred("start")
+## --on-main: step on the main thread. The game steps on a thread of its own
+## (main.gd _step_loop), and what is kept for the main thread alone is not there.
+func start() -> void:
+	if "--on-main" in OS.get_cmdline_user_args():run();return
+	var thread := Thread.new(); thread.start(run)
+	while thread.is_alive():await process_frame
+	thread.wait_to_finish();quit()
 
 func option(name: String, fallback: String = "") -> String:
 	for arg in OS.get_cmdline_user_args():
@@ -23,6 +30,9 @@ func option(name: String, fallback: String = "") -> String:
 	return fallback
 
 func run() -> void:
+	if "--on-main" not in OS.get_cmdline_user_args():preload("res://sim/line_frames.gd").stepping_here()
+	var level := int(option("priority", "2"))
+	print("thread priority ", level, ": ", preload("res://game/frame_threads.gd").waited_for(level))
 	preload("res://sim/layouts/kerala_coast.gd")
 	if not RailWorld.native_core:printerr("set TRAIN_GAME_NATIVE_CORE=1");quit(1);return
 	var text := option("clock", "08:50")
@@ -82,7 +92,7 @@ func run() -> void:
 	print("STEPS %d max=%.1f p99=%.2f p95=%.2f median=%.3f over %.0f ms: %d" % [sorted.size(), sorted[-1], sorted[int(sorted.size() * .99)], sorted[int(sorted.size() * .95)], sorted[sorted.size() / 2], over, slow_steps])
 	var rows := slow.keys(); rows.sort_custom(func(a, b):return slow[a] > slow[b])
 	for phase in rows.slice(0, 30):print("  %-28s %8.1f ms in slow steps, %.2f ms each" % [phase, slow[phase], slow[phase] / maxf(1, slow_steps)])
-	quit()
+	if "--on-main" in OS.get_cmdline_user_args():quit()
 
 func bench_candidates(w: RailWorld, repeat: int) -> void:
 	var engine = w.dispatcher()

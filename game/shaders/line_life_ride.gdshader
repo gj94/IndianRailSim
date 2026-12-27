@@ -7,6 +7,7 @@ shader_type spatial;
 // its stand beside whoever wheeled it there) only goes home when they do.
 #include "res://game/shaders/weather_ground.gdshaderinc"
 global uniform float train_night_glow;
+global uniform vec4 chaos_water;             // a flood on the line (game/chaos/flood.gd): xz its middle, y its surface, w how far it reaches (0: none)
 global uniform float line_life_clock;
 global uniform float line_life_hour;
 varying float fade;
@@ -28,6 +29,7 @@ void vertex() {
 	if (weather_ground_any() > 0.0) { gone = max(gone, moves * step(0.2, weather_ground(MODEL_MATRIX[3].xz).a)); }
 	vec3 v = VERTEX;
 	v.z -= (travel - 0.5) * path / own_scale * moves;
+	if (chaos_water.w > 0.0 && MODEL_MATRIX[3].y < chaos_water.y - 0.08 && distance(MODEL_MATRIX[3].xz, chaos_water.xz) < chaos_water.w) { gone = 1.0; } // nobody stands in it
 	VERTEX = v * (1.0 - gone);
 }
 

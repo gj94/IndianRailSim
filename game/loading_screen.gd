@@ -46,13 +46,76 @@ func _ready() -> void:
 	var foot:=HBoxContainer.new();foot.add_theme_constant_override("separation",24);body.add_child(foot)
 	var note:=Style.label(foot,"The railway clock stays paused until your surroundings are ready. Large stations take longest.",14,Style.MUTED)
 	note.size_flags_horizontal=SIZE_EXPAND_FILL
-	Style.label(foot,"Map data © OpenStreetMap contributors · ODbL 1.0    /    Terrain: NASA / USGS SRTM",12,Style.FAINT)
+	Style.label(foot,"Map data © OpenStreetMap contributors · ODbL 1.0    /    Terrain: NASA / USGS SRTM\nBuildings: Google Open Buildings    /    Tree heights: WRI and Meta, imagery © 2016 Vantor    ·    CC BY 4.0",12,Style.FAINT)
 	var version:=Style.label(self,preload("res://game/build_version.gd").current(),13,Style.MUTED)
 	version.name="BuildVersion";version.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	version.grow_horizontal=Control.GROW_DIRECTION_BEGIN;version.offset_right=-64;version.offset_top=48
+## One bar for the whole wait: the set-up, then the scenery and the pipelines side by side.
+## Never backwards; from nothing again each time the screen comes up.
+const SET_UP:=.40
+const SCENERY:=.35
+var _bar:=0.0
+var _start:=0.0
+var _pieces:=0.0
+var _pipes:=0.0
+var _lifted:=false
+func _show_bar(value: float) -> void:
+	_bar=maxf(_bar,clampf(value,0.0,1.0));_progress.max_value=1.0;_progress.step=.0;_progress.value=_bar
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_VISIBILITY_CHANGED and _progress!=null:
+		if not is_visible_in_tree():_lifted=true
+		elif _lifted:_lifted=false;_since=Time.get_ticks_msec();_bar=0;_start=0;_pieces=0;_pipes=0;_progress.value=0
+	elif what==NOTIFICATION_PREDELETE:_clear_ink()
+
+## From inside the set-up (game/start_screen.gd): labels are only redrawn once a frame's
+## calls are over, and this frame has none, so the words and the bar go straight to the
+## renderer. A light runs along the bar: it moves also while one step takes a while.
+var _ink:=RID()
+func set_up(what: String,share: float) -> void:
+	if not _ink.is_valid():
+		_ink=RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(_ink,get_canvas_item())
+		RenderingServer.canvas_item_set_draw_index(_ink,100)
+	RenderingServer.canvas_item_clear(_ink)
+	_bar=maxf(_bar,SET_UP*clampf(share,0.0,1.0));_start=_bar
+	var place:=get_global_transform().affine_inverse()
+	var rail:=Rect2(place*_progress.get_global_rect().position,_progress.size)
+	RenderingServer.canvas_item_add_rect(_ink,Rect2(rail.position,Vector2(rail.size.x*_bar,rail.size.y)),Style.ACCENT)
+	var phase:=fmod(Time.get_ticks_msec()*.001,1.8)/1.8
+	var at:=rail.size.x*(phase*1.12-.12);var from:=clampf(at,0,rail.size.x);var to:=clampf(at+rail.size.x*.12,0,rail.size.x)
+	if to>from:RenderingServer.canvas_item_add_rect(_ink,Rect2(rail.position+Vector2(from,0),Vector2(to-from,rail.size.y)),Color(1,1,1,.35))
+	_write(what,_count,_count.get_theme_font("font"),16,Style.TEXT,place)
+	var seconds:="%d s" % ((Time.get_ticks_msec()-_since)/1000)
+	var figures:=_elapsed.get_theme_font("font")
+	var line:=TextLine.new();line.add_string(seconds,figures,14)
+	line.draw(_ink,Vector2(rail.end.x-line.get_line_width(),(place*_count.get_global_rect().position).y+2),Style.MUTED)
+
+func _write(text: String,like: Label,font: Font,size_: int,colour: Color,place: Transform2D) -> void:
+	if text.is_empty():return
+	var line:=TextLine.new();line.add_string(text,font,size_)
+	line.draw(_ink,place*like.get_global_rect().position,colour)
+
+func _clear_ink() -> void:
+	if _ink.is_valid():RenderingServer.free_rid(_ink);_ink=RID()
+
 func report(completed: int, required: int, assets: String, generating: int, waiting: int, attaching: int) -> void:
-	_progress.max_value=maxi(1,required);_progress.value=completed
+	_clear_ink()
+	_pieces=float(completed)/maxi(1,required)
+	_show_bar(_start+(1.0-_start)*(SCENERY*_pieces+(1.0-SCENERY)*_pieces*_pipes))
 	_count.text="%d of %d nearby sections ready" % [completed,required]
 	detail.text="Loading station assets · "+assets if not assets.is_empty() else ("Building nearby scenery" if generating>0 else ("Attaching scenery to the world" if attaching>0 else "Preparing nearby scenery"))
 	_phases.text="Queued %d   ·   Building %d   ·   Attaching %d" % [waiting,generating,attaching]
 	_elapsed.text="%d s" % ((Time.get_ticks_msec()-_since)/1000)
+## The renderer's side of the wait: how many pipelines the graphics driver has made of those
+## asked for (game/loading_curtain.gd). Hundreds on the first start after a new version or
+## a new driver; on later ones the driver finds them in its cache.
+func pipelines(done: int, asked: int, scenery_in: bool, trains: int=0) -> void:
+	_pipes=float(done)/maxi(1,asked) if asked>0 else 0.0
+	if not scenery_in:return
+	if trains>0:
+		detail.text="Coupling up the trains nearby";_count.text="%d still to come" % trains;_phases.text=""
+		return
+	detail.text="Preparing the graphics card"
+	_count.text="%d of %d ready" % [done,asked]
+	_phases.text="The first start on a PC takes longest"

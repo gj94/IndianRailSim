@@ -116,6 +116,7 @@ void vertex() {
 	seed = fract(INSTANCE_CUSTOM.y) / 0.999;
 	vec3 inst_local = vec3(floor(INSTANCE_CUSTOM.x / 4.0) / 500.0 - 20.0, floor(INSTANCE_CUSTOM.y) / 1000.0 - 2.0, INSTANCE_CUSTOM.w);
 	neck = INSTANCE_CUSTOM.z;
+	bool kept = seed < body_keep;
 	age = COLOR.r + (kind < 0.5 || kind > 1.5 ? since_step : 0.0);
 	float v0 = COLOR.g;
 	float r = COLOR.b;
@@ -215,6 +216,7 @@ void vertex() {
 	lamp_mask = lamps_this_side(body_frame, side_sign);
 	out_v = (VIEW_MATRIX * vec4(normalize(MODEL_MATRIX[0].xyz) * side_sign * body_place.x, 0.0)).xyz;
 	glint = smoothstep(0.55, 1.0, fall_hash(seed * 17.0 + floor(TIME * 9.0 + seed * 5.0)));
+	if (!kept) opacity = 0.0;
 	if (opacity <= 0.001) { half_width = 0.0; half_length = 0.0; }
 	vec3 world = centre + wide * corner.x * half_width + going * corner.y * half_length;
 	wide_v = (VIEW_MATRIX * vec4(wide, 0.0)).xyz;

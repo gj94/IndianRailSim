@@ -11,6 +11,7 @@ extends Node3D
 ## (vehicle_ride.gd buffer_hits), never a scripted cascade, on clips with the ring taken out.
 ## Each has its own level in the mixer (audio_preferences.gd DETAILS).
 const Layers := preload("res://game/audio_layers.gd")
+const SoundLoop := preload("res://game/sound_loop.gd")
 const Space := preload("res://game/listening_space.gd")
 const Detail := preload("res://game/train_detail_sound.gd")
 const Stock := preload("res://sim/stock/ported_stock.gd")
@@ -81,14 +82,18 @@ func setup(owner,train_view,track_sound) -> void:
 		for entry in view.formation:_models.append(str(entry.model))
 	_setup_details()
 
+## The looped squeals, made once for every train.
+static func squeal_waves() -> Dictionary:
+	if _squeal_waves.is_empty():
+		for name in ["tread-0","tread-1","tread-2","tread-3","disc-0","disc-1"]:
+			_squeal_waves[name]=SoundLoop.over(load(SQUEAL_ROOT+name+".wav").duplicate())
+	return _squeal_waves
+
 ## The brake squeal and buffer knock players, on buses of their own that the listening
 ## space filters (sending to the train output; their mixer levels are applied per voice).
 func _setup_details() -> void:
-	if _squeal_waves.is_empty():
-		for name in ["tread-0","tread-1","tread-2","tread-3","disc-0","disc-1"]:
-			var wave: AudioStreamWAV=load(SQUEAL_ROOT+name+".wav").duplicate()
-			wave.loop_mode=AudioStreamWAV.LOOP_FORWARD;wave.loop_begin=0;wave.loop_end=wave.data.size()/2
-			_squeal_waves[name]=wave
+	squeal_waves()
+	if _clanks.is_empty():
 		for i in 6:_clanks.append(load(ROOT+"clank-buffer-%d.wav"%i))
 		for i in 3:_dull_clanks.append(load(ROOT+"clank-buffer-dull-%d.wav"%i))
 	squeal_bus=Layers.filtered_bus(self,"brakesqueal","TrainOutput")
@@ -287,7 +292,7 @@ func _update_squeal(speed: float,step: float,delta: float) -> void:
 	var accel:=(speed-_squeal_speed)/maxf(step,.0001)
 	_squeal_speed=speed
 	_decel=lerpf(_decel,maxf(0.0,-accel),1-exp(-delta/.3))
-	var handle: float=1.0 if view.train.emergency else maxf(0.0,-float(view.train.controller))
+	var handle: float=preload("res://game/cab_brake.gd").effort(view.train)
 	var braking: float=smoothstep(.06,.35,maxf(handle,.8*smoothstep(.12,.5,_decel)))
 	if speed<=STOPPED and _drawn.size()>0:
 		# At a stand: the next stop draws its singing wheels afresh.

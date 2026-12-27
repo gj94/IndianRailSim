@@ -77,6 +77,25 @@ those corrected streams. All pinned authoring masters remain unchanged.
 Blender Cycles and Godot still differ in indirect light, reflection, glass,
 noise and antialiasing. This pass does not establish pixel-identical renders.
 
+### Sides turned the right way out (23 December 2026)
+
+The Vande Bharat's bodysides are closed boxes 10 cm thick, and in the source masters
+they are inside out: every face looks into the box. Two-sided materials draw them all
+the same, but the bake cast its rays inwards and called them unlit, so by day the white
+side was dark grey beside its own roof, skirts and doors (night lamps do not use the
+bake, so at night it looked right). `tools/blender/turn_inside_out_sides.py`
+(background Blender, after the bake) turns the boxes of the outside paint (white side,
+blue waist line, sole bar) in all seven vehicles: triangles reversed, normals negated,
+those vertices baked again. Only a closed shell with a negative volume is turned. A
+corner that lies behind a window rubber or a door frame takes the light of the bare
+sheet beside it, or its dark would smear over the panel; the white door leaves had that
+smear and are baked again too. The corrected streams are in `<key>_detail/facing.bin`;
+the geometry files are untouched. **After a new port of the masters: bake, then turn.**
+`tools/check_side_facing.py` audits it, `tests/test_stock_sides.gd` guards it.
+
+Left as they are: inside-out boxes nobody sees lit from outside (the floor slab, the
+gangway rubbers, underframe cases) and the cab lining. No other stock has the fault.
+
 ## Measurements and evidence
 
 The [native comparison gallery](../art/performance/train-fidelity-2026-10-14/gallery.html)

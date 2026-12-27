@@ -17,6 +17,7 @@ static func text(progress: Dictionary) -> String:
 		if i>0 and (metres.length()-i)%3==0: grouped+=","
 		grouped+=metres[i]
 	var estimate:="<1 min" if seconds<60 else "~%d min" % ceili(seconds/60)
+	if not str(progress.get("held","")).is_empty(): return "%s · %s m · %s" % [station,grouped,progress.held] # (game/journey_estimate.gd)
 	if not progress.get("waiting","").is_empty(): estimate+=" + signal wait"
 	return "%s · %s m · %s" % [station,grouped,estimate]
 
@@ -36,6 +37,7 @@ static func parts(progress: Dictionary) -> Dictionary:
 	if not is_finite(distance) or not is_finite(seconds):return {station=station,detail="Awaiting route",label="NEXT STOP"}
 	var metres:=maxi(0,roundi(distance))
 	var far:="%d m" % metres if metres<2000 else "%.1f km" % (metres/1000.0)
+	if not str(progress.get("held","")).is_empty():return {station=station,detail="%s · %s" % [far,progress.held],label="NEXT STOP"}
 	var estimate:="under a minute" if seconds<60 else "about %d min" % ceili(seconds/60)
 	if not progress.get("waiting","").is_empty():estimate+=" + signal wait"
 	return {station=station,detail="%s · %s" % [far,estimate],label="NEXT STOP"}

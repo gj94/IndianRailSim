@@ -15,9 +15,8 @@ func option(name: String, fallback: String = "") -> String:
 
 func run() -> void:
 	var path := option("state")
-	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null:file = FileAccess.open(path, FileAccess.READ)
-	var restored: Dictionary = Snapshot.restore(file.get_var(false))
+	var saved := preload("res://persistence/prepared_state.gd").read(path)
+	var restored: Dictionary = Snapshot.restore(saved.data if saved.ok else FileAccess.open(path, FileAccess.READ).get_var(false))
 	if not restored.ok:printerr(restored.reason);quit(1);return
 	var w: RailWorld = restored.world
 	w.simulation_workers = 0

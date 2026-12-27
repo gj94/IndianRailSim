@@ -54,6 +54,9 @@ func capture_session() -> Dictionary:
 	elif preload("res://game/weather_driver.gd").run_seed()>=0:
 		data.weather={seed=preload("res://game/weather_driver.gd").run_seed(),version=1}
 		if not preload("res://game/weather_driver.gd").run_tuning().is_empty():data.weather.tuning=preload("res://game/weather_driver.gd").run_tuning()
+	# The journey's record so far (docs/journey-report.md). Optional: a save without it is recorded from its load on.
+	var book=preload("res://game/journey_book.gd").of(game)
+	if book!=null:data.journey_records=book.to_save()
 	return data
 
 func save(slot: String) -> Dictionary:
@@ -151,6 +154,8 @@ static func prepare_metadata(tree: SceneTree, session: Dictionary) -> void:
 
 func restore_view(session: Dictionary) -> void:
 	game._set_paused(true)
+	var book=preload("res://game/journey_book.gd").of(game)
+	if book!=null:book.restore(session.get("journey_records"))
 	if game.passenger_bookmark!=null:game.passenger_bookmark.load_saved(session.get("passenger_bookmarks",{}))
 	game.labels_enabled=session.labels_enabled
 	game._set_time_scale(session.time_scale)

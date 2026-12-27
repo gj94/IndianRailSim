@@ -52,6 +52,16 @@ static func available() -> bool:
 	return _available
 
 
+## True when the scenery's native classes (RailGround, RailClear) answer. Asked on hot
+## paths, so settled once; `scenery_off` lets a test ask the script instead.
+static var _scenery := -1
+static var scenery_off := false
+static func scenery() -> bool:
+	if _scenery < 0:
+		_scenery = 1 if requested() and available() and ClassDB.class_exists(&"RailGround") else 0
+	return _scenery == 1 and not scenery_off
+
+
 ## Number that changes when the track or the signal list changes size.
 static func topology(w) -> int:
 	return ((((w.graph.nodes.size() * 1000003 + w.graph.edges.size()) * 1000003 + w.graph.switches.size()) * 1000003 + w.signals.size()) * 1000003

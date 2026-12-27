@@ -26,6 +26,8 @@ static var gust := 0.0
 static var wetness := 0.0
 ## Standing water, 0..1: lags wetness (puddles need a while of rain to form, longer to go).
 static var puddles := 0.0
+## How soaked the soil is, 0..1 (tens of minutes to fill, hours to go): the ground's memory of the rain.
+static var soil := 0.0
 ## Extra darkening of the sky and scene by cloud, 0..1 (on top of the day-night light).
 static var darkness := 0.0
 ## Lightning strikes: producers append {at = Time.get_ticks_msec(), distance = metres,

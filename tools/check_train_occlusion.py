@@ -5,6 +5,8 @@ import struct
 import subprocess
 from pathlib import Path
 
+from cab_desk_split import undivided
+from check_side_facing import turned_back
 from install_train_occlusion import preserved
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +39,9 @@ def main():
             old = subprocess.run(['git', '-c', 'safe.directory=D:/ClaudeWS/train-game', 'show', '2405060:' + relative], cwd=ROOT, check=True, capture_output=True).stdout
         new = (ROOT / relative).read_bytes()
         before, after = decode(old), decode(new)
+        after = undivided(after)  # the desk's own index lists
+        if 'side_facing' in spec:  # tools/blender/turn_inside_out_sides.py
+            after, _ = turned_back(after)
         vertices = preserved(before, after)
         assert spec['output_sha256'] == hashlib.sha256(new).hexdigest()
         assert spec['occlusion']['samples'] == 24

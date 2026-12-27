@@ -84,7 +84,7 @@ void palette(float e, out vec3 zenith, out vec3 horizon, out vec3 toward) {
 vec3 clear_sky(vec3 dir, vec3 sun, float e) {
 	vec3 zenith, horizon, toward;
 	palette(e, zenith, horizon, toward);
-	float up = max(dir.y, 0.0);
+	float up = clamp(dir.y, 0.0, 1.0);
 	float grad = pow(1.0 - up, 3.2);
 	vec3 base = mix(zenith, horizon, grad);
 	// Warm band along the horizon on the sun's side.

@@ -65,6 +65,16 @@ func _process(delta: float) -> bool:
 		if sound != null:
 			for node in sound.companions:
 				if is_instance_valid(node) and "squeal_level" in node: row.squeal = snappedf(node.squeal_level, .001); row.knocks = node.events.clank
+		# Bridges, crossings and what stands beside the line (game/structure_audio.gd).
+		var decks = game.get("structure_audio")
+		if decks != null:
+			row.decks = Array(decks.levels).map(func(v): return snappedf(v.length(), .001))
+			row.reflect = snappedf(float(game.audio_space.get("reflect", 0.0)), .01)
+			row.strikes = decks.strikes; row.decks_ms = snappedf(decks.last_process_ms, .001)
+			var loc: Dictionary = game.train_motions[t.id].locate(0)
+			var e: Dictionary = game.world.graph.edges[loc.edge]
+			row.edge = loc.edge
+			if e.has("chainage_start"): row.km = snappedf(lerpf(e.chainage_start, e.chainage_end, loc.s / e.length) * .001, .001)
 		rows.append(row)
 	if elapsed >= seconds: _save(); quit(0)
 	return false
@@ -86,7 +96,7 @@ func _start() -> void:
 	# The player's own train's brake squeal and buffer buses (stopping_audio.gd), by name.
 	for i in AudioServer.bus_count:
 		var name := AudioServer.get_bus_name(i)
-		if name.ends_with("-brakesqueal") or name.ends_with("-bufferclank"):
+		if name.ends_with("-brakesqueal") or name.ends_with("-bufferclank") or name.ends_with("-structures"):
 			var tap := AudioEffectCapture.new(); tap.buffer_length = 4.0
 			AudioServer.add_bus_effect(i, tap)
 			taps[name] = tap; pcm[name] = PackedVector2Array()

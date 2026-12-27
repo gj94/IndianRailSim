@@ -7,6 +7,7 @@ extends RefCounted
 ## the others that need it wait. On a pool thread: the main thread is not held up.
 ## main.gd calls start() once before the world view is built. Nothing changes in what
 ## is built: the same data, read earlier.
+const PoolJob := preload("res://game/pool_job.gd")
 const Regions := preload("res://game/scenery_regions.gd")
 const GhatData := preload("res://game/ghat_data.gd")
 const Industry := preload("res://game/industry_view.gd")
@@ -16,7 +17,7 @@ static var last_ms := 0.0
 
 static func start() -> void:
 	if _task>=0:return
-	_task=WorkerThreadPool.add_task(_warm,false,"Regional scenery data")
+	_task=PoolJob.add_task(_warm,false,"Regional scenery data")
 
 static func _warm() -> void:
 	var began:=Time.get_ticks_usec()
@@ -33,5 +34,5 @@ static func warm() -> void:
 
 static func _join() -> void:
 	if _task<0:return
-	WorkerThreadPool.wait_for_task_completion(_task)
+	PoolJob.wait_for_task_completion(_task)
 	_task=-1

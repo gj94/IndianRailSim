@@ -3,8 +3,8 @@ extends RefCounted
 ## Where assets/ui/kerala_relief.png lies on the ground (game X east, Z south, metres).
 ## Source: NASA/USGS SRTM GL1 (public domain), tiles N08E076 N08E077 N09E076 N09E077 N10E075 N10E076 N10E077 N11E075 N11E076 N11E077.
 const PICTURE := "res://assets/ui/kerala_relief.png"
-const ORIGIN := Vector2(-106496.0, -193664.0)
+const ORIGIN := Vector2(-106496.0, -194048.0)
 const METRES_PER_PIXEL := 128.0
-const SIZE := Vector2i(2204, 3437)
+const SIZE := Vector2i(2803, 3440)
 const SEA := Color8(10, 27, 43)
 const LAND := Color8(17, 26, 29)

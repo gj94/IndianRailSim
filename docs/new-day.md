@@ -155,6 +155,8 @@ From the merged branch, on the main PC (native core; this PC made no snapshot da
 # 1. Make both days (about 45-60 minutes each here, 445 services since the waits pass):
 <godot> --headless --path . --script res://tools/prepare_timetable_variant.gd -- --pack=res://art/timetables/kerala-round-the-clock.json --predictive --network --lively --native-core --snapshots --defer-verify --output=<normal>
 <godot> --headless --path . --script res://tools/prepare_timetable_variant.gd -- --pack=res://art/timetables/kerala-round-the-clock.json --predictive --network --lively --native-core --delay=600 --delay-at=24600 --output=<delayed>
+#    (**Read K1's departure from the pack first:** it is 07:15, 26100, since the long-haul day. 24600 let the
+#    hold end before K1 left, 24 Dec 2026: a run that looks accepted and disturbs nothing.)
 #    (K1 held at its booked 06:50 departure: 27000 caught it running on later code and held nothing;
 #    the installer takes 24600 since R115. The normal run writes its saved states on background
 #    threads, tools/checkpoint_writer.gd, since 7 Dec 2026: no slower than a run without them.)
@@ -2158,6 +2160,309 @@ line is named in the rules; the interlocking is untouched.
   (f83e932c): they stay in the code with their tests for the t4 cases, to be judged over several runs
   and more days; `stock_escape` stays on.
 
+### A crossing plan that shut its vacater in (22 December 2026, `integrate/lines`)
+
+**What happened.** The day with M132 held 10 minutes from 03:20 stood for good at 18:20 on the railway
+with the Dindigul and Pollachi lines: M079 and L072 on Eraniel's two roads for Palliyadi, M054 and L025
+on Palliyadi's two for Eraniel. Run again from its state at 17:00 with every plan and authority printed:
+at 18:11:23 a plan was made at Kulitturai (M016 to come in, L026 the opponent, L025 the vacater, its
+escape road PYD_P2) while M054 stood on PYD_P1 and both roads at Eraniel were taken; at 18:14:57 L025
+left on it and completed the ring.
+
+**Why it was let.** `admission_reason` skips every check for a section a plan has given its vacater
+(`future.admission`), and `_escape_capacity` answers "checked" for a train a plan assigns a road. But
+`propose` only checked that a road was free at the escape station, never that the trains there could
+still get past those coming to meet them. Asked at that moment, the ordinary check refuses ("preserve a
+crossing platform for opposing services at Eraniel").
+
+**The fix.** `propose` asks `_escape_capacity` for the vacater on each candidate escape road, with the
+opponent not counted at the escape station (it leaves first). Once a plan is made its road counts as
+taken, so a train that would fill the station beyond is refused as before.
+
+**Not from the new lines or the ring rule.** `future_clearance.gd` and `dispatch_planner.gd` were the same
+files as in R126, and R126's code fails the same test: `tests/test_crossing_plan_way_out.gd`, five
+made-up stations of two roads on a single line, where the six trains stood for good without the check
+and all get through with it. The M132 day happened to reach it on this railway and not on R126, nor
+with both lines off.
+
+**Days run with it.** M132: 458 of 458, no events, longest wait 22.5 min. As booked, K1 +10 and M004: every
+arrival and departure as before the fix (it did not act). Three more early
+holds on the single line south of Thiruvananthapuram, 10 minutes each: L059 from 04:55, M047 from 04:20,
+L062 from 06:40: 458 of 458, no events, longest waits 28.0, 25.5 and 34.3 min.
+
+### Vande Bharats let to follow a local: rule vb_not_behind (23 December 2026)
+
+**What happened.** On the railway with the Dindigul and Pollachi lines V009 came into Kollam 18 to 45 min
+late behind the local L022 on eight of the days run. `vb_first` would have held L022 at Paravur, but it
+never got to ask: the forecaster had answered "follow" for the pair (passing there gained the railway
+nothing in its sum), and `conflict` skips a pair with that answer. L022 left about 7 min ahead of V009.
+
+**The rule.** Where the forecast says "follow" and the train behind is a Vande Bharat that would lose more
+than `VB_FOLLOW_LOSS` (120 s) before the next passing place, `vb_first` decides as if there were no
+forecast. The holding train's waiting budget still applies, and a plan to pass further on still stands.
+`maintain` does not let the same forecast end the hold (`over_follow`). A first idea, to hold only where the
+station ahead is full, never acted and was taken out. Test: `tests/test_vb_not_behind.gd`.
+
+**Whole days** (458 of 458 and no events on every one; lateness at the last call, early counted as 0):
+
+| Day | Rule | VB within 10 min | VB mean / worst | All trains, mean | Longest wait |
+|---|---|---|---|---|---|
+| As booked | off | 75% | 7.9 / 34 min | 6.50 | 26.0 |
+| As booked | on | 88% | 2.6 / 15 | 6.26 | 33.0 |
+| M132 +10 (03:20) | off | 75% | 8.3 / 33 | 6.86 | 22.5 |
+| M132 +10 | on | 88% | 2.0 / 10 | 5.68 | 28.5 |
+| M004 +10 (02:30) | off | 88% | 5.7 / 45 | 6.30 | 25.9 |
+| M004 +10 | on | 88% | 2.6 / 15 | 6.27 | 33.0 |
+| K1 +10 (07:15) | off | 81% | 5.1 / 21 | 6.17 | 28.4 |
+| K1 +10 | on | 81% | 5.6 / 49 | 6.57 | 29.0 |
+| R126, as booked | - | 94% | 3.5 / 27 | 6.17 | 33.1 |
+| R126, K1 +10 | - | 100% | 1.9 / 8 | 6.78 | 33.1 |
+
+- With the rule M004's hold is absorbed: only 14 of the 458 services run differently from the day as booked.
+- **What it costs:** the longest wait goes up by 6 or 7 min, to R126's. Lateness moves between trains: as booked
+  L075 is 47 min later, M036 40 and M004 31, while S029 is 62 min better, L025 43 and M069 31.
+- **The K1 day gains nothing**: V009 and V004 come right (18 and 21 min to on time), but V008 leaves Kollam 11 min
+  late and reaches Thiruvananthapuram Central 49 min late (6 without the rule). Traced in the next section.
+- **Still late:** V010 (15 min as booked) and V014 (11); traced in the next section.
+
+### Why V008, V010 and V014 ran late (23 December 2026, branch `next/vb-late`)
+
+Each case was replayed from a state saved in the day itself (`--save-at`), with the dispatcher's holds,
+plans and refusals printed, until the replay gave the day's lateness to a tenth of a minute; then one
+decision was changed at a time.
+
+**V008, 49 min late at the Central with K1 held 10 min.** It ran behind S034 (a superfast, 22 min late)
+all the way from Kayamkulam.
+- 18:48:42, Kayamkulam: S034 was let out while V008 was running in beside it. The dispatcher had decided to
+  hold S034 for V008, but it then looked for a road V008 could still be received on, found none because
+  V008 was already on its own, and dropped the hold. The same at Kollam at 19:34:41, 23 s before V008 was
+  ready: 5 min.
+- Sasthamkotta, Paravur, Kazhakuttam: S034 was sent into the loop to be passed and never stopped. A
+  hold is read when the train stands on the station's road; a train that does not call there asks for its
+  starter as soon as it has passed the home, some hundred metres before, and got it. So it ran the loop at
+  30 km/h, went out ahead of V008, and was sent into the next loop.
+- Replayed from 19:15 (V008 already late at Kollam) it is 18 min late with the hold obeyed, 12 with S034 also held
+  beside it. Replayed from 18:45, before Kayamkulam, it is **0.7 min late**, and S034 34.6.
+
+**V010, 15 min late as booked.** At 14:34:23, four seconds before V010 left Alappuzha, a crossing plan was
+made at Punnapra: L032 to come in behind L018, V010 to stand until it had. L032 was at Ambalappuzha on
+a call booked until 14:42:51, so V010 stood 8 min. The plan's limit on the opponent's wait was 10 min for
+every class. Without that one plan V010 meets L032 at Ambalappuzha, L032 leaves on time, and V010 reaches
+Nagercoil **1.2 min late**.
+
+**V014, 11 min late as booked.** 4 min at the Central: L065's empty rake came out of the depot across V009's way
+out, and V014 waited for V009's platform (left as it is). 7 min behind M004 (a mail, 21 min late) into
+Nagercoil: the same fault as S034's. M004 took the loop at Nagercoil Town and at the bypass junction without
+stopping. With the hold obeyed it was still dropped, at the second V014 got its road to pass: a road set two
+signals ahead has no owner yet and was taken for another train's. With both mended V014 is 7 min late.
+
+**What was changed** (each has a switch in `dispatch_engine.rules`; none names a train or a station):
+
+| Switch | What it does |
+|---|---|
+| `hold_from_home` | A hold for an overtake counts from the home signal for a train that does not call there. Until it stands it is "arriving", so its overtaker waiting for its tail is not taken for a circular wait. |
+| `road_given_ahead` | A road set for the overtaker beyond its next signal counts as its own. |
+| `vb_beside` | A slower train waits for a Vande Bharat standing at the same station. Not for one that is itself held. |
+| `crossing_vb_wait` | A crossing plan holds a Vande Bharat 2 min at most for a slower train (`MAX_VB_WAIT`). |
+
+The first two only make an existing hold work. All waits keep their limits: the class's hold budget, the
+withdrawal of a hold whose overtaker does not come, and the release of circular waits.
+Tests: `tests/test_overtake_held.gd`, `tests/test_crossing_plan_way_out.gd`.
+
+**Whole days** (458 of 458 and no events on each of these; lateness at the last call, early counted as 0; "sum" is that
+lateness over all trains, in minutes; the K1 +15 day is below):
+
+| Day | | VB within 10 min | VB mean / worst | Superfast within 20 | Mail within 30 | Local within 45 | All trains, mean | Sum | Longest wait | Waits over 20 / 30 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| As booked | before | 88% | 2.6 / 15 | 81% | 96% | 99% | 6.26 | 2869 | 33.0 | 4 / 1 |
+|  | after | 100% | 1.7 / 7 | 86% | 97% | 100% | 5.65 | 2589 | 27.2 | 3 / 0 |
+| K1 +10 (07:15) | before | 81% | 5.6 / 49 | 86% | 95% | 99% | 6.57 | 3009 | 29.0 | 3 / 0 |
+|  | after | 94% | 2.0 / 10 | 84% | 95% | 99% | 6.38 | 2924 | 49.0 | 5 / 1 |
+| M132 +10 (03:20) | before | 88% | 2.0 / 10 | 90% | 96% | 100% | 5.68 | 2601 | 28.5 | 6 / 0 |
+|  | after | 94% | 1.6 / 10 | 90% | 96% | 100% | 5.76 | 2637 | 28.5 | 6 / 0 |
+| M004 +10 (02:30) | before | 88% | 2.6 / 15 | 81% | 96% | 99% | 6.27 | 2870 | 33.0 | 4 / 1 |
+|  | after | 100% | 1.7 / 7 | 86% | 97% | 100% | 5.66 | 2591 | 27.2 | 3 / 0 |
+| K1 +20 | before | 81% | 3.9 / 27 | 80% | 95% | 100% | 6.48 | 2968 | 26.2 | 2 / 0 |
+|  | after | 94% | 2.5 / 17 | 84% | 96% | 100% | 6.01 | 2752 | 24.2 | 4 / 0 |
+| M014 +10 (02:05) | before | 88% | 2.6 / 15 | 81% | 96% | 99% | 6.26 | 2869 | 33.0 | 4 / 1 |
+|  | after | 100% | 1.7 / 7 | 86% | 97% | 100% | 5.65 | 2589 | 27.2 | 3 / 0 |
+| M012 +10 (18:00) | before | 88% | 2.7 / 15 | 81% | 97% | 99% | 6.33 | 2901 | 28.0 | 3 / 0 |
+|  | after | 100% | 1.7 / 7 | 86% | 97% | 100% | 5.68 | 2599 | 27.2 | 2 / 0 |
+
+- **Which change did what, as booked:** `crossing_vb_wait` alone 94%, mean 2.2, sum 2,618; `hold_from_home` and
+  `road_given_ahead` alone 94%, mean 2.0, sum 2,868 (no gain for the other trains); all four 100%, 1.7, 2,589.
+- **Overtakes** (every change of order): as booked 531 -> 537, K1 +10 548 -> 545, M132 539 -> 545.
+- **What got worse.** K1 +10: the longest wait goes from 29 to 49 min, L073 at its start at the Central (55 min later
+  at its end), which loses one gap after another on the single line to Nemom; superfasts within 20 min 86 -> 84%.
+  M132 +10: the sum of all trains is 36 min higher. As booked: L025 27 min later (27 min at Palliyadi), M149 22,
+  S017 17, M147 15, S034 10; V002 5 min late, was on time.
+- **Tried and taken out:** `vb_beside` for every faster train (a local at Thrissur stood 33 min for four mails and a
+  Vande Bharat); no hold for a train that ends its run at the station (30 to 50 min of such holds a day,
+  but four days gave no gain: sums 2,795, 2,630, 2,786, 2,750, Vande Bharats 1.7 to 2.9 min); a route kept for the
+  train asked first, and empty stock kept behind a late local, both for L073 (no effect, or little).
+
+**The K1 +15 day stopped for good, before and after these changes.** Traced and mended in the next section.
+
+### The K1 +15 standstill (23 December 2026, evening, branch `next/vb-late`)
+
+**What happened.** With K1 held 15 minutes from 07:15 six trains stood for good from 18:10: L025 and M016 at
+Kulitturai (southbound, both roads), M054 at Palliyadi (southbound), L026 at Palliyadi and L072 and M079 at Eraniel
+(northbound). At 18:02:23 L026 was let out of Eraniel into Palliyadi's last road, on the strength of M054 going to the
+road it left. At 18:06:36 M079, coming in from the double line, was given that road.
+
+**Why the check allowed it.** `_escape_capacity` was asked and answered "no objection", for two reasons, either
+enough by itself:
+- It takes L026 as able to leave Palliyadi because M054 will make room by going to Eraniel's free road
+  (`_vacating`). It is not told that this is the road M079 is asking for: both count on it.
+- M079 was booked on Eraniel's road 2 and offered road 1. Asked which roads at Palliyadi it could use from there,
+  `receiving_berths` takes its booked call at Eraniel, not reachable from road 1, for its next call beyond Palliyadi, and
+  finds none; the check reads "no road" as "not for me to say". Any train offered another road than its booked one
+  passes the check this way.
+
+With both corrected, in a copy, the check refuses M079. With only the first corrected it still let it in; the second
+alone would not do either (asked about road 2, its booked one, where that fault plays no part, the check had no
+objection).
+
+**Not the fault of 22 December** (above), though the same trap at the same place: there a crossing plan passed
+over the check; no plan was in force here, and the check itself was wrong.
+
+**The mend.** Both corrections were left out: the check looks one or two stations ahead and guesses who will make
+room, and it would guess wrong elsewhere. Instead the whole question is asked after it, `sim/way_out.gd` (switch
+`way_out`), at the one place every admission passes, `admission_reason`: *after this move, is there still an order in
+which all the trains on the connected single lines can get out?* Trains that can run right out over free roads are
+taken off first; what is left is searched one station at a time. All that is not known (trains still on the double line,
+times, depots) counts for the move, and a move is not refused in a railway already without an order. So a move is
+refused only when no order exists, and a day without such a move runs exactly as before.
+
+**Cost** (script; the native core is not touched). Over a whole day 11,200 to 12,500 questions,
+1 ms each on average (0.4 ms when the trains have been met before), 11 to 13 s of a 100-minute run (0.2%). Almost
+all of it is finding which roads a train can use, asked once for each train and station; the search itself takes 0.07 ms
+as a rule and looked at 74 positions at most (about 3 ms). The slowest single question took 17 to 29 ms, with up to ten runs on the
+PC at once; the first one after a load is of that size. After 400 positions it gives up and lets the train go: never
+reached in the finished version.
+
+Tests: `tests/test_way_out.gd`, on a made-up line: refused with the train booked on that road or the other; allowed
+where one order remains; the six trains get through with it and stand for good without it.
+
+**Whole days.**
+
+| Day | Before | With `way_out` | Moves refused |
+|---|---|---|---|
+| K1 +15 | stood at 18:10 | 458, no events; VB 100% within 10 min, 1.9 / 7; all trains 6.94 | 1 (M079, 18:06:36 to 18:08:17) |
+| K1 +15, late-train mends off | stood at 18:10 | 458, no events; VB 88%, 3.1 / 22; all trains 6.82 | 1 (the same) |
+| As booked, K1 +10, K1 +20, M132 +10 | finished | every arrival and departure the same | 0 |
+| K1 +5, +12, +25, +30 | not run | 458, no events; VB 100, 94, 81, 94%; longest wait 27, 30, 35, 24 min | 0 |
+| L059, M047, L062 +10 (the holds of 22 December) | not run | 458, no events; longest wait 21, 23, 33 min | 0 |
+
+K1 +10, K1 +20 and M132 +10 were run on the version before the last two edits (the order of the search, and empty
+stock bound for a depot); both only make it more lenient, and it refused nothing on those days. All the others
+were run on the finished one.
+
+**The same trap elsewhere.** 59 part-days of about four hours, each from a saved state with one train of the line
+south of the Central held 10 to 20 min: 50 from the day as booked (36 trains, 07:00 to 19:22), 9 from the K1 +15
+day at 17:30. None stood (the first 8 were run before the last two edits). The only move refused with cause was M079's again, on two of the K1 +15 ones. The first
+version also refused two empty trains at the Central for half a minute, wrongly (they were bound for the depot beside
+it, not for Nemom); that is mended and has its test.
+
+**Found on the way, not touched.** M047 +10: V010 42 min late. M142 held 15 min at 16:25: L025 stands 48 min.
+
+**L073's wait at the Central** (49 min with K1 +10, 71 with K1 +15, 34 there without the late-train mends) is not this
+trap: no move was refused for it or because of it. Of the 71 min it is held 7 for three trains that end their run at
+the Central (S012, S034, V002) and so never overtake it; the rest goes, a few minutes at a time, to trains coming in
+off the single line (L072, L074, L076, M149), empty rakes crossing its way out to and from the south depot (M139,
+M045, L160, L166, M128) and trains whose road out clears seconds before its own.
+
+### Long waits for a single line, and V010 with M047 late (24 December 2026, branch `next/vb-late`)
+
+**L073 at the Central: 49 min with K1 +10, 71 with K1 +15.** It is ready at about 20:25 to 20:30 for the single line to Nemom.
+
+*Which late-train mend makes the difference.* Each was switched off in a replay from 17:00:
+
+| Off | K1 +10: L073 leaves | K1 +15: L073 leaves |
+|---|---|---|
+| none | 21:14:30 | 21:40:47 |
+| `hold_from_home` | 21:14:30 | 20:38:51 |
+| `road_given_ahead` | 21:14:30 | 21:40:47 |
+| `vb_beside` | 20:35:23 | 21:40:47 |
+| `crossing_vb_wait` | 21:14:30 | 21:40:47 |
+| all four | 20:34:25 | 20:38:51 |
+
+So a different one each day, and none holds L073 itself. They change the minute at which the expresses reach the Central, and L073's
+first chance, a few seconds long, falls to it or to another. After that it is the same with or without them: nothing bounded the sum.
+
+*Where the 71 min went.* Each time the way came clear, another train could use it some seconds sooner: trains coming in off the line, empty
+stock for the depot, rakes out of it, and L075, booked after it. Five times, at just that moment, it was told to wait to be overtaken by
+S030, S034, M036, S012 or V002, all of which end their run at the Central and could never overtake it.
+
+**L025 at Palliyadi: 48 min with M142 +15.** Held for M016 and M054, which did pass it (14 min); then every road that came free at Eraniel, one station on, went
+to a train coming in from the double line there (L072, M079).
+
+**V010: 42 min late with M047 +10.** At 14:22:13 a crossing plan was made at Tumboli: L086 to come in behind L008, V010 to stand
+until it had. L086 was still an empty rake running into Alappuzha for a departure booked at 14:40. The plan's estimate of when a train can
+arrive counts the length of its calls, not the time booked for leaving them, so the 2 min limit of `crossing_vb_wait` was judged
+against a wrong time. V010 stood 18 min and lost its way on the single lines after. Replayed with that one decision changed it is 4 min late at the Central, not 33;
+L086 and L008 are as late as before to a tenth of a minute.
+
+**What was changed** (switches in `dispatch_engine.rules`, all on; none names a train or a station):
+
+| Switch | What it does |
+|---|---|
+| `turn_kept` | At a station beside a single line, a train that has waited long for the way alone has the next turn over others standing there or in its depot. How long: 30 min is taken as the most at a station of five roads or more, 15 at a smaller one; empty stock and trains of the same class going the same way give way from 7% of that, others of its class or below from a third, higher classes from two thirds. |
+| `room_kept` | The same for the last free road at the far end of the line: not given to a train that is not on a single line (it waits outside, 10 min at most). |
+| `ends_here` | A train leaving over a single line is not held to be overtaken by one that ends its run there. |
+| `crossing_booked` | A crossing plan reckons that no train leaves a call before its booked time. |
+
+`turn_kept` and `room_kept` never delay a Vande Bharat, never wait for a train that is itself held, end after a set time, and let a train go whose
+leaving is what lets the next one in. They are not a promise of 30 and 15 min: a train still waits for others on the line and coming in.
+Tests: `tests/test_turn_kept.gd`, `tests/test_crossing_plan_way_out.gd`.
+
+**Whole days** (458 of 458 and no events on all; terms as in the section on V008 above; "before" is the branch with the four late-train mends and `way_out`):
+
+| Day | | VB within 10 min, of 16 | VB mean / worst | Superfast within 20 | Mail within 30 | Local within 45 | All trains, mean | Sum | Longest wait | Waits over 20 / 30 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| As booked | before | 16 | 1.7 / 7 | 86% | 97% | 100% | 5.65 | 2589 | 27.1 | 3 / 0 |
+|  | after | 16 | 1.3 / 5 | 87% | 98% | 100% | 5.55 | 2542 | 31.0 | 4 / 1 |
+| K1 +10 (07:15) | before | 15 | 2.0 / 10 | 84% | 95% | 99% | 6.38 | 2924 | 48.9 | 5 / 1 |
+|  | after | 15 | 1.9 / 11 | 87% | 97% | 100% | 5.41 | 2479 | 22.4 | 3 / 0 |
+| K1 +15 | before | 16 | 1.9 / 7 | 87% | 94% | 99% | 6.94 | 3176 | 70.8 | 3 / 2 |
+|  | after | 15 | 3.5 / 31 | 76% | 98% | 100% | 6.04 | 2767 | 30.6 | 2 / 1 |
+| K1 +20 | before | 15 | 2.5 / 17 | 84% | 96% | 100% | 6.01 | 2752 | 24.2 | 4 / 0 |
+|  | after | 16 | 2.0 / 8 | 84% | 95% | 100% | 6.45 | 2955 | 35.3 | 5 / 1 |
+| M132 +10 (03:20) | before | 15 | 1.6 / 10 | 90% | 96% | 100% | 5.76 | 2637 | 28.4 | 6 / 0 |
+|  | after | 15 | 1.9 / 11 | 91% | 97% | 100% | 5.45 | 2497 | 32.1 | 2 / 1 |
+| M047 +10 (04:20) | before | 14 | 4.4 / 42 | 80% | 94% | 100% | 7.00 | 3206 | 22.8 | 5 / 0 |
+|  | after | 16 | 1.2 / 5 | 81% | 97% | 100% | 5.78 | 2646 | 33.2 | 2 / 1 |
+| M142 +15 (16:25) | before | 16 | 2.1 / 10 | 83% | 97% | 99% | 6.06 | 2775 | 47.7 | 3 / 1 |
+|  | after | 16 | 1.3 / 6 | 83% | 97% | 100% | 6.51 | 2983 | 33.0 | 6 / 1 |
+
+Seven days together: Vande Bharats within 10 min 107 -> 109 of 112, their mean 2.3 -> 1.9 min; superfasts 84.9 -> 84.3%, mails 95.6 -> 96.9%, locals
+99.4 -> 99.8%; waits over 20 min 29 -> 24, over 30 min 4 -> 6 but the longest 71 -> 35; sum of all trains 20,059 -> 18,869 (-6%).
+
+**How the version was chosen.** Three were run over the seven days, all with these four rules. Single days differ by chance as much as by rule
+(a train 33 s sooner at Punkunnam at 06:50 changes who gets the free road at Shoranur, and some 200 trains after it), so the seven were judged together:
+
+| Version | VB within 10 min | Waits over 30 min (longest) | Sum |
+|---|---|---|---|
+| Before | 107 | 4 (71) | 20,059 |
+| **The four rules (kept)** | **109** | 6 (35) | 18,869 |
+| and `hold_bound`: all holds for overtakes 30 min together, 20 at a minor station | 108 | 2 (37) | 18,263 |
+| and `ends_here` only after 5 min of waiting | 106 | 2 (33) | 19,625 |
+
+`hold_bound` is the nearest to a bound on the wait and has the lowest sum; it lost by one Vande Bharat in 112. It is in the branch's history (commit `40e8986e`) should
+waits count for more. `ends_here` was not run by itself without the other three; what speaks for it is the last two lines, the same but for its limit: better without the limit on
+six days of seven. (In the trial of 23 December, all such holds removed everywhere and without `turn_kept`, it gave nothing.)
+
+**What got worse.** K1 +15: V016 31 min late (was 3), superfasts within 20 min 87 -> 76%. Four waits over 30 min that were not there: L167 at Thiruvananthapuram
+North on K1 +20, M132 and M047 (32 to 35 min, 23 to 27 of them held for M046), and M045's rake in the depot on M142 +15 (33). As booked L025 waits 31 min (was 27). K1 +20
+and M142 +15: the sum is 7% higher.
+
+**Left for later**
+- **A Vande Bharat behind a superfast from Kollam to the Central** (V016 behind S016, V008 behind S030; with and without these rules): most of the late ones left. On K1 +15 S016
+  leaves Kollam 10 min ahead, 22 min late. The forecast says "follow" all the way: S016 would wait 3 to 8 min and V016 gain nothing by passing. V016 loses
+  21 min. S016 is sent through the loops at Paravur, Kadakkavur, Murukkumpuzha and Kazhakuttam at 30 km/h and comes out ahead each time. Its state at 11:15 is saved (`.local/runs/hs-k15/at/T040500.bin`).
+- L167's hold for M046 at Thiruvananthapuram North, 5 to 27 min on every one of the seven days: `hold_bound` shortens it.
+- Shoranur just after 07:00 and about 17:45: whoever is first by seconds shuts out the others for 15 to 27 min (S044, S029 with V013 behind).
+
 ### The combined day and verdict: halts and stand-offs (9 December 2026, morning, lead)
 
 The user's word (8 Dec, 23:30): ship the halts day and the stand-off fixes together, in one
@@ -2638,3 +2943,11 @@ Branch `rest/shoranur` (local), from `route/rest-of-map` with the frames fix mer
 - **Main PC:** make both days with snapshots, verify, install, register 448 in
   `persistence/operating_days.gd`, `service-traffic.mjs`, `reseal-day.mjs --bootstrap`, full
   suite, build (commands in `docs/new-day.md`). Nothing seen rendered.
+
+### The day re-made with these rules (24 December 2026, main PC, R128)
+
+Normal run with saved states and K1 held ten minutes at 07:15, both 458 of 458 with no events. The figures are the trial's
+to the last one: as booked, Vande Bharats 16 of 16 within 10 min, mean 1.3, worst 5 (R127 14, 2.6, 15), all trains 5.55 min
+(6.26), longest wait 31.0 min (33.0); with K1 late 15 of 16, 1.9, 11, longest wait 22.4. 373 overtakes (368) and 3,388
+crossings (3,375). 841 saved states read back, packed to 524 MB, 64 replays recorded and sealed. Until 03:30 the day is
+R127's to the bit, so `reseal-day.mjs --bootstrap` took the old proof for this day's: `--force` was right there.

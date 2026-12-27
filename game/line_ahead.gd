@@ -15,6 +15,12 @@ const Feathers := preload("res://sim/route_feathers.gd")
 var _indexed_for: RailWorld
 var _roads := {}          # platform road -> its station
 var _walked := {}         # the last walk: {key, world, when, rows}
+## The game (main.gd) calls work() every frame: a walk made again for the same situation
+## is then spread over a few frames (26 Dec 2026: 3.4 ms in one frame of each second made
+## that frame 18 ms among frames of 11). Off, every walk is made whole.
+var spread := false
+const WORK_USEC := 400
+var _walking := {}        # a walk begun and not finished
 
 func _index(world: RailWorld) -> void:
 	if _indexed_for == world and not _roads.is_empty(): return
@@ -55,23 +61,49 @@ func ahead(world: RailWorld, train: Train, progress: Dictionary = {}) -> Diction
 		if tt.at_stop: result.dwell_seconds = tt.release_time() - clock
 		var next: int = mini(tt.index + 1, tt.stops.size() - 1) if tt.at_stop else tt.index
 		var estimate: float = progress.get("estimated_seconds", INF)
-		if is_finite(estimate): result.late_seconds = clock + estimate - tt.planned_arrival(next)
+		if is_finite(estimate) and str(progress.get("held", "")).is_empty(): result.late_seconds = clock + estimate - tt.planned_arrival(next)
 	# Following the track is the costly part (a millisecond or so for an express with
 	# 60 km to its next stop), so it is done once a second, or at once when the train
 	# arrives, leaves or is swapped; in between the last answer stands. What needs to
 	# tick (the countdown, the lateness) was worked out above.
 	var walk := "%s|%d|%s|%d" % [train.id, tt.index if tt != null else -1, tt != null and tt.at_stop, result.rows.size()]
 	var now := Time.get_ticks_msec()
-	if _walked.get("key", "") == walk and _walked.get("world") == world and now - int(_walked.when) < WALK_EVERY_MS:
-		result.rows = _walked.rows
-		_feather(world, _walked.next_signal, result)
-		return result
-	var next_signal := {}     # the first signal ahead: {id, edge, distance_m}
-	var laid := true
-	var travelled := 0.0
-	var beyond := BEYOND_THE_STOP
-	var visited := {}
-	for _i in MAX_EDGES:
+	var known: bool = _walked.get("key", "") == walk and _walked.get("world") == world
+	if not known or (now - int(_walked.when) >= WALK_EVERY_MS and _walking.is_empty()):
+		_walking = {key = walk, world = world, when = now, train = train, stops = stops, target = target, cur = cur, from_s = from_s,
+			last_code = last_code, found = found, rows = result.rows, next_signal = {}, laid = true, travelled = 0.0,
+			beyond = BEYOND_THE_STOP, visited = {}, pieces = 0}
+		if not known or not spread: _follow(_walking, 0)
+	result.rows = _walked.rows
+	_feather(world, _walked.next_signal, result)
+	return result
+
+## Every frame: goes on with a walk that was begun.
+func work() -> void:
+	if not _walking.is_empty(): _follow(_walking, Time.get_ticks_usec() + WORK_USEC)
+
+## Follows the way ahead until it is known, or until the clock reads `until` (0: to the end).
+func _follow(walk: Dictionary, until: int) -> void:
+	var world: RailWorld = walk.world
+	var train: Train = walk.train
+	var graph := world.graph
+	var stops: Array = walk.stops
+	var target: int = walk.target
+	var cur: Dictionary = walk.cur
+	var from_s: float = walk.from_s
+	var last_code: String = walk.last_code
+	var found: int = walk.found
+	var result := {rows = walk.rows}
+	var next_signal: Dictionary = walk.next_signal # the first signal ahead: {id, edge, distance_m}
+	var laid: bool = walk.laid
+	var travelled: float = walk.travelled
+	var beyond: int = walk.beyond
+	var visited: Dictionary = walk.visited
+	for piece in range(int(walk.pieces), MAX_EDGES):
+		if until > 0 and Time.get_ticks_usec() >= until:
+			walk.merge({target = target, cur = cur, from_s = from_s, last_code = last_code, found = found, next_signal = next_signal,
+				laid = laid, travelled = travelled, beyond = beyond, pieces = piece}, true)
+			return
 		if found >= 2 or (target < 0 and result.rows.size() >= 3): break
 		if target >= stops.size(): break
 		if found == 1:
@@ -115,9 +147,8 @@ func ahead(world: RailWorld, train: Train, progress: Dictionary = {}) -> Diction
 	if found == 1 and target >= 0 and target < stops.size():
 		var later: Dictionary = _booked(world, train, stops[target])
 		if not later.is_empty(): result.rows.append(later)
-	_walked = {key = walk, world = world, when = now, rows = result.rows, next_signal = next_signal}
-	_feather(world, next_signal, result)
-	return result
+	_walked = {key = walk.key, world = world, when = walk.when, rows = result.rows, next_signal = next_signal}
+	_walking = {}
 
 ## The junction route indicator lit on the first signal ahead, if any, as
 ## result.feather = {side, position, distance_m}. Read live: it lights as the

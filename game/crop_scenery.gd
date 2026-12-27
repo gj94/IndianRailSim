@@ -45,6 +45,7 @@ func build(view,plan) -> void:
 			mm.mesh=mesh
 			mm.instance_count=group.transforms.size()
 			for i in group.transforms.size(): mm.set_instance_transform(i,group.transforms[i])
+			preload("res://game/draw_pace.gd").mesh(mesh)
 			var node:=MultiMeshInstance3D.new()
 			node.name="Rice_"+str(stage)
 			node.position=group.origin

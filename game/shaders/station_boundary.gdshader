@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 global uniform float extreme_detail;
 #include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
+#include "res://game/shaders/weather_passing.gdshaderinc"
 uniform sampler2D concrete_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D concrete_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 // Painted station masonry: platform rear parapets and the track-facing platform
@@ -96,7 +97,10 @@ void fragment() {
   ALBEDO*=mix(1.0,mix(.70,.55,low),wet);
   ROUGHNESS=mix(ROUGHNESS,mix(.38,.18,top),wet);
   // In heavy rain water streams down the face in a moving film from the copings above.
-  float stream=smoothstep(.35,.8,gw.a)*(1.0-top)*soaked;
+  // A passing train's spray beats against the platform's face and runs down it.
+  float beaten=passing_any() && peeling>.5 ? passing_push(world_xz)*(1.0-top)*passing_state.w : 0.0;
+  soaked=max(soaked,beaten);
+  float stream=max(smoothstep(.35,.8,gw.a)*(1.0-top)*soaked,beaten);
   if(stream>0.0){
    float run=noise(vec2((local_position.x+local_position.z)*6.0,above_foot*1.5+TIME*1.6))*.6+noise(vec2((local_position.x+local_position.z)*17.0,above_foot*3.0+TIME*2.7))*.4;
    float sheet=smoothstep(.45,.75,run)*stream;

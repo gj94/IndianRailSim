@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true,rake_gap=true,vb_close=true,vb_path=true}
+var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true,rake_gap=true,vb_close=true,vb_path=true,vb_not_behind=true,hold_from_home=true,road_given_ahead=true,crossing_vb_wait=true,vb_beside=true,way_out=true,turn_kept=true,crossing_booked=true,room_kept=true,ends_here=true}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false
@@ -402,6 +402,13 @@ func _prepare_run_through(w, t: Train) -> void:
 	var prepared:=_decide_ahead(w,t,{id=beyond,distance=distance})
 	if prepared.status=="cleared":_record(w,"run_through",t.id,"Cleared "+beyond+" ahead of "+ns.id+" for a run through")
 
+## Whether t, which does not call there, is to be overtaken at the station whose road the
+## signal `sig_id` stands on.
+func _held_at(w, t: Train, sig_id: String) -> bool:
+	var hold: Dictionary=w.dispatch_holds.get(t.id,{})
+	if hold.get("kind","")!="overtake" or Policy.station(w,str(w.signals[sig_id].edge)).get("code","")!=hold.station:return false
+	return Policy.station(w,str(t.timetable.stop_ahead().get("block",""))).get("code","")!=hold.station
+
 ## Rule `follow_main` (9 December 2026). A station entrance is prepared about three
 ## running minutes ahead (_prepare_approach), which can first be done when the signals
 ## up to the home are clear: just as the train in front has run into the station. Its
@@ -522,11 +529,15 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 		state.status="complete" if t.depot.get("phase","")=="stabled" or w.depots.is_empty() else "dwell"
 		state.reason=t.status; return state
 	if t.emergency:
-		state.status="attention"; state.reason="Emergency brake applied; release at a stand"; return state
+		state.status="attention"; state.reason="Emergency brake applied; release at a stand"
+		if w.disruptions!=null and not w.disruptions.reason(t.id).is_empty():state.reason=w.disruptions.reason(t.id)
+		return state
 	if t.timetable != null and t.timetable.missed_stop:
 		state.status="attention"; state.reason="Missed stop: %s. Open PROGRESS / F12 to skip this call and continue." % t.timetable.stops[t.timetable.index].name; return state
 	if operator_holds.has(t.id):
-		state.status="held"; state.reason="Operator hold: no new controlled routes. Existing authority remains valid."; return state
+		state.status="held"; state.reason="Operator hold: no new controlled routes. Existing authority remains valid."
+		if w.disruptions!=null and not w.disruptions.reason(t.id).is_empty():state.reason=w.disruptions.reason(t.id)
+		return state
 	if t.timetable == null:
 		state.status="manual"; state.reason="Unscheduled movement: select a signal and set a route"; return state
 	if t.timetable.at_stop and w.clock_seconds() < t.timetable.release_time():
@@ -587,9 +598,21 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			if not names.is_empty():state.reason+=" · "+", ".join(names.map(func(id):return w.trains[id].service_name+" ("+id+")"))
 		return state
 	if inhibited_signals.has(ns.id):
-		state.status="held"; state.reason="Signal %s held at red by operator; release the signal hold to resume" % ns.id; return state
+		state.status="held"; state.reason="Signal %s held at red by operator; release the signal hold to resume" % ns.id
+		if w.disruptions!=null and not w.disruptions.reason(t.id,ns.id).is_empty():state.reason=w.disruptions.reason(t.id,ns.id)
+		return state
 	if w.profile_enabled:es=w._profile_phase("e.signal_state",es)
 	var hold_reason: String = Policy.hold_reason(w,t)
+	# Rule hold_from_home (23 Dec 2026): the hold counts from the home signal on. A train
+	# that does not call at the station asks for its starter as soon as it has passed the
+	# home, its head not yet on the station's road, where the hold is read: it was given
+	# the road out, so it had run through the loop at 30 km/h for nothing and went on ahead
+	# of the train it was to be overtaken by. Until it stands it is arriving, as at a call
+	# (above): its overtaker may be waiting for its tail, which is not a circular wait.
+	if rules.get("hold_from_home",false) and _held_at(w,t,ns.id):
+		if not t.timetable.at_stop and t.speed>.1:
+			state.status="arriving"; state.reason=Policy.hold_reason(w,t,true); return state
+		if hold_reason.is_empty():hold_reason=Policy.hold_reason(w,t,true)
 	if w.profile_enabled:es=w._profile_phase("e.hold_reason",es)
 	if not hold_reason.is_empty():
 		state.status="held"; state.reason=hold_reason
@@ -623,6 +646,12 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			var leader: String=_main_clearing(w,t,ns,options,best)
 			if not leader.is_empty():
 				state.status="ready"; state.reason="Route not set yet: the faster road clears behind "+leader
+				return state
+		if rules.get("turn_kept",false):
+			var first: String=_turn_of(w,t,ns.id,best)
+			if first.is_empty() and rules.get("room_kept",false):first=_room_of(w,t,ns.id,best)
+			if not first.is_empty():
+				state.status="held"; state.reason="Route left for %s (%s), which has waited %d min for it" % [w.trains[first].service_name,first,roundi(waited_seconds(w,w.trains[first])/60.0)]
 				return state
 		if rules.get("rake_gap",false) and preload("res://sim/depot_starts.gd").positioning(t):
 			var first: String=_rake_waits(w,t,ns.id,best)
@@ -688,6 +717,112 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			if w.trains.has(blocker.train) and blocker.train not in names: names.append(blocker.train)
 		if not names.is_empty(): state.reason += " · " + ", ".join(names.map(func(id):return w.trains[id].service_name+" ("+id+")"))
 	return state
+
+## Rule turn_kept (24 Dec 2026). A train ready to leave over a single line that has waited long
+## has the next turn. At the Central L073 stood 71 min for the line to Nemom: each time the way
+## came clear, for a few seconds, for another train sooner than for it, and that one went:
+## empty stock for the depot, rakes out of it, a local booked after it. Nothing bounded the
+## sum. So a train standing at a platform beside it, or in the depot there, is not given
+## a route across its way out, or onto that line, once it has waited so much of what may be
+## asked at a station of its size (WAIT_MAJOR, WAIT_MINOR): TURN_EMPTIES for empty stock and for
+## a train of its class going the same way, TURN_EQUAL for others of its class or below and a
+## rake not yet due, TURN_ALL for any other.
+## Never a Vande Bharat; nor a train that has waited longer itself, or WAIT_MAJOR; nor one whose
+## going is what lets the next train off the line come in. Only for a train that waits for the
+## way alone: not held, and not refused for want of room beyond, unless the other would take
+## that room. Its id, or "".
+const WAIT_MAJOR := 1800.0
+const WAIT_MINOR := 900.0
+const MAJOR_ROADS := 5
+const TURN_EMPTIES := .07
+const TURN_EQUAL := .33
+const TURN_ALL := .67
+func _turn_of(w, t: Train, source: String, best: Dictionary) -> String:
+	if t.dispatch_priority>=90 or t.timetable==null or t.path.is_empty() or t.speed>.1 or not w.scenery.get("geographic",false):return ""
+	var mine: float=waited_seconds(w,t)
+	if mine>=WAIT_MAJOR:return ""
+	var st: Dictionary=Policy.station(w,str(t.path[0].edge))
+	if st.is_empty() and not w.depots.has(t.path[0].edge):return ""
+	var empty: bool=preload("res://sim/depot_workings.gd").active(t)
+	# A rake coming out of a depot counts as its train, once that is due.
+	var rake: bool=preload("res://sim/depot_starts.gd").positioning(t)
+	var due: bool=rake and w.clock_seconds()>float(t.depot.service.departure if t.depot.has("service") else t.timetable.departure)-RAKE_MUST_GO
+	var way := {}
+	for o: Train in w.active_trains():
+		if o==t or o.service_complete or o.timetable==null or o.path.is_empty() or o.speed>.1 or not o.timetable.at_stop:continue
+		var waited: float=waited_seconds(w,o)
+		if waited<=mine or waited<WAIT_MINOR*TURN_EMPTIES:continue
+		var at: Dictionary=Policy.station(w,str(o.path[0].edge))
+		# Beside it, or out of the depot there: a train at the far end keeps its own order (K1 +15:
+		# a local kept at Nemom for a mail at the Central cost three trains half an hour each).
+		if at.is_empty() or (not st.is_empty() and st.code!=at.code):continue
+		var share: float=TURN_EMPTIES if empty else (TURN_ALL if due or not rake and Precedence.outranks(t.dispatch_priority,o.dispatch_priority) else TURN_EQUAL)
+		var limit: float=WAIT_MAJOR if at.platform_tracks.size()>=MAJOR_ROADS else WAIT_MINOR
+		# (Two of one class for the same line: in turn from the start, below.)
+		var peers: bool=not rake and Precedence.tier(t.dispatch_priority)==Precedence.tier(o.dispatch_priority)
+		if waited<(TURN_EMPTIES if peers else share)*limit:continue
+		var seen: Dictionary=states.get(o.id,{})
+		if str(seen.get("status",""))=="held" or w.dispatch_holds.has(o.id):continue
+		var line: String=_planner.onward_section(w,o,at)
+		if line.is_empty():continue
+		if way.is_empty():way=_way_of(w,source,best.destination)
+		var other: Dictionary=w.next_signal(o)
+		if other.is_empty():continue
+		for option in seen.get("alternatives",[]):
+			if not option.get("eligible",false):continue
+			var its: Dictionary=_way_of(w,other.id,option.destination)
+			if not its.sections.has(line):continue
+			var same: bool=way.sections.get(line,0)==its.sections[line]
+			if peers and not same and waited<share*limit:continue
+			if not way.sections.has(line) and not its.edges.keys().any(func(e):return way.edges.has(e)) and not its.points.keys().any(func(p):return way.points.has(p)):continue
+			# With its way free it was asked before this one, and refused for want of room.
+			if w.route_reason(other.id,option.destination)=="" and not same:continue
+			if not st.is_empty() and not _planner._room_for_another(w,t,st,line):continue
+			return o.id
+	return ""
+
+## Rule room_kept (24 Dec 2026). The same turn for the last road at the far end of the line. L025
+## stood 48 min at Palliyadi: each time Eraniel had a road for it, it went to a train coming
+## in from the double line there. A train not on a single line is not given the only free road
+## a train that has waited so long (as above) could be received on, one line away. It waits at
+## the home, ROOM_YIELD_MAX at most.
+const ROOM_YIELD_MAX := 600.0
+func _room_of(w, t: Train, source: String, best: Dictionary) -> String:
+	if t.dispatch_priority>=90 or t.path.is_empty() or not w.scenery.get("geographic",false) or waited_seconds(w,t)>=ROOM_YIELD_MAX:return ""
+	if t.path.any(func(p):return w.single_line_sections.has(p.edge)):return ""
+	var road := ""
+	for option in w.route_options(source):
+		if option.destination==best.destination:road=str(option.edges[-1].edge);break
+	var into: Dictionary=Policy.station(w,road)
+	if into.is_empty() or Policy.station(w,str(t.path[0].edge)).get("code","")==into.code:return ""
+	var mine: float=waited_seconds(w,t)
+	for o: Train in w.active_trains():
+		if o==t or o.service_complete or o.timetable==null or o.path.is_empty() or o.speed>.1 or not o.timetable.at_stop:continue
+		var waited: float=waited_seconds(w,o)
+		if waited<=mine or waited<WAIT_MINOR*TURN_EQUAL:continue
+		var at: Dictionary=Policy.station(w,str(o.path[0].edge))
+		if at.is_empty() or at.code==into.code:continue
+		if waited<(TURN_ALL if Precedence.outranks(t.dispatch_priority,o.dispatch_priority) else TURN_EQUAL)*(WAIT_MAJOR if at.platform_tracks.size()>=MAJOR_ROADS else WAIT_MINOR):continue
+		if str(states.get(o.id,{}).get("status",""))=="held" or w.dispatch_holds.has(o.id):continue
+		var line: String=_planner.onward_section(w,o,at)
+		if line.is_empty() or _planner._exit_station(w,line,int(o.path[0].dir)).get("code","")!=into.code:continue
+		var occ: Dictionary=w.occupancy()
+		var free: Array=into.platform_tracks.filter(func(r):return not occ.has(r) and w.route_holder(r).is_empty() and future_clearances.owner(r) in ["",o.id])
+		if _planner._receiving_roads(w,o,into,o.path[0].edge,o.path[0].dir,free)==[road]:return o.id
+	return ""
+
+## The edges, points and single sections (with the way they are run) of a route.
+func _way_of(w, source: String, destination: String) -> Dictionary:
+	var result := {edges={},points={},sections={}}
+	for option in w.route_options(source):
+		if option.destination!=destination:continue
+		for e in option.edges:
+			result.edges[e.edge]=true
+			if str(e.get("switch",""))!="":result.points[e.switch]=true
+			var section: String=w.single_line_sections.get(e.edge,"")
+			if not section.is_empty():result.sections[section]=int(e.dir)
+		break
+	return result
 
 ## Rule vb_close (13 Dec 2026). A train about to start is not let out just ahead of a
 ## Vande Bharat running the same way that is VB_CLOSE or less from the station's home

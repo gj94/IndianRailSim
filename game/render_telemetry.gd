@@ -13,7 +13,7 @@ func sample(viewport: RID) -> Vector2:
 	var request:=not _closed and not _pending
 	if request:_pending=true
 	_mutex.unlock()
-	if request:_enqueue(_collect.bind(viewport))
+	if request:_enqueue(_collect.bind(viewport,self))
 	return result
 
 func _enqueue(work: Callable) -> void:
@@ -23,7 +23,9 @@ func _read(viewport: RID) -> Vector2:
 	return Vector2(RenderingServer.viewport_get_measured_render_time_gpu(viewport),
 		RenderingServer.viewport_get_measured_render_time_cpu(viewport))
 
-func _collect(viewport: RID) -> void:
+## `_held`: this helper itself. A Callable alone does not keep its object, and the release engine
+## crashes when it calls one that is gone (game/loading_curtain.gd _question()).
+func _collect(viewport: RID,_held: RefCounted) -> void:
 	_mutex.lock()
 	var closed:=_closed
 	_mutex.unlock()
@@ -34,6 +36,6 @@ func _collect(viewport: RID) -> void:
 		_mutex.lock();_pending=false;_mutex.unlock()
 
 func close() -> void:
-	# Queued callbacks retain this helper, never a scene node. A callback that
+	# Queued callbacks retain this helper (bound to them), never a scene node. A callback that
 	# has not begun skips its RID read after the viewport owner starts teardown.
 	_mutex.lock();_closed=true;_mutex.unlock()

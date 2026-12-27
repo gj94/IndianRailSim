@@ -14,9 +14,9 @@ var failures:=[]
 func _initialize() -> void:call_deferred("run")
 func fail(reason: String) -> void:failures.append(reason);printerr(reason)
 func saved(path: String) -> Dictionary:
-    var f:=FileAccess.open_compressed(path,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
-    if f==null:fail("Cannot read "+path);return {}
-    var data=f.get_var(false);f.close()
+    var state:=preload("res://persistence/prepared_state.gd").read(path)
+    if not state.ok:fail("Cannot read "+path);return {}
+    var data=state.data
     if not data is Dictionary:fail("Invalid saved data "+path);return {}
     return data
 

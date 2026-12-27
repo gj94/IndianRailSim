@@ -42,14 +42,14 @@ func _ready() -> void:
 	var space:=Control.new();space.custom_minimum_size.y=18;col.add_child(space)
 	var hero:=Style.label(col,"KERALA\nCOAST",68);hero.add_theme_constant_override("line_spacing",-6)
 	hero.add_theme_font_override("font",Style.font(700,100,false,1))
-	subtitle=Style.label(col,"Kozhikode and Coimbatore to Nagercoil. One living railway.",20,Style.ACCENT)
+	subtitle=Style.label(col,preload("res://game/map_words.gd").subtitle(),20,Style.ACCENT)
 	var places:=HBoxContainer.new();places.add_theme_constant_override("separation",8);col.add_child(places)
-	for place in ["Kozhikode","Coimbatore","Palakkad","Shoranur","Ernakulam","Kottayam","Thiruvananthapuram","Nagercoil"]:
+	for place in preload("res://game/map_words.gd").places():
 		if places.get_child_count()>0:Style.label(places,"·",15,Style.FAINT)
 		Style.label(places,place,15,Style.MUTED)
 	var main:=HBoxContainer.new();main.size_flags_vertical=SIZE_EXPAND_FILL;main.add_theme_constant_override("separation",40);col.add_child(main)
 	var menu:=VBoxContainer.new();menu.custom_minimum_size.x=360;menu.add_theme_constant_override("separation",6);main.add_child(menu)
-	for entry in [["services","Choose your journey","Departures, stops and encounters for every service."],["continue","Continue journey","Resume your most recent saved railway."],["explore","Explore by time","Visit a station or join a service throughout the day."],["saves","Saved journeys","Your manual saves and recovery checkpoints."],["settings","Settings & controls","Tune your experience before you travel."],["benchmark","Benchmark this PC","Measure frame rate and fast-forward here, with your own graphics settings."],["quit","Quit to desktop","Leave the railway for now."]]:
+	for entry in [["services","Choose your journey","Departures, stops and encounters for every service."],["drives","Short drives","Twenty to forty-five minutes of the real day, each with something to do."],["continue","Continue journey","Resume your most recent saved railway."],["explore","Explore by time","Visit a station or join a service throughout the day."],["saves","Saved journeys","Your manual saves and recovery checkpoints."],["logbook","Logbook","The journeys you have driven to their end, their totals and your bests."],["settings","Settings & controls","Tune your experience before you travel."],["benchmark","Benchmark this PC","Measure frame rate and fast-forward here, with your own graphics settings."],["quit","Quit to desktop","Leave the railway for now."]]:
 		var b:=Button.new();b.text=entry[1];b.alignment=HORIZONTAL_ALIGNMENT_LEFT;Style.button(b,46);b.add_theme_font_size_override("font_size",19)
 		b.add_theme_font_override("font",Style.font(500))
 		# Quiet rows over the picture; the one in hand is lit and marked at its left edge.
@@ -104,6 +104,7 @@ func _ready() -> void:
 	if guide.get_parent()==null:add_child(guide)
 	guide.hide();resized.connect(queue_redraw)
 	_make_weather_page()
+	_drive_asked_for.call_deferred()
 	resized.connect(_fit.bind(margin,col,hero,space));_fit(margin,col,hero,space)
 
 func _fit(margin: MarginContainer, col: VBoxContainer, hero: Label, space: Control) -> void:
@@ -128,7 +129,43 @@ func _draw() -> void:
 func _activate(action: String) -> void:
 	if action=="settings":show_settings()
 	elif action=="benchmark":show_benchmark()
+	elif action=="logbook":show_logbook()
+	elif action=="drives":show_drives()
 	else:chosen.emit(action)
+
+# ---- Short drives (docs/disruptions/drives.md) ----
+
+var drives
+
+## `start`: a drive to begin at once (the next one, from the report of the last).
+func show_drives(start: String="") -> void:
+	if drives==null:
+		drives=preload("res://game/drive_page.gd").new();add_child(drives)
+		drives.closed.connect(func():drives.hide();buttons.drives.grab_focus())
+	drives.show();drives.open(start)
+
+func drives_open() -> bool:
+	return drives!=null and drives.visible
+
+## A journey's report asked for another drive, or for the list.
+func _drive_asked_for() -> void:
+	var tree:=get_tree()
+	if tree==null or not tree.has_meta("launch_drive"):return
+	var wanted:=str(tree.get_meta("launch_drive"));tree.remove_meta("launch_drive")
+	show_drives(wanted)
+
+# ---- Logbook (docs/journey-report.md) ----
+
+var logbook
+
+func show_logbook() -> void:
+	if logbook==null:
+		logbook=preload("res://game/journey_pages.gd").new();add_child(logbook)
+		logbook.closed.connect(func():logbook.hide();buttons.logbook.grab_focus())
+	logbook.show();logbook.show_logbook()
+
+func logbook_open() -> bool:
+	return logbook!=null and logbook.visible
 
 # ---- Benchmark ----
 
@@ -248,6 +285,8 @@ func _benchmark_result(run: Dictionary, before: Dictionary, fresh: bool) -> void
 func open() -> void:
 	show();options.hide()
 	if weather_page!=null:weather_page.hide()
+	if logbook!=null:logbook.hide()
+	if drives!=null:drives.hide()
 	guide.hide();buttons.get(_last_action,buttons.services).grab_focus()
 
 # ---- Developer start (Ctrl+D; not in the menu) ----
@@ -421,6 +460,8 @@ func show_settings(group: String="") -> void:
 		_setting("Display mode · "+("Fullscreen" if display.is_fullscreen() else "Windowed"),func():display.toggle();show_settings();focus_setting("Display mode"))
 		_setting("Graphics preset · "+graphics.preset_name(),func():show_settings("presets"))
 		_setting("Assists · "+Assists.preset_name(),func():show_settings("assists"))
+		var Trouble:=preload("res://game/disruption_choice.gd")
+		_setting(Trouble.TITLE+" · "+Trouble.words(Trouble.chosen()),func():show_settings("trouble"))
 		for key in graphics.GROUPS:_setting(graphics.GROUPS[key].capitalize(),func():show_settings(key))
 	elif group=="controller" or group.begins_with("sound"):
 		preferences.build(self,group)
@@ -432,12 +473,14 @@ func show_settings(group: String="") -> void:
 			p.tooltip_text=Assists.PRESETS[preset]
 		for heading in Assists.GROUPS:
 			Style.label(option_list,heading.to_upper(),13,Style.MUTED)
+			if heading=="Signals":_protection_setting(group)
 			for row in Assists.LIST:
 				if row[1]!=heading:continue
 				var id: String=row[0];var name: String=row[2]
 				var b:=_setting(name+" · "+("On" if Assists.on(id) else "Off"),func():var result: int=Assists.toggle(id);show_settings(group);focus_setting(name+" ·");preference_result(result))
 				b.tooltip_text=row[3]
 				var help:=Style.label(option_list,row[3],14,Style.MUTED);help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	elif group=="trouble":preload("res://game/disruption_choice.gd").build(self)
 	elif group=="presets":
 		settings_title.text="Graphics presets"
 		for preset in graphics.PRESETS:_setting(preset+(" · selected" if graphics.preset_name()==preset else ""),func():graphics.preset(preset);var result: int=graphics.save();show_settings(group);focus_setting(preset);preference_result(result))
@@ -473,6 +516,8 @@ func _setting(text: String, callback: Callable) -> Button:
 	var b:=Button.new();b.text=text;b.alignment=HORIZONTAL_ALIGNMENT_LEFT;Style.button(b,46);option_list.add_child(b);b.pressed.connect(callback);return b
 
 func back() -> void:
+	if logbook_open():logbook.back();return
+	if drives_open():drives.back();return
 	if weather_open():weather_page.hide();show_settings("lighting");focus_setting("Weather")
 	elif guide.visible:guide.hide();option_list.get_child(1).grab_focus()
 	elif options.visible:
@@ -484,14 +529,24 @@ func back() -> void:
 			var parent: Dictionary=preferences.parent(_settings_group);show_settings(parent.page);focus_setting(parent.focus)
 		elif _settings_group=="assists":
 			show_settings();focus_setting("Assists")
+		elif _settings_group=="trouble":
+			show_settings();focus_setting(preload("res://game/disruption_choice.gd").TITLE)
 		elif not _settings_group.is_empty():
 			var prefix: String="Graphics preset" if _settings_group=="presets" else graphics.GROUPS.get(_settings_group,_settings_group).capitalize()
 			show_settings();focus_setting(prefix)
 		else:options.hide();buttons.settings.grab_focus()
 	else:buttons.services.grab_focus()
 
+## How strict the protection of a train driven by hand is (game/cab_protection.gd).
+func _protection_setting(group: String) -> void:
+	var cab:=preload("res://game/cab_protection.gd").new();cab.load_level()
+	_setting("Train protection · "+cab.LEVEL_NAMES[cab.level],func():
+		var result: int=cab.save_level(cab.next_level());show_settings(group);focus_setting("Train protection ·");preference_result(result))
+	var help:=Style.label(option_list,"When you drive. "+cab.LEVEL_HELP[cab.level],14,Style.MUTED);help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
 func navigate(direction: Vector2i) -> void:
 	if weather_open():weather_screen.navigate(direction);return
+	if drives_open() and drives.navigate(direction):return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus==null:buttons.services.grab_focus();return
 	var next:=focus.find_valid_focus_neighbor(SIDE_BOTTOM if direction.y>0 else SIDE_TOP if direction.y<0 else SIDE_RIGHT if direction.x>0 else SIDE_LEFT)
@@ -503,6 +558,8 @@ func confirm() -> void:
 	if focus is Button and not focus.disabled:focus.pressed.emit()
 
 func scroll(amount: float) -> void:
+	if logbook_open():logbook.scroll(amount);return
+	if drives_open():return
 	if weather_open():return
 	if guide.visible:guide.scroll.scroll_vertical+=roundi(amount)
 	elif options.visible:option_list.get_parent().scroll_vertical+=roundi(amount)

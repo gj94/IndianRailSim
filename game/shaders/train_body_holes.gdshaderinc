@@ -14,6 +14,10 @@
 // along the model its origin is (the tile's start). Copies of the layer under other cars take
 // the same value as the node they copy.
 instance uniform vec2 body_place = vec2(1.0, 0.0);
+// How much of the simulated water this side of this car has (0..1, game/weather_body_water.gd
+// from the car's own history): a side in the lee, under a platform roof or only just caught by
+// the rain shows fewer of the shared drops, the same ones each time.
+instance uniform float body_keep = 1.0;
 // Each hole: z0, z1, y0, y1; its side (+1 the +x side, -1 the -x side, 0 both).
 uniform vec4 holes[24];
 uniform float hole_side[24];

@@ -142,8 +142,8 @@ func test_shader_limits():
 	if not "instance uniform float stock_seed" in inc: return "the seed is an instance uniform"
 	var wet := FileAccess.get_file_as_string("res://game/shaders/train_wet.gdshaderinc")
 	if not "stock_wear.gdshaderinc" in wet: return "the detailed stock's wet layer draws the wear first"
-	if wet.find("stock_wear_apply(") > wet.find("if(weather_wetness<=0.0"): return "the wear comes before the rain, so the rain wets it"
+	if wet.find("stock_wear_apply(") > wet.find("if(!train_is_wet()"): return "the wear comes before the rain, so the rain wets it"
 	var fleet := FileAccess.get_file_as_string("res://game/shaders/fleet_surface.gdshader")
 	if not "stock_wear.gdshaderinc" in fleet: return "the fleet finish draws the wear"
-	if fleet.find("stock_wear_apply(") > fleet.find("if(weather_wetness>0.0"): return "the fleet wear comes before the rain"
+	if fleet.find("stock_wear_apply(") > fleet.find("if(train_is_wet()"): return "the fleet wear comes before the rain"
 	return true

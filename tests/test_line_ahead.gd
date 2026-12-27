@@ -147,3 +147,20 @@ func test_the_way_ahead_is_followed_once_a_second_but_the_countdown_is_always_fr
 	w.time = held
 	if not is_same(first.rows, second.rows): return "within a second the last walk stands"
 	return true if is_equal_approx(first.dwell_seconds - second.dwell_seconds, 5.0) else "the wait must tick: %s then %s" % [first.dwell_seconds, second.dwell_seconds]
+
+func test_a_walk_spread_over_frames_finds_what_a_whole_one_does():
+	var w := _traffic()
+	for id: String in ["K3", w.trains.keys()[0], w.trains.keys()[1]]:
+		var t: Train = w.trains[id]
+		var line := Line.new()
+		var whole: Dictionary = line.ahead(w, t, {})
+		line.spread = true
+		line._walked.when = -100000
+		line._walked.rows = []
+		if not line.ahead(w, t, {}).rows.is_empty(): return "the walk was made at once"
+		var frames := 0
+		while not line._walking.is_empty() and frames < 100000:
+			line._follow(line._walking, 1) # one look at the clock and it stops: then a real share
+			line.work(); frames += 1
+		if line._walked.rows != whole.rows: return "%s: %s, whole %s" % [id, line._walked.rows, whole.rows]
+	return true

@@ -134,7 +134,7 @@
     "source_objects": 12359,
     "mesh_groups": 24,
     "triangles": 2885744,
-    "output_sha256": "ad64caffb9c42ea6cb50271d05125e5bd9df3c5e9d05958258c46c69751e32d9",
+    "output_sha256": "0eae71781ce62da3c9cbcc51b4b21c1c9909df1ee7fb0159e7aa8e7ec54f8f85",
     "detailed_materials": true,
     "source_revision": "de45b4e0e4194af47b1182800b7d103409c69478",
     "visible_source_objects": 12331,
@@ -163,6 +163,11 @@
         "uri": "wap7_detail/occlusion.bin",
         "byteLength": 11026668,
         "sha256": "9f10a733edbd34a0b8016a46d8c8cd6ef59edb8e501cca5e409d2dea87a7a2c2"
+      },
+      {
+        "uri": "wap7_detail/desk.bin",
+        "byteLength": 2307908,
+        "sha256": "399f350c233469f1378a201ed73afc3bdad7f7e2afa3458de6963ab0e13b0083"
       }
     ],
     "material_count": 109,
@@ -176,6 +181,19 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "CAB_A_INTERIOR": [
+          141733,
+          92557
+        ],
+        "CAB_B_INTERIOR": [
+          141755,
+          91137
+        ]
+      }
     }
   },
   "vb_dtc": {
@@ -795,7 +813,7 @@
     "source_objects": 2203,
     "mesh_groups": 13,
     "triangles": 1515756,
-    "output_sha256": "48c930868090828f3d8708a6999f81e63f82c3febf10ffb118bd748bf04285a5",
+    "output_sha256": "3ffb9c2bff6146f5ac42fed57a2fbb5e98de8677de99f0af2274587dab577933",
     "detailed_materials": true,
     "source_revision": "91bcc2899eeedccb7497374227d1c81562279640",
     "visible_source_objects": 2138,
@@ -813,7 +831,17 @@
       {
         "uri": "vb_dtc_detail/occlusion.bin",
         "byteLength": 4506436,
-        "sha256": "27d798049cc0247df17149d2f5f1095419c30f435774f2ba6312ee89456e9f2c"
+        "sha256": "acc87a05a6401853f07c44fabe3cd61a3a36496becde7d4c2660dba68c191664"
+      },
+      {
+        "uri": "vb_dtc_detail/facing.bin",
+        "byteLength": 1122984,
+        "sha256": "6e60d9258f828d45efe9dce79e0e3b05cd96a869ba12478d2e8687daf51f3f2f"
+      },
+      {
+        "uri": "vb_dtc_detail/desk.bin",
+        "byteLength": 641304,
+        "sha256": "ea7d02e96866743a0b75d5d69d0df57b7c74db2ff6f9bf07fdebce04f4acd60e"
       }
     ],
     "material_count": 57,
@@ -828,6 +856,19 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "side_facing": {
+      "version": 1,
+      "triangles": 2988
+    },
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "CAB_INTERIOR": [
+          42400,
+          92316
+        ]
+      }
     }
   },
   "wag12b_a": {
@@ -15501,7 +15542,7 @@
     "source_objects": 1936,
     "mesh_groups": 12,
     "triangles": 1946716,
-    "output_sha256": "a7179ffb2e277b4db2c552748f39b66278f236083cae759b142d115599355251",
+    "output_sha256": "231a1943b4f2b7823b041f29e27d287e04b6ad928a013e22652b370b78970744",
     "detailed_materials": true,
     "source_revision": "91bcc2899eeedccb7497374227d1c81562279640",
     "visible_source_objects": 1844,
@@ -15519,7 +15560,12 @@
       {
         "uri": "vb_mc_detail/occlusion.bin",
         "byteLength": 5245308,
-        "sha256": "0825959e5ffdbdceede6a36aa99d559cd15d7ce971d7ae0d91db7a4fcd3accc3"
+        "sha256": "80ad0b164db82307674e0511abd086c88862448abdc1ba7838238c776ebca76a"
+      },
+      {
+        "uri": "vb_mc_detail/facing.bin",
+        "byteLength": 807072,
+        "sha256": "d0fda522543534543a2b79af793f6ffa997b21ac2c7972a3a8d9be4d4ee44f69"
       }
     ],
     "material_count": 36,
@@ -15533,6 +15579,10 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "side_facing": {
+      "version": 1,
+      "triangles": 2520
     }
   },
   "vb_mc2": {
@@ -16551,7 +16601,7 @@
     "source_objects": 1937,
     "mesh_groups": 12,
     "triangles": 1946928,
-    "output_sha256": "5591b23bca25f13c90a55ab30231b94b2d84e9bdfb272400a33ae89ac77de201",
+    "output_sha256": "5ff01eccdfe0c77e89ec959f6821e299353c3dc14cac71fda289dc1cfbc5ea51",
     "detailed_materials": true,
     "source_revision": "91bcc2899eeedccb7497374227d1c81562279640",
     "visible_source_objects": 1845,
@@ -16569,7 +16619,12 @@
       {
         "uri": "vb_mc2_detail/occlusion.bin",
         "byteLength": 5246252,
-        "sha256": "33f70d9544d1ab7d69e2b5b0a0ea1c6717b3c8b7bf742910766b64d45a4d0e7e"
+        "sha256": "a9d8dd4a20e6541185903875e7c3bef8f19cc43bf0ee0386b71d11024e77142d"
+      },
+      {
+        "uri": "vb_mc2_detail/facing.bin",
+        "byteLength": 807072,
+        "sha256": "d0fda522543534543a2b79af793f6ffa997b21ac2c7972a3a8d9be4d4ee44f69"
       }
     ],
     "material_count": 36,
@@ -16583,6 +16638,10 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "side_facing": {
+      "version": 1,
+      "triangles": 2520
     }
   },
   "vb_tc_cc": {
@@ -17613,7 +17672,7 @@
     "source_objects": 2717,
     "mesh_groups": 39,
     "triangles": 2211172,
-    "output_sha256": "901004213c44d71911189470386f947fff4e7b1043cad7c59383503857219718",
+    "output_sha256": "510cb09d90e69cafc20d178c3787f46c6d741a9c84d30664501fffd38c33ca1d",
     "detailed_materials": true,
     "source_revision": "91bcc2899eeedccb7497374227d1c81562279640",
     "visible_source_objects": 2594,
@@ -17636,7 +17695,12 @@
       {
         "uri": "vb_tc_cc_detail/occlusion.bin",
         "byteLength": 6100420,
-        "sha256": "59d09358d0aa26731f956cad73a8328fa6b8236305079db1ed4657868066caf6"
+        "sha256": "b54110d26064c8e05bcd804b12a44ff14efb5b59e7e4a9f846a13dbc11f8c7dc"
+      },
+      {
+        "uri": "vb_tc_cc_detail/facing.bin",
+        "byteLength": 817536,
+        "sha256": "90ebd0773a8e697dad519dfa70bf031ee122eca9e2b565578df8a4baa1f1a09a"
       }
     ],
     "material_count": 48,
@@ -17650,6 +17714,10 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "side_facing": {
+      "version": 1,
+      "triangles": 2520
     }
   },
   "vb_tc_ec": {
@@ -18368,7 +18436,7 @@
     "source_objects": 2660,
     "mesh_groups": 39,
     "triangles": 2580824,
-    "output_sha256": "b7341afafd40941ff60286bf27d61dbb8509239667006ca2cc060d366a32c836",
+    "output_sha256": "1b8939c3d5d486405c2d7093b878c3ef0c4bb37dd221672bbb16a5c4d0f18af9",
     "detailed_materials": true,
     "source_revision": "91bcc2899eeedccb7497374227d1c81562279640",
     "visible_source_objects": 2563,
@@ -18391,7 +18459,12 @@
       {
         "uri": "vb_tc_ec_detail/occlusion.bin",
         "byteLength": 6716740,
-        "sha256": "04196c9232f86fd3b4d79ecc4573d648112ed80ac929ccfe8b2ca1f4230da58f"
+        "sha256": "8256370dd90c7b49e6ffc153086f33004bd8bba38591009f8bd529c02818070e"
+      },
+      {
+        "uri": "vb_tc_ec_detail/facing.bin",
+        "byteLength": 840576,
+        "sha256": "a34e0ff879f5f978deceb11f7edfa63dee67d0758a910213a51617d8795c097b"
       }
     ],
     "material_count": 49,
@@ -18405,6 +18478,10 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "side_facing": {
+      "version": 1,
+      "triangles": 2520
     }
   },
   "vb_ndtc_ec": {
@@ -19111,7 +19188,7 @@
     "source_objects": 1888,
     "mesh_groups": 12,
     "triangles": 2309336,
-    "output_sha256": "ee501e5fb81634d91cb1917fc2ff34afc90f2b12fb925dff969e2121ffe979ff",
+    "output_sha256": "c19a737664b1f23814d26b9f2b32c945ddab76f593a821ae92d28c1c13808f1a",
     "detailed_materials": true,
     "source_revision": "91bcc2899eeedccb7497374227d1c81562279640",
     "visible_source_objects": 1822,
@@ -19134,7 +19211,12 @@
       {
         "uri": "vb_ndtc_ec_detail/occlusion.bin",
         "byteLength": 5774092,
-        "sha256": "6355ca795efcaa8f20b6cc2870d325a7b15f327d6bc8f065f9231709f4ce5a44"
+        "sha256": "4d06b337213eefd2511dc6414aaaabd6b4403369c8d473b2b3a0e52d9a4d3992"
+      },
+      {
+        "uri": "vb_ndtc_ec_detail/facing.bin",
+        "byteLength": 950760,
+        "sha256": "24b11cf2238b522c993c02c90e3fc71bdf8b1f1ba1b27b6e95bb4c854647b9cd"
       }
     ],
     "material_count": 38,
@@ -19148,6 +19230,10 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "side_facing": {
+      "version": 1,
+      "triangles": 2520
     }
   },
   "vb_ndtc_ec2": {
@@ -19854,7 +19940,7 @@
     "source_objects": 1888,
     "mesh_groups": 12,
     "triangles": 2309536,
-    "output_sha256": "5014bb156fe680ee2ab2620e32298a2de22c78e794128c37c5d4ab9ef8440496",
+    "output_sha256": "7a6045cd84ef7879f44337eb1ff33456390138d131e23019a19527788aa7f008",
     "detailed_materials": true,
     "source_revision": "91bcc2899eeedccb7497374227d1c81562279640",
     "visible_source_objects": 1822,
@@ -19877,7 +19963,12 @@
       {
         "uri": "vb_ndtc_ec2_detail/occlusion.bin",
         "byteLength": 5774940,
-        "sha256": "d5b3bfbc27f393216ce22b7cdb72a959189da3acf12fd5690e8a6a72485661da"
+        "sha256": "5154c96cc2b824d24ba0c768dc971a346b922ee1b2d2b8e6ee29bdfd29ab3a4b"
+      },
+      {
+        "uri": "vb_ndtc_ec2_detail/facing.bin",
+        "byteLength": 950760,
+        "sha256": "39bdb603df791a790819dd1136977fe8baadd112fd64a343689df8cde057eb22"
       }
     ],
     "material_count": 38,
@@ -19891,6 +19982,10 @@
       "contact_m": 0.55,
       "enclosure_m": 5.0,
       "probe_cell_m": 0.02
+    },
+    "side_facing": {
+      "version": 1,
+      "triangles": 2520
     }
   },
   "wag9": {
@@ -22740,7 +22835,7 @@
     "source_objects": 47,
     "mesh_groups": 16,
     "triangles": 172296,
-    "output_sha256": "3c8cebbce3d80f6f6f625c8d3d9a29a7f267b403862a947f5b1c36510ab233a6",
+    "output_sha256": "372f959a9c4b31e09177fb937ec3bfd76ca8689f6963a23df1e42356093db339",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "eloco",
@@ -22749,7 +22844,21 @@
       "front": 9.377,
       "rear": -9.377
     },
-    "axles_per_bogie": 3
+    "axles_per_bogie": 3,
+    "dependencies": [
+      {
+        "uri": "ir_wap4_detail/desk.bin",
+        "byteLength": 192504,
+        "sha256": "d0050f7f8c8c3f1ae41f3b58337e1e99fd935b1b52e154461bfec16336c9b3dc"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 5626,
+        "B": 5626
+      }
+    }
   },
   "ir_wap5": {
     "id": "ir_wap5",
@@ -22898,7 +23007,7 @@
     "source_objects": 43,
     "mesh_groups": 14,
     "triangles": 148544,
-    "output_sha256": "8b6cb9998c7244bb1e193fb18cd68110586b296fabbedeaf001fbd7d9d011827",
+    "output_sha256": "ff890133bad609b6a2e0ab68c1ab8f4672da6eab3cd408f81d23563dd519b169",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "eloco",
@@ -22907,7 +23016,21 @@
       "front": 9.061,
       "rear": -9.061
     },
-    "axles_per_bogie": 2
+    "axles_per_bogie": 2,
+    "dependencies": [
+      {
+        "uri": "ir_wap5_detail/desk.bin",
+        "byteLength": 170616,
+        "sha256": "1cbc3b6a416b452055e8a282a38418e3b8612d7f7ec71a20ccd845fd64af6fca"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 6160,
+        "B": 6160
+      }
+    }
   },
   "ir_wdm3a": {
     "id": "ir_wdm3a",
@@ -23002,9 +23125,9 @@
       {
         "node": "CAB_EYE_CAMERA_REFERENCE_FRONT",
         "position": [
-          -1.72,
-          3.36,
-          -5.9
+          -1.17,
+          3.3,
+          -5.16
         ]
       }
     ],
@@ -23015,7 +23138,7 @@
     "source_objects": 31,
     "mesh_groups": 10,
     "triangles": 109924,
-    "output_sha256": "d2c7a7a79e5f556c5b2b5a4f32418c70a01fdc5f3664b87d9f27bfc1325a57b2",
+    "output_sha256": "3cfc915cf7b6003a24ae8c3dc2932c270c061935a70a92d28f55348ec0e9e76a",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "dloco",
@@ -23024,7 +23147,20 @@
       "front": 8.546,
       "rear": -8.546
     },
-    "axles_per_bogie": 3
+    "axles_per_bogie": 3,
+    "dependencies": [
+      {
+        "uri": "ir_wdm3a_detail/desk.bin",
+        "byteLength": 58224,
+        "sha256": "8e38f5d3c40ff8d2755640c9a15d71ef82a2fa0c93660c7a014b7b82c5a8dbb7"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 8136
+      }
+    }
   },
   "ir_wdm3d": {
     "id": "ir_wdm3d",
@@ -23119,9 +23255,9 @@
       {
         "node": "CAB_EYE_CAMERA_REFERENCE_FRONT",
         "position": [
-          -1.75,
-          3.36,
-          -6.1
+          -1.17,
+          3.32,
+          -5.41
         ]
       }
     ],
@@ -23132,7 +23268,7 @@
     "source_objects": 31,
     "mesh_groups": 10,
     "triangles": 118052,
-    "output_sha256": "d8f16a3b14ee56764bf4dfc6fe89f77862d34579d45b66376c89896b898831b8",
+    "output_sha256": "45af764355334f2efbe6ce43f4bb4b0ce329796503970a26a2e8bfecfb0ad18c",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "dloco",
@@ -23141,7 +23277,20 @@
       "front": 9.296,
       "rear": -9.296
     },
-    "axles_per_bogie": 3
+    "axles_per_bogie": 3,
+    "dependencies": [
+      {
+        "uri": "ir_wdm3d_detail/desk.bin",
+        "byteLength": 61584,
+        "sha256": "e9c1deb1c178963defe9f45914e568f552249fb65c33dcf84d889552ebfd2c8e"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 8136
+      }
+    }
   },
   "ir_wdp4": {
     "id": "ir_wdp4",
@@ -23249,7 +23398,7 @@
     "source_objects": 34,
     "mesh_groups": 10,
     "triangles": 123888,
-    "output_sha256": "e63b6b485ef6d4b6da7594c39e589ec6bb4a330d86601f28acdd95d566a4ae82",
+    "output_sha256": "4237981320b0cfe28ef4a0cc586a7dea9d1991e078cf9bf033b4a96463c50e9d",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "dloco",
@@ -23258,7 +23407,20 @@
       "front": 10.602,
       "rear": -10.602
     },
-    "axles_per_bogie": 3
+    "axles_per_bogie": 3,
+    "dependencies": [
+      {
+        "uri": "ir_wdp4_detail/desk.bin",
+        "byteLength": 72648,
+        "sha256": "e28cbc7f57cfde47a1bb577865bd91e5138bea1c8eac544270bafb557867987a"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 6156
+      }
+    }
   },
   "ir_wdp4b": {
     "id": "ir_wdp4b",
@@ -23366,7 +23528,7 @@
     "source_objects": 34,
     "mesh_groups": 10,
     "triangles": 121208,
-    "output_sha256": "8b62a73893af6ba3465f90eb91a07dc77368d9aca454e0cdcf340a250f55267e",
+    "output_sha256": "68b5439ff9e3467d06acdfe5f7f7131ddb0b19f2daeb3fc49a31b65db739e88f",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "dloco",
@@ -23375,7 +23537,20 @@
       "front": 10.602,
       "rear": -10.602
     },
-    "axles_per_bogie": 3
+    "axles_per_bogie": 3,
+    "dependencies": [
+      {
+        "uri": "ir_wdp4b_detail/desk.bin",
+        "byteLength": 72648,
+        "sha256": "4897656481bb4410544922298f04dbb10365ba50aa9c5fc283f680cb079676f6"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 6156
+      }
+    }
   },
   "ir_wdp4d": {
     "id": "ir_wdp4d",
@@ -23491,7 +23666,7 @@
     "source_objects": 35,
     "mesh_groups": 10,
     "triangles": 137668,
-    "output_sha256": "482027593bae78bc445ad9193fb868f8979a8670500f97ededf8994a41210ab8",
+    "output_sha256": "4b82f3308e2939119e48d199e89f78d326e7dd23fcf541923a102b23f3a351ff",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "dloco",
@@ -23500,7 +23675,21 @@
       "front": 11.481,
       "rear": -11.481
     },
-    "axles_per_bogie": 3
+    "axles_per_bogie": 3,
+    "dependencies": [
+      {
+        "uri": "ir_wdp4d_detail/desk.bin",
+        "byteLength": 125064,
+        "sha256": "501baf5323ddfa26abd9097ebacd09c6a86541d9c8c3fc4c67b30a56b11d78cc"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 6156,
+        "B": 6156
+      }
+    }
   },
   "ir_tejas_cc": {
     "id": "ir_tejas_cc",
@@ -29883,7 +30072,7 @@
     "source_objects": 49,
     "mesh_groups": 11,
     "triangles": 94898,
-    "output_sha256": "f8d6cdf321603b0bfbb30e4a934f93ff0302af361a9aa0f51615d52a2746d72a",
+    "output_sha256": "6de90353bf3575c7a04b5aff6f41868dc52a98b868205b65e4538d909603fade",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "mu",
@@ -29894,7 +30083,20 @@
     },
     "axles_per_bogie": 2,
     "seats": 18,
-    "aisle": 0.0
+    "aisle": 0.0,
+    "dependencies": [
+      {
+        "uri": "ir_memu_dmc_detail/desk.bin",
+        "byteLength": 176280,
+        "sha256": "8093fb9f497a013349331e8deb1112f52713b047622a138431128ecdcb37c8dd"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 6160
+      }
+    }
   },
   "ir_demu_dpc": {
     "id": "ir_demu_dpc",
@@ -30153,7 +30355,7 @@
     "source_objects": 38,
     "mesh_groups": 8,
     "triangles": 89950,
-    "output_sha256": "0b7af955148cd33d3efa2822001c799c9bac5fcfa31dcdfefa4546f680d50bbc",
+    "output_sha256": "588dd6b56d4812cc41276e58823b7fae05337accbf73bf4f87bf71b3d6268414",
     "source_revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd",
     "family": "ir",
     "kind": "mu",
@@ -30164,6 +30366,19 @@
     },
     "axles_per_bogie": 2,
     "seats": 14,
-    "aisle": 0.0
+    "aisle": 0.0,
+    "dependencies": [
+      {
+        "uri": "ir_demu_dpc_detail/desk.bin",
+        "byteLength": 162192,
+        "sha256": "66e3509596ef092646848bc27edfc38c3ba3e40f9a904e4f26d5e6102237d2b5"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 6156
+      }
+    }
   }
 }

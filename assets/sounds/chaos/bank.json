@@ -1,0 +1,471 @@
+{
+ "level_db": -20.0,
+ "groups": {
+  "bar": [
+   "bar-0",
+   "bar-1",
+   "bar-2",
+   "bar-3"
+  ],
+  "hammer": [
+   "hammer-0",
+   "hammer-1",
+   "hammer-2"
+  ],
+  "shovel": [
+   "shovel-0",
+   "shovel-1",
+   "shovel-2"
+  ],
+  "spanner": [
+   "spanner-0",
+   "spanner-1"
+  ],
+  "generator": [
+   "generator"
+  ],
+  "tamper": [
+   "tamper"
+  ],
+  "saw-idle": [
+   "saw-idle"
+  ],
+  "saw-cut": [
+   "saw-cut-0",
+   "saw-cut-1",
+   "saw-cut-2"
+  ],
+  "axe": [
+   "axe-0",
+   "axe-1",
+   "axe-2"
+  ],
+  "branch": [
+   "branch-0",
+   "branch-1"
+  ],
+  "log": [
+   "log-0",
+   "log-1"
+  ],
+  "rock": [
+   "rock-0",
+   "rock-1",
+   "rock-2",
+   "rock-3"
+  ],
+  "earth-run": [
+   "earth-run"
+  ],
+  "water-run": [
+   "water-run"
+  ],
+  "water-lap": [
+   "water-lap"
+  ],
+  "wheels-water": [
+   "wheels-water"
+  ],
+  "frogs": [
+   "frogs"
+  ],
+  "cowbell": [
+   "cowbell-0",
+   "cowbell-1",
+   "cowbell-2",
+   "cowbell-3"
+  ],
+  "low": [
+   "low-0",
+   "low-1",
+   "low-2"
+  ],
+  "crank": [
+   "crank"
+  ],
+  "blades": [
+   "blades"
+  ],
+  "clamp": [
+   "clamp"
+  ],
+  "rod-tap": [
+   "rod-tap-0",
+   "rod-tap-1"
+  ],
+  "detonator": [
+   "detonator-0",
+   "detonator-1"
+  ],
+  "lookout": [
+   "lookout-0",
+   "lookout-1"
+  ],
+  "shout-drover": [
+   "shout-drover-0",
+   "shout-drover-1",
+   "shout-drover-2",
+   "shout-drover-3"
+  ],
+  "shout-train": [
+   "shout-train-0",
+   "shout-train-1",
+   "shout-train-2",
+   "shout-train-3",
+   "shout-train-4"
+  ],
+  "shout-work": [
+   "shout-work-0",
+   "shout-work-1",
+   "shout-work-2",
+   "shout-work-3",
+   "shout-work-4",
+   "shout-work-5",
+   "shout-work-6",
+   "shout-work-7",
+   "shout-work-8"
+  ]
+ },
+ "files": {
+  "bar-0": {
+   "seconds": 0.835,
+   "rate": 32000,
+   "loop": false
+  },
+  "bar-1": {
+   "seconds": 0.653,
+   "rate": 32000,
+   "loop": false
+  },
+  "bar-2": {
+   "seconds": 0.8,
+   "rate": 32000,
+   "loop": false
+  },
+  "bar-3": {
+   "seconds": 0.394,
+   "rate": 32000,
+   "loop": false
+  },
+  "hammer-0": {
+   "seconds": 1.212,
+   "rate": 32000,
+   "loop": false
+  },
+  "hammer-1": {
+   "seconds": 1.245,
+   "rate": 32000,
+   "loop": false
+  },
+  "hammer-2": {
+   "seconds": 1.249,
+   "rate": 32000,
+   "loop": false
+  },
+  "shovel-0": {
+   "seconds": 1.514,
+   "rate": 32000,
+   "loop": false
+  },
+  "shovel-1": {
+   "seconds": 1.515,
+   "rate": 32000,
+   "loop": false
+  },
+  "shovel-2": {
+   "seconds": 1.521,
+   "rate": 32000,
+   "loop": false
+  },
+  "spanner-0": {
+   "seconds": 2.055,
+   "rate": 32000,
+   "loop": false
+  },
+  "spanner-1": {
+   "seconds": 1.949,
+   "rate": 32000,
+   "loop": false
+  },
+  "generator": {
+   "seconds": 6.0,
+   "rate": 16000,
+   "loop": true
+  },
+  "tamper": {
+   "seconds": 6.0,
+   "rate": 16000,
+   "loop": true
+  },
+  "saw-idle": {
+   "seconds": 4.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "saw-cut-0": {
+   "seconds": 6.252,
+   "rate": 32000,
+   "loop": false
+  },
+  "saw-cut-1": {
+   "seconds": 4.818,
+   "rate": 32000,
+   "loop": false
+  },
+  "saw-cut-2": {
+   "seconds": 7.724,
+   "rate": 32000,
+   "loop": false
+  },
+  "axe-0": {
+   "seconds": 0.564,
+   "rate": 32000,
+   "loop": false
+  },
+  "axe-1": {
+   "seconds": 0.595,
+   "rate": 32000,
+   "loop": false
+  },
+  "axe-2": {
+   "seconds": 0.62,
+   "rate": 32000,
+   "loop": false
+  },
+  "branch-0": {
+   "seconds": 1.926,
+   "rate": 32000,
+   "loop": false
+  },
+  "branch-1": {
+   "seconds": 2.333,
+   "rate": 32000,
+   "loop": false
+  },
+  "log-0": {
+   "seconds": 1.289,
+   "rate": 32000,
+   "loop": false
+  },
+  "log-1": {
+   "seconds": 1.261,
+   "rate": 32000,
+   "loop": false
+  },
+  "rock-0": {
+   "seconds": 2.452,
+   "rate": 32000,
+   "loop": false
+  },
+  "rock-1": {
+   "seconds": 2.49,
+   "rate": 32000,
+   "loop": false
+  },
+  "rock-2": {
+   "seconds": 2.571,
+   "rate": 32000,
+   "loop": false
+  },
+  "rock-3": {
+   "seconds": 2.569,
+   "rate": 32000,
+   "loop": false
+  },
+  "earth-run": {
+   "seconds": 7.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "water-run": {
+   "seconds": 9.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "water-lap": {
+   "seconds": 11.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "wheels-water": {
+   "seconds": 6.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "frogs": {
+   "seconds": 12.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "cowbell-0": {
+   "seconds": 1.559,
+   "rate": 32000,
+   "loop": false
+  },
+  "cowbell-1": {
+   "seconds": 1.208,
+   "rate": 32000,
+   "loop": false
+  },
+  "cowbell-2": {
+   "seconds": 1.334,
+   "rate": 32000,
+   "loop": false
+  },
+  "cowbell-3": {
+   "seconds": 0.963,
+   "rate": 32000,
+   "loop": false
+  },
+  "low-0": {
+   "seconds": 3.037,
+   "rate": 32000,
+   "loop": false
+  },
+  "low-1": {
+   "seconds": 2.239,
+   "rate": 32000,
+   "loop": false
+  },
+  "low-2": {
+   "seconds": 2.398,
+   "rate": 32000,
+   "loop": false
+  },
+  "crank": {
+   "seconds": 6.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "blades": {
+   "seconds": 5.0,
+   "rate": 32000,
+   "loop": true
+  },
+  "clamp": {
+   "seconds": 3.236,
+   "rate": 32000,
+   "loop": false
+  },
+  "rod-tap-0": {
+   "seconds": 0.992,
+   "rate": 32000,
+   "loop": false
+  },
+  "rod-tap-1": {
+   "seconds": 1.219,
+   "rate": 32000,
+   "loop": false
+  },
+  "detonator-0": {
+   "seconds": 1.937,
+   "rate": 32000,
+   "loop": false
+  },
+  "detonator-1": {
+   "seconds": 1.908,
+   "rate": 32000,
+   "loop": false
+  },
+  "lookout-0": {
+   "seconds": 1.671,
+   "rate": 32000,
+   "loop": false
+  },
+  "lookout-1": {
+   "seconds": 3.149,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-drover-0": {
+   "seconds": 1.985,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-drover-1": {
+   "seconds": 2.077,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-drover-2": {
+   "seconds": 2.032,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-drover-3": {
+   "seconds": 1.895,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-train-0": {
+   "seconds": 2.238,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-train-1": {
+   "seconds": 2.412,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-train-2": {
+   "seconds": 1.712,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-train-3": {
+   "seconds": 2.431,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-train-4": {
+   "seconds": 2.427,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-0": {
+   "seconds": 1.699,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-1": {
+   "seconds": 1.571,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-2": {
+   "seconds": 1.665,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-3": {
+   "seconds": 1.829,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-4": {
+   "seconds": 1.813,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-5": {
+   "seconds": 1.784,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-6": {
+   "seconds": 2.336,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-7": {
+   "seconds": 2.302,
+   "rate": 32000,
+   "loop": false
+  },
+  "shout-work-8": {
+   "seconds": 2.219,
+   "rate": 32000,
+   "loop": false
+  }
+ }
+}

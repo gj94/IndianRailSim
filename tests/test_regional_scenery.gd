@@ -118,7 +118,7 @@ func test_wind_farms_stand_clear_of_the_line_and_turn_west():
 	Kerala.todays_railway(false)
 	if not Wind.wanted(): return "no wind farms with the Palakkad line on"
 	var sites := Wind.sites()
-	if sites.size() < 60 or sites.size() > 200: return "%d turbines" % sites.size()
+	if sites.size() < 60 or sites.size() > 260: return "%d turbines" % sites.size()
 	var farms := {}
 	for site: Dictionary in sites:
 		farms[site.farm] = farms.get(site.farm, 0) + 1

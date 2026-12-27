@@ -51,6 +51,10 @@ stop" and kept only the release hiss (`docs/progress.md`, 2 December morning;
   knock (0.3); units and Vande Bharat none.
 - **The grind was a loop of noise.** Brake squeal now is a wheel's tone (below).
 
+## Bridges and crossings
+
+A deck's roar and its knock under each clack: `docs/structure-sounds.md`.
+
 ## Brake squeal
 
 Real tread-brake squeal is a wheel ringing at one of its own modes, driven by the block's

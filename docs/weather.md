@@ -73,8 +73,9 @@ graphics options are applied); it runs before the readers each frame.
 | `choice` | the player's choice: a level or `changing` (added 8 Dec) |
 | `rain` | 0..1; a level change builds or eases off over about half a minute |
 | `wind`, `gust` | m/s world x/z (from the west-south-west, wandering 25 degrees); gust 0..1 over seconds |
-| `wetness` | 0..1: wets within a minute or two of rain (faster in a downpour); dries over 15-25 minutes (slower at night) |
-| `puddles` | 0..1: a few minutes of medium rain or more to form, about half an hour to go; never above `wetness` |
+| `wetness` | 0..1, the film: wets within a minute or two of rain (faster in a downpour); dries over 15-25 minutes (slower at night) |
+| `soil` | 0..1: how far the ground is soaked: an hour and more of rain, hours to dry (added 23 Dec) |
+| `puddles` | 0..1, standing water: builds for an hour and more of rain and outlasts the film by an hour (since 23 Dec 2026; before, six minutes to its most, and never above `wetness`) |
 | `darkness` | 0..1, the cloud's darkening |
 | `lightning` | strikes: `{at, distance, direction, brightness, bolt}`; thunder is `distance / 343` s later; entries older than 30 s go |
 | `flash` | the lightning flash lighting the scene now, 0..1 (added 8 Dec) |
@@ -89,8 +90,12 @@ graphics options are applied); it runs before the readers each frame.
 | `cells`, `cells_clock` | the field's cells within 60 km of the camera, published twice a second from a worker; read these, do not sample the field again |
 
 Showers, wetness and puddles follow the railway clock (fast-forward dries the platform faster, a
-pause holds it); the rain's look, the wind and lightning follow the wall clock. A journey starts
-in its weather's stride (wet ground, puddles formed); later changes ease in.
+pause holds it); the rain's look, the wind and lightning follow the wall clock. With a
+fixed level the ground at the camera is stepped by the ground water map's own model
+(`weather_driver.gd` `_step_ground`); in changing weather it is the map's value there. A journey
+starts with the rain falling and three minutes of it on the ground (`START_MINUTES`; a resumed save
+twenty), so it is seen to build up; a time skip brings the rain of the time skipped. Later changes
+ease in.
 
 ## The weather field (`game/weather_field.gd`)
 
@@ -103,7 +108,9 @@ everything here. The fixed levels (Clear .. Stormy) are unchanged: one weather e
 origin: x east, z south, origin near Ernakulam South; close to an equirectangular projection
 about 9.97 N 76.29 E (x = (lon - 76.29) x 109.7 km, z = (9.969 - lat) x 110.8 km). The railway
 spans x -58 km (Kozhikode) .. +128 km (Nagercoil), z -147 km (Nilambur) .. +200 km; cells are
-born over x -170..200 km, z -240..250 km, sea upwind included.
+born over x -170..200 km, z -240..250 km, sea upwind included. With the Madurai line built, a
+second strip to x 300 km has its own cells (numbered from 3000), so the showers of the older area
+are the same with and without it.
 
 **Cells.** Generated per 15 minutes of birth time from (preset, seed, bucket) by a hash, cached
 behind a lock, so a field is a pure function of preset, seed, clock and place and safe on worker
@@ -467,14 +474,22 @@ UI tour steps: `tools/ui_tour_weather_prompt.txt` (copy it out of `tools/` first
 ## Rain (`game/weather_rain.gd`)
 
 - **Drops**: two boxes of GPU particles (`weather_rain_drops.gdshader`) that travel with the
-  camera, set a little ahead of where it looks: a dense near box (26 m across, 26,000 drops at
-  full rate) and a sparser far box (68 m, 22,000, centred 24 m ahead), hollow where the near
+  camera, set a little ahead of where it looks: a dense near box (26 m across, 32,000 drops at
+  full rate) and a sparser far box (68 m, 30,000, centred 24 m ahead), hollow where the near
   one is. Drops live in
   world space (a moving train runs through them) and wrap round their box, so it never runs
   out ahead of a fast train. Bigger drops fall faster (5 m/s drizzle .. 9.6 storm); the wind
   slants them, gust bands 60-80 m apart sweep through downwind, and each sways a little.
+  The share falling is the rate to the power 1.5 (`drop_share`), and the drops' width and their
+  streaks' length grow with it, so light, medium, heavy and storm differ at a glance (in even steps
+  medium, heavy and a storm looked alike). The more drops, the less lamplight each takes, or a storm
+  under station lamps looks like snow. In heavy rain the drops come in sheets: denser curtains
+  some ten metres across that travel downwind, plainer the harder it gusts. A train going past drags
+  the drops beside it (`weather_passing.gdshaderinc`). A drop put back at the top keeps the way it
+  had already fallen: a long frame used to put them all in one thin layer, and the rain then showed
+  in some pictures and hardly in others.
 - **Streaks** (`weather_rain_streak.gdshader`): each drop is drawn along its velocity *relative
-  to the camera* over a 26 ms exposure: a short slanted dash from a standing train, long lines
+  to the camera* over a 20 ms (drizzle) to 31 ms (storm) exposure: a short slanted dash from a standing train, long lines
   rushing at the windscreen from a fast one. Never thinner than a pixel and a fifth (thinner
   drops are drawn that wide and fainter), longer streaks fainter per pixel, so thin rain does
   not shimmer.
@@ -503,10 +518,8 @@ UI tour steps: `tools/ui_tour_weather_prompt.txt` (copy it out of `tools/` first
   integral in closed form, so the glow is strongest in the first metres of the beam and fades
   ahead). The lit rain right in front of your lamps, the glare round an oncoming train. At
   night, in rain only.
-- **Spray** (`game/weather_spray.gd`, `weather_spray.gdshader`, `weather_spray_draw.gdshader`):
-  for the three trains nearest the camera at speed in medium rain or heavier, mist off the
-  bogies of the cars nearest the camera, dragged along behind the train for a moment, spreading
-  and drifting off on the wind.
+- **Spray** (`game/weather_spray.gd`): the water a running train throws, its wake and what the station
+  does about it: `docs/wet-weather.md`, "A train goes past in the rain".
 
 ### Rain and temporal anti-aliasing (`game/weather_rain_taa.gd`)
 

@@ -20,6 +20,7 @@ static func snapshot(world: RailWorld,train: Train) -> Dictionary:
 	var distance:=world._stop_distance(train.path[0].edge,train.path[0].dir,train.head_s,stop,[])
 	var cruise:=preload("res://sim/dispatch_prediction.gd").cruise(train)
 	var running:=distance/cruise+maxf(0,cruise-train.speed)/maxf(.1,train.max_accel)*.5+cruise/maxf(.1,train.service_decel)*.5
+	if world.disruptions!=null and world.disruptions.slow.version>0:running+=world.disruptions.slow.before_next_call(world,train,cruise)
 	var dwell:=maxf(0,tt.release_time()-world.clock_seconds()) if tt.at_stop else 0.0
 	var waiting: String=preload("res://sim/priority_dispatch.gd").hold_reason(world,train,true)
 	var ns:=world.next_signal(train)

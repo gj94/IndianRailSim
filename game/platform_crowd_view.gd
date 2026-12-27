@@ -10,6 +10,11 @@ extends Node3D
 ## SORT_STEP metres. Those within the mid distance get the low mesh as their shadow; the
 ## far ones cast none. One draw per figure and level in use, whatever the head count.
 const Figures := preload("res://game/passenger_figures.gd")
+const Moves := preload("res://game/platform_crowd_moves.gd")
+const Manager := preload("res://game/platform_life_manager.gd")
+const Passing := preload("res://game/weather_passing.gd")
+const WeatherState := preload("res://game/weather_state.gd")
+const WeatherGround := preload("res://game/weather_ground.gd")
 const SORT_STEP := 1.5
 ## Who waits standing, in tenths: Kerala platforms are mostly men in shirt and mundu or
 ## trousers, women in saris and churidars, with schoolchildren and office-goers among them.
@@ -17,7 +22,7 @@ const STANDING := [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6, 7, 7, 8, 0, 3, 1, 4, 6, 8]
 ## [figure index into Figures.PEOPLE, seated, Transform3D in this node's space, id]; _ready adds
 ## [talks (0, or 1 / 2 for the two of a pair), the pair's phase] and turns pairs to each other.
 var people: Array = []
-var _batches := {}       # figure*8 + seated*4 + level -> {mm, node, count}
+var _batches := {}       # figure*8 + seated*4 + level -> Batch
 var _levels := PackedInt32Array()
 ## 1 for whoever stands under open sky: in rain their clothes, hair and skin wet
 ## (game/shaders/passenger_real.gdshader, flag 128 in the custom data's alpha).
@@ -27,6 +32,7 @@ static var dry_people := OS.get_environment("TRAIN_GAME_DRY_PEOPLE") == "1"
 var _sorted_at := Vector3(INF, INF, INF)
 var _centre := Vector3.ZERO
 var _radius := 0.0
+var _box := AABB()
 var _built := false
 var _detail := 1.0
 var _holding := -1
@@ -39,6 +45,23 @@ var _counted := false
 const PREPARE := 150.0
 ## Not drawn at all (tools and tests that want the bare station).
 static var enabled := true
+## How these people move about (platform_crowd_moves.gd); null: they only stand (tools).
+var moves: Moves = null
+var _index := PackedInt32Array()
+var _shadow := PackedInt32Array()
+var _trains: Array = []
+var _trains_wait := 0
+var _walked := false
+var _sorted_msec := 0
+## Time spent moving people, and the frames it was spent in (for profiling).
+static var move_usec := 0
+static var move_frames := 0
+static var move_most := 0       # the longest frame of them
+var _move_began := 0
+## For tools without the game's weather: the rain over every station (-1: the weather's own).
+static var force_rain := -1.0
+## (Loaded, not preloaded: the umbrellas preload this script.)
+static var Umbrellas: Script = null
 ## Re-sorts made and the time they took, all crowds together (for profiling).
 static var sorts := 0
 static var sort_usec := 0
@@ -46,9 +69,16 @@ static var sort_usec := 0
 func _init() -> void:
 	name = "WaitingCrowd"
 
+## The station these people are at (the builder's thread, before anybody is added).
+func moves_at(world, station: Dictionary, origin: Vector3) -> void:
+	moves = Moves.new()
+	moves.setup(world, station, origin)
+
 ## `id` picks the person: figure, colours, pose, the timing of every glance.
-func add(at: Transform3D, id: int, is_seated: bool, open_sky: bool = false) -> void:
+## `spot`: {road, home: Vector2(metres along it, metres out), out, along, minds: has luggage} for people who move.
+func add(at: Transform3D, id: int, is_seated: bool, open_sky: bool = false, spot: Dictionary = {}) -> void:
 	people.append([figure_of(id, is_seated), is_seated, at, id])
+	if moves != null and not spot.is_empty(): moves.add(id, figure_of(id, is_seated), spot.road, is_seated, open_sky, spot.home, at, spot.out, spot.along, spot.get("minds", false))
 	_open.append(1 if open_sky and not dry_people else 0)
 
 ## Which of Figures.PEOPLE the waiting person `id` is.
@@ -65,6 +95,9 @@ func _ready() -> void:
 	_radius = box.size.length() * .5 + 2.0
 	_levels.resize(people.size())
 	_levels.fill(3)
+	_index.resize(people.size()); _index.fill(-1)
+	_shadow.resize(people.size()); _shadow.fill(-1)
+	_box = box.grow(6.0)
 	var spots := []
 	for person in people: spots.append([(person[2] as Transform3D).origin, person[1], person[3], person[0]])
 	var pairs := talkers(spots)
@@ -73,7 +106,27 @@ func _ready() -> void:
 		var talk: Dictionary = pairs.get(i, {})
 		person.append(int(talk.get("role", 0)))
 		person.append(float(talk.get("phase", 0.0)))
-		if not talk.is_empty(): person[2] = Transform3D(Basis.looking_at(talk.facing), (person[2] as Transform3D).origin)
+		if not talk.is_empty():
+			person[2] = Transform3D(Basis.looking_at(talk.facing), (person[2] as Transform3D).origin)
+			if moves != null: moves.face_home(i, talk.facing)
+
+## Everybody in one figure's level: the instances as they go to the renderer, in one piece (a call
+## for each person would each go through the renderer's queue).
+class Batch:
+	var mm: MultiMesh
+	var node: MultiMeshInstance3D
+	var pose := Transform3D.IDENTITY
+	var buf := PackedFloat32Array()
+	var count := 0
+	var dirty := false
+	func put(i: int, xf: Transform3D, data: Color) -> void:
+		var o := i * 16
+		var b := xf.basis; var t := xf.origin
+		buf[o] = b.x.x; buf[o + 1] = b.y.x; buf[o + 2] = b.z.x; buf[o + 3] = t.x
+		buf[o + 4] = b.x.y; buf[o + 5] = b.y.y; buf[o + 6] = b.z.y; buf[o + 7] = t.y
+		buf[o + 8] = b.x.z; buf[o + 9] = b.y.z; buf[o + 10] = b.z.z; buf[o + 11] = t.z
+		buf[o + 12] = data.r; buf[o + 13] = data.g; buf[o + 14] = data.b; buf[o + 15] = data.a
+		dirty = true
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
@@ -82,15 +135,33 @@ func _process(_delta: float) -> void:
 	var reach: float = Figures.LOD_END * Figures.detail * Figures.LOD_SLACK + _radius
 	var away := eye.distance_squared_to(_centre)
 	if away > reach * reach:
-		if visible: visible = false
-		if not _built and away < (reach + PREPARE) * (reach + PREPARE): _make_some()
+		if visible:
+			visible = false
+			if moves != null: moves.step(_now(), [], 0.0, 0.0, false)
+		if away < (reach + PREPARE) * (reach + PREPARE):
+			if not _built: _make_some()
+			elif moves != null: moves.prepare(_rain_here() > .01)
 		return
 	if not visible:
 		visible = true
 		_sorted_at = Vector3(INF, INF, INF)
 	Figures.tick()
-	if eye.distance_squared_to(_sorted_at) < SORT_STEP * SORT_STEP and _detail == Figures.detail and _holding == Figures.holding_version: return
+	var drawn: Array = _step_moves() if moves != null else []
+	if eye.distance_squared_to(_sorted_at) < SORT_STEP * SORT_STEP and _detail == Figures.detail and _holding == Figures.holding_version and not (_walked and Time.get_ticks_msec() - _sorted_msec > 1000):
+		if drawn.is_empty(): return
+		var began_moves := Time.get_ticks_usec()
+		for p in drawn:
+			var i: int = p.index
+			var level := _levels[i]
+			if level > 2: continue
+			_write(i)
+		_send()
+		move_usec += Time.get_ticks_usec() - began_moves
+		move_most = maxi(move_most, Time.get_ticks_usec() - _move_began)
+		return
 	_sorted_at = eye
+	_sorted_msec = Time.get_ticks_msec()
+	_walked = false
 	_detail = Figures.detail
 	_holding = Figures.holding_version
 	var began := Time.get_ticks_usec()
@@ -98,24 +169,113 @@ func _process(_delta: float) -> void:
 	for key in _batches: _batches[key].count = 0
 	for i in people.size():
 		var person: Array = people[i]
-		var at: Transform3D = person[2]
-		var level := Figures.lod_for(eye.distance_to(at.origin), _levels[i] if _levels[i] < 3 else -1)
+		var level := Figures.lod_for(eye.distance_to(moves.people[i].at if moves != null else (person[2] as Transform3D).origin), _levels[i] if _levels[i] < 3 else -1)
 		_levels[i] = level
+		if moves != null: moves.people[i].lod = level
+		_index[i] = -1; _shadow[i] = -1
 		if level > 2: continue
 		var base: int = person[0] * 8 + (4 if person[1] else 0)
-		var data := Figures.custom(Figures.seed_of(person[3]), 0.0, 0.0, person[5], 1.0, false, Figures.holding.get(person[3], 0), person[4])
-		if i < _open.size() and _open[i] != 0: data.a += 128.0
-		for index in ([level, 3] if level <= 1 else [level]):
-			var batch: Dictionary = _batches[base + index]
-			batch.mm.set_instance_transform(batch.count, at * batch.pose)
-			batch.mm.set_instance_custom_data(batch.count, data)
-			batch.count += 1
+		var batch: Batch = _batches[base + level]
+		_index[i] = batch.count; batch.count += 1
+		if level <= 1:
+			batch = _batches[base + 3]
+			_shadow[i] = batch.count; batch.count += 1
+		_write(i)
 	for key in _batches:
-		var batch: Dictionary = _batches[key]
-		batch.mm.visible_instance_count = batch.count
-		batch.node.visible = batch.count > 0
+		var batch: Batch = _batches[key]
+		if batch.mm.visible_instance_count != batch.count: batch.mm.visible_instance_count = batch.count
+		if batch.node.visible != (batch.count > 0): batch.node.visible = batch.count > 0
+	_send()
 	sorts += 1
 	sort_usec += Time.get_ticks_usec() - began
+
+## One person as they are now, into the batch they are drawn with and into the shadows'.
+func _write(i: int) -> void:
+	var person: Array = people[i]
+	var base: int = person[0] * 8 + (4 if person[1] else 0)
+	var at: Transform3D = person[2]
+	var data: Color
+	var who: int = person[3]
+	var talks: int = person[4]
+	if moves == null:
+		data = Figures.custom(Figures.seed_of(who), 0.0, 0.0, person[5], 1.0, false, Figures.holding.get(who, 0), talks)
+	else:
+		var p: Moves.Person = moves.people[i]
+		at = Transform3D(Basis.looking_at(p.fwd), p.at)
+		# (Whoever has walked away from the other of a pair talks to nobody until they are back.)
+		if p.walk > .3 or p.gone > .0: talks = 0
+		data = Figures.custom(p.person_seed, p.step, p.walk, p.cycles if talks == 0 else person[5], 1.0, false, Figures.holding.get(who, 0), talks)
+		data.a += 256.0 * roundi(p.hunch * 15.0) + 4096.0 * roundi(p.brace * 15.0)
+	if i < _open.size() and _open[i] != 0: data.a += 128.0
+	if _index[i] >= 0:
+		var batch: Batch = _batches[base + _levels[i]]
+		batch.put(_index[i], at * batch.pose, data)
+	if _shadow[i] >= 0:
+		var batch: Batch = _batches[base + 3]
+		batch.put(_shadow[i], at * batch.pose, data)
+
+func _send() -> void:
+	for key in _batches:
+		var batch: Batch = _batches[key]
+		if not batch.dirty: continue
+		batch.dirty = false
+		if batch.count > 0: batch.mm.buffer = batch.buf
+
+## The railway's time (it stops with the game's clock), or the wall clock where no game keeps one.
+func _now() -> float:
+	return moves.world.time if Figures.game_clock and moves.world != null else Time.get_ticks_msec() * .001
+
+## The rain over the station now.
+func _rain_here() -> float:
+	if force_rain >= 0.0: return force_rain
+	if WeatherState.rain <= 0.0 and WeatherState.wetness <= 0.0: return 0.0
+	var at: Vector3 = global_transform * _centre
+	return WeatherGround.at(Vector2(at.x, at.z)).a
+
+func _step_moves() -> Array:
+	# While a time skip runs, a worker steps the railway: nothing of it is read here.
+	var scene := get_tree().current_scene
+	if scene != null and "time_skip" in scene and scene.time_skip != null and scene.time_skip.running(): return []
+	var began := Time.get_ticks_usec()
+	_move_began = began
+	var rain := _rain_here()
+	moves.frame = global_transform
+	moves.prepare(rain > .01)
+	var trains := _trains
+	_trains_wait -= 1
+	if _trains_wait <= 0:
+		_trains_wait = 6
+		_trains.clear()
+		if is_instance_valid(Manager.instance):
+			var to_local: Transform3D = global_transform.affine_inverse()
+			for train: Array in Manager.instance.places():
+				var near: Array = train.duplicate()
+				near[0] = to_local * (train[0] as Vector3); near[1] = to_local * (train[1] as Vector3)
+				_trains.append(near)
+	moves.strangers.clear()
+	if Umbrellas != null and not moves.walks.is_empty() and not Umbrellas.walkers.is_empty():
+		var here: Transform3D = global_transform.affine_inverse()
+		for w: Array in Umbrellas.walkers: moves.strangers.append(here * (w[0] as Transform3D).origin)
+	var out: Array = moves.step(_now(), trains, rain, Passing.water_now(rain, WeatherState.wetness, WeatherState.puddles), true)
+	if not out.is_empty():
+		_walked = true
+		if out.size() == people.size(): _sorted_at = Vector3(INF, INF, INF)
+	move_usec += Time.get_ticks_usec() - began
+	move_most = maxi(move_most, Time.get_ticks_usec() - began)
+	move_frames += 1
+	return out
+
+func _enter_tree() -> void:
+	if moves == null or not enabled: return
+	if Umbrellas == null: Umbrellas = load("res://game/weather_umbrellas.gd")
+	moves.enrol()
+	# The railway's working people beside this crowd (game/platform_life.gd), if they are here already:
+	# a station's nodes come into the scene one after another, and whichever comes second tells the other.
+	var life = get_parent().get_node_or_null("PlatformLife")
+	if life != null and life.is_inside_tree(): moves.meet(life)
+
+func _exit_tree() -> void:
+	if moves != null: moves.life = null; moves.strike()
 
 ## Who talks to whom: people standing within a step of each other pair off, about half of
 ## those who could, and turn towards each other (a little open, as people stand to talk).
@@ -183,11 +343,15 @@ func _make_some() -> void:
 			mm.mesh = figure.meshes[2 if level == 3 else level]
 			mm.instance_count = next[1]
 			mm.visible_instance_count = 0
+			mm.custom_aabb = AABB(_box.position - Vector3(8, 1, 8), _box.size + Vector3(16, 3, 16))
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = mm
 			node.name = "%s_%d" % [Figures.PEOPLE[base >> 3], level]
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visible = false
 			add_child(node)
-			_batches[base + level] = {mm = mm, node = node, count = 0, pose = figure.pose}
+			var batch := Batch.new()
+			batch.mm = mm; batch.node = node; batch.pose = figure.pose
+			batch.buf.resize(int(next[1]) * 16)
+			_batches[base + level] = batch
 	_built = _to_make.is_empty()

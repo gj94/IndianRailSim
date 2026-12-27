@@ -1,0 +1,160 @@
+{
+ "by": "tools/audio-source/structure_sounds.py (synthesised, seeded; gj94)",
+ "rate": 32000,
+ "sounds": {
+  "girder-left": {
+   "rms_db": -20.0,
+   "peak_db": -5.03,
+   "centroid_hz": 385,
+   "seconds": 6.0,
+   "sha256": "bf174fe0a4cc2ac6b5986680877492c15726611ede253f335de7b7ea7661660c"
+  },
+  "girder-right": {
+   "rms_db": -20.0,
+   "peak_db": -6.18,
+   "centroid_hz": 385,
+   "seconds": 6.0,
+   "sha256": "20d37e1f9741f4a40f569ea4357af656def62a325fa3857993deb50be3a3a1e8"
+  },
+  "truss-left": {
+   "rms_db": -20.0,
+   "peak_db": -5.72,
+   "centroid_hz": 771,
+   "seconds": 6.0,
+   "sha256": "63de41aa3a5c6b2e8c56893936dc7a013d43540ed0630cfeadee511e55e73fcd"
+  },
+  "truss-right": {
+   "rms_db": -20.0,
+   "peak_db": -6.14,
+   "centroid_hz": 768,
+   "seconds": 6.0,
+   "sha256": "25fcee4ec37149c6b23f2679aaf0e3c3e3b9c782533273febce1fe3446f14257"
+  },
+  "concrete-left": {
+   "rms_db": -20.0,
+   "peak_db": -7.09,
+   "centroid_hz": 179,
+   "seconds": 6.0,
+   "sha256": "b13a5979cc84bfad9379be3bd291b7e5a1d9a61e9e5d913f921bad060f2b249f"
+  },
+  "concrete-right": {
+   "rms_db": -20.0,
+   "peak_db": -6.77,
+   "centroid_hz": 179,
+   "seconds": 6.0,
+   "sha256": "52b2191296ada5169885fca10f80ee67681ad1633a6add8573e41e1b108f2361"
+  },
+  "panels-left": {
+   "rms_db": -20.0,
+   "peak_db": -5.21,
+   "centroid_hz": 708,
+   "seconds": 6.0,
+   "sha256": "76f97e7caa469b093bdebee400233a49df39901e8ea10a830b3832510c04377e"
+  },
+  "panels-right": {
+   "rms_db": -20.0,
+   "peak_db": -4.66,
+   "centroid_hz": 702,
+   "seconds": 6.0,
+   "sha256": "001ee306a8f5a068d8ddbd235ca902ef5407f6bf5aa404a99a9db3add8c4342e"
+  },
+  "boom-0-left": {
+   "rms_db": -19.65,
+   "peak_db": -3.0,
+   "centroid_hz": 154,
+   "seconds": 0.55,
+   "sha256": "4f0357fcebe270c6eb1a3622260f990183fccbe641ecee6f1ce8a07311f27e3b"
+  },
+  "boom-0-right": {
+   "rms_db": -19.65,
+   "peak_db": -3.0,
+   "centroid_hz": 154,
+   "seconds": 0.55,
+   "sha256": "e6b0825179ca3882698f1b8e48e98e33281c87cc7bab70fde4465db6127dc9de"
+  },
+  "boom-1-left": {
+   "rms_db": -21.79,
+   "peak_db": -3.0,
+   "centroid_hz": 168,
+   "seconds": 0.55,
+   "sha256": "a7c3186bd74f2f43ebfa0e6d73f9eb12ab96a67090fc3c115d1b20e09ba8bbf9"
+  },
+  "boom-1-right": {
+   "rms_db": -21.79,
+   "peak_db": -3.0,
+   "centroid_hz": 168,
+   "seconds": 0.55,
+   "sha256": "062831066ef42ba599b99f07cc32ee5cc76b4e22afce8b688bc5031a940c5e30"
+  },
+  "boom-2-left": {
+   "rms_db": -23.09,
+   "peak_db": -3.0,
+   "centroid_hz": 194,
+   "seconds": 0.55,
+   "sha256": "f31f29655560baa745432a919322f45554bc49916018c00f4385743dc9fb2dd0"
+  },
+  "boom-2-right": {
+   "rms_db": -23.09,
+   "peak_db": -3.0,
+   "centroid_hz": 194,
+   "seconds": 0.55,
+   "sha256": "6771231e070710accd41133d3a759a884911d28fcd7b4c5554d5d9562a95f4f0"
+  },
+  "boom-3-left": {
+   "rms_db": -19.94,
+   "peak_db": -3.0,
+   "centroid_hz": 189,
+   "seconds": 0.55,
+   "sha256": "9684c45f803a67e16a9515253a0b56e7a816fbd12df5f9bf999b1d0cebabacf8"
+  },
+  "boom-3-right": {
+   "rms_db": -19.94,
+   "peak_db": -3.0,
+   "centroid_hz": 189,
+   "seconds": 0.55,
+   "sha256": "56f98993efc7c5c0d447d61e84ac38b9be55bab2f683320aafdb9694a9fdfc1b"
+  },
+  "thud-0-left": {
+   "rms_db": -22.32,
+   "peak_db": -3.0,
+   "centroid_hz": 95,
+   "seconds": 0.55,
+   "sha256": "e1087ed76b64213c9bb2696f9a26c4fdfe8940d89105f2cad026378cf9aa9594"
+  },
+  "thud-0-right": {
+   "rms_db": -22.32,
+   "peak_db": -3.0,
+   "centroid_hz": 95,
+   "seconds": 0.55,
+   "sha256": "183ab12ba0a1a048667a82e00bb86585fb8b3bf3c510db7df994450edde7d827"
+  },
+  "thud-1-left": {
+   "rms_db": -21.36,
+   "peak_db": -3.0,
+   "centroid_hz": 89,
+   "seconds": 0.55,
+   "sha256": "de57264592b2cf1bdbebf38d06cd60b09fd12c9d33e1bbc8147a8ab8c646b17e"
+  },
+  "thud-1-right": {
+   "rms_db": -21.36,
+   "peak_db": -3.0,
+   "centroid_hz": 89,
+   "seconds": 0.55,
+   "sha256": "b1146216aa217b72aee50b8e6ce0d6e6734f391d472824f512419867b2364daf"
+  },
+  "thud-2-left": {
+   "rms_db": -22.4,
+   "peak_db": -3.0,
+   "centroid_hz": 77,
+   "seconds": 0.55,
+   "sha256": "45a82fc4dc6ab8416d008d27c0e930063f8369a5c7bb8ba9db7434594c844f23"
+  },
+  "thud-2-right": {
+   "rms_db": -22.4,
+   "peak_db": -3.0,
+   "centroid_hz": 77,
+   "seconds": 0.55,
+   "sha256": "b2ae8b602754239542e187b63351f633c0cb72e195d7101e8d35fcf97d252272"
+  }
+ }
+}

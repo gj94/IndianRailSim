@@ -17,6 +17,7 @@ const SELECT := Color(.12,.30,.62)
 var station_name := ""
 var kind := "departures"
 var rows: Array = []
+var empty_text := "No trains in the next four hours" # shown without rows (Board.empty_text)
 var now := 0.0
 var first := 0          # first row shown (scrolling)
 var selected := -1      # highlighted row, -1 for none (TV screens)
@@ -80,7 +81,7 @@ func _draw() -> void:
 	var text:=int(rh*.5)
 	var top:=hh+ch
 	if rows.is_empty():
-		draw_string(font,Vector2(w*.5,top+rh*1.6),"No trains in the next four hours",HORIZONTAL_ALIGNMENT_CENTER,-1,text,DIM)
+		draw_string(font,Vector2(0,top+rh*1.6),empty_text,HORIZONTAL_ALIGNMENT_CENTER,w,text,DIM)
 		return
 	for k in visible_rows:
 		var index:=first+k

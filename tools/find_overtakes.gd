@@ -10,8 +10,7 @@ func _initialize() -> void:
 	var folder:="res://data/timetables/%s/times/"%tt
 	for name in DirAccess.get_files_at(folder):
 		if not name.ends_with(".bin"):continue
-		var file:=FileAccess.open_compressed(folder+name,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
-		var restored:=Snapshot.restore(file.get_var());file.close()
+		var restored:=Snapshot.restore(preload("res://persistence/prepared_state.gd").read(folder+name).data)
 		if not restored.ok or not restored.world.trains.has("K1"):continue
 		var w: RailWorld=restored.world
 		var k: Train=w.trains.K1

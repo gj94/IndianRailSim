@@ -108,10 +108,12 @@ static func build(world: RailWorld,data=null) -> Dictionary:
 		data.install_railway(world)
 	if data.road_profiles==null:data.road_profiles=preload("res://game/geographic_road_profiles.gd").new()
 	var tile_cache:={}
-	var rail_clearance=preload("res://game/scenery_clearance.gd").new(world.graph)
+	var rail_clearance=preload("res://game/scenery_clearance.gd").of(world.graph)
 	var zones:=[]
 	for station in world.stations:
+		var quiet: bool=preload("res://game/station_calls.gd").quiet(world.graph,station)
 		for zone: Dictionary in plans(world,station):
+			if quiet:zone.quiet=true # no train of the day calls: an empty forecourt (station_forecourt.gd)
 			zones.append(zone)
 			var radius: float=zone.extent.length()*.5+24
 			var centre: Vector3=zone.centre

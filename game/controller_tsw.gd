@@ -15,10 +15,12 @@ Hold left/right D-pad to return to pilot; exterior views keep your current drive
 Up/down D-pad moves one carriage toward loco/tail, standing with AI driving.
 Hold up/down to return to the loco standing. Y takes the nearby driver's seat.
 A opens / closes the doors at a stop when Automatic doors is off (a stop counts after 20 s open).
+A acknowledges a warning of the train protection (keyboard K).
 RB reduces power to coast · LB releases brake to coast; neither crosses into the opposite range.
 RS look · LS zoom (following views: distance/angle) · R3 inside/outside camera.
 Hold R3 (camera shift): LS zoom · LT/RT lower/raise · L3 reset · D-pad ◀ inside cams · ▶ outside cams · ▲ free · ▼ hide HUD · Y saved seat.
 Hold R3 + RB / LB: windscreen wipers a step on / back (auto, off, intermittent, slow, fast; keyboard Z / Shift+Z).
+When something is wrong, A answers the card at the left (keyboard Y); at a stop, where A works the doors, hold R3 + A.
 Hold R3 + B: cab lamps on / off; the instrument lamps stay lit at night (keyboard I).
 
 [b]WALKING & PASSENGERS[/b]
@@ -112,11 +114,13 @@ static func button(pad, event: InputEventJoypadButton) -> void:
 		if event.pressed:Shift.chord(pad,id)
 		return
 	if not event.pressed or pad._operation_down or pad._dpad_button!=-1:return
+	if id==JOY_BUTTON_A and trouble(pad):return
 	match id:
 		JOY_BUTTON_A:
 			if Camera.moving_tied(g):Camera.release(g);pad.last_outside="free";pad.neutralize()
 			elif g.walker.active:g.walker.interact()
 			elif g.cam.mode==2:g.walker.toggle_seat()
+			elif _acknowledged(g):pass # a warning in the cab comes before the doors
 			elif not g.train.automatic:pad.shortcut("doors")
 		JOY_BUTTON_B:
 			if not g.walker.active and not g._passenger_seated() and g.cam.mode!=2 and not Motion.is_free(g.cam):pad.shortcut("horn")
@@ -130,6 +134,16 @@ static func button(pad, event: InputEventJoypadButton) -> void:
 		JOY_BUTTON_RIGHT_SHOULDER:
 			if g.walker.active:g.walker.toggle_lamp()
 
+
+## A warning of the cab's protection acknowledged (game/cab_desk.gd); false when there is none.
+static func _acknowledged(g) -> bool:
+	var cab=preload("res://game/cab_desk.gd").of(g)
+	return cab!=null and cab.acknowledge()
+
+## The card that says what is wrong answered (game/disruption_screens.gd); false when A is free.
+static func trouble(pad, chord: bool=false) -> bool:
+	var screens=preload("res://game/disruption_screens.gd").of(pad.game)
+	return screens!=null and screens.press(chord)
 
 ## The windscreen wipers' switch from the pad; false when there is no train to work them on.
 static func wipers(pad, step: int) -> bool:

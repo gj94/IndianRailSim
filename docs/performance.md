@@ -1,5 +1,18 @@
 # Performance and target-PC benchmark
 
+## 24 December 2026: the first start, and pictures that stood still
+
+`docs/first-start.md` has the whole of it. For anyone adding to the game:
+
+- The renderer makes a model's pipelines ahead for the **project's** MSAA setting. It has to equal
+  the view's, or each one is made again at first draw with the picture standing still.
+  `graphics_options.gd` keeps them equal; a tool with a viewport of its own must do so itself.
+- The render thread is one of `WorkerThreadPool`'s threads and may take any job handed to it.
+  Short jobs go through `game/pool_job.gd`, long ones get a thread of their own
+  (`game/own_thread.gd`).
+- After a change to a shader, run `node tools/gather-shader-cache.mjs` before a build: the package
+  carries the compiled shaders, and one that is out of date is compiled again by the player's PC.
+
 ## 2 December 2026, afternoon: the 1 FPS at Thiruvananthapuram Central, and what sound costs
 
 **The 1 FPS (R91, the user's L022 wait at TVC, 19:25-19:41).** Reproduced from L022's prepared
@@ -415,3 +428,15 @@ older 95 m overview captures are not directly comparable.
 
 The render-cost breakdown (`--benchmark-render-costs`, one geometry group or effect removed
 at a time over the five-train overview) was removed with the old benchmark in R73.
+
+## Memory of a journey (27 December 2026)
+
+Measured on the chaos branch, from source, 1600x900, K1 from 07:33, head-out looking back, private memory of the
+process every ten seconds (`tools/nature_ride.gd --watch=10 --put=none`):
+
+- Plain journey: 9.3 GB as the loading screen lifts, 14.0 after 35 s, 14.3 after 2 min, 14.6 after 3 min.
+- With a chaos flood, 7.5 min, the train running through it: highest 14.8 GB, no slope over the last five minutes.
+- Of it about 2.9 GB are the engine's own and 9.6 to 10.4 GB graphics memory.
+
+There is no earlier figure for a whole journey, so whether it has grown is not known. A PC with 16 GB of RAM or a
+small graphics card has not been tried.

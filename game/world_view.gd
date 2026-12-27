@@ -775,10 +775,10 @@ func update() -> void:
 	update_environment()
 	track_view.update_points()
 	for sid in signal_lamps:
-		var a:=world.aspect(sid)
+		var a: int=preload("res://game/signal_asset.gd").shown(world,sid)
 		preload("res://game/signal_asset.gd").apply(signal_lamps[sid],a)
 		if route_indicators.has(sid):
-			route_indicators[sid].text = world.signals[sid].destination.right(1) if a != RailWorld.Aspect.RED else ""
+			route_indicators[sid].text = world.signals[sid].destination.right(1) if a > RailWorld.Aspect.RED else ""
 	for sid in signal_feathers:
 		FeatherView.refresh(signal_feathers[sid],world,sid)
 	for nid in switch_markers:

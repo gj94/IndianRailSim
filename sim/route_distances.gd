@@ -72,9 +72,35 @@ func distance(edge: String, direction: int, from_s: float, stop: Dictionary) -> 
 		cache[target] = solved if solved!=null else _solve(stop)
 	var entry_distance: float
 	var kept=cache[target]
+	if kept is PackedFloat64Array and kept.size()==1:
+		# Asked before only whether it can be reached (reaches): solve it now, from
+		# where the stop stood then, as that question used to.
+		var first: Dictionary={block=stop.block,direction=stop.direction,s=kept[0]}
+		var solved=_solve_native(first) if mirror_live and mirror!=null else null
+		kept=solved if solved!=null else _solve(first)
+		cache[target]=kept
 	if kept is PackedFloat64Array:entry_distance=mirror.solved_entry(kept,edge,direction)
 	else:entry_distance=kept.get(_key(edge,direction),INF)
 	return entry_distance - absf(from_s-graph.entry_s(edge,direction))
+
+## Whether distance() is finite (perf, exact; 26 Dec 2026): most questions of the
+## dispatcher are only that, one for each road of a station, and each needed the
+## distances of the whole map to a marker placed for the train's own length. Whether a
+## block can be reached does not depend on where on it the stop is, so the mirror finds
+## that once for each block and direction. The cache is left as distance() would leave it
+## (the same keys, the same emptying, the same stop first at a key): in place of the
+## distances the stop's own position, solved if they are ever wanted.
+func reaches(edge: String, direction: int, from_s: float, stop: Dictionary) -> bool:
+	if not mirror_live or mirror == null or RailWorld.verify_native or not mirror.knows_edge(stop.block):
+		return is_finite(distance(edge,direction,from_s,stop))
+	current_cache()
+	if edge == stop.block and direction == stop.direction:
+		return (stop.s-from_s)*direction >= -1.1
+	var target := _target(stop)
+	if not cache.has(target):
+		if cache.size() >= 96: cache.clear()
+		cache[target] = PackedFloat64Array([stop.s])
+	return mirror.reaches(edge,direction,stop.block,stop.direction)
 
 ## The native solve, or null when the mirror does not know the block.
 func _solve_native(stop: Dictionary):

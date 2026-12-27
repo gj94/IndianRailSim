@@ -10,8 +10,24 @@ const MAIN_ROAD_SPEED := 65.0/3.6
 var jobs := []
 var materials := {}
 
-func _init(world: RailWorld, exclusion=null) -> void:
-	var clearance := Clearance.new(world.graph)
+## `saved`: the jobs worked out before (game/prepared_scenery.gd).
+func _init(world: RailWorld, exclusion=null, saved=null) -> void:
+	if saved!=null:jobs=saved
+	else:_place(world,exclusion)
+	for pair in [["yellow",Color("eac327")],["black",Color("171b18")],["white",Color("d5d3c6")],["steel",Color("4e544e")]]:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color=pair[1];mat.roughness=.68
+		mat.vertex_color_use_as_albedo=true
+		if pair[0]=="steel":mat.metallic=.65
+		materials[pair[0]]=mat
+	# The plate faces: retro-reflective sheeting, read in the headlight at night.
+	var plate := ShaderMaterial.new()
+	plate.shader=PlateShader
+	plate.set_shader_parameter("plate_color",Color("eac327"))
+	materials["plate"]=plate
+
+func _place(world: RailWorld, exclusion) -> void:
+	var clearance = Clearance.of(world.graph)
 	var groups := {}
 	# Every board by the one rule shared with the driver's readout (posted(), unposted()):
 	# the running line's own restrictions and the main road through stations. Points,
@@ -37,17 +53,6 @@ func _init(world: RailWorld, exclusion=null) -> void:
 		var route := ""
 		jobs.append({id="speed-board:"+key,kind="speed_board",point=point,forward=f,plates=plates,road=route,rail_y=p.y})
 	jobs=consolidate(jobs)
-	for pair in [["yellow",Color("eac327")],["black",Color("171b18")],["white",Color("d5d3c6")],["steel",Color("4e544e")]]:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color=pair[1];mat.roughness=.68
-		mat.vertex_color_use_as_albedo=true
-		if pair[0]=="steel":mat.metallic=.65
-		materials[pair[0]]=mat
-	# The plate faces: retro-reflective sheeting, read in the headlight at night.
-	var plate := ShaderMaterial.new()
-	plate.shader=PlateShader
-	plate.set_shader_parameter("plate_color",Color("eac327"))
-	materials["plate"]=plate
 
 ## Station codes, for running_line().
 static func station_codes(world: RailWorld) -> Dictionary:

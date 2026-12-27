@@ -391,10 +391,11 @@ func rebase(coordinate_origin: Vector3) -> void:
 	for yard: Dictionary in yards:
 		if yard.node != null:yard.node.position = yard.anchor - origin
 
+const OwnThread := preload("res://game/own_thread.gd") # long jobs, not in the shared pool
 func _exit_tree() -> void:
 	for yard: Dictionary in yards:
 		if yard.task >= 0:
-			WorkerThreadPool.wait_for_task_completion(yard.task); yard.task = -1
+			OwnThread.wait_for_task_completion(yard.task); yard.task = -1
 			if yard.built != null:yard.built.free(); yard.built = null
 
 func _process(delta: float) -> void:
@@ -402,8 +403,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	var loading: bool = wv.get("loading") == true
 	for yard: Dictionary in yards:
-		if yard.task >= 0 and WorkerThreadPool.is_task_completed(yard.task):
-			WorkerThreadPool.wait_for_task_completion(yard.task); yard.task = -1
+		if yard.task >= 0 and OwnThread.is_task_completed(yard.task):
+			OwnThread.wait_for_task_completion(yard.task); yard.task = -1
 			_attach(yard)
 	if _clock < .25 and not loading:return
 	_clock = 0.0
@@ -417,7 +418,7 @@ func _process(delta: float) -> void:
 				# Behind the loading screen: at once, so it is there when the screen lifts.
 				_build(yard); _attach(yard)
 			else:
-				yard.task = WorkerThreadPool.add_task(_build.bind(yard), false, "Yard " + yard.code)
+				yard.task = OwnThread.add_task(_build.bind(yard), false, "Yard " + yard.code)
 		elif yard.node != null and d > FREE_RANGE:
 			yard.node.queue_free(); yard.node = null
 			yard.pools = []; yard.glows = null

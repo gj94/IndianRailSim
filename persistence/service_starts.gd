@@ -3,6 +3,7 @@ extends RefCounted
 const DIRECTORY := "res://data/timetables/round_the_clock/starts"
 const VERSION := 1
 const Snapshot := preload("res://sim/world_snapshot.gd")
+const State := preload("res://persistence/prepared_state.gd")
 
 static func catalogue(directory: String=DIRECTORY) -> Dictionary:
 	var path:=directory.path_join("catalogue.json")
@@ -36,10 +37,9 @@ static func load_start(row: Dictionary, directory: String=DIRECTORY) -> Dictiona
 	if not row.get("id") is String or not row.id.is_valid_identifier() or row.get("file")!=row.id+".bin":return Snapshot.error("Invalid service file.")
 	var path:=directory.path_join(row.file)
 	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=row.get("sha256",""):return Snapshot.error("Service start checksum failed. Update or reinstall the game.")
-	var file:=FileAccess.open_compressed(path,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
-	if file==null or file.get_length()>preload("res://persistence/save_store.gd").MAX_BYTES:return Snapshot.error("Service start could not be read.")
-	var data=file.get_var(false);file.close()
-	var result:=Snapshot.restore(data)
+	var saved:=State.read(path)
+	if not saved.ok:return Snapshot.error("Service start could not be read.")
+	var result:=Snapshot.restore(saved.data)
 	if not result.ok:return result
 	var w: RailWorld=result.world
 	if not w.trains.has(row.id):return Snapshot.error("Selected service is missing.")

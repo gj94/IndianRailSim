@@ -197,24 +197,8 @@ static func ground_beside(w: Dictionary,f: Dictionary,s: float,side: float,d: fl
 
 static func track_clear(geo,p: Vector3,radius: float) -> bool:
 	if geo.vegetation_clearance==null:return true
-	if radius>6.0:return _clear_wide(geo.vegetation_clearance,Vector2(p.x,p.z),radius)
+	if radius>6.0:return geo.vegetation_clearance.clear_wide(Vector2(p.x,p.z),radius)
 	return geo.vegetation_clearance.clear(Vector2(p.x,p.z),radius)
-
-## The occupancy's clear() for a radius beyond the 6 m its broad phase is built for
-## (the elephant trench's 8 m search): the same test, item for item, without its
-## assertion. In a build from source each failed assertion printed an error and a
-## backtrace: 1280 of them made one ghat tile take 14 s (docs/regional-loading.md).
-## A release build strips the assertion and runs exactly this.
-static func _clear_wide(occupancy,p: Vector2,radius: float) -> bool:
-	const Occupancy := preload("res://game/geographic_scenery_occupancy.gd")
-	for item in occupancy.cells.get(Vector2i(floori(p.x/32),floori(p.y/32)),[]):
-		if item.has("ring"):
-			if not item.bounds.grow(radius+item.margin).has_point(p):continue
-			if Geometry2D.is_point_in_polygon(p,item.ring):return false
-			for i in item.ring.size():
-				if Occupancy.distance(p,item.ring[i],item.ring[(i+1)%item.ring.size()])<radius+item.margin:return false
-		elif Occupancy.distance(p,item.a,item.b)<radius+item.width:return false
-	return true
 
 ## First distance out from the alignment that keeps `radius` beyond every track's
 ## envelope (the other line's too), INF if none within reach.

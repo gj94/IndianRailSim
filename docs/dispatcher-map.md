@@ -53,9 +53,12 @@ of the map says which of the three you are looking at.
 
 - **Lines and curves:** as surveyed. Kollam's reverse curve, the triangle north of
   Ernakulam and the Kottayam line leaving it are where they are.
-- **Stations:** a ring on the line at map scale (larger for the nine principal
-  stations), a name beside it: coast stations named to seaward, the inland line's to
+- **Stations:** a ring on the line at map scale (larger for the principal
+  stations, `KEY_STATIONS` in `game/dispatch_canvas.gd`, which the diagram uses too), a name beside it: coast stations named to seaward, the inland line's to
   landward. Zoomed in, the platform faces and road numbers written along the track.
+- **The border** between Kerala and Tamil Nadu, broken, with each state named on its side
+  of it, from 45 km across (names from 90 km); drawn only when a line into Tamil Nadu's
+  plain is built. From the mapped outline in `data/terrain/tamil_nadu.json`.
 - **Water:** a band where the line crosses a bridge of 30 m or more
   (`structures.json` and the other lines' bridges). The crossing is where it is and as
   long as the bridge; the short reach either side is a symbol, not the river's course.
@@ -98,13 +101,15 @@ laterite hills behind the coast up to the Ghats and the gap at Palakkad. It is d
 low in contrast on purpose, because track, signals and labels are drawn over it.
 
 - **Where it comes from.** `tools/maps/build_relief.py` makes
-  `assets/ui/kerala_relief.png` (2204 x 3437, one pixel to 128 m, north up) and the
+  `assets/ui/kerala_relief.png` (2803 x 3440, one pixel to 128 m, north up) and the
   generated `game/relief_extent.gd`, from NASA/USGS SRTM GL1 (public domain): the ten
   one-degree tiles from 8 to 12 N that have any land within reach of the railway. Water
   is ground at or below sea level in that data, which is the sea, Vembanad and the other
   backwaters, and also the Kuttanad paddy land, which really does lie below the sea.
 - **How it is drawn.** Once a redraw, as one picture for the whole view, with the map's
-  own transform, so it turns with the map. Beyond the picture its edge pixels carry on:
+  own transform, so it turns with the map. The picture ends about 48 km east of Madurai; past
+  that the Palk Bay coast is a straight line, seen only when the whole railway is in view.
+  Beyond the picture its edge pixels carry on:
   sea to the west and south, and flat land to the east, where the shading was faded out
   for that purpose. There is no frame to see at any scale.
 - **Closing in.** A pixel is 128 m, a coarse mosaic at the scale of a station, so the
@@ -114,5 +119,9 @@ low in contrast on purpose, because track, signals and labels are drawn over it.
 - A build without the picture draws the map on its plain ground as before.
 
 ## Not on it, and why
-- **The diagram's own redraw cost** (table above) was measured, not fixed: the same
-  changes would apply to `game/dispatch_canvas.gd`.
+- **The diagram's own redraw cost** (table above) is fixed only for the wide scales: wider
+  than 60 km every track lies on the one line, so the tracks are marked pixel column by
+  pixel column and drawn as a few runs (330 ms to 18 ms for the whole railway with the
+  Madurai and Pollachi lines; 140 ms before them). Closer in it is as it was, 14-28 ms.
+- `tools/capture_map_screens.gd` pictures every screen with the whole map on it (both maps,
+  the weather map, Home) from a railway built afresh, and prints what each redraw costs.

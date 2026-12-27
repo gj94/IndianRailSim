@@ -50,7 +50,7 @@ vec2 wet_puddle_amount(vec2 xz, float gather, vec2 stretch, float amount) {
  float n=wet_noise(wet_cells(p,.25))*.52+wet_noise(wet_cells(p,1.0))*.32+wet_noise(wet_cells(p,4.0))*.16;
  float slope=length(land.zw);
  float level=n+(gather+land.x*.8)*.42-smoothstep(.06,.25,slope)*.7;
- float line=mix(1.12,.50,sqrt(amount))-.22*smoothstep(.8,1.0,amount);
+ float line=puddle_line(amount);
  float soft=max(.018,fwidth(level)*1.2);
  // The water: a crisp waterline, but shallow at its edge (the ground shows through, half the
  // mirror) and deepening inward; the shore: soaked darker ground fading out over a wider band.
@@ -59,6 +59,22 @@ vec2 wet_puddle_amount(vec2 xz, float gather, vec2 stretch, float amount) {
 }
 vec2 wet_puddle(vec2 xz, float gather, vec2 stretch) {
  return wet_puddle_amount(xz,gather,stretch,ground_water(xz));
+}
+// The pattern wet_puddle stands its water by, for a caller that needs the level itself (tide_mark).
+float wet_puddle_level(vec2 xz, float gather) {
+ return wet_noise(wet_cells(xz,.25))*.52+wet_noise(wet_cells(xz,1.0))*.32+wet_noise(wet_cells(xz,4.0))*.16+gather*.42;
+}
+// The first minute of rain on a hard or dusty surface: single drops dark on the dry finish, more of
+// them, blotches joining, the last dry islands, then soaked: `film` 0..1 to wet 0..1 with the same
+// mean. Finer than a pixel it is the film itself.
+float wet_first_drops(vec2 xz, float film, float footprint) {
+ if(film<=.002 || film>=.8) return smoothstep(0.0,.5,film);
+ float shown=smoothstep(0.0,.5,film);
+ float res=1.0-smoothstep(.010,.035,footprint);
+ if(res<=0.0) return shown;
+ float n=wet_noise(wet_cells(xz,8.0))*.45+wet_noise(wet_cells(xz,32.0))*.40+wet_noise(wet_cells(xz,1.0))*.15;
+ float line=mix(.80,.16,smoothstep(0.0,.62,film));
+ return mix(shown,smoothstep(line-.03,line+.03,n),res);
 }
 // As wet_puddle with its depth: x the water (as wet_puddle), y the soaked shore, z how deep 0..1
 // (0 a film at the waterline .. 1 a few centimetres: tint and hide the ground by it).
@@ -213,6 +229,21 @@ vec3 wet_rain_pale(vec3 albedo, float amount) { return mix(albedo,vec3(.068,.073
 // How much the rain has broken a water surface's sharp reflections (0 glassy .. 1 matte),
 // for shaders that draw part of their reflection themselves (the banks in a backwater).
 float wet_rain_matte(float rain) { return smoothstep(.05,.9,rain); }
+
+// The splash haze over hard ground in a downpour: the drops burst on stone and asphalt into a layer
+// of fine spray a hand's breadth deep. Seen from above it is nothing; along the ground, towards the
+// far end of a platform, the eye looks through metres of it and the floor goes pale. The optical
+// depth of such a layer is its thickness over the cosine of the view, so the surface itself can draw
+// it: no particles, nothing for temporal anti-aliasing to wipe out, and it can only lie where a
+// hard-ground shader calls it (never on rails, sleepers or ballast). Returns its cover 0..1; mix the
+// surface towards WET_HAZE_ALBEDO, fully rough, by it. It drifts and boils in patches.
+const vec3 WET_HAZE_ALBEDO = vec3(.62,.65,.67);
+float wet_splash_haze(vec2 xz, float rain, float view_cosine, float time) {
+ float hard=smoothstep(.42,1.0,rain);
+ if(hard<=0.0) return 0.0;
+ float puffs=wet_noise(wet_cells(xz,.35)+vec2(time*.55,time*.21))*wet_noise(wet_cells(xz,.9)-vec2(time*.7,-time*.45))*2.2;
+ return 1.0-exp(-.024*hard*mix(.45,1.55,clamp(puffs,0.0,1.0))/max(view_cosine,.035));
+}
 
 // A horizontal water surface's normal in view space, tilted by ripple slopes.
 vec3 wet_water_normal(vec2 slope, mat4 view_matrix) {

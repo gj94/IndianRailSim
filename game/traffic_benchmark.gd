@@ -26,6 +26,8 @@ func setup(owner) -> Dictionary:
 		game.world.place_train(t,edge,game.world.graph.edges[edge].length-35,1)
 		t.speed=0;t.controller=0;t.automatic=false
 		game.train_motions[t.id].reset()
+		# A train finished before a prepared state has no seat lists any more (persistence/prepared_state.gd).
+		if t.passengers.get("cars",[]).all(func(c):return c.seats.is_empty()):t.passengers.clear()
 		Pax.setup(t)
 		var count:=0
 		for car in t.passengers.cars:

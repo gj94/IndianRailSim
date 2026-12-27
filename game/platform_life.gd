@@ -117,6 +117,14 @@ class Actor:
 	var wet := 0.0            # 128: under open sky (the shader wets him in rain)
 	var lag := 0.0
 	var slot := 0
+	var brace := 0.0          # a fast train close by (passenger_real.gdshader)
+	var brace_to := 0.0
+	var hunch := 0.0          # out in the rain, head drawn in
+	var hunch_to := 0.0
+	var aside := Vector3.ZERO # a waiting porter's step back from a fast train, and how much of it he has taken
+	var aside_k := 0.0
+	var aside_to := 0.0
+	var aside_until := -1.0
 
 class Prop:
 	var kind := ""
@@ -144,6 +152,8 @@ static func attach(root: Node3D, world, station: Dictionary, origin: Vector3) ->
 func _enter_tree() -> void:
 	visible = false
 	preload("res://game/platform_life_manager.gd").enrol(self)
+	var crowd = _crowd()
+	if crowd != null: crowd.meet(self)   # (platform_crowd_view.gd, if they came first)
 
 ## (People and their batches refer to each other: undone here, or a freed station would leak them.)
 func _notification(what: int) -> void:
@@ -154,6 +164,8 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	preload("res://game/platform_life_manager.gd").strike(self)
+	var crowd = _crowd()
+	if crowd != null and crowd.life == self: crowd.life = null
 
 ## Makes the people and their batches (main thread, once), all at once: tests, and a camera that
 ## arrives before build_some() has finished.
@@ -296,6 +308,7 @@ func _make(spec: Dictionary, now: float) -> Actor:
 	a.length = a.cum[-1] if a.cum.size() > 0 else 0.0
 	a.out = spec.out
 	a.gap = spec.gap
+	a.aside = spec.get("aside", Vector3.ZERO)
 	a.mid = a.path[a.path.size() / 2]
 	a.tan = a.out.cross(Vector3.UP).normalized()
 	var road: String = spec.road
@@ -388,6 +401,9 @@ func _place_on_beat(a: Actor, now: float) -> void:
 	a.dir = 1 if fposmod(a.person_seed * 3.3, 1.0) < .5 else -1
 	_locate(a)
 
+## The waiting crowd of this station (game/platform_crowd_moves.gd), or null.
+func _crowd(): return preload("res://game/platform_crowd_moves.gd").stations.get(code)
+
 ## Four times a second: what the trains near the station (this node's space) ask of everybody.
 ## `trains` [[head, tail, speed, the station code it will stop at ("" none), id, and optionally
 ## the vehicles a quarter, half and three quarters of the way along]].
@@ -401,6 +417,7 @@ func think(now: float, trains: Array, eye: Vector3, is_night: bool, look: Vector
 		for a in actors:
 			a.pause_until = now
 			a.timer = now
+			a.aside_until = now
 			a.memo.clear()
 			a.busy = true
 		for crow: Array in _crows: crow[3] = -1000.0
@@ -419,7 +436,16 @@ func think(now: float, trains: Array, eye: Vector3, is_night: bool, look: Vector
 				var ref: Array = _roads[road]
 				if absf(_to_train(ref[0], train) - float(ref[1])) < 1.9: on.append(train)
 	_lod_turn = (_lod_turn + 1) % 3
+	var crowd = _crowd()
 	for a in actors:
+		if a.kind >= 2: _brace(a)
+		# In the rain with no roof over them they draw the head in and fold their arms, as the waiting
+		# crowd does: those with nothing in their hands.
+		if a.wet > 0.0 and not a.bare:
+			a.hunch_to = snappedf(smoothstep(.1, .5, crowd.rain) * (.7 + .3 * a.person_seed), .1) if crowd != null and a.hold_target == 0 and (a.props.is_empty() or a.kind == 3 and a.state == 0) else 0.0
+			if a.hunch_to != a.hunch: a.busy = true
+		# Somebody of the waiting crowd crosses in front (to the roof, back from the edge): let them.
+		if crowd != null and a.pace > .1 and crowd.walking_near(a.pos + a.fwd * .75, .8): a.pause_until = maxf(a.pause_until, clock + .5)
 		# Somebody whose wait is over walks on.
 		if not a.busy and now >= a.pause_until and absf(a.target - a.d) > .02: a.busy = true
 		match a.kind:
@@ -521,6 +547,35 @@ func _think_master(a: Actor, trains: Array) -> void:
 	if a.arrived and a.face.dot(facing) < .995: a.face = facing; a.busy = true
 	if absf(a.target - a.d) > .05 or a.hold_target != int(a.hold) or a.shown != a.shown_target: a.busy = true
 
+## A fast train passes close: they lean away from it, hold on to what they wear.
+func _brace(a: Actor) -> void:
+	var to := 0.0
+	if not a.bare and a.gap < 5.5:
+		for train: Array in a.on:
+			var fast := smoothstep(8.0, 30.0, absf(float(train[2])))
+			if fast <= 0.0: continue
+			var off := _to_train(a.pos, train) - a.gap
+			if off < 8.0: to = maxf(to, fast * (1.0 - smoothstep(2.8, 5.5, a.gap)))
+			elif off < 60.0: to = maxf(to, .4 * fast * (1.0 - smoothstep(2.8, 5.5, a.gap)))
+	a.brace_to = snappedf(to, .1)
+	if a.brace_to != a.brace: a.busy = true
+
+## The porter who waits near the edge steps back before a fast train is there, and comes back to his
+## load some seconds after it.
+func _stand_back(a: Actor) -> void:
+	if a.aside == Vector3.ZERO: return
+	for train: Array in a.on:
+		var speed := absf(float(train[2]))
+		if speed < 8.0: continue
+		var id := str(train[4])
+		var off := _to_train(a.pos, train)
+		var last: float = a.memo.get(id, INF)
+		a.memo[id] = off
+		if off < a.gap + 6.0 or (off < last and off < speed * (3.2 + 1.6 * a.person_seed) + a.gap): a.aside_until = clock + 1.2 + 2.5 * a.person_seed
+	if a.memo.size() > 12: a.memo.clear()
+	a.aside_to = 1.0 if clock < a.aside_until else 0.0
+	if a.aside_to != a.aside_k: a.busy = true
+
 ## A seller walks the beat with long waits at its ends; along a train that stands he goes from
 ## window to window; when one runs in he stands and watches it.
 func _think_seller(a: Actor, trains: Array) -> void:
@@ -590,8 +645,9 @@ func _think_seller(a: Actor, trains: Array) -> void:
 func _think_porter(a: Actor, trains: Array) -> void:
 	match a.state:
 		0:
+			_stand_back(a)
 			for train: Array in trains:
-				if train[2] > .4 or str(train[4]) == a.served: continue
+				if a.aside_k > 0.0 or a.aside_to > 0.0 or train[2] > .4 or str(train[4]) == a.served: continue
 				var from := _along(a, train[0]); var to := _along(a, train[1])
 				var t0 := maxf(0.0, minf(from, to)); var t1 := minf(a.length, maxf(from, to))
 				if t1 - t0 < 6.0: continue
@@ -717,6 +773,20 @@ func step(frame_dt: float) -> void:
 			a.pace = move_toward(a.pace, 0.0, dt * 2.2)
 			still = false
 		var walk_to := clampf(a.pace / .5, 0.0, 1.0) if moved > .0003 else move_toward(a.walk, 0.0, dt * 3.0)
+		# ---- a porter's step back from a fast train and home again, his eyes on it: two small paces
+		if a.aside_k != a.aside_to:
+			var far := a.aside.length()
+			var was := smoothstep(0.0, 1.0, a.aside_k)
+			a.aside_k = move_toward(a.aside_k, a.aside_to, dt * (.8 if a.aside_to > 0.0 else .55) / far)
+			_locate(a)
+			a.pos += a.aside * smoothstep(0.0, 1.0, a.aside_k)
+			var gone := absf(smoothstep(0.0, 1.0, a.aside_k) - was) * far
+			walk_to = clampf(maxf(gone / maxf(dt, .001) / .5, .15), 0.0, 1.0)
+			a.step = Figures.step_length(maxf(gone / maxf(dt, .001), .3), a.person_seed, a.skirt)
+			a.step_pace = -1.0
+			a.walk = walk_to
+			a.cycles += (gone if a.aside_to <= 0.0 else -gone) / (2.0 * maxf(a.step * a.walk, .04))
+			still = false; changed = true
 		if walk_to != a.walk or moved > 0.0:
 			if absf(a.pace - a.step_pace) > .015:
 				a.step_pace = a.pace
@@ -734,6 +804,12 @@ func step(frame_dt: float) -> void:
 			a.hold = move_toward(a.hold, float(a.hold_target), dt * 7.0)
 			if int(a.hold) != before or a.hold == float(a.hold_target): changed = true
 			still = false
+		if a.brace != a.brace_to:
+			a.brace = move_toward(a.brace, a.brace_to, dt * (2.2 if a.brace_to > a.brace else .8))
+			still = false; changed = true
+		if a.hunch != a.hunch_to:
+			a.hunch = move_toward(a.hunch, a.hunch_to, dt * .8)
+			still = false; changed = true
 		if a.shown != a.shown_target:
 			a.shown = move_toward(a.shown, a.shown_target, dt * (1.6 if a.role == "porter" else 2.5))
 			still = false; changed = true
@@ -756,7 +832,7 @@ func _write(a: Actor) -> void:
 		var mms: Array = a.group.mms
 		var pose: Transform3D = a.group.pose
 		var xf := body * pose
-		var data := Color(a.person_seed, a.step * a.walk, fposmod(a.cycles + a.person_seed, 1.0), 1.0 + 4.0 * float(int(a.hold)) + a.flags + a.wet)
+		var data := Color(a.person_seed, a.step * a.walk, fposmod(a.cycles + a.person_seed, 1.0), 1.0 + 4.0 * float(int(a.hold)) + a.flags + a.wet + 256.0 * roundi(a.hunch * 15.0) + 4096.0 * roundi(a.brace * 15.0))
 		var mm: MultiMesh = mms[a.level]
 		mm.set_instance_transform(a.index, xf)
 		mm.set_instance_custom_data(a.index, data)

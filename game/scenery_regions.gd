@@ -39,7 +39,14 @@ static var GAP_OFF := OS.get_environment("TRAIN_GAME_GAP_OFF") == "1"
 ## chord is left out on purpose (see above).
 const LINES := {
 	"palakkad": "palakkad_line", "nilambur": "nilambur_line",
-	"guruvayur": "guruvayur_line", "shoranur_chord": "shoranur_chord"}
+	"guruvayur": "guruvayur_line", "shoranur_chord": "shoranur_chord",
+	"dindigul": "dindigul_line", "pollachi": "pollachi_line"}
+## Tamil Nadu as OSM maps it (tools/maps/dindigul_line.py border), used with line A or B built
+## (docs/extension-plan.md 9e): the state's real border in place of the straight line at
+## Walayar, so Kanniyakumari district (Nagercoil, on the coast too) and everything along line
+## A take the Tamil Nadu look. With line A off it is not read and nothing changes.
+const TAMIL_NADU := "res://data/terrain/tamil_nadu.json"
+const TN_CELL := 250.0 # the border's value is sampled at these corners and blended between
 
 static var _lock := Mutex.new()
 static var _loaded := false
@@ -56,6 +63,10 @@ static var _kinds := {} # ghat.json forest_kinds
 static var _border_a := Vector2.ZERO
 static var _border_n := Vector2.ZERO # unit normal pointing into Tamil Nadu
 static var _bbox := Rect2()
+static var _tn_rings: Array = [] # PackedVector2Array outer rings of Tamil Nadu (line A built)
+static var _tn_holes: Array = []
+static var _tn_cells := {} # Vector2i corner -> 0.0 / 1.0, filled as asked (under _tn_lock)
+static var _tn_lock := Mutex.new()
 
 # --- the contract -----------------------------------------------------------
 
@@ -104,6 +115,13 @@ static func on_new_lines(x: float, z: float) -> bool:
 		if float(hit.d) <= NEAR: return true
 	return false
 
+## Beside the Dindigul or the Pollachi line (or what is built with them), not the older lines.
+static func on_extension(x: float, z: float) -> bool:
+	var best := INF; var on := false
+	for hit: Dictionary in _nearest(x, z):
+		if float(hit.d) < best: best = float(hit.d); on = hit.line in EXTENSION
+	return on
+
 # --- extras for this agent's own modules ------------------------------------
 
 ## The ghat.json kind of an OSM forest polygon in the tiles (feature id), or "".
@@ -123,14 +141,25 @@ static func forest_clearance(x: float, z: float) -> float:
 	return float(forest.clearance) if float(forest.weight) > 0.01 else 0.0
 
 ## All of the above at once (one nearest-axis search): {tn, forest, kind,
-## clearance, teak, dry, east (gap), country (tamil_country), near}. For per-tile
+## clearance, teak, dry, east (gap), country (tamil_country), coconut (irrigated
+## coconut farms, 1 on the Coimbatore and Pollachi side), near}. For per-tile
 ## lattices (game/regional_flora.gd).
 static func sample(x: float, z: float) -> Dictionary:
 	var near := _nearest(x, z)
-	var out := {tn = 0.0, forest = 0.0, kind = "", clearance = 0.0, teak = 0.0, dry = 0.0, east = 0.0, country = 0.0, near = false}
-	if near.is_empty(): return out
+	var out := {tn = 0.0, forest = 0.0, kind = "", clearance = 0.0, teak = 0.0, dry = 0.0, east = 0.0, country = 0.0, coconut = 1.0, near = false}
+	if near.is_empty():
+		# Off the new lines: Tamil Nadu by its mapped border with line A built (the state's
+		# look: signs, houses, road users) and its plain as dry as beside the lines, so that the
+		# free camera flown away from the railway does not come to Kerala's coconut groves.
+		if not _tn_rings.is_empty():
+			out.tn = _tn_border(x, z); out.country = out.tn
+			out.east = float(out.tn) * preload("res://game/geographic_horizon.gd").tamil_plain(x, z, 0.0)
+			# (Coconut farms on the Pollachi side, as `_coconut` has them along the line.)
+			if x > 60000.0: out.coconut = lerpf(1.0, (1.0 - smoothstep(125000.0, 165000.0, x)) * (1.0 - smoothstep(-50000.0, -25000.0, z)), float(out.east))
+		return out
 	out.tn = _tn(x, z, near)
 	var nearest_d := INF; var nearest_s := 0.0
+	var extension_d := INF; var extension := {}
 	var forest := _forest(near)
 	if float(forest.weight) > 0.01:
 		out.forest = float(forest.weight); out.kind = str(forest.kind); out.clearance = float(forest.clearance)
@@ -141,6 +170,9 @@ static func sample(x: float, z: float) -> Dictionary:
 		elif hit.line == "palakkad":
 			out.dry = maxf(float(out.dry), _lateral(hit.d, 3000, 4000) * 0.6 * smoothstep(30000.0, 44000.0, float(hit.main_s)))
 			if float(hit.d) < nearest_d: nearest_d = float(hit.d); nearest_s = float(hit.main_s)
+		elif hit.line in EXTENSION:
+			out.dry = maxf(float(out.dry), _lateral(hit.d, 3000, 4000) * _extension_dry(hit.line, float(hit.s)))
+			if float(hit.d) < extension_d: extension_d = float(hit.d); extension = hit
 	# The gradient along the line from the nearest of its axes: a line B leg's chainage
 	# runs ahead of the main line's near where the leg leaves it.
 	if nearest_d < INF and not GAP_OFF:
@@ -149,9 +181,44 @@ static func sample(x: float, z: float) -> Dictionary:
 		out.country = lateral * .55 * smoothstep(COUNTRY_FROM, COUNTRY_TO, nearest_s)
 	if float(out.dry) > 0.0: out.dry = lerpf(float(out.dry), 1.0, maxf(float(out.tn), float(out.east)))
 	if GAP_OFF: out.country = out.tn
-	out.east = maxf(float(out.east), float(out.tn))
+	# Tamil Nadu is dry country, but for the wet corner west of the Aralvaimozhi gap.
+	var arid := float(out.tn)
+	if extension_d < nearest_d:
+		out.coconut = _coconut(extension.line, float(extension.s))
+		if extension.line in ["dindigul", "nagercoil_bypass"]: arid *= _past_the_gap(extension.line, float(extension.s))
+		elif extension.line == "pollachi" and not GAP_OFF:
+			out.east = maxf(float(out.east), _lateral(extension_d, 3000, 4000) * .8 * smoothstep(12000.0, 34000.0, float(extension.s)))
+	out.east = maxf(float(out.east), arid)
 	out.country = maxf(float(out.country), float(out.tn))
 	return out
+
+## The Dindigul and Pollachi lines and what is built with them.
+const EXTENSION := ["dindigul", "nagercoil_bypass", "karur", "manamadurai", "tuticorin", "tiruchendur", "tenkasi", "pollachi", "podanur"]
+
+## 0 at Nagercoil (paddy, coconut and banana on both sides, the Ghats still to the
+## north) .. 1 past Aralvaimozhi, where the line comes through the gap in the Ghats
+## into their rain shadow.
+static func _past_the_gap(line: String, s: float) -> float:
+	return smoothstep(6000.0, 15000.0, s) if line == "dindigul" else 0.0
+
+## How dry the plain beside one of them is, 0..1, by the metres along it.
+static func _extension_dry(line: String, s: float) -> float:
+	match line:
+		"dindigul", "nagercoil_bypass": return _past_the_gap(line, s)
+		"pollachi": return lerpf(.45, 1.0, smoothstep(12000.0, 38000.0, s))
+	return 1.0
+
+## Irrigated coconut farms: thick round Pollachi, thinning towards Palani; in the Vaigai's
+## valley at Sholavandan; hardly any on the Tirunelveli and Virudhunagar plain, which is
+## palmyra, thorn and open black-cotton land.
+static func _coconut(line: String, s: float) -> float:
+	match line:
+		"pollachi": return lerpf(1.0, .12, smoothstep(72000.0, 100000.0, s))
+		"podanur": return 1.0
+		"nagercoil_bypass": return 1.0
+		"dindigul":
+			return maxf(1.0 - smoothstep(9000.0, 15000.0, s), .55 * smoothstep(238000.0, 244000.0, s) * (1.0 - smoothstep(260000.0, 268000.0, s)))
+	return 0.0
 
 ## Nearest point on each new line's axis within reach: [{axis, line, s, main_s, d}].
 static func locate(x: float, z: float) -> Array:
@@ -163,6 +230,7 @@ static func _lateral(d: float, full: float, none: float) -> float:
 	return 1.0 - smoothstep(full, none, d)
 
 static func _tn(x: float, z: float, near: Array) -> float:
+	if not _tn_rings.is_empty(): return _tn_border(x, z)
 	var gate := 0.0
 	for hit: Dictionary in near:
 		if _axes[hit.axis].line != "palakkad": continue
@@ -170,6 +238,60 @@ static func _tn(x: float, z: float, near: Array) -> float:
 	if gate <= 0.0: return 0.0
 	var side := (Vector2(x, z) - _border_a).dot(_border_n)
 	return gate * smoothstep(-BLEND, BLEND, side)
+
+## Inside Tamil Nadu's mapped border, 0..1 blended over one TN_CELL (line A built).
+static func _tn_border(x: float, z: float) -> float:
+	var fx := x / TN_CELL; var fz := z / TN_CELL
+	var cx := floori(fx); var cz := floori(fz)
+	var tx := fx - cx; var tz := fz - cz
+	var a := _tn_corner(cx, cz); var b := _tn_corner(cx + 1, cz)
+	var c := _tn_corner(cx, cz + 1); var d := _tn_corner(cx + 1, cz + 1)
+	return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), tz)
+
+## 0..1 in Tamil Nadu, blended over some kilometres: for the distant hills' colour (a
+## sample every few hundred metres over the whole map, so on a coarse lattice). 0 with
+## neither line of the extension built.
+const FAR_CELL := 3000.0
+static var _far_cells := {} # Vector2i corner -> 0.0 / 1.0 (under _tn_lock)
+static func tamil_far(x: float, z: float) -> float:
+	_ensure()
+	if _tn_rings.is_empty(): return 0.0
+	var fx := x / FAR_CELL; var fz := z / FAR_CELL
+	var cx := floori(fx); var cz := floori(fz)
+	return lerpf(lerpf(_far_corner(cx, cz), _far_corner(cx + 1, cz), fx - cx),
+		lerpf(_far_corner(cx, cz + 1), _far_corner(cx + 1, cz + 1), fx - cx), fz - cz)
+
+static func _far_corner(cx: int, cz: int) -> float:
+	var key := Vector2i(cx, cz)
+	_tn_lock.lock()
+	var known = _far_cells.get(key)
+	_tn_lock.unlock()
+	if known != null: return known
+	var v := _inside_tamil_nadu(Vector2(cx * FAR_CELL, cz * FAR_CELL))
+	_tn_lock.lock()
+	_far_cells[key] = v
+	_tn_lock.unlock()
+	return v
+
+static func _inside_tamil_nadu(p: Vector2) -> float:
+	for ring: PackedVector2Array in _tn_rings:
+		if not Geometry2D.is_point_in_polygon(p, ring): continue
+		for hole: PackedVector2Array in _tn_holes:
+			if Geometry2D.is_point_in_polygon(p, hole): return 0.0
+		return 1.0
+	return 0.0
+
+static func _tn_corner(cx: int, cz: int) -> float:
+	var key := Vector2i(cx, cz)
+	_tn_lock.lock()
+	var known = _tn_cells.get(key)
+	_tn_lock.unlock()
+	if known != null: return known
+	var v := _inside_tamil_nadu(Vector2(cx * TN_CELL, cz * TN_CELL))
+	_tn_lock.lock()
+	_tn_cells[key] = v
+	_tn_lock.unlock()
+	return v
 
 static func _forest(near: Array) -> Dictionary:
 	var out := {weight = 0.0, kind = "", clearance = 0.0}
@@ -233,6 +355,7 @@ static func _ensure() -> void:
 		_loaded = false
 		_axes = []; _px = []; _pz = []; _ps = []; _bins = {}; _stretches = []
 		_polygons = {}; _kinds = {}; _bbox = Rect2()
+		_tn_rings = []; _tn_holes = []; _tn_cells = {}; _far_cells = {}
 		_load()
 		_built = want
 		_loaded = true
@@ -257,6 +380,15 @@ static func _load() -> void:
 		for split: Dictionary in line.get("splits", []):
 			by_slot[int(split.slot)] = _add_axis(id, int(split.slot), split.alignment, split.chainage,
 				float(split.length_m), float(split.diverge_s), float(split.converge_s))
+		# Lines built with it (line A's bypass and stubs): their own axes.
+		for companion in line.get("companions", []):
+			var c = JSON.parse_string(FileAccess.get_file_as_string(LINE_ROOT + str(companion) + ".json"))
+			if c is Dictionary: _add_axis(str(companion), int(c.slot), c.alignment, c.chainage, float(c.length_m), 0.0, 0.0)
+		# (the mapped border with either line of the extension built; read once)
+		if id in ["dindigul", "pollachi"] and _tn_rings.is_empty() and FileAccess.file_exists(TAMIL_NADU):
+			var tn: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAMIL_NADU))
+			for ring: Array in tn.get("rings", []): _tn_rings.append(PackedVector2Array(ring.map(func(q): return Vector2(float(q[0]), float(q[1])))))
+			for ring: Array in tn.get("holes", []): _tn_holes.append(PackedVector2Array(ring.map(func(q): return Vector2(float(q[0]), float(q[1])))))
 	if FileAccess.file_exists(GHAT) and by_slot.has(2):
 		var ghat: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GHAT))
 		_kinds = ghat.get("forest_kinds", {})

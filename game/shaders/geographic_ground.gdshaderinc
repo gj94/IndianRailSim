@@ -285,6 +285,13 @@ void fragment(){
   // Mud: bare earth and the trodden path in saturated ground, soft and glossy, with water
   // lying in the foot and wheel marks along the path.
   float mud=clamp(bare*.6+strip_path,0.0,1.0)*smoothstep(.30,.80,gw.y)*wet*level;
+  // Where water stood and has gone: a skin of silt over the bare ground and the flattened grass,
+  // its edge a pale tide line.
+  vec2 tide=tide_mark(land_puddle_level(local_xz,gather+mud*.35)-.03,gw)*level*(1.0-face)*near_eye;
+  if(tide.x+tide.y>0.0){
+   float bareish=max(bare,strip_path);
+   ALBEDO=mix(ALBEDO,vec3(.215,.160,.105)*(1.0-.45*wet),clamp(tide.x*mix(.22,.45,bareish)+tide.y*mix(.18,.40,bareish),0.0,1.0));
+  }
   ALBEDO*=mix(1.0,.82,mud);
   ROUGHNESS=mix(ROUGHNESS,.16,mud*.85);
   SPECULAR=mix(SPECULAR,.5,mud);
@@ -309,7 +316,7 @@ void fragment(){
      // roughness read as a pale halo, like a decal's edge).
      float whole=water.x*mix(.5,1.0,water.z);
      vec3 bed=ALBEDO*mix(1.0,.52,max(water.y*.75,water.x));
-     ALBEDO=mix(bed,land_muddy_water(0.0)*.8,water.z*smoothstep(.45,.95,gw.z)*.6);
+     ALBEDO=mix(bed,land_muddy_water(0.0)*.8,mix(water.z,1.0,.35)*water.x*smoothstep(.30,.85,gw.z)*.75);
      ROUGHNESS=mix(mix(ROUGHNESS,.28,water.y),.03+.05*gw.w,whole);
      AO=min(AO,wet_puddle_ambient(water.x));
      SPECULAR=mix(SPECULAR,.5,whole);

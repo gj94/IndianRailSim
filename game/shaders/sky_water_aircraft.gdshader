@@ -58,7 +58,9 @@ void fragment() {
 		// The contrail: white, thinning out behind, gone at night.
 		float edge = 1.0 - abs(UV.y - .5) * 2.0;
 		ALBEDO = vec3(1.0, .99, .97);
-		ALPHA = COLOR.a * day * (1.0 - night) * smoothstep(0.0, .02, trail) * pow(1.0 - trail, 1.6) * smoothstep(0.0, .7, edge) * .75;
+		// (max: at the ribbon's far edge trail can come out a hair over 1, pow() of a negative is no number,
+		// and that times nothing is still none: a black speck with a glow round it, even hidden in rain.)
+		ALPHA = COLOR.a * day * (1.0 - night) * smoothstep(0.0, .02, trail) * pow(max(1.0 - trail, 0.0), 1.6) * smoothstep(0.0, .7, edge) * .75;
 	} else {
 		float d = length(UV2 - vec2(.5)) * 2.0;
 		ALBEDO = COLOR.rgb * 3.0;

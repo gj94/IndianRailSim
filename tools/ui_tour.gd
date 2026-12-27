@@ -14,6 +14,7 @@ extends Node
 ##   ride                waits until a journey is on screen and has finished loading
 ##   run <expression>    evaluated with the current scene as `self`
 ##   until <expression>  waits (up to ten minutes) until it is true
+##   call <file.gd>      runs that script's `static func go(game)` with the current scene, and waits for it
 ##   quit
 var steps: PackedStringArray
 var folder := ""
@@ -104,6 +105,7 @@ func _walk() -> void:
 				var value: Variant = expression.execute([], get_tree().current_scene)
 				if expression.has_execute_failed(): print("ui-tour: failed: ", rest, " - ", expression.get_error_text())
 				elif value != null: print("ui-tour: ", rest, " = ", value)
+			"call": await load(rest).go(get_tree().current_scene)
 			"quit":
 				get_tree().quit()
 				return

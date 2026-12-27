@@ -69,6 +69,13 @@ renders in chunks only while the game is not running.
 public repository's build script (`.local/build-public-update.sh`) still leaves the clips
 out; with an Apache-2.0 voice they may go in once the user has heard and approved them.
 
+## The Madurai and Pollachi lines
+
+Their stations are announced in Tamil, Hindi and English like the other Tamil stations. The
+Tamil and Hindi forms of 49 station names are in `game/station_board_names.gd`: transliterated
+for this project, not checked by a reader of either script. No train calls there yet, so nothing
+is spoken; the boards and the platform card say "No trains call at this station today".
+
 ## Limits
 
 - Train numbers are the game's service ids (K1, S013), said as a letter and digits.

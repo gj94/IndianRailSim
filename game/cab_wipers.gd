@@ -31,6 +31,22 @@ const CLEAR := 0.05
 ## without leaving the glass, so they cleared its top and left the driver's own view wet.)
 const LONG_BLADES := {"vb_dtc": {pivots = [.45, .80], reach = .65, from = .08}}
 
+## Cabs whose wiper hangs from a spindle above a tall narrow window: a double arm carries an upright blade
+## from side to side (the WDM-3A/3D, docs/cabs/wdm3.md). The model's own is a plain stick at the window's
+## outer edge, where the blade rests; it is taken off the body and this one put in its place. The blade is
+## turned about a point far above the glass, so that it stays within 5 degrees of upright; the arm goes with it.
+## `edge`: the resting blade from the glass's edge; `blade`: its length; `radius`: from that far point to its
+## middle; `spindle`: above the glass (metres).
+const HUNG := {
+	"ir_wdm3a": {edge = .045, blade = .56, radius = 1.5, spindle = .040},
+	"ir_wdm3d": {edge = .045, blade = .56, radius = 1.5, spindle = .040},
+	# From below: the spindle under the middle of a wide window, the blade at rest at the edge nearer the cab's middle,
+	# right of what the driver looks at (the WDP-4s, docs/cabs/wdp4.md). The model's own lies slanting across the glass.
+	"ir_wdp4": {edge = .060, blade = .66, radius = 6.0, spindle = .035, below = true},
+	"ir_wdp4b": {edge = .060, blade = .66, radius = 6.0, spindle = .035, below = true},
+	"ir_wdp4d": {edge = .060, blade = .66, radius = 6.0, spindle = .035, below = true},
+}
+
 static var _hidden: ShaderMaterial
 static var _plain_arm: StandardMaterial3D
 static var _plain_rubber: StandardMaterial3D
@@ -38,6 +54,7 @@ static var _plain_rubber: StandardMaterial3D
 ## Wipers for a windscreen analysed by CabGlass.analyse(): an Array of
 ## {pivot: Vector2, r0, r1, model_angle, park, far, parts: [component dicts], plain: bool}.
 static func find(glass: Dictionary) -> Array:
+	if HUNG.has(str(glass.get("key", ""))): return _hung(glass, HUNG[glass.key])
 	var parts := []
 	for c: Dictionary in glass.get("outside", []):
 		var depth := (float(c.lo.z) + float(c.hi.z)) * 0.5
@@ -103,6 +120,31 @@ static func find(glass: Dictionary) -> Array:
 			w.plain = true
 			wipers.append(w)
 	wipers.sort_custom(func(p, q): return p.pivot.x < q.pivot.x)
+	return wipers
+
+## The wiper of a cab listed in HUNG: one to a pane, at rest beside the pane's edge nearer the cab's side.
+static func _hung(glass: Dictionary, spec: Dictionary) -> Array:
+	var wipers := []
+	var frame: Transform3D = glass.frame
+	for pane: Dictionary in glass.panes:
+		var middle := Vector2((pane.x0 + pane.x1) * .5, (pane.y0 + pane.y1) * .5)
+		var most: float = (pane.x1 - pane.x0) * .5 - float(spec.edge)
+		var turn := asin(most / float(spec.radius))
+		# Which edge is the outer one: the driver's window and the assistant's are mirrored.
+		var below: bool = spec.get("below", false)
+		if (absf((frame * Vector3(pane.x0, 0, 0)).x) > absf((frame * Vector3(pane.x1, 0, 0)).x)) != below: turn = -turn
+		var parts := []
+		for c: Dictionary in glass.get("outside", []):
+			var depth := (float(c.lo.z) + float(c.hi.z)) * .5
+			var at: Vector2 = c.centre
+			if below:
+				var slant := absf(float(c.angle))
+				if c.tris >= 6 and c.length >= .15 and c.width <= .07 and depth > 0.0 and depth < .085 and slant > 12.0 and slant < 84.0 and absf(at.x - middle.x) < most + .1: parts.append(c)
+			elif c.width <= .07 and c.length >= .05 and depth > .01 and depth < .085 and absf(at.x - middle.x) > most - .05: parts.append(c)
+		var half: float = float(spec.blade) * .5
+		wipers.append({pivot = middle + Vector2(0, float(spec.radius)), r0 = float(spec.radius) - half, r1 = float(spec.radius) + half, phi = 0.0,
+			park = -PI * .5 + turn, far = -PI * .5 - turn, model_angle = -PI * .5 + turn, parts = parts, plain = true,
+			hung = Vector2(middle.x, pane.y0 - float(spec.spindle) if below else pane.y1 + float(spec.spindle))})
 	return wipers
 
 ## New, longer wipers for a cab listed in LONG_BLADES (two of the model's found): plain arms at
@@ -307,7 +349,9 @@ static func attach(model: Node3D, glass: Dictionary, wipers: Array, holder: Node
 		var turn := Node3D.new()
 		turn.name = "Arm"
 		node.add_child(turn)
-		if w.plain:
+		if w.has("hung"):
+			_hung_mesh(node, turn, w)
+		elif w.plain:
 			_plain_arm_mesh(turn, w, glass)
 		else:
 			var to_pivot := node.transform.affine_inverse()
@@ -430,18 +474,50 @@ static func _hide() -> ShaderMaterial:
 ## Stretches a plain blade is built of, each lying on the glass under it (conform).
 const BLADE_SEGMENTS := 24
 
+static func _plain_materials() -> void:
+	if _plain_arm != null: return
+	_plain_arm = StandardMaterial3D.new()
+	_plain_arm.albedo_color = Color(0.045, 0.05, 0.055)
+	_plain_arm.metallic = 0.55
+	_plain_arm.roughness = 0.42
+	_plain_rubber = StandardMaterial3D.new()
+	_plain_rubber.albedo_color = Color(0.02, 0.02, 0.022)
+	_plain_rubber.roughness = 0.75
+
+## A hung wiper (HUNG): the blade turns with `turn`; the spindle and its two arms stand on `node`, and hang()
+## points the arms at the blade. The wall stands 2 cm outside the glass: the arms pass over it.
+static func _hung_mesh(node: Node3D, turn: Node3D, w: Dictionary) -> void:
+	_plain_materials()
+	var length: float = float(w.r1) - float(w.r0)
+	var middle: float = (float(w.r0) + float(w.r1)) * .5
+	turn.add_child(_box(Vector3(middle, 0, .004), Vector3(length, .006, .008), _plain_rubber))
+	turn.add_child(_box(Vector3(middle, 0, .012), Vector3(length, .013, .010), _plain_arm))
+	turn.add_child(_box(Vector3(middle, 0, .026), Vector3(.075, .022, .022), _plain_arm))
+	var spindle: Vector2 = w.hung - w.pivot
+	node.add_child(_box(Vector3(spindle.x, spindle.y + .010, .034), Vector3(.060, .040, .028), _plain_arm))
+	var arms := []
+	for row: Array in [[0.0, .014, .042], [.026, .008, .038]]:
+		var arm := Node3D.new()
+		arm.name = "Rod%d" % arms.size()
+		arm.position = Vector3(spindle.x + row[0], spindle.y, row[2])
+		arm.add_child(_box(Vector3(.5, 0, 0), Vector3(1.0, row[1], .007), _plain_arm))
+		node.add_child(arm)
+		arms.append(arm)
+	turn.set_meta("hung_arms", arms)
+
+static func _hang(turn: Node3D, w: Dictionary, angle: float) -> void:
+	var held := Vector2.from_angle(angle) * (float(w.r0) + float(w.r1)) * .5
+	var from: Vector2 = w.hung - w.pivot
+	for arm: Node3D in turn.get_meta("hung_arms", []):
+		var way := held - from      # (both rods the same way: they stay parallel)
+		arm.rotation.z = way.angle()
+		arm.scale.x = way.length()
+
 ## A plain wiper where the model has none: a steel arm on a spindle, held clear of the glass
 ## (lift), and a rubber blade with its spine in stretches that lie on the glass wherever the arm
 ## has turned it, as a flexible blade does on a curved windscreen. Built along +x (angle 0).
 static func _plain_arm_mesh(turn: Node3D, w: Dictionary, glass: Dictionary) -> void:
-	if _plain_arm == null:
-		_plain_arm = StandardMaterial3D.new()
-		_plain_arm.albedo_color = Color(0.045, 0.05, 0.055)
-		_plain_arm.metallic = 0.55
-		_plain_arm.roughness = 0.42
-		_plain_rubber = StandardMaterial3D.new()
-		_plain_rubber.albedo_color = Color(0.02, 0.02, 0.022)
-		_plain_rubber.roughness = 0.75
+	_plain_materials()
 	var reach: float = w.r1
 	var up: float = w.get("lift", 0.0)
 	var parts := [
@@ -479,6 +555,7 @@ static func _box(at: Vector3, size: Vector3, material: Material) -> MeshInstance
 ## (radians in the glass frame): the blade flexes to the curved glass; off the glass it carries
 ## on at the height of the last stretch that was on it.
 static func conform(turn: Node3D, w: Dictionary, glass: Dictionary, angle: float) -> void:
+	if w.has("hung"): _hang(turn, w, angle); return
 	var segments: Array = turn.get_meta("blade_segments", [])
 	if segments.is_empty(): return
 	var base: float = turn.get_meta("blade_base", 0.0)

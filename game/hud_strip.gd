@@ -242,7 +242,7 @@ func _draw_doors(y: float, doors: Dictionary) -> void:
 		text = "Open them to serve the stop"
 	if int(doors.left_behind) > 0 and shown_state in ["closing", "closed"]: text += " · %d left behind" % int(doors.left_behind)
 	# The key, as a key cap, at the right: what it does now.
-	var action := "close" if shown_state in ["opening", "open"] else ("open" if doors.can_open else "")
+	var action := "" if doors.get("by_itself", false) else "close" if shown_state in ["opening", "open"] else ("open" if doors.can_open else "")
 	var hint_width := 0.0
 	if not action.is_empty():
 		var font := Look.font(600)

@@ -25,12 +25,34 @@ var _dry := false
 static func available() -> bool:
 	return FileAccess.file_exists(ROOT + "index.json")
 
+## Tiles a further line brought (index `with_lines`: switch -> keys), kept to that line: with
+## its switch off they are neither drawn nor read for the ground (game/geographic_data.gd).
+static var _off := {}
+static var _off_for := ""
+static func keys_switched_off() -> Dictionary:
+	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
+	var state := ""
+	for name: String in Kerala.EXTRA_LINES: state += "1" if Kerala.branch_lines and Kerala.switch_on(name) else "0"
+	if state == _off_for: return _off
+	_off = {}; _off_for = state
+	if not available(): return _off
+	var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
+	for name: String in index.get("with_lines", {}):
+		if Kerala.branch_lines and Kerala.switch_on(name): continue
+		for t in index.with_lines[name]: _off[Vector2i(int(t[0]), int(t[1]))] = true
+	return _off
+
 func setup(noise: Texture2D, origin: Vector3) -> void:
 	name = "TerrainHorizon"
 	coordinate_origin = origin
 	var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
 	tile_size = int(index.tile); samples = int(index.samples); step = float(index.step)
 	for t in index.tiles: tiles[Vector2i(int(t[0]), int(t[1]))] = true
+	var off := keys_switched_off()
+	for name: String in index.get("with_lines", {}):
+		for t in index.with_lines[name]:
+			var key := Vector2i(int(t[0]), int(t[1]))
+			if not off.has(key): tiles[key] = true
 	material = ShaderMaterial.new()
 	material.shader = load("res://game/shaders/terrain_horizon.gdshader")
 	material.set_shader_parameter("macro_noise", noise)
@@ -54,6 +76,8 @@ func rebase(origin: Vector3) -> void:
 ## grids worked out in script (relief, canopy lift, colours), 14 ms a tile on
 ## average and up to 31 ms (measured 5 Dec 2026), and two were built in one frame
 ## whenever new tiles came within RADIUS: 30-60 ms on the main thread.
+const OwnThread := preload("res://game/own_thread.gd") # long jobs, not in the shared pool
+const HANDS := 8
 var _job := -1
 var _job_key := Vector2i()
 var _job_meshes := {}
@@ -73,20 +97,34 @@ func update(focus: Vector3, budget: int = 2) -> void:
 				built[key].queue_free(); built.erase(key)
 	if budget > 2:
 		_collect(true)
-		while budget > 0 and not _pending.is_empty():
-			var key: Vector2i = _pending.pop_front()
-			if built.has(key): continue
-			var node := _build(key)
-			if node != null:
-				add_child(node); built[key] = node
-			budget -= 1
+		var keys := _pending.slice(0, budget).filter(func(key): return not built.has(key))
+		_pending = _pending.slice(budget)
+		# The first view's hundred tiles, shared among threads: 1.5 s on the main thread.
+		keys_switched_off(); preload("res://game/scenery_regions.gd").tamil_far(0.0, 0.0)
+		var meshes := []; meshes.resize(keys.size())
+		var hands := []
+		for hand in mini(HANDS, keys.size()):
+			var thread := Thread.new(); hands.append(thread)
+			thread.start(func() -> void:
+				for i in range(hand, keys.size(), HANDS):
+					var raw := _heights(keys[i])
+					if raw.is_empty(): continue
+					var corner := _corner(keys[i])
+					meshes[i] = [mesh(raw, samples, step, 1, corner), mesh(raw, samples, step, 4, corner)])
+		for thread: Thread in hands:
+			while thread.is_alive() and preload("res://game/start_screen.gd").up(): preload("res://game/start_screen.gd").beat(); OS.delay_msec(2)
+			thread.wait_to_finish()
+		for i in keys.size():
+			if meshes[i] == null: continue
+			var node := _assemble(keys[i], meshes[i][0], meshes[i][1])
+			add_child(node); built[keys[i]] = node
 		return
 	_collect(false)
 	while _job < 0 and not _pending.is_empty():
 		var key: Vector2i = _pending.pop_front()
 		if built.has(key): continue
 		_job_key = key
-		_job = WorkerThreadPool.add_task(_make.bind(key), false, "Distant hills tile")
+		_job = OwnThread.add_task(_make.bind(key), false, "Distant hills tile")
 
 ## On a worker thread: the tile's meshes, left for the main thread to attach.
 func _make(key: Vector2i) -> void:
@@ -96,8 +134,8 @@ func _make(key: Vector2i) -> void:
 
 ## Attaches the tile a worker finished (waiting for it if `wait`).
 func _collect(wait: bool) -> void:
-	if _job < 0 or not (wait or WorkerThreadPool.is_task_completed(_job)): return
-	WorkerThreadPool.wait_for_task_completion(_job)
+	if _job < 0 or not (wait or OwnThread.is_task_completed(_job)): return
+	OwnThread.wait_for_task_completion(_job)
 	_job = -1
 	if not _job_meshes.is_empty() and not built.has(_job_key) and _distance(_job_key, _focus) <= KEEP:
 		var node := _assemble(_job_key, _job_meshes.fine, _job_meshes.coarse)
@@ -106,7 +144,7 @@ func _collect(wait: bool) -> void:
 
 func _exit_tree() -> void:
 	if _job >= 0:
-		WorkerThreadPool.wait_for_task_completion(_job)
+		OwnThread.wait_for_task_completion(_job)
 		_job = -1
 
 func pending() -> int:
@@ -128,12 +166,6 @@ func _heights(key: Vector2i) -> PackedInt32Array:
 	out.resize(samples * samples)
 	for i in samples * samples: out[i] = bytes.decode_s16(4 + i * 2)
 	return out
-
-func _build(key: Vector2i) -> Node3D:
-	var raw := _heights(key)
-	if raw.is_empty(): return null
-	var corner := _corner(key)
-	return _assemble(key, mesh(raw, samples, step, 1, corner), mesh(raw, samples, step, 4, corner))
 
 ## Absolute map position of a tile's first sample, for the dry-country tint; INF
 ## (no tint) without the Palakkad line.
@@ -246,9 +278,25 @@ static func colour(height: float, up: float, sea: bool, grove: float = 1.0) -> C
 ## on the gap's floor (which climbs from about 80 m at Palakkad to 400 m at
 ## Coimbatore), not on the Ghats either side. 0 outside the box: every coast,
 ## Kottayam and Kozhikode line point is more than 47 km from where it is above 0,
-## beyond the 45 km far clip (tests/test_regional_scenery.gd).
+## beyond the 45 km far clip (tests/test_regional_scenery.gd). With the Dindigul or the
+## Pollachi line built the whole Tamil Nadu plain is dry country too (`tamil_plain`).
 const DRY_WEST := 46000.0
 static func dry_country(x: float, z: float, height: float) -> float:
+	return maxf(palakkad_gap(x, z, height), tamil_plain(x, z, height))
+
+## The plain in the Ghats' rain shadow from the Aralvaimozhi gap to Dindigul and Palani:
+## Tamil Nadu below the hills (the plain climbs from 40 m at Tirunelveli to 300 m at
+## Dindigul). Kanniyakumari district, west of the gap, stays green.
+static func tamil_plain(x: float, z: float, height: float) -> float:
+	if x < 60000.0: return 0.0
+	var floor_h := lerpf(110.0, 330.0, 1.0 - smoothstep(-45000.0, 60000.0, z))
+	var low := 1.0 - smoothstep(floor_h + 130.0, floor_h + 420.0, height)
+	if low <= 0.0: return 0.0
+	var wet_corner := smoothstep(168000.0, 180000.0, z) * (1.0 - smoothstep(131000.0, 140000.0, x))
+	if wet_corner >= 1.0: return 0.0
+	return low * (1.0 - wet_corner) * preload("res://game/scenery_regions.gd").tamil_far(x, z)
+
+static func palakkad_gap(x: float, z: float, height: float) -> float:
 	if x < DRY_WEST or z < -136000.0 or z > -60000.0: return 0.0
 	var east := smoothstep(DRY_WEST, DRY_WEST + 22000.0, x)
 	var band := smoothstep(-136000.0, -126000.0, z) * (1.0 - smoothstep(-72000.0, -60000.0, z))

@@ -61,7 +61,7 @@ func _ready() -> void:
 	multimesh.mesh = burst_mesh()
 	multimesh.instance_count = POOL
 	_blank.resize(POOL * 16)
-	multimesh.buffer = _blank
+	preload("res://game/instance_buffer.gd").blank(multimesh, _blank)
 	material = ShaderMaterial.new()
 	material.shader = SparkShader
 	node = MultiMeshInstance3D.new()
@@ -107,10 +107,10 @@ static func tread_braked(model: String) -> bool:
 static func intensity(brake: float, speed: float) -> float:
 	return smoothstep(.2, .7, brake) * smoothstep(1.0, 5.0, speed) * lerpf(.6, 1.0, smoothstep(5.0, 20.0, speed))
 
-## The brake demand the simulation shows for a train: the emergency brake, or how far the
-## handle is in the brake half.
+## How hard a train's brake works: what has really built up on a train driven by hand
+## (game/cab_brake.gd); else the emergency brake, or how far the handle is in the brake half.
 static func demand(t: Train) -> float:
-	return 1.0 if t.emergency else clampf(-t.controller, 0.0, 1.0)
+	return preload("res://game/cab_brake.gd").effort(t)
 
 ## Moves the clock on; hides the batch when nothing burns.
 func advance(dt: float) -> void:

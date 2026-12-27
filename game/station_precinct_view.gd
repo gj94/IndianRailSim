@@ -45,8 +45,9 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,
 				if lively and side<0:
 					x=-(8.5+i*3.0)
 					kind="auto_rickshaw" if i<4 else "hatchback"
+				if plan.get("quiet",false) and (i>0 or side>0):continue # one auto, no cars
 				props.place(kind,p+basis*Vector3(x,.11,front-16.0),atan2(basis.z.x,basis.z.z)+(PI if side<0 else 0))
-		for i in (10 if plan.major else 5):
+		for i in (2 if plan.get("quiet",false) else (10 if plan.major else 5)):
 			var x: float=-half+7+i*1.05
 			if x>-6:break
 			props.place("motorcycle",p+basis*Vector3(x,.08,outer+2.1),atan2(basis.z.x,basis.z.z)+PI*.25)
@@ -80,7 +81,7 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,
 				if gates.all(func(g):return absf(float(g)-candidate)>6.5):shop_x=candidate;break
 			if shop_x<INF:
 				tea_shop(batch,p+basis*Vector3(shop_x,.1,outer+2.3),basis,"stall:"+String(station.code),origin)
-				for k in 2:
+				for k in (0 if plan.get("quiet",false) else 2):
 					# Standing at the counter's ends, glass in hand.
 					props.place(["villager_mundu","villager_checked"][k],p+basis*Vector3(shop_x+(k*2-1)*2.2,.1,outer+3.3),atan2(basis.z.x,basis.z.z)+PI+(k-.5)*1.6)
 		for x in [-half+2,half-2]:
@@ -102,6 +103,7 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,
 ## (station_precinct_plan._standin): an auto rank by a palm, parked
 ## two-wheelers and a tea shop.
 static func standin_forecourt(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,props) -> void:
+	var quiet: bool=preload("res://game/station_calls.gd").quiet(world.graph,station)
 	for plan: Dictionary in Plans.plans(world,station):
 		if not plan.get("standin",false) or plan.halt:continue
 		var p: Vector3=plan.building-origin
@@ -124,10 +126,11 @@ static func standin_forecourt(batch,geo,world: RailWorld,station: Dictionary,ori
 			var q: Vector3=p+basis*Vector3(x,0,z)
 			return Vector3(q.x,maxf(centre.y+.04,geo.ground_at(q.x+origin.x,q.z+origin.z)),q.z)
 		var facing: float=atan2(basis.z.x,basis.z.z)
-		for i in 3:props.place("auto_rickshaw",at.call(-7.0-i*2.6,face-6.4),facing+PI)
+		for i in (1 if quiet else 3):props.place("auto_rickshaw",at.call(-7.0-i*2.6,face-6.4),facing+PI)
 		props.place("coconut_palm",at.call(-width*.5+1.4,face-apron+1.6),.4,Vector3.ONE*.9)
-		for i in 5:props.place("motorcycle",at.call(6.8+i*1.05,face-8.4),facing+PI*.25)
+		for i in (2 if quiet else 5):props.place("motorcycle",at.call(6.8+i*1.05,face-8.4),facing+PI*.25)
 		tea_shop(batch,at.call(minf(15.0,width*.5-1.8),face-apron+1.5),basis,"stall:"+String(station.code),origin)
+		if quiet:continue
 		props.place("villager_mundu",at.call(minf(15.0,width*.5-1.8)-1.6,face-apron+3.4),facing+.4)
 		props.place("villager_checked",at.call(minf(15.0,width*.5-1.8)+1.0,face-apron+3.6),facing-2.2)
 

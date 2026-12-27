@@ -2,6 +2,7 @@ extends RefCounted
 ## One placement partition and one conservative AABB for every representation.
 ## Godot measures visibility ranges from the AABB centre, not the node origin.
 const Cells:=preload("res://game/spatial_batches.gd")
+const InstanceBuffer:=preload("res://game/instance_buffer.gd")
 
 static func groups(placements: Array,parts: Array,cell_size: float=64.0) -> Array:
 	if parts.is_empty():return []
@@ -36,21 +37,35 @@ static func groups(placements: Array,parts: Array,cell_size: float=64.0) -> Arra
 	return result
 
 static func instance(group: Dictionary,part: Dictionary) -> MultiMeshInstance3D:
+	var packed:=_packed(group,part)
 	var mm:=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true
 	mm.mesh=part.mesh;mm.instance_count=group.transforms.size()
-	for i in group.transforms.size():
-		var pose: Transform3D=group.transforms[i]
-		mm.set_instance_transform(i,pose*part.transform)
-		# Billboards: no model to hand over from until billboard() says so.
-		mm.set_instance_custom_data(i,Color(_seed(group,pose),0,0,0) if part.get("impostor",false) else Color(_seed(group,pose),.5,.5,1))
+	if mm.instance_count>0:mm.buffer=packed
 	# Explicit static bounds avoid repeated instance-bound scans and keep all
 	# LOD/density variants at exactly the same distance from the observer.
 	mm.custom_aabb=group.bounds
+	preload("res://game/draw_pace.gd").mesh(part.mesh)
 	var node:=MultiMeshInstance3D.new()
 	node.multimesh=mm;node.position=group.origin
 	node.custom_aabb=group.bounds
+	if part.get("impostor",false):node.set_meta("packed",packed) # billboard() adds to it
 	return node
+
+## The batch's instances as one buffer. The levels of one batch mostly stand at the same
+## poses, so what was packed for one serves the next.
+static func _packed(group: Dictionary,part: Dictionary) -> PackedFloat32Array:
+	var billboard_part: bool=part.get("impostor",false)
+	var last: Array=group.get("packed",[])
+	if not last.is_empty() and last[0]==part.transform and last[1]==billboard_part:return last[2]
+	var poses:=[];var customs:=PackedColorArray()
+	for pose: Transform3D in group.transforms:
+		poses.append(pose*part.transform)
+		# Billboards: no model to hand over from until billboard() says so.
+		customs.append(Color(_seed(group,pose),0,0,0) if billboard_part else Color(_seed(group,pose),.5,.5,1))
+	var packed:=InstanceBuffer.pack(poses,customs)
+	group.packed=[part.transform,billboard_part,packed]
+	return packed
 
 ## Hand-over between a model and its billboard (docs/detail-hand-over.md).
 ## Godot's own visibility-range fade moves a fading object into the
@@ -97,13 +112,20 @@ static func distance_class(kind: String,house: bool=false) -> int:
 ## The shader turns them into distances with the player's distance setting, the
 ## `detail_hand_over` shader global (x vegetation factor, y building factor,
 ## z hysteresis, w band).
-static func billboard(node: MultiMeshInstance3D,group: Dictionary,model_end: float,far: float,kind: String,house: bool=false) -> void:
-	var reach:=float(group.get("reach",45.0))
+## `model_reach`: the reach of the model batches, when they are smaller than this one.
+static func billboard(node: MultiMeshInstance3D,group: Dictionary,model_end: float,far: float,kind: String,house: bool=false,model_reach: float=-1.0) -> void:
+	var spread:=float(group.get("reach",45.0))
+	var reach:=spread if model_reach<0.0 else model_reach
 	var scaled_by:=distance_class(kind,house)
-	node.set_meta("hand_over",{reach=reach,model_end=model_end})
+	node.set_meta("hand_over",{reach=reach,model_end=model_end,spread=spread})
 	var mm:=node.multimesh
-	for i in mm.instance_count:
-		mm.set_instance_custom_data(i,carried(_seed(group,group.transforms[i]),model_end,reach,scaled_by))
+	# Always as one buffer: single writes here made the renderer read the batch back first, with
+	# every frame under way finished and waited for (docs/smooth-steps.md; the kit houses did).
+	assert(node.has_meta("packed"),"A billboard's part needs impostor=true in instance()")
+	var packed: PackedFloat32Array=node.get_meta("packed");node.remove_meta("packed")
+	for i in range(12,packed.size(),InstanceBuffer.WIDTH): # its seed is there already
+		packed[i+1]=model_end;packed[i+2]=reach;packed[i+3]=scaled_by
+	if not packed.is_empty():mm.buffer=packed
 	node.visibility_range_end=far;node.visibility_range_end_margin=0.0
 	node.visibility_range_begin_margin=0.0
 	node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
@@ -131,7 +153,7 @@ static func bands(model_end: float,reach: float,factor: float) -> Vector3:
 ## The billboard batch is drawn from where its nearest tree can start to appear.
 static func hand_over(node: GeometryInstance3D,factor: float) -> void:
 	var data: Dictionary=node.get_meta("hand_over")
-	node.visibility_range_begin=maxf(bands(data.model_end,data.reach,factor).x-float(data.reach),0.0)
+	node.visibility_range_begin=maxf(bands(data.model_end,data.reach,factor).x-float(data.get("spread",data.reach)),0.0)
 
 ## The shader global the billboards read (graphics_options.gd sets it; the
 ## project's default is the full distance). The band is negative while a temporal

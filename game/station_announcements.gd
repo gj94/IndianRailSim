@@ -97,13 +97,9 @@ static func languages(bank: Dictionary, station: Dictionary={}) -> Array:
 	if regions.is_empty():return bank.get("languages",[])
 	return regions.get("tamil_nadu" if tamil(station) else "kerala",bank.get("languages",[]))
 
-## A station whose own name is written in Tamil.
+## A station of Tamil Nadu (its name board is in Tamil).
 static func tamil(station: Dictionary) -> bool:
-	var local:=str(station.get("board_local_name",station.get("local_name","")))
-	for i in local.length():
-		var ch:=local.unicode_at(i)
-		if ch>=0x0B80 and ch<=0x0BFF:return true
-	return false
+	return preload("res://game/station_board_names.gd").tamil(station)
 
 ## The whole announcement: the chime, then each of the station's languages.
 static func sequence(bank: Dictionary, item: Dictionary, station: Dictionary={}) -> Array:

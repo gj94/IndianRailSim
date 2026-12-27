@@ -196,7 +196,8 @@ func test_wet_shaders_skip_their_work_in_clear_weather():
 			"station_furniture.gdshader", "kerala_station_building.gdshader", "track_ballast.gdshader", "track_concrete.gdshader",
 			"track_rail.gdshader", "track_shoulder.gdshader", "fleet_surface.gdshader", "road_vehicle.gdshader", "train_wet.gdshaderinc"]:
 		var text := FileAccess.get_file_as_string("res://game/shaders/" + path)
-		if not "weather_wet.gdshaderinc" in text: return path + " does not include weather_wet.gdshaderinc"
+		# (land_wet.gdshaderinc includes it.)
+		if not "weather_wet.gdshaderinc" in text and not "land_wet.gdshaderinc" in text: return path + " does not include weather_wet.gdshaderinc"
 		if not ("weather_wetness>0.0" in text or "weather_wetness > 0.0" in text or "weather_wetness<=0.0" in text or "weather_ground_any()>0.0" in text or "weather_ground_any() > 0.0" in text): return path + " has no dry early-out"
 	return true
 
@@ -282,3 +283,9 @@ func test_roof_runoff_follows_the_rain_and_drains_after_it():
 	d.free()
 	if late >= .02: return "two minutes after the rain the roofs still run on a wet ground: %.3f" % late
 	return true
+
+## The ballast's standing water exists for the user to choose by (23 Dec 2026) and ships off: his
+## rule is no puddles or rings on ballast and sleepers (test_land_wet.gd holds the rule itself).
+func test_the_track_beds_standing_water_ships_off():
+	if not "const bool TRACK_STANDING_WATER = false;" in FileAccess.get_file_as_string("res://game/shaders/track_water.gdshaderinc"): return "switched on"
+	return true if "if(TRACK_STANDING_WATER &&" in FileAccess.get_file_as_string("res://game/shaders/track_ballast.gdshader") else "the ballast's water is not behind its switch"

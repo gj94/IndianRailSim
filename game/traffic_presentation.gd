@@ -35,7 +35,9 @@ var horn_log:=[] # the last blasts sounded: {clock, train, kind, place}; kept sh
 func ensure_view(id: String) -> void:
 	if game.train_views.has(id):return
 	request_view(id,false)
-	while builds.pending.has(id):builds.advance(game,id,true)
+	while builds.pending.has(id):
+		builds.advance(game,id,true)
+		preload("res://game/start_screen.gd").beat()
 
 func request_view(id: String,audio: bool=true) -> void:
 	if game.train_views.has(id) or builds.pending.has(id):return
@@ -87,11 +89,13 @@ func distance_to(id: String) -> float:
 var _ends:=PackedFloat64Array([0.0,0.0])
 var _end_points:=PackedVector3Array()
 
+## What a carriage counts for in the loading curtain's helpings (game/loading_curtain.gd).
+const CARRIAGE_NODES:=16
 func update(delta: float) -> void:
 	if not game.geographic_drive: return
 	var profiling: bool=game.get("profiling")==true
 	var _p:=Time.get_ticks_usec() if profiling else 0
-	builds.advance(game)
+	if game.wv==null or not game.wv.has_method("may_attach") or game.wv.may_attach():builds.advance(game)
 	if profiling:game.frame_costs.train_builds=(Time.get_ticks_usec()-_p)*.001;_p=Time.get_ticks_usec()
 	# Behind the loading screen (a journey starting, a jump, the end of a time
 	# skip) nobody needs smooth frames: assemble coaches for several milliseconds
@@ -100,14 +104,16 @@ func update(delta: float) -> void:
 	var hidden: bool=game.wv!=null and game.wv.get("loading")==true
 	if hidden:
 		var began:=Time.get_ticks_usec()
-		while Time.get_ticks_usec()-began<HIDDEN_ASSEMBLY_USEC:
+		while Time.get_ticks_usec()-began<HIDDEN_ASSEMBLY_USEC and (not game.wv.has_method("may_attach") or game.wv.may_attach()):
 			var progressed:=false
 			for id: String in builds.pending.keys():
 				var before: int=builds.steps
 				builds.advance(game,id)
 				if builds.steps!=before:
+					if game.wv.has_method("attached"):game.wv.attached(CARRIAGE_NODES)
 					progressed=true;break
 			if not progressed:break
+		if "trains_ahead" in game.wv:game.wv.trains_ahead=builds.pending.size()
 	_horn_in-=delta
 	# The maps are read and the stations indexed behind the loading screen.
 	if hidden and horns.prepare():horns.warm(game.world)

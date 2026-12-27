@@ -12,6 +12,18 @@ const STANDING := ["passenger_man","passenger_sari","passenger_phone","passenger
 const SEATED := ["passenger_seated","passenger_seated_sari","passenger_seated_blue","passenger_seated_man","passenger_seated_phone"]
 const BAG_COLOURS := [Color(.08,.09,.11),Color(.12,.16,.30),Color(.42,.10,.08),Color(.22,.20,.16),Color(.30,.28,.32)]
 
+## At a station no train of the day calls at (station_calls.gd): who shelters there.
+const SHELTERING := 2
+static func _sheltering(out: Dictionary) -> Dictionary:
+	var left:=SHELTERING
+	for road in out:
+		var few:=[]
+		for item in out[road]:
+			if left<=0 or not item.get("seated",false):continue
+			few.append(item);left-=1
+		out[road]=few
+	return out
+
 ## {road: [item]}; item = {kind, s, across, angle, bags:[{s,across,size,colour}]}.
 static func plan(graph, station: Dictionary) -> Dictionary:
 	var out:={}
@@ -81,4 +93,4 @@ static func plan(graph, station: Dictionary) -> Dictionary:
 					if island:item.facing_track=true
 					items.append(item)
 		out[road]=items
-	return out
+	return _sheltering(out) if preload("res://game/station_calls.gd").quiet(graph,station) else out

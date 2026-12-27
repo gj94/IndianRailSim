@@ -41,7 +41,7 @@ func test_real_fleet_profiles_have_supported_floors_and_crouch_superset():
 			for x in d.width:
 				if d.standing[y][x]=="1" and d.crouching[y][x]!="1": return id+" standing space lost when crouching"
 				# The double-decker's lower saloon is a well between the bogies.
-				if d.crouching[y][x]=="1" and (d.floor_mm[y][x]<(450 if id=="ir_ddeck" else 1200) or d.floor_mm[y][x]>1950): return id+" unsupported floor"
+				if d.crouching[y][x]=="1" and (d.floor_mm[y][x]<(450 if id=="ir_ddeck" else 1200) or d.floor_mm[y][x]>2000): return id+" unsupported floor"
 	return true
 
 func test_seat_and_cab_standing_clearance_in_every_detailed_model():

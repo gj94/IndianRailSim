@@ -1,12 +1,16 @@
 extends RefCounted
 const ROOT := "res://assets/sounds/journey/"
+const SoundLoop := preload("res://game/sound_loop.gd")
+## The bank's loops (fans, rush, wake) are blended at their start with their own last 2,400
+## frames (tools/audio-source/journey-sounds.mjs): the first of those is the start again. Looped
+## to the very end they play 50 ms twice and step at the join. (rail-hiss, unused, is cut already.)
+const OVERLAP := 2400
 static var waves := {}
 static func wave(name: String, loop: bool=false) -> AudioStreamWAV:
 	var key:=name+str(loop)
 	if not waves.has(key):
 		var sound: AudioStreamWAV=load(ROOT+name+".wav").duplicate()
-		if loop:
-			sound.loop_mode=AudioStreamWAV.LOOP_FORWARD;sound.loop_begin=0;sound.loop_end=sound.data.size()/2
+		if loop:SoundLoop.over(sound,OVERLAP)
 		waves[key]=sound
 	return waves[key]
 static func filtered_bus(owner: Object, suffix: String, destination: String) -> Dictionary:

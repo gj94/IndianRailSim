@@ -25,6 +25,9 @@ static var left_out := 0       # counted for checks
 static var leave_out_vegetation := "--gi-trees" not in OS.get_cmdline_user_args()
 const VEGETATION := ["grass","verge","palm","tree","shrub","reeds","banana","rice","coconut","jackfruit","fern","colocasia","clump","mango","areca","bamboo"]
 
+## TRAIN_GAME_GI_SHADOWS=all / none, for comparing what the shadow proxies cost.
+static var _shadows := OS.get_environment("TRAIN_GAME_GI_SHADOWS")
+
 static func install(tree: SceneTree) -> void:
 	if not tree.node_added.is_connected(_added):tree.node_added.connect(_added)
 
@@ -66,7 +69,9 @@ static func casts(g: GeometryInstance3D) -> bool:
 
 static func _vegetation(g: GeometryInstance3D) -> bool:
 	var name:=str(g.name).trim_prefix("@")
-	if name.begins_with("TreeShadow_") or g.get_meta("scenery_shadow",false):return false
+	if name.begins_with("TreeShadow_") or g.get_meta("scenery_shadow",false):
+		if _shadows=="all":return false
+		return _shadows=="none" or g.get_meta("gi_out",false)
 	if name.begins_with("GrassLOD_"):return true
 	var kind:=str(g.get_meta("scenery_kind","")).to_lower()
 	if kind.is_empty():return false

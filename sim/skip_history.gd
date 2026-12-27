@@ -19,6 +19,7 @@ func capture(w: RailWorld) -> Dictionary:
 			_passenger_cache[t.id]={stamp=stamp,value=p.duplicate(true)}
 		data.passengers=_passenger_cache[t.id].value
 		data.lookahead_cache=t.lookahead_cache.duplicate(true)
+		data.cab=t.cab.duplicate(true)
 		data.tables=[]
 		for tt in [t.timetable,t.completed_timetable]:
 			data.tables.append({object=tt,state=Snapshot.fields(tt,Snapshot.TIMETABLE)} if tt!=null else {})
@@ -26,7 +27,7 @@ func capture(w: RailWorld) -> Dictionary:
 	for id in w.graph.switches:switches[id]=w.graph.switches[id].reversed
 	return {clock=w.clock_seconds(),world=Snapshot.fields(w,Snapshot.WORLD+EXTRA),trains=trains,switches=switches,
 		dispatch=Snapshot.fields(w.dispatcher(),Snapshot.DISPATCH),future=Snapshot.fields(w.dispatcher().future_clearances,Snapshot.FUTURE),
-		predictive=w.dispatcher().predictive.checkpoint()}
+		predictive=w.dispatcher().predictive.checkpoint(),disruptions=w.disruptions.checkpoint() if w.disruptions!=null else {}}
 
 func restore(w: RailWorld, state: Dictionary) -> void:
 	assert(not w._within_step and w.trains.size()==state.trains.size())
@@ -35,6 +36,7 @@ func restore(w: RailWorld, state: Dictionary) -> void:
 		var t: Train=w.trains[id];var data: Dictionary=state.trains[id]
 		Snapshot.apply(t,data.duplicate(true),Snapshot.TRAIN+Snapshot.ARRIVAL)
 		t.lookahead_cache=data.lookahead_cache.duplicate(true)
+		t.cab=data.cab.duplicate(true)
 		for i in 2:
 			var table: Dictionary=data.tables[i]
 			var tt=table.get("object")
@@ -45,6 +47,7 @@ func restore(w: RailWorld, state: Dictionary) -> void:
 	Snapshot.apply(w.dispatcher().future_clearances,state.future.duplicate(true),Snapshot.FUTURE)
 	var predictive_issue: String=w.dispatcher().predictive.restore(w,state.predictive)
 	assert(predictive_issue.is_empty(),predictive_issue)
+	if w.disruptions!=null and not state.disruptions.is_empty():w.disruptions.rewind(state.disruptions)
 	# Retain topology-only caches, discard everything containing future occupancy,
 	# claims or mutable signal references. These are rebuilt by ordinary queries.
 	w._cache_occupancy=false;w._cached_occupancy.clear();w._active_trains.clear()

@@ -1,3 +1,251 @@
+## 27 December 2026 - R133: working cabs for every train, lighter trains far away
+
+- **Asked** (the user): `docs/cabs-brief.md`; then the other locomotives and units too; "Download the docs needed. Other two, you go by your decisions"; "confirm that AI trains don't unnecessarily render in high quality"; build, commit and push.
+- **Cabs:** eleven vehicles have desks and rooms that follow the train: WAP4, WAP5, WAP7, WDM3A, WDM3D, WDP4, WDP4B, WDP4D, Vande Bharat, MEMU, DEMU. One system (`docs/cabs/system.md`), a page of sources, sure / likely / guessed, for each
+  class in `docs/cabs/`. What the game has no value for rests at zero or shows `--` (decided, 27 December). EMU, WAG9, WAG12B and the Amrit Bharat's WAP5 keep their old cabs: no service uses them.
+- **Other trains:** beyond about 200 m a vehicle is one light skin (`docs/other-trains.md`). A new or repainted model needs `tools/bake_far_trains.gd` again.
+- **R133** built (`docs/builds.md`, `docs/r133-release-notes.md`). Nothing sealed changed; saves from R128 on load.
+- **Playtest:** the list at the end of `docs/r133-release-notes.md`; first the seat and the view of each cab.
+- **Next, when asked:** a note for the second PC with the dispatching rules of the N.F. Railway operating manual (page 92 of the PDF in `D:/ClaudeWS/tg-work/cab-manuals/nfr`: a train near the end of its run gives way to one with
+  far to go; a crippled train gives way; about 30 minutes at most for a crossing; the user: "Later"). The same book: more kinds of trouble for chaos (alarm chain, hot axle), 15 km/h by night where 25 by day.
+- **Known, older:** changing ends stands still for up to a second; `Invalid Task ID` now and then while files are read ahead at the start (no harm seen, cause not found); script errors in three tests' logs (`geographic_world.gd:545`,
+  `line_frames.gd:588`, `train_walk.gd:425`); S013 at night is slow (28 ms a frame).
+- **With the second PC:** trains that crawl into stations (`docs/handover-crawling-trains.md`).
+
+## 27 December 2026 - R132: chaos mode, out locally
+
+- **Asked** (the user): chaos on the player's route, with stuck points as a seventh kind; "Have a build ready to play by tomo noon for me".
+- **R132** built and copied to `D:/Games` (`docs/r132-release-notes.md`, `docs/builds.md`). Nothing sealed changed. Not pushed.
+- **How it is made:** `docs/chaos-contract.md`, `chaos-core.md`, `chaos-screens.md`, `chaos-view.md`, `chaos-nature.md`; what the trials showed is in `chaos-core.md`.
+- **Handed to the second PC, not begun:** trains that crawl into stations, and the day made anew (`docs/handover-crawling-trains.md`).
+- **Cabs:** what the real WAP7 and Vande Bharat cabs are like, with sources, in `docs/cabs/`. Next: the shared system and the controls of these two, on a branch of its own, then show the user pictures and numbers. The user has not yet said whether five manuals may be downloaded.
+- **Next for chaos** (`docs/chaos-mode-plan.md`, "For after R132"): rocks on the up track too, the trials that were left out, the middle value beside the mean, cattle clearer at night if the user finds them hard to see. And the 121 ms step at a depot start.
+- **Playtest:** the list at the end of `docs/r132-release-notes.md`.
+
+## 26 December 2026 - chaos mode is being built; R131 is out locally
+
+- **Asked** (the user): "Take reasonable decisions and proceed". The five recommendations of `docs/chaos-mode-plan.md` are taken.
+- **R131** built and copied to `D:/Games` (`docs/r131-release-notes.md`): R130 with the hitches mended.
+- **Chaos mode:** how the parts fit together is `docs/chaos-contract.md`. Four agents build it in copies under `D:/ClaudeWS/tg-work` (rules: `CHAOS-RULES.md` there): `chaos/core` (smooth), `chaos/screens` (people),
+  `chaos/view` (scenery), `chaos/nature` (sound). The coordinator merges, then the trials, the full suite, frame times in the package, a build.
+
+## 26 December 2026 - the last hitches found: read back from the graphics card. In R131
+
+- **Asked** (the user): find the cause of the hitches that are left; and a plan for a chaos mode (an agent's work).
+- **Cause** (`docs/smooth-steps.md`, "Read back from the graphics card"): some calls copy data back from the graphics card, and every frame under way is finished first. The first arc
+  or spark, every group of kit houses, seven for each set of points (a station throat stuttered for a fifth of a second), up to 50 for the first train of a type.
+- **Mended, nothing switched off.** Ernakulam at 13:10 in heavy rain, 45 s: no frame over 25 ms (19 before the last two mends). The build makes a new small file, `data/prepared/train_shapes.bin`.
+- **Chaos mode:** `docs/chaos-mode-plan.md`, a plan only. Five decisions wait for the user.
+- **Suite** (native): 2762 passed, 0 failed.
+- **Playtest** (next build): a busy station at speed, new trains coming in, the first arc at night. Points' rods, kit houses in the distance, coach doors and route boards should look as before.
+- **Next:** the user's decisions on chaos; a build when asked. Not measured: getting into another cab, or a coach seat, in the rain.
+
+## 26 December 2026 - R130 built: real water on the windscreen, an even railway. In the work repo
+
+- **Asked** (the user): ship a build, commit and push; will play be smooth or stutter, in every weather?
+- **Answer** (`docs/smooth-steps.md`, "In the package"): no weather adds stutters. Rain lowers the frame rate (59 a second clear, 46 stormy, 40 on a stormy night, at 4K with
+  the user's graphics). About one hitch of one frame every 8 seconds is left on the stretch measured, the same in all weathers; its cause is not found.
+- **Found:** the package steps the railway on the main thread; the thread priority of the entry below works in source runs only.
+- **Suite** 2,756 passed, 0 failed. The build and its check: `docs/builds.md`. `labs/` has a `.gdignore` now (its project stopped the build).
+- **Playtest:** the list at the end of `docs/r130-release-notes.md`.
+- **Next:** the hitches that are left; the picture changed while the renderer needs it (`docs/builds.md`, "Logged").
+
+## 26 December 2026 - even railway steps. In R130
+
+- **Asked** (the user): stop the railway's steps from spiking, for a smooth frame time; are the recent dispatcher changes in the native core?
+- **Done** (`docs/smooth-steps.md`): a frame waits at most 6 to 8 ms for the railway where it waited 41; worst frame 52 ms before, 22 to 32 now.
+  Causes: Windows pausing the step (priority), dispatcher questions asked of every train, the native core built twice, first questions during play.
+- **The dispatcher's rules are GDScript**, the recent ones too; they run on the native core's answers. More of the work under them is native now.
+- **Day:** resealed, all 64 replays the same; saves unaffected.
+- **Suite** (native): 2,752 passed, 3 failed; mended, those files and the ones changed since rerun and passing. No second full run: **do one before a build.**
+- **The other PC must build the library again** (`tools/native/railcore/build.bat`): the scripts ask it new questions.
+- **Left:** the first frame of play (75 to 115 ms), a rare 20 ms stop of the render thread.
+- **Playtest:** V001 at 07:30 and a busy evening start, clear and stormy: is it even? The line-ahead card should look as before.
+
+## 26 December 2026 - the windscreen water merged, its load made even. In R130
+
+- **Asked** (the user): what the water costs, before against after; some cost is fine, nothing outsized and no stutters, before a new build.
+- **Cost:** 0.5 ms a frame in a storm (82 to 79 frames a second at 4096x2304). It is now never more than 1.1 ms in a frame in the game.
+- **Mended:** 87 ms at the first rain, a second of heavy frames on coming back to the cab, and several steps at once after a slow frame
+  (`docs/windshield-rain.md`, "An even load").
+- **Tests:** the windscreen's, 40 in all, and `tools/check_glass_water.gd`. **Before a build:** the full run, and `node tools/gather-shader-cache.mjs`.
+- **Found, not touched:** V001 at 07:30 has 2 to 5 frames a second over 16.7 ms in any weather; the worst are single railway steps of 20 to 31 ms (source run).
+- **Playtest:** as in the next entry.
+
+## 26 December 2026 - the windscreen's rain rebuilt as real water. Merged above
+
+- **Asked** (the user): rain on the windscreen that looks and moves like real water, first in a lab, in the game after approval. Look approved in the lab.
+- **What there is:** one body of water worked out on the graphics card, none lost or made; hangs, runs, climbs at speed, is wiped to a straight line, splashes in
+  heavy rain, catches lamps and signals at night (`docs/windshield-rain.md`, "One height map"). Nothing under `sim/`. The old water stays as the fallback.
+- **Cost** of the water in a storm: High 1.1 to 1.4 ms a frame, Performance 0.7; the old water 0 to 0.2. Proposed limit 1.5 ms on High (the user has not answered).
+- **Seen** in still pictures of the running game: Vande Bharat day and night, WAP-7 by day, WDP-4D at dawn. Not seen: movement in the game, the other cabs, changing seats, pausing.
+- **Suite:** 2,747 passed, 1 failed (the list of files that may ask the render thread; the calls are bound as it wants). Mended, its file rerun and passing; no second full run.
+- **Older faults, left:** roof water at platform canopies falls through a WAP-7's cab; WDM-3A/3D and WAG-9 have no windscreen water.
+- **Playtest:** V001 in a storm at speed, wipers off, slow, fast; K1 standing and starting; V002 after dark; the change to the outside view and back; a pause; the drying after rain.
+- **Later:** the same water could serve the train's sides and the coach windows; not started.
+
+## 25 December 2026 - R129 built: things go wrong, short drives, a brake that takes time. In the work repo
+
+- **Asked** (the user): merge `next/gw-join` (cc8978ac0), train protection to start on Beginner, a full reseal and no re-made day,
+  the first two hooks of its hand-over, a build for a playtest.
+- **Merged** without a conflict. *Train protection* starts on **Beginner**. The strip's limit is the lower one when the train itself may
+  only run slowly; a signal that has gone out is dark (lamp, glow on wet ground and route indicator).
+- **Day:** resealed, all 64 replays the same; not re-made, so saves from R128 load (tried with one).
+- **Found on the way and mended:** taking over a train whose doors the computer had opened (every short drive) read "Closed early:
+  stop not counted" (`game/door_control.gd`, `as_shown`).
+- **Looked at in the running game:** the short drives, the card from the failed signal to the leave to pass it, the desk's *Wrong now*, the report,
+  a dark signal at night. S016 at 110 km/h with the handle left in power towards a red signal: warned 870 m before it, stood 28 m short.
+- **What trouble costs the computer:** a railway second at 10:30 takes 111 ms with nothing chosen, 113 on *A bad day*, 122 to 123 with signals out.
+- **Suite** (native): 2,742 passed, 0 failed. The build and its check: `docs/builds.md`.
+- **Playtest:** the list at the end of `docs/r129-release-notes.md`; first a normal journey with nothing chosen, for the brakes.
+- **Later** (the user: can wait): the horn as a whistle that animals hear, animals and gatemen in the scenery, temporary speed boards. If the day is ever
+  re-made, the short drives must be found and proved again (`docs/disruptions/drives.md`, about 2 hours).
+
+## 25 December 2026 - things go wrong: failures and delays, short drives, real brakes. Branch `next/gw-join`, merged above
+
+- **Asked** (the user): failures and disruptions on the railway, chosen by the player; and with them a game that is more to do than a run on time.
+- **What there is** (`docs/disruptions/README.md`, the hand-over): 20 kinds of trouble (signals, points and track, overhead line, engines, slow stretches, rain, people and
+  animals), *none* / *A few* / *A bad day* in Settings; a card in the cab that says what to do, a page at the dispatcher's desk, an account in the journey report; 69
+  short drives, 20 of them with a trouble on the way; a brake that takes time and red signals with consequences for the train you drive.
+- **With nothing chosen the day is as it was made.** A whole day is the same at all 381 recorded states (16 differ in the last digits, as on `main`).
+- **With trouble:** two days each of *A few* and *A bad day*: all 458 trains finish, nothing unsafe; 1 to 4 minutes later on the mean, the latest 45 to 72. No lock-up in 435 attempts on small lines.
+- **For the main PC:** merge, run the full reseal there (12 files in `sim/`, each change behind a null test), and some small hooks in files of yours, none needed for it to work: the table in the hand-over.
+- **Suite:** 2740 passed, 0 failed.
+- **Nobody has seen any of it on a screen or heard it.** Playtest list in the hand-over; first the brakes in a normal journey, then a short drive with a signal failure.
+
+## 25 December 2026 - R128 built: a quick start, hitches mended, the day re-made with the late-train rules. In the work repo
+
+- **Asked** (the user): a much shorter way from the icon to a playable service; no hitches when new trains come in; merge
+  `next/vb-late` and re-make the day; push, so the other PC can take new work.
+- **Joined:** `next/vb-late` (992f74938). The day is made again with it, packed and sealed (64 replays): Vande Bharats 16 of 16 within
+  10 min, all trains 5.55 min late, longest wait 31 min; the figures of the other PC's trial exactly (`docs/new-day.md`).
+  Its recorded states are the release `day-r128`: `node tools/day-release.mjs fetch` after pulling. Saves from R127 do not load.
+- **The build:** `docs/builds.md`, `docs/r128-release-notes.md`. Start pressed to playable, M069 in heavy rain: 50 to 55 s with nothing kept
+  (R127 151), 12 s later (R127 43). `docs/load-time.md`.
+- **Hitches** (`docs/train-hitches.md`): two causes when trains and scenery come in; 40-54 ms every 0.4 s while a train stood in the
+  rain; pictures standing still for 0.3 s in a first drive when a new kind of thing faded in (`game/fade_programs.gd`).
+- **Two faults that ended or spoiled a run** (same document): a crash as the loading screen lifts, and a shader compiled twice, whose things were
+  missing for the whole run and which probably made the driver drop the game once (`game/shader_group.gd`, `tools/shader_race.gd`).
+- **From source:** `data/prepared/*.bin` are not in git; without them, or after an edit of `sim/` or `game/`, a run from source
+  loads as slowly as before. `tools/prepare_railway.gd` makes them (about 80 s).
+- **Benchmark arrival:** now M069 at 13:10; older reports do not compare.
+- **Suite** (native, final code): 2,556 passed, 0 failed.
+- **Playtest:** the list at the end of `docs/r128-release-notes.md`; first the start itself, then M130 from 21:24 in Stormy.
+- **Open:** on an empty driver cache a few seconds of 70 to 145 ms frames as the first train comes alongside; V016 31 min late with K1 +15; 550
+  or 530 services for the new lines (needs the ring rule in `sim/` and another re-make).
+
+## 24 December 2026 - five overnight jobs joined: sound, people, trackside, a smooth first start, a plan for the new lines. No build, not pushed
+
+- **Asked** (the user): what a fleet of agents could work on next; all five were started. Each worked in its own copy; joined in `fleet/all`, looked at in running journeys and tested together.
+- **Bridges and crossings are heard, and throw water** (`docs/structure-sounds.md`, `docs/wet-weather.md`). Girders roar (+5 dB(A) beside the line, +2 to +3 aboard), concrete is duller (+1), crossings clatter (+2), road bridges, roofs and trains alongside throw sound back; own mixer slider. The storm wind no longer swells every 5.5 s. Judged by measurement only.
+- **People on platforms** (`docs/people.md`). Hair in strands, faces readable at night, saris and shirts that hang as cloth (15 models rebuilt). The waiting crowd and the porters step back from fast trains; when rain comes, those near a roof walk under it and the rest put up umbrellas or hunch. Open: sellers have no umbrellas; stepping back was filmed with a test train, not yet with a timetabled one.
+- **The first start, and pictures that stood still** (`docs/first-start.md`). With nothing kept from before, a start takes 93-99 s instead of 208-224 s, and the longest frozen picture is 4-6 s instead of 101 s, behind a bar that says what is being done. The renderer had prepared everything for 8x anti-aliasing while the game plays at 2x: with that right, the stops of up to 2.2 s in a first drive are gone. Signals no longer stall the main thread, and the render thread no longer does the game's background jobs (`game/pool_job.gd`, `game/own_thread.gd`). Measured from source only, with the compiled shaders gathered beforehand; the joined version, one run without them: ready in 113 s, longest frozen picture 10.9 s.
+- **Services for the Madurai and Pollachi lines: a candidate, not installed** (`docs/extension-plan.md` section 13, `art/timetables/kerala-extension-candidate.json`). 92 new services and 17 expresses carried past Nagercoil round the unchanged 458. Whole days as booked, K1 +10 and M132 +10: 550 of 550, no events. Needs the ring rule in `dispatch_planner.candidates` first (`tools/ring_guard.gd`; the present day comes out the same with it): trains at Nagercoil could be sent 565 km round, and at Palakkad road 4 they can in the shipped game. A 530-service version needs no dispatcher change.
+- **Found while joining:** the loading screen waited for trains near it without a limit; now a minute at most.
+- **Drives of the joined version against R127** (stormy, 2560x1440, two each): S016 from 10:47 10.8-10.9 ms a frame (R127 10.7-11.0), M130 from 21:24 9.2-9.5 (8.5-9.3); longest stop 0.06 s in all four (R127 up to 18 s in its first runs, 0.05-0.4 s in its second).
+- **Suite** (native): 2,524 passed, 0 failed. Nothing under `sim/`, `tools/native/`, `persistence/`, the route data or the day changed: no reseal.
+- **Playtest** (after a build): Perumon girder at 10:57 beside the line and aboard S016; the crossing at km 129.16 in a storm; Ernakulam Junction platforms 1 and 7 with a train running through; Thiruvananthapuram platform 3 as rain starts; the first start of the new build and the first minutes of V011; the trackside list below.
+- **Before a build:** `node tools/gather-shader-cache.mjs` (about 10 minutes, opens windows; adds about 225 MB to the package).
+- **Next:** the ring rule into `sim/` with the other PC's Vande Bharat work, then 550 or 530 services and one re-make. Drops are drawn on the cab wall round the windscreen of S016's locomotive (R127 too): its glass is modelled larger than the opening. Frames of 35-60 ms when a train comes alongside in a storm.
+
+## 24 December 2026 - real houses and trees between Kollam and Kayamkulam (joined, above)
+
+- **Done:** 40 km built from open building and canopy data: `docs/open-trackside-data.md` (sources, cost, limits, how to do
+  another stretch, how much data the rest needs). No re-made day.
+- **Found and mended on the way, everywhere:** frames that stood still for up to a second while road lanes or underpass roads were laid
+  out (`game/own_thread.gd`); broadleaf trees drawn in full at any distance; banded trunks; shrubs black in the
+  headlight's veil on wet glass at night. `look.gd` measured trees in the bounced light that the game leaves out.
+- **Costs** 2.7 ms of GPU time at the dearest place, near Kollam, 0.1 to 0.4 ms in the journeys measured; 1.5 ms was the aim.
+- **Playtest:** S016 or K1 between Kollam and Kayamkulam, from the cab and a window seat, once in Stormy; M013 at 18:41 from Kollam for dusk.
+- **Next:** other stretches, if this one is liked. Left: single frames of 26 to 50 ms as a tile arrives, with or without this data.
+## 24 December 2026 - long waits for a single line, and V010 with M047 late (branch `next/vb-late`, other PC). Not merged, no build
+
+- **Asked** (the lead): why L073 waits 49 and 71 min at the Central, L025 48 at Palliyadi, and V010 is 42 min late with M047 held; mend what is general.
+- **Found** (`docs/new-day.md`, "Long waits for a single line"): a waiting train lost its turn again and again to others whose road came clear
+  seconds sooner, or was held for one that ended its run beside it; a crossing plan held V010 18 min for a train booked to leave much later.
+- **Changed:** four rules in the dispatcher (`turn_kept`, `room_kept`, `ends_here`, `crossing_booked`). Over seven whole days: Vande Bharats within
+  10 min 107 -> 109 of 112, longest wait 71 -> 35 min, lateness of all trains -6%. V010 42 -> 0 min with M047 held.
+- **Worse:** V016 31 min late with K1 +15 (was 3), behind S016 from Kollam on; four waits of 32 to 35 min that were not there.
+- **Tried and taken out:** a bound on all holds together (`hold_bound`: fewer long waits, one Vande Bharat fewer on time).
+- **Next:** a Vande Bharat behind a superfast from Kollam to the Central (the forecast sees no gain in passing); re-make and seal the day on the main PC.
+
+## 23 December 2026 - why V008, V010 and V014 ran late (branch `next/vb-late`, other PC). Not merged, no build
+
+- **Asked** (the user): find why these Vande Bharats run late, and mend the cause if the day improves.
+- **Found** (`docs/new-day.md`, "Why V008, V010 and V014 ran late"): slower trains sent into a loop to be passed never
+  stopped there and ran on ahead (V008 behind S034, V014 behind M004); a crossing plan held V010 8 min for a local
+  that was not booked to leave yet.
+- **Changed:** four small mends in the dispatcher (`hold_from_home`, `road_given_ahead`, `vb_beside`, `crossing_vb_wait`).
+  As booked the Vande Bharats go from 88 to 100% within 10 min (worst 15 -> 7) and all trains from 6.26 to 5.65 min
+  late; K1 +10 from 81 to 94% (V008 49 -> 4 min), but one local there waits 49 min at its start.
+- **The K1 +15 day stood for good at Palliyadi at 18:10, before these changes too: mended** (`sim/way_out.gd`,
+  `docs/new-day.md`, "The K1 +15 standstill"). The check let a train have the last road two others counted on. It now
+  asks whether an order remains in which every train on the single line can get out. K1 +15 finishes, with the late-train
+  mends on and off; days that did not stop run exactly as before. K1 +5 to +30, the three early holds of 22 December
+  and 59 part-days with a southern train held: none stood.
+- **Suite** (native): 2,473 passed, 5 failed, begun before R127's recorded states were on this PC; the 5 (`test_dev_launcher` 4,
+  `test_benchmark_arrival` 1) pass with them.
+- **Next:** L073's long wait at the Central; V010 42 min late with M047 held; re-make and seal the day on the main PC (behaviour changed).
+
+## 23 December 2026 - R127 built (local): the new lines, three jobs from the other PC, rain that builds up, the day re-made
+
+- **Asked** (the user): "Go with your pick" (merge `next/three-jobs`, try a rule for the Vande Bharats, re-make the day), "Put a few opus agents on graphics fidelity work overnight ... weather effects accumulative ... water physics on train body and water reactions when trains go past stations in heavy rain", "Have a new build ready by morning 10".
+- **Joined:** `integrate/lines` and `integrate/world` (the Madurai and Pollachi lines), `next/three-jobs` (sound loops, journey report and logbook, the packed day), and the night's three branches: `night/buildup` (rain and its stages on the ground), `night/body` (water on trains), `night/passing` (trains passing in the rain). What each does: `docs/wet-weather.md`, `docs/weather.md`.
+- **The dispatcher:** `vb_not_behind` (`docs/new-day.md`), kept because the day as booked improves: Vande Bharats within 10 min 75 -> 88%, mean 7.9 -> 2.6 min, worst 34 -> 15. With K1 ten minutes late it does not help (81% both ways, mean 5.1 -> 5.6, V008 49 min late).
+- **The day:** re-made with checkpoints on the larger railway, packed (5,278 -> 524 MB of states) and sealed (64 replays). Installed figures are the trial's exactly. R126's saves do not load.
+- **Found while checking:** rain fell through a station's roof after a start there, in R126 too. The collider that stops drops at roofs was taken behind the loading screen, 12 s before the station was drawn, and then only again after 14 m of walking. It is now taken again as the screen lifts (`game/weather_rain.gd`, `tests/test_rain_splashes.gd`).
+- **Found:** broad-leaved trees, shrubs and the verge were black through a wet windscreen, in R126 too: soft-edged leaves are not in the screen copy the glass bends (`docs/windshield-rain.md`, "Holes in the screen copy").
+- **Also found:** the Vande Bharat's side sheets were modelled inside out, so it was dark grey by day; `tests/test_kerala_scenery.gd` had checked nothing since 5 December.
+- **Suite** (native): 2,468 passed, 1 failed: a journey-library test could not write its scratch file (the test before it had just deleted that file); it passes alone, twice.
+- **Playtest:** the list in `docs/r127-release-notes.md`.
+- **For the user to choose:** water standing between the tracks after hours of rain (made, then switched off under the no-puddles-on-the-track rule: `TRACK_STANDING_WATER`).
+- **Next:** trace V008 between Kollam and Thiruvananthapuram with K1 late, and V010 and V014 as booked; the Kollam-Kayamkulam test stretch with real houses and tree cover (`.local/open-data/`).
+
+## 22 December 2026 - `integrate/world`: the Madurai and Pollachi lines on every screen, on the ground and in the package. No build, not pushed
+
+- **Asked** (the user): the new map areas integrated properly into the existing map even if no trains use them. The other half (switches on by default, junctions, the day) is `integrate/lines`.
+- **Screens:** the plan map draws the state border and names both states, and names the big stations at whole-map scale; the straightened diagram has an overview drawing for wide spans; Home and F1 say what is built (`game/map_words.gd`); the weather map reaches the east; boards and the platform card say "No trains call at this station today" (`docs/dispatcher-map.md`).
+- **On the ground** (`docs/tamil-nadu-look.md`): the plain is dry beside the lines and away from them; canoes only on its tanks; footpaths no longer drawn along the track; the overhead line knows the new lines' road bridges; level crossings rebuilt (three under surveyed overbridges and two with no track under them dropped).
+- **Start-up:** earthworks marked on five threads, with the same marks. Scenery set-up from source: 17.8 -> 14.1 s with the lines off, 30.7 -> 22.8 s on. Building the railway is 4.1 s off, 8.0 s on.
+- **Found: white cards among the trees.** A shared `QuadMesh` or `BoxMesh` first used by two builder threads at once loses its material (`docs/thread-audit.md`). All are now made before the builders start. Seen in one look run; shown by a stress script, not repeated in the game. Not particular to the new lines.
+- **Road surfaces:** both `road-surfaces*.json` regenerated; the build's gate checks them against the sources, so a change to a listed source after this needs both again (`tools/maps/road_surfaces.py`, and with `--extension`).
+- **With `lines` 38073143** (Vanchi Maniyachchi laid from the map, up to 190 m): no scenery tile missing; crossings and road surfaces made again; the moved places looked at.
+- **Suite:** 2,386 passed, 13 failed, all of them loading a recorded state or start of the old day. Two of those (station dressing, furniture span) pass on a freshly built railway.
+- **Playtest:** the dispatcher's map zoomed right out and at Nagercoil, Madurai and Palakkad; stand at Madurai Jn (F12); the free camera along Aralvaimozhi (wind farm), Tirunelveli to Madurai and Pollachi to Palani, by day, at night and in rain; the board names in Tamil (49 transliterations nobody has checked).
+- **Stations with no trains today are quiet** (`game/station_calls.gd`, read from the day's timetable): staff and at most two people; every open station of the old lines has calls and is unchanged.
+- **Next:** the relief picture ends in a straight coast on the Palk Bay side; time and service starts need the re-made day.
+
+## 22 December 2026 - the Dindigul and Pollachi lines on by default (branch integrate/lines)
+
+- Both lines, the bypass and the five stubs are part of the railway; the 458 services are re-signed for it, not
+  re-planned. Junctions and station plans mended, the frames' ring rule settled: `docs/extension-plan.md`, "Since 22 December".
+- **Standstill mended:** with M132 held 10 min early the day stood for good at 18:20 (Eraniel, Palliyadi). A planned crossing sent its
+  vacater into the last road before a full station; the plan now asks the ordinary check. R126 has the same fault. Test:
+  `test_crossing_plan_way_out.gd`; `docs/new-day.md`, "A crossing plan that shut its vacater in".
+- **Open:** Vande Bharats are later than on R126 on most days run (within 10 min 75 to 88% over eight days, R126 75 to 100%), V009 on those
+  eight (18 to 45 min, behind L022 into Kollam), not on three further days: `docs/extension-plan.md`.
+- **Next:** decide on that; then the re-make with checkpoints, the seal and the benchmark arrival. R126's saves will not load.
+
+## 22 December 2026 - looped sounds play their whole recording (branch next/loops)
+
+- **Fixed:** the rain, wind, wipers, wet wheels, fans, rush and wake (23 loops, stored as QOA) looped their first fifth. One shared rule now, `game/sound_loop.gd`; what the engine does with a loop's end, the joins and the table of what changes: `docs/sound-loops.md`. No recording changed.
+- **Tests:** `tests/test_sound_loops.gd` (6) plays every looped sound; the old rule fails it.
+- **Playtest:** nobody has listened. A storm outside and in the cab (the wind's roar is 3 dB louder on average and swells now), the station's shed in light rain, the frogs at night, the wipers, a WAP and a Vande Bharat standing (fans), your own train at speed (rush).
+- **Next:** the owner's word on the wind's level; `platform_audio.gd` one-line note in the doc.
+## 22 December 2026 - the other PC: a journey report and a logbook (branch `next/logbook`, cut from R126; not merged, not pushed)
+
+- **Done:** a driven journey ends with a report, off the map or at its last call, and the logbook keeps it: `docs/journey-report.md` (design, rules, files). It needs nothing in `main.gd` or `hud*.gd`, and nothing under `sim/` changed (no reseal).
+- **Next:** merge; look at the pages in the running game.
+- **Playtest:** drive K1 a few stops and open Pause → Journey report; drive a train off the map; load a save from before this; Home → Logbook.
+## 22 December 2026 - other PC: the prepared day ten times smaller (branch `next/smallday`, cut from R126); code only, the day itself still to be packed on the main PC
+
+- **Asked:** the recorded day much smaller without changing how it plays. Design, readers, tool, seal and the main PC's steps: `docs/small-day.md`.
+- **Packed whole** instead of in 4 KB pieces (`persistence/prepared_state.gd`, both forms load) and **finished trains' seat lists and door events dropped** (every total kept; nothing reads them). Nothing under `sim/`, the route data or the native core changed, so the committed day stays sealed.
+- **`tools/pack-day.mjs`** packs an installed day in place without running it again, carries its seal over by replaying it from both forms, and removes state files no catalogue lists (40 of them, 260 MB, left by earlier days and exported in every build). `--dry-run` lists them. The recipe for a re-made day now packs it before its proof is recorded.
+- **On a copy** (`.local/smallday/day`, 529 MB): states 4,982 -> 513 MB, largest 11.2 -> 0.88 MB; reading a 20:00 state 522 -> 109 ms and its peak memory 884 -> 456 MB. All 841 states load; the 64 sealed replays match from both forms; 18 longer runs (a scripted player in ten) identical but for the dropped lists; the build gate and the shipped-day tests pass; saves of the unmodified build load.
+- **For the main PC:** `docs/small-day.md`, last section. **Not in git:** the packed day.
+- **Playtest:** nothing should look different. Start K1, an evening service and a time from "Explore by time" in a build with the packed day.
+
 ## 14 December 2026 (later) - main PC: the other PC's three dispatcher rules (next/vb4) merged, the day re-made and installed; R126 built (local) and pushed
 
 - **Merged** `backup/next/vb4` 021932c8 (fast-forward; `sim/dispatch_engine.gd`, `tests/test_thrissur.gd`, `docs/long-haul-day.md` "14 December"): `rake_gap`, `vb_close`, `vb_path`. The pack is unchanged (REPRODUCED). `next/extension` was **not** merged (needs the user's decisions, `docs/extension-plan.md`).
@@ -1121,7 +1369,7 @@ the research is right in every point. `docs/palakkad-line-junctions.md` ("Rebuil
   8 min at Walayar; M140 and S056 swap their overtake between Shoranur, Pattambi and Kozhikode
   (M140 loses its technical stop at Kadalundi). The planner leaves 8 conflicts unresolved (7
   before; the new one is M140 behind L126).
-- **Suite:** @@SUITE@@
+- **Suite:** 2762 passed, 0 failed.
 - **For the main PC:** re-make the day (layout changed); regenerate the level crossings and
   whatever else is laid from the track (masts, signals, boards, clearances) at Podanur (the
   Down line moved up to 24 m east for 1.3 km either side of the station; the ladders and

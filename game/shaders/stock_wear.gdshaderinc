@@ -42,8 +42,10 @@ float stock_wear_outside(vec3 p, vec3 n) {
 }
 
 // p, n: the point and its normal in the vehicle frame; px: metres per pixel there.
+// water: how far the rain has washed this side and how much dirt the wheels have thrown up it
+// (game/train_wetness.gd; both 0 for a train that has not run in the rain: the finish as before).
 // Five value noises (20 hashes) at most on paint, three on the roof, two on gear and glass.
-void stock_wear_apply(inout vec3 w_albedo, inout float w_rough, inout float w_spec, inout float w_metal, vec3 p, vec3 n, float px, bool onboard) {
+void stock_wear_apply(inout vec3 w_albedo, inout float w_rough, inout float w_spec, inout float w_metal, vec3 p, vec3 n, float px, bool onboard, vec2 water) {
  if(stock_age<=0.0 || stock_part==0) return;
  if(stock_debug==1) { w_albedo=vec3(float(stock_part==1||stock_part==2||stock_part==6),float(stock_part==3||stock_part==2),float(stock_part>=4))*.5+.05; return; }
  if(stock_debug==2) { w_albedo=vec3(fract(p.y),fract(p.z*.25),abs(p.x)*.5); return; }
@@ -113,6 +115,18 @@ void stock_wear_apply(inout vec3 w_albedo, inout float w_rough, inout float w_sp
  float end=across ? 0.0 : smoothstep(.55,.9,abs(n.z));
  float mud=end*(1.0-smoothstep(.4,2.8,h+(mid-.5)*.6))*(.55+.45*broad)+end*.25;
  float grime=age*(dust*1.3+mud*.9);
+ // Rain first cuts clean streaks through the road film, then takes most of it away.
+ float washed=0.0;
+ if(water.x>0.0) {
+  washed=smoothstep(-.12,.22,water.x*1.25-stock_noise(vec2(u*7.0+s,h*.5))*.8)*(1.0-.55*band);
+  grime*=1.0-.75*washed;
+ }
+ // A wet run throws brown water from the wheels up the lower panels and the ends.
+ if(water.y>0.0) {
+  float reach=1.0-smoothstep(1.0,1.75+.45*bogie+.35*mid,h);
+  float speckle=mix(.75,stock_noise(vec2(u*31.0,h*37.0+s)),fine);
+  grime+=water.y*reach*(.30+.35*bogie)*(.45+.75*speckle)*mix(1.0,1.5,end);
+ }
  if(stock_part==5) {
   // Lettering, numbers, stencils: the same road film, lightly, and nothing that hides them.
   c=mix(c,vec3(.115,.075,.045),clamp(grime*.35,0.0,.3));
@@ -149,7 +163,7 @@ void stock_wear_apply(inout vec3 w_albedo, inout float w_rough, inout float w_sp
  float brown=clamp(grime,0.0,.82);
  c=mix(c,vec3(.165,.100,.058),brown);
  // Rain streaks and a general film: grey-brown, darker on light paint.
- float film=clamp(age*(streak*.8+.2*broad*side),0.0,.65);
+ float film=clamp(age*(streak*.8+.2*broad*side),0.0,.65)*(1.0-.6*washed);
  c=mix(c,vec3(.085,.078,.066),film);
  w_rough=mix(w_rough,.76,clamp(brown+film,0.0,1.0)*.75);
  w_spec=mix(w_spec,.35,clamp(brown+film,0.0,1.0)*.6);

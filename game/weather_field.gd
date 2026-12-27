@@ -13,7 +13,8 @@ extends RefCounted
 ## Ernakulam South. It is the surveyed alignment, close to an equirectangular projection
 ## about 9.97 N 76.29 E (x = (lon - 76.29) * 109.7 km, z = (9.969 - lat) * 110.8 km).
 ## The railway spans x -58 km (Kozhikode) .. +128 km (Nagercoil), z -147 km (Nilambur,
-## Kozhikode) .. +200 km (Nagercoil); Coimbatore is near (73, -114) km. Cells are born over
+## Kozhikode) .. +200 km (Nagercoil); Coimbatore is near (73, -114) km. With the Dindigul line
+## it reaches x +204 km (Madurai), and cells are born over EAST_TO's strip as well. Cells are born over
 ## BOX_FROM .. BOX_TO, which takes in the sea upwind and the ghats beyond.
 ##
 ## SHAPE. A cell is not a disc: an ellipse drawn out along its drift (1-1.9 times, storms
@@ -43,6 +44,9 @@ const PRE := .12
 const POST := .18
 const BOX_FROM := Vector2(-170000.0, -240000.0)
 const BOX_TO := Vector2(200000.0, 250000.0)
+## The strip east of the box, over the plain beyond Madurai and the Gulf of Mannar: its own
+## cells, added to the box's (which stay the same for a seed), with the Dindigul line built.
+const EAST_TO := 300000.0
 ## How far cells are published round the camera (WeatherState.cells).
 const CELLS_REACH := 60000.0
 ## Rain levels: rain-rate bounds of light, medium, heavy, stormy (as Weather.level_for_rain).
@@ -280,17 +284,24 @@ func _fav_max() -> float:
 
 func _generate(b: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
-	var area := (BOX_TO.x - BOX_FROM.x) * (BOX_TO.y - BOX_FROM.y) / 1e10 # in 10 000 km^2
+	_births(out, b, BOX_FROM, BOX_TO, 0)
+	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
+	if Kerala.branch_lines and Kerala.dindigul_line: _births(out, b, Vector2(BOX_TO.x, BOX_FROM.y), Vector2(EAST_TO, BOX_TO.y), 3000)
+	return out
+
+## The cells and sheets born over one box, numbered from `first` (their own random numbers).
+func _births(out: PackedFloat64Array, b: int, box_from: Vector2, box_to: Vector2, first: int) -> void:
+	var area := (box_to.x - box_from.x) * (box_to.y - box_from.y) / 1e10 # in 10 000 km^2
 	var fmax := _fav_max()
 	var group := float(_p.get("cluster", 1.0))
 	# Cells come in groups (lines along the ghats and the coast, squall lines across the flow,
 	# merged clumps): fewer groups, the same number of cells.
 	var expected := float(_p.density) * area * BUCKET / _mean_life() * fmax / (1.0 + group)
-	var count := int(floor(expected + _h(seed, b, -1, 0)))
+	var count := mini(int(floor(expected + _h(seed, b, -1 - first, 0))), 1000 if first > 0 else 1 << 30)
 	var drift: Vector2 = (_p.drift as Vector2).normalized()
-	for i in count:
+	for i in range(first, first + count):
 		var born := (float(b) + _h(seed, b, i, 1)) * BUCKET
-		var at := Vector2(lerpf(BOX_FROM.x, BOX_TO.x, _h(seed, b, i, 2)), lerpf(BOX_FROM.y, BOX_TO.y, _h(seed, b, i, 3)))
+		var at := Vector2(lerpf(box_from.x, box_to.x, _h(seed, b, i, 2)), lerpf(box_from.y, box_to.y, _h(seed, b, i, 3)))
 		var w := favour(at, born)
 		if _h(seed, b, i, 4) * fmax >= w: continue
 		var members := 1 + int(_h(seed, b, i, 20) * 2.0 * group + .5 * _h(seed, b, i, 21))
@@ -314,15 +325,14 @@ func _generate(b: int) -> PackedFloat64Array:
 	# lighter over the crest into the rain shadow; the showers above are the heavier cores.
 	var sheets := float(_p.get("sheets", 0.0))
 	if sheets > 0.0:
-		var n := int(floor(sheets * area * BUCKET / 16200.0 + _h(seed, b, -2, 0)))
-		for i in mini(n, 4000):
+		var n := int(floor(sheets * area * BUCKET / 16200.0 + _h(seed, b, -2 - first, 0)))
+		for i in range(first, first + mini(n, 4000 if first == 0 else 1000)):
 			var k := 200000 + i
 			var born := (float(b) + _h(seed, b, k, 1)) * BUCKET
-			var at := Vector2(lerpf(BOX_FROM.x, BOX_TO.x, _h(seed, b, k, 2)), lerpf(BOX_FROM.y, BOX_TO.y, _h(seed, b, k, 3)))
+			var at := Vector2(lerpf(box_from.x, box_to.x, _h(seed, b, k, 2)), lerpf(box_from.y, box_to.y, _h(seed, b, k, 3)))
 			if _h(seed, b, k, 4) >= 1.0 - .95 * smoothstep(-10000.0, 10000.0, -crest_distance(at)): continue
 			var v := drift.rotated(deg_to_rad(30.0) * (_h(seed, b, k, 10) - .5)) * float(_p.speed) * (.35 + .25 * _h(seed, b, k, 11))
 			_sheet(out, b, i, born, at, v)
-	return out
 
 ## One sheet of steady rain into `out` (STRIDE floats): core share .5 or more marks it.
 func _sheet(out: PackedFloat64Array, b: int, i: int, born: float, at: Vector2, v: Vector2) -> void:

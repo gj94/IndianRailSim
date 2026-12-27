@@ -13,6 +13,11 @@ const MINT := Color("#4be3bc")
 const AMBER := Color("#ffbe69")
 const RED := Color("#ff746e")
 const TEXT := Color("#deebf3")
+## The stations named at the scale of the whole railway, on the map, the diagram and the
+## weather screens (a code whose line is not built is simply not there).
+const KEY_STATIONS := ["CLT", "SRR", "TCR", "ERS", "ALLP", "QLN", "TVC", "NCJ", "KTYM", "PGT", "CBE", "NIL", "GUV",
+	"TEN", "VPT", "MDU", "DG", "POY", "PLNI"]
+
 var world: RailWorld
 var selected := ""
 var destination := ""
@@ -220,6 +225,41 @@ func focus_signal(id: String) -> void:
 func _text(at: Vector2,value: String,color: Color=TEXT,font_size: int=13) -> void:
 	draw_string(ThemeDB.fallback_font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
 
+func _caption_width(value: String) -> float:
+	return ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+12
+
+## Wider than this every track of a station lies on the one line, so the tracks are marked
+## pixel column by pixel column and drawn as a few runs. Drawn one by one, the 5,000 tracks
+## of the whole railway took 330 ms a redraw (140 ms for the 3,400 of the older lines).
+const OVERVIEW := 60000.0
+func _draw_overview(occupancy: Dictionary,reserved: Dictionary,preview: Dictionary) -> void:
+	var columns:=ceili(size.x)+1
+	var left: float=center_s-span*.5
+	var scale_x: float=size.x/span
+	var layers: Array=[PackedByteArray(),PackedByteArray(),PackedByteArray(),PackedByteArray()]   # preview, occupied, reserved, track
+	for layer in 4:layers[layer].resize(columns)
+	for id in _edges:
+		var e: Dictionary=_edges[id]
+		var a: int=floori((minf(e.start,e.end)-left)*scale_x);var b: int=floori((maxf(e.start,e.end)-left)*scale_x)
+		if b<0 or a>=columns:continue
+		a=maxi(a,0);b=mini(b,columns-1)
+		var marks:=[3]
+		if preview.has(id):marks.append(0)
+		if show_blocks and occupancy.has(id):marks.append(1)
+		if reserved.has(id):marks.append(2)
+		for layer: int in marks:
+			for x in range(a,b+1):layers[layer][x]=1
+	var y: float=_p(center_s).y
+	for style: Array in [[0,13.0,Color("#445568")],[1,8.0,Color("#683b3e")],[3,2.5,RAIL],[2,5.0,MINT.darkened(.22)]]:
+		var marked: PackedByteArray=layers[style[0]]
+		var from:=-1
+		for x in columns+1:
+			var on: bool=x<columns and marked[x]==1
+			if on and from<0:from=x
+			elif not on and from>=0:
+				draw_line(Vector2(from,y),Vector2(x,y),style[2],style[1],true)
+				from=-1
+
 func _line_segment(id: String,from_s: float,to_s: float,width: float,color: Color) -> PackedVector2Array:
 	var length: float=world.graph.edges[id].length
 	var lo:=minf(from_s,to_s)/length;var hi:=maxf(from_s,to_s)/length
@@ -251,8 +291,11 @@ func _draw() -> void:
 		var from:=_p(at);var to:=_p(at+float(line.length))
 		var name: String=str(line.get("name","Second line"))
 		var ends:=_strip_ends(line)
-		if from.x>-260 and from.x<size.x:_text(Vector2(maxf(8,from.x-4),size.y*.48-92),ends[0]+"  ·  "+name,RAIL,12)
-		if to.x>0 and to.x<size.x+200:_text(Vector2(minf(size.x-170,to.x-150),size.y*.48+104),ends[1],RAIL,12)
+		# Several lines' strips side by side: a caption only where it fits its own strip.
+		var room: float=to.x-from.x
+		if from.x>-260 and from.x<size.x and room>_caption_width(ends[0]+"  ·  "+name):_text(Vector2(maxf(8,from.x-4),size.y*.48-92),ends[0]+"  ·  "+name,RAIL,12)
+		elif from.x>-260 and from.x<size.x and room>_caption_width(name):_text(Vector2(maxf(8,from.x-4),size.y*.48-92),name,RAIL,12)
+		if to.x>0 and to.x<size.x+200 and room>_caption_width(ends[0]+ends[1])*.75:_text(Vector2(minf(size.x-170,to.x-150),size.y*.48+104),ends[1],RAIL,12)
 	var reserved:={}
 	var preview:={}
 	var held_points:={}
@@ -265,7 +308,9 @@ func _draw() -> void:
 			if option.destination==destination:
 				for r in option.edges:preview[r.edge]=true
 	var occupancy:=world.occupancy()
+	if span>OVERVIEW:_draw_overview(occupancy,reserved,preview)
 	for id in _edges:
+		if span>OVERVIEW:break
 		if not _visible_edge(id):continue
 		var length: float=world.graph.edges[id].length
 		if preview.has(id):_line_segment(id,0,length,13,Color("#445568"))
@@ -288,15 +333,18 @@ func _draw() -> void:
 							draw_rect(rect,Color("#233a4a"))
 					name+=" · "+("Platform" if detail.get("platform_width",0)>0 else ("Storage" if detail.get("storage",false) else "Through"))
 				_text(midpoint+Vector2(-30,-14),name,RAIL,11)
+	var captioned: Array=[]   # the captions' places along the top, at the scales with many
 	for index in world.stations.size():
 		var st: Dictionary=world.stations[index]
 		var p:=_p(_d(st.get("s",st.origin.x)))
 		if p.x<0 or p.x>size.x:continue
 		if span>18000 and not st.get("major",true):continue
-		if span>100000 and not st.code in ["CLT","SRR","TCR","ERS","ALLP","QLN","TVC","NCJ","KTYM"]:continue
+		if span>100000 and not st.code in KEY_STATIONS:continue
 		var caption: String=st.get("display_code",st.code) if span>18000 else st.name
 		var width: float=ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 		var x:=clampf(p.x-width*.5,8,maxf(8,size.x-width-8))
+		if span>18000 and index!=focus_index and captioned.any(func(o):return x<o.y+4.0 and x+width>o.x-4.0):continue
+		captioned.append(Vector2(x,x+width))
 		draw_line(Vector2(p.x,56),Vector2(p.x,size.y*.30),Color("#243949"))
 		_text(Vector2(x,30),caption,AMBER if index==focus_index else TEXT,16)
 		if span<18000:

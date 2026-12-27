@@ -18,8 +18,7 @@ func run() -> void:
 		elif arg.begins_with("--seconds="):duration=float(arg.trim_prefix("--seconds="))
 		elif arg.begins_with("--service="):service=arg.trim_prefix("--service=")
 		elif arg=="--manual":manual=true
-	var file:=FileAccess.open_compressed(source,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
-	var restored:=Snapshot.restore(file.get_var());file.close()
+	var restored:=Snapshot.restore(preload("res://persistence/prepared_state.gd").read(source).data)
 	if not restored.ok:printerr(restored.reason);quit(1);return
 	var w: RailWorld=restored.world
 	set_meta("benchmark",true)

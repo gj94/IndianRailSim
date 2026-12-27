@@ -151,6 +151,7 @@ void vertex() {
 	// (The seed shares its number with the slope of the side there: 256 seeds, and the side's
 	// outward normal's upward part in the fraction; game/train_body_water.gd fill_drops.)
 	seed = floor(INSTANCE_CUSTOM.z) / 256.0;
+	if (seed >= body_keep) VERTEX = vec3(0.0);
 	float normal_up = clamp(fract(INSTANCE_CUSTOM.z) / 0.99, 0.0, 1.0) * 2.0 - 1.0;
 	up_q = vec2(sin(COLOR.b), cos(COLOR.b));
 	radius = COLOR.g / stretch;
@@ -413,6 +414,10 @@ void fragment() {
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float gap = VERTEX.z - scene.z / scene.w;
 	if (gap < -0.03 || gap > far_behind) discard;
+	// From inside the vehicle (the side's outward normal points away from the eye) a drop is seen only
+	// through a window, with the open air far behind it: a cab's lining lies within those 3 cm of the body
+	// or, where the measured body runs lower than the ceiling, a hand's breadth beyond it.
+	if (gap < 0.35 && dot(axis_n, VERTEX) > 0.0) discard;
 	// On paint (the body is just behind) the drop is drawn whole: the picture of the paint under
 	// it, bent. Over a window the glass and its lit saloon are drawn after that picture was
 	// taken, so there the drop only shades and brightens what is on the screen.

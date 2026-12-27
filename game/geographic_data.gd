@@ -17,13 +17,15 @@ var segments := []
 var tile_keys := {}
 var station_bins := {}
 var formation_regions: Array = []
-var formation_bins := {}
+var formation_bins := {}:
+	set(value):formation_bins=value;_ground=null
 var station_sites := {}
 var vegetation_clearance
 var road_profiles
 var road_reservations
 var operating_ways := {}
-var bridge_bins := {}
+var bridge_bins := {}:
+	set(value):bridge_bins=value;_ground=null
 var bridges: Array = []
 var formation_support
 var shore_context:=preload("res://game/geographic_shore_context.gd").new()
@@ -38,7 +40,66 @@ var axis_ranges: Array = [] # with further lines: [first, last] alignment index 
 ## TRAIN_GAME_PACKAGED_ELEVATION=1 (the R106/R107 packages, docs/map-edges.md) narrow it.
 var elevation_roots = null
 
-func _init(data: Dictionary = {}) -> void:
+## The same questions answered by the native library (tools/native/railcore/src/rail_ground.cpp),
+## bit for bit: nearest_rail() walked a cell's segments in script, 146 microseconds a call and
+## tens of thousands of calls for one scenery tile. Made on the first question and again when
+## the railway in here has changed; null without the library, and then the script answers.
+const Native := preload("res://sim/native_core.gd")
+var _ground: RefCounted
+var _ground_segments := -1
+func _native_ground() -> RefCounted:
+	if _ground!=null and _ground_segments==segments.size():return _ground
+	if not Native.scenery():return null
+	var made: RefCounted=ClassDB.instantiate(&"RailGround")
+	if _shared_ground!=null and _shared_count==segments.size():made.share(_shared_ground)
+	else:
+		var n:=segments.size()
+		var a:=PackedVector3Array();var b:=PackedVector3Array();var from:=PackedFloat64Array();var to:=PackedFloat64Array();var flags:=PackedByteArray()
+		a.resize(n);b.resize(n);from.resize(n);to.resize(n);flags.resize(n)
+		if ground_rows.size()==5 and (ground_rows[0] as PackedVector3Array).size()==n:
+			made.set_segments(ground_rows[0],ground_rows[1],ground_rows[2],ground_rows[3],ground_rows[4])
+		else:
+			for i in n:
+				var segment: Dictionary=segments[i]
+				a[i]=segment.a;b[i]=segment.b;from[i]=segment.s
+				to[i]=segment.get("end_s",segment.s+Vector2(segment.a.x,segment.a.z).distance_to(Vector2(segment.b.x,segment.b.z)))
+				flags[i]=(1 if segment.get("depot",false) else 0)|(2 if segment.get("yard",false) else 0)
+			made.set_segments(a,b,from,to,flags)
+			ground_rows=[a,b,from,to,flags]
+		var starts:=PackedFloat64Array();var ends:=PackedFloat64Array()
+		for span in bridges:starts.append(span.start);ends.append(span.end)
+		made.set_spans(starts,ends)
+		var rows:=PackedFloat64Array()
+		for region: Dictionary in formation_regions:
+			rows.append_array(PackedFloat64Array([region.start,region.end,region.width,region.get("outer",0.0),region.get("centre",0.0),1.0 if region.has("centre") else 0.0]))
+		made.set_regions(rows)
+		var bores:=PackedFloat64Array()
+		for bore: Dictionary in Earthworks.Tunnels.all():bores.append_array(PackedFloat64Array([bore.start,bore.end,Earthworks.Tunnels.width(bore)]))
+		made.set_tunnels(bores)
+	for key: Vector2i in elevation:made.set_tile(key,elevation[key])
+	for key: Vector2i in coarse:made.set_coarse(key,coarse[key])
+	_ground=made;_ground_segments=segments.size()
+	return made
+## The segments as the library takes them, and where the tunnels' bores have been measured
+## since (geographic_tunnels.gd build() widens them): ask again from here on.
+var ground_rows: Array=[]
+func tunnels_changed() -> void:_ground=null
+## Another copy's native railway, to share rather than hand over again (share_railway).
+var _shared_ground: RefCounted
+var _shared_count := -1
+
+## What _init and install_railway() work out: read-only from then on, so other copies
+## (one for each builder thread) share it, and game/prepared_scenery.gd keeps it.
+const FIXED := ["tile_keys","station_bins","formation_regions","formation_bins","operating_ways","bridge_bins","bridges",
+	"segments","rail_bins","inland_keys","line_start","scenery_roots","axis_ranges"]
+
+## `from`: another copy, or a Dictionary of its FIXED fields, taken as they are.
+func _init(data: Dictionary = {},from=null) -> void:
+	if from!=null:
+		route=data
+		for name: String in FIXED:set(name,from[name] if from is Dictionary else from.get(name))
+		if OS.get_environment("TRAIN_GAME_PACKAGED_ELEVATION")=="1":elevation_roots=[INLAND,NORTH]
+		return
 	route = data if not data.is_empty() else preload("res://sim/layouts/kerala_coast.gd").source()
 	for key in route.get("scenery_tiles",[]): tile_keys[Vector2i(key[0],key[1])] = true
 	var operations: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"operations.json"))
@@ -172,6 +233,7 @@ func share_railway(source) -> void:
 	segments=source.segments;rail_bins=source.rail_bins
 	formation_regions=source.formation_regions;formation_bins=source.formation_bins
 	formation_support=source.formation_support
+	_shared_ground=source._native_ground();_shared_count=segments.size();_ground=null
 
 func tile(key: Vector2i) -> Dictionary:
 	if not tile_keys.has(key): return {}
@@ -179,6 +241,16 @@ func tile(key: Vector2i) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(file))
 
 func height_at(x: float, z: float) -> float:
+	var native:=_native_ground()
+	if native!=null:
+		var h: float=native.height_at(x,z)
+		if not is_nan(h):return h
+		_tile_at(x,z)
+		return native.height_at(x,z)
+	return _script_height(x,z)
+
+## Reads the elevation tile under a point (and the coarse one where there is none).
+func _tile_at(x: float,z: float) -> PackedByteArray:
 	var key := Vector2i(floori(x/4096),floori(z/4096))
 	if not elevation.has(key):
 		var path := ROOT+"elevation/%d_%d.bin" % [key.x,key.y]
@@ -190,9 +262,17 @@ func height_at(x: float, z: float) -> float:
 		if bytes.size()!=4+129*129*2: bytes = PackedByteArray()
 		elevation[key] = bytes
 		elevation_order.append(key)
+		if _ground!=null:_ground.set_tile(key,bytes)
 		if elevation_order.size()>32:
-			elevation.erase(elevation_order.pop_front())
-	var bytes: PackedByteArray = elevation[key]
+			var oldest: Vector2i=elevation_order.pop_front()
+			elevation.erase(oldest)
+			if _ground!=null:_ground.drop_tile(oldest)
+	if (elevation[key] as PackedByteArray).is_empty():_coarse_at(x,z)
+	return elevation[key]
+
+func _script_height(x: float,z: float) -> float:
+	var key := Vector2i(floori(x/4096),floori(z/4096))
+	var bytes := _tile_at(x,z)
 	if bytes.is_empty(): return coarse_height(x,z)
 	var local := Vector2(x-key.x*4096,z-key.y*4096)/32.0
 	var col := clampi(floori(local.x),0,127)
@@ -213,15 +293,25 @@ func height_at(x: float, z: float) -> float:
 const HORIZON := "res://data/terrain/horizon/"
 var coarse := {}
 var coarse_order: Array = []
-func coarse_height(x: float,z: float) -> float:
+func _coarse_at(x: float,z: float) -> PackedByteArray:
 	var key := Vector2i(floori(x/8192),floori(z/8192))
 	if not coarse.has(key):
 		var path := HORIZON+"%d_%d.bin" % [key.x,key.y]
-		var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+		# (not a tile a switched-off further line brought: game/geographic_horizon.gd)
+		var gated: bool=preload("res://game/geographic_horizon.gd").keys_switched_off().has(key)
+		var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) and not gated else PackedByteArray()
 		coarse[key] = bytes if bytes.size()==4+65*65*2 else PackedByteArray()
 		coarse_order.append(key)
-		if coarse_order.size()>8:coarse.erase(coarse_order.pop_front())
-	var bytes: PackedByteArray = coarse[key]
+		if _ground!=null:_ground.set_coarse(key,coarse[key])
+		if coarse_order.size()>8:
+			var oldest: Vector2i=coarse_order.pop_front()
+			coarse.erase(oldest)
+			if _ground!=null:_ground.drop_coarse(oldest)
+	return coarse[key]
+
+func coarse_height(x: float,z: float) -> float:
+	var key := Vector2i(floori(x/8192),floori(z/8192))
+	var bytes := _coarse_at(x,z)
 	if bytes.is_empty():return 0.0
 	var local := Vector2(x-key.x*8192,z-key.y*8192)/128.0
 	var col := clampi(floori(local.x),0,63)
@@ -252,6 +342,15 @@ func _height(bytes: PackedByteArray, x: int, z: int) -> float:
 	return (value-65536 if value>=32768 else value)*.1
 
 func nearest_rail(x: float,z: float) -> Dictionary:
+	var native:=_native_ground()
+	return native.nearest_rail(x,z) if native!=null else _script_nearest_rail(x,z)
+
+## Only how far: nothing is allocated for the answer.
+func rail_distance(x: float,z: float) -> float:
+	var native:=_native_ground()
+	return native.rail_distance(x,z) if native!=null else _script_nearest_rail(x,z).distance
+
+func _script_nearest_rail(x: float,z: float) -> Dictionary:
 	var p := Vector2(x,z)
 	var best := {distance=INF,height=0.0,s=0.0,bridge=false}
 	for index in rail_bins.get(Vector2i(floori(x/CELL),floori(z/CELL)),[]):
@@ -271,6 +370,18 @@ func bridge_at(s: float) -> Dictionary:
 	return {}
 
 func ground_at(x: float,z: float) -> float:
+	var native:=_native_ground()
+	if native!=null:
+		var h: float=native.ground_at(x,z)
+		if is_nan(h):
+			_tile_at(x,z)
+			h=native.ground_at(x,z)
+		if is_finite(h):
+			if not station_sites.has(Vector2i(floori(x/512),floori(z/512))):return h
+			return preload("res://game/coastal_station_sites.gd").ground(station_sites,x,z,h)
+	return _script_ground(x,z)
+
+func _script_ground(x: float,z: float) -> float:
 	var height := height_at(x,z)
 	var rail := nearest_rail(x,z)
 	var plain: bool=rail.get("depot",false) or rail.get("yard",false)

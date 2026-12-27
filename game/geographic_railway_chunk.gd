@@ -214,7 +214,9 @@ func build_station(index: int) -> Dictionary:
 	# platform navigation blocks exactly these positions).
 	var crowd: Dictionary=preload("res://game/platform_crowd_plan.gd").plan(graph,station)
 	var waiting=null if OS.get_environment("TRAIN_GAME_OLD_CROWD")=="1" else preload("res://game/platform_crowd_view.gd").new()
-	if waiting!=null:root.add_child(waiting)
+	if waiting!=null:
+		root.add_child(waiting)
+		waiting.moves_at(world,station,origin)   # (platform_crowd_moves.gd: they step back from trains, go in from the rain)
 	# Luggage (agent bags): real pieces in the planned boxes (platform_luggage.gd); who and what
 	# stands under open sky gets wet in rain (the umbrellas' own roof test).
 	var Luggage:=preload("res://game/platform_luggage.gd")
@@ -233,7 +235,7 @@ func build_station(index: int) -> Dictionary:
 			var at: Vector3=graph.position_relative(eid,item.s,origin)+out*(2.02+detail.platform_width*.5+item.across)+Vector3.UP*1.27
 			var d: Vector3=(-out if item.get("facing_track",false) else -across_dir) if item.get("seated",false) else forward*cos(item.angle)+out*sin(item.angle)
 			# The MPFB figures, sorted by distance into levels of detail (platform_crowd_view.gd).
-			if waiting!=null:waiting.add(Transform3D(Basis.looking_at(Vector3(d.x,0,d.z).normalized()),at),hash(station.code+eid)+waiting.people.size()*7919,item.get("seated",false),open_sky)
+			if waiting!=null:waiting.add(Transform3D(Basis.looking_at(Vector3(d.x,0,d.z).normalized()),at),hash(station.code+eid)+waiting.people.size()*7919,item.get("seated",false),open_sky,{road=eid,home=Vector2(item.s,lateral),out=out,along=forward,minds=not item.bags.is_empty()})
 			else:props.place(item.kind,at+(Vector3.UP*.0 if not item.get("seated",false) else Vector3.UP*-.02),atan2(d.x,d.z)+PI)
 			for bag in item.bags:
 				var bf:=graph.tangent(eid,bag.s,1)

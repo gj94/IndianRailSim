@@ -9,12 +9,19 @@ var width := 0.0
 var start := 0.0
 var end := 0.0
 var obstacles: Array[Rect2] = []
+## Which of `obstacles` are waiting people (index -> true), and whose platform this is: somebody
+## who has left home (platform_crowd_moves.gd) is in the way where they are now as well (move()).
+var who := {}
+var code := ""
 
 func _init(w: RailWorld, road: String="",requested_side: int=0) -> void:
 	graph=w.graph
 	if road.is_empty(): return
+	# (A place chosen before the scenery is built: the same people as will stand there.)
+	if OS.get_thread_caller_id()==OS.get_main_thread_id():preload("res://game/station_calls.gd").know(w)
 	var station:=preload("res://sim/priority_dispatch.gd").station(w,road)
 	if station.is_empty(): return
+	code=String(station.code)
 	var detail: Dictionary=station.get("platform_details",{}).get(road,{})
 	if detail.get("platform_width",0)<=0: return
 	if requested_side!=0 and not detail.get("platform_sides",[detail.platform_side]).any(func(value):return is_equal_approx(float(value),float(requested_side))):return
@@ -81,6 +88,7 @@ func _init(w: RailWorld, road: String="",requested_side: int=0) -> void:
 			if here.distance_to(there)<1.0:mine=_mirror(crowd[other],od.platform_width,width);break
 	for item in mine:
 		var lateral: float=2.02+width*.5+item.across
+		who[obstacles.size()]=true
 		obstacles.append(Rect2(item.s-.2,lateral-.2,.4,.4).grow(RADIUS))
 		for bag in item.bags:
 			obstacles.append(Rect2(bag.s-bag.size.x*.5,2.02+width*.5+bag.across-bag.size.z*.5,bag.size.x,bag.size.z).grow(RADIUS))
@@ -90,6 +98,11 @@ func _init(w: RailWorld, road: String="",requested_side: int=0) -> void:
 		obstacles.append(Rect2(kiosk+Vector2(-1.07,-1.85),Vector2(2.4,3.7)).grow(RADIUS))
 		obstacles.append(Rect2(kiosk+Vector2(-1.605,-1.775),Vector2(.57,3.55)).grow(RADIUS))
 		obstacles.append(Rect2(kiosk+Vector2(-2.41,-side*1.32-.35),Vector2(.62,.7)).grow(RADIUS))
+
+## `allowed`, and nobody who has left home is standing there just now. (`allowed` itself knows only
+## the homes, whatever the weather: a saved place must be as good when it is loaded.)
+func clear(position: Vector2) -> bool:
+	return allowed(position) and not preload("res://game/platform_crowd_moves.gd").in_the_way(code,edge,position)
 
 ## Items planned from the other face of an island: across flips sign.
 static func _mirror(items: Array,_planned_width: float,_width: float) -> Array:
@@ -121,8 +134,10 @@ func move(position: Vector2,displacement: Vector2) -> Vector2:
 	var step:=displacement/float(count)
 	var p:=position
 	for i in count:
-		if allowed(p+step): p+=step
+		# (Somebody has walked up to where one stands: one may walk away.)
+		var ok:=clear if clear(p) else allowed
+		if ok.call(p+step): p+=step
 		else:
-			if allowed(p+Vector2(step.x,0)):p.x+=step.x
-			if allowed(p+Vector2(0,step.y)):p.y+=step.y
+			if ok.call(p+Vector2(step.x,0)):p.x+=step.x
+			if ok.call(p+Vector2(0,step.y)):p.y+=step.y
 	return p

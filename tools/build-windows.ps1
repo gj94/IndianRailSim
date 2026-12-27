@@ -89,6 +89,21 @@ try {
             }
         }
     }
+    # The railway and scenery laid out beforehand, made from exactly what is packaged, and read
+    # back against what the game works out itself (docs/load-time.md). A packaged game trusts
+    # these files, so a stale copy must never ship: they are always made anew here.
+    foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin')) {
+        $old = Join-Path $projectRoot "data/prepared/$name"
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
+    }
+    $prepareLog = Join-Path $projectRoot '.local/build-prepare.log'
+    & $engine --headless --path $projectRoot --script res://tools/prepare_railway.gd *> $prepareLog
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath (Join-Path $projectRoot 'data/prepared/train_shapes.bin'))) { throw "The prepared railway was not made. See $prepareLog" }
+    & $engine --headless --path $projectRoot --script res://tests/run_tests.gd -- --filter=test_prepared_ *> $prepareLog
+    if ($LASTEXITCODE -ne 0) { throw "The prepared railway or scenery differs from what the game works out. See $prepareLog" }
+    foreach ($name in @('read-ahead.txt', 'pipelines.res')) {
+        if (!(Test-Path -LiteralPath (Join-Path $projectRoot "data/prepared/$name"))) { throw "data/prepared/$name is missing. Run node tools/gather-shader-cache.mjs." }
+    }
     if ($BakeShaders) {
         & $engine --path $projectRoot --export-release 'Windows Portable' (Join-Path $buildRoot 'TrainGame.exe') *> $exportLog
     } else {
@@ -106,8 +121,14 @@ try {
     Move-Item -LiteralPath (Join-Path $buildRoot 'TrainGame.pck') -Destination $sourcePack -Force
     # Started as its own process: in a run without a console window, `& node.exe` here
     # failed once with SetConsoleWindowTitle before node even ran (R89, 2 December 2026).
-    $split = Start-Process -FilePath 'node.exe' -NoNewWindow -Wait -PassThru -ArgumentList @(
-        ('"{0}"' -f (Join-Path $PSScriptRoot 'updater/split-packs.mjs')), ('"{0}"' -f $sourcePack), ('"{0}"' -f $buildRoot))
+    $splitArguments = @(('"{0}"' -f (Join-Path $PSScriptRoot 'updater/split-packs.mjs')), ('"{0}"' -f $sourcePack), ('"{0}"' -f $buildRoot))
+    # The shaders compiled beforehand (docs/first-start.md): without them the first start on a
+    # PC compiles every one, about a minute with all cores busy.
+    $shaderFiles = Join-Path $projectRoot '.local/shader-cache/files'
+    if (Test-Path -LiteralPath $shaderFiles) { $splitArguments += ('"--shaders={0}"' -f $shaderFiles) }
+    & node.exe (Join-Path $PSScriptRoot 'gather-shader-cache.mjs') '--check'
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'The compiled shaders are missing or older than the shader sources: the first start will compile what has changed. Run node tools/gather-shader-cache.mjs (it opens the game several times, about ten minutes) and build again.' }
+    $split = Start-Process -FilePath 'node.exe' -NoNewWindow -Wait -PassThru -ArgumentList $splitArguments
     if ($split.ExitCode -ne 0) { throw "Stable pack partitioning failed. Original export remains at $sourcePack." }
     Remove-Item -LiteralPath $sourcePack
     & $engine --headless --path $projectRoot --script res://tools/write_export_notices.gd -- "res://export/$BuildName/ENGINE-LICENSES.txt"
@@ -169,6 +190,8 @@ try {
     foreach ($root in @('kerala_palakkad', 'kerala_nilambur', 'kerala_guruvayur')) {
         Add-Content -LiteralPath (Join-Path $buildRoot 'MAP-DATA-LICENSE.md') -Value ("`n---`n`n" + [IO.File]::ReadAllText((Join-Path $projectRoot "data/routes/$root/README.md"))) -Encoding utf8
     }
+    # The houses and trees from open data (docs/open-trackside-data.md): CC BY 4.0 asks for the credit.
+    Add-Content -LiteralPath (Join-Path $buildRoot 'MAP-DATA-LICENSE.md') -Value ("`n---`n`n" + [IO.File]::ReadAllText((Join-Path $projectRoot 'data/scenery/open_trackside/README.md'))) -Encoding utf8
     Copy-Item -LiteralPath (Join-Path $projectRoot 'art/scenery/coastal-fidelity') -Destination (Join-Path $buildRoot 'guides') -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $projectRoot 'art/scenery/kerala-variety') -Destination (Join-Path $buildRoot 'guides') -Recurse -Force
     foreach ($guide in @('kerala-coast.md', 'kottayam-line.md', 'kozhikode-line.md', 'passenger-stock.md', 'dispatcher-map.md', 'line-ahead-card.md', 'coach-doors.md', 'station-audit-2026-12-01.md', 'station-fixes-2026-12-01.md', 'r97-release-notes.md', 'round-the-clock-timetable.md', 'real-bridges.md', 'r96-release-notes.md', 'r95-release-notes.md', 'r94-release-notes.md', 'r93-release-notes.md', 'r92-release-notes.md', 'r91-release-notes.md', 'r90-release-notes.md', 'r89-release-notes.md', 'r88-release-notes.md', 'r87-release-notes.md', 'r86-release-notes.md', 'r85-release-notes.md', 'r84-release-notes.md', 'r83-release-notes.md', 'r82-release-notes.md', 'r81-release-notes.md', 'r80-release-notes.md', 'r79-release-notes.md', 'r78-release-notes.md', 'r77-release-notes.md', 'r76-release-notes.md', 'r75-release-notes.md', 'r74-release-notes.md', 'r73-release-notes.md', 'benchmark-2026-11-30.md', 'kerala-station-audit.md', 'kerala-station-browser-audit.md', 'dispatcher-overhaul.md', 'ride-dynamics.md', 'rakes.md', 'coach-detail.md', 'walking.md', 'controllers.md', 'dispatching.md', 'timetables.md', 'services.md', 'lhb.md', 'wap7.md', 'wap7-detail.md', 'stations.md', 'visual-fidelity.md', 'imported-fleet.md', 'track.md', 'body-v2-audio.md', 'enhanced-audio.md')) {

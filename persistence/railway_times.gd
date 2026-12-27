@@ -2,6 +2,7 @@ extends RefCounted
 ## Immutable five-minute baseline states. Loading never changes railway authority.
 const DIRECTORY:="res://data/timetables/round_the_clock/times"
 const Snapshot:=preload("res://sim/world_snapshot.gd")
+const State:=preload("res://persistence/prepared_state.gd")
 
 static func catalogue(directory: String=DIRECTORY) -> Dictionary:
 	var data=JSON.parse_string(FileAccess.get_file_as_string(directory+"/catalogue.json"))
@@ -20,10 +21,9 @@ static func load_state(row: Dictionary,directory: String=DIRECTORY) -> Dictionar
 	if not valid_row(row):return Snapshot.error("Invalid time state.")
 	var path:=directory.path_join(row.file)
 	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=row.sha256:return Snapshot.error("Time state checksum failed. Update the game.")
-	var file:=FileAccess.open_compressed(path,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
-	if file==null or file.get_length()>preload("res://persistence/save_store.gd").MAX_BYTES:return Snapshot.error("Time state could not be read.")
-	var data=file.get_var(false);file.close()
-	var result:=Snapshot.restore(data)
+	var saved:=State.read(path)
+	if not saved.ok:return Snapshot.error("Time state could not be read.")
+	var result:=Snapshot.restore(saved.data)
 	if result.ok and absf(result.world.clock_seconds()-row.clock)>.001:return Snapshot.error("Timeline clock mismatch.")
 	return result
 

@@ -65,6 +65,11 @@ static func response(space: Dictionary, own: bool, layer: String) -> Vector2:
 	if layer in ["track","wind"] and bore>0:
 		var plain:=response(space.merged({tunnel=0.0},true),own,layer)
 		return Vector2(plain.x*lerpf(1.0,1.45 if space.get("inside",false) else 1.7,bore),lerpf(plain.y,maxf(plain.y,5000),bore*.6))
+	# What stands round the train throws the same sounds back (game/structure_audio.gd surround()).
+	var thrown: float=float(space.get("reflect",0.0))
+	if layer in ["track","wind"] and thrown>0:
+		var plain:=response(space.merged({reflect=0.0},true),own,layer)
+		return Vector2(plain.x*db_to_linear(thrown),lerpf(plain.y,maxf(plain.y,5000),clampf(thrown/8.0,0.0,1.0)))
 	if not space.get("inside",false):return Vector2(1,18000)
 	var open: float=space.exposure
 	if layer=="wind":
@@ -118,6 +123,7 @@ static func sample(game, delta: float=1.0/60) -> Dictionary:
 	space.tunnel=tunnel_weight(game)
 	if space.tunnel>0:
 		space.room=lerpf(float(space.room),.16 if space.inside else .32,space.tunnel)
+	if is_instance_valid(game.get("structure_audio")):game.structure_audio.surround(game,space,delta,absolute)
 	return space
 
 ## 0..1 enclosure of the listener's place on the followed train by a bore:

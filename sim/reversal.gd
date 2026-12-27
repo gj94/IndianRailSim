@@ -70,7 +70,7 @@ static func out_direction(t: Train, st: Dictionary, direction: int) -> int:
 static func serves(w, t: Train, road: String, dir: int, following: Dictionary) -> bool:
 	if not w.graph.allows(road, -dir): return false
 	var marker: float = preload("res://sim/berth_clearance.gd").marker(w, t, road, dir)
-	return is_finite(w._stop_distance(road, -dir, marker - dir * t.length, following, []))
+	return w._reaches(road, -dir, marker - dir * t.length, following)
 
 ## The dispatcher moved a reversing call to another road (or another marker):
 ## where the train will stand and leave from move with it.

@@ -9,6 +9,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, world_vertex_coords;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+#include "res://game/shaders/glass_holes.gdshaderinc"
 // Glass axes in world space, the time since the last simulation step and the wipers: where the
 // drop is drawn now (water a blade pushes follows the blade; what it swept since goes at once).
 #include "res://game/shaders/glass_drop_place.gdshaderinc"
@@ -99,6 +100,9 @@ void fragment() {
 	screen_dir.x *= VIEWPORT_SIZE.y / VIEWPORT_SIZE.x;
 	vec2 uv = clamp(centre - screen_dir * reach, vec2(0.002), vec2(0.998));
 	vec3 col = textureLod(screen_tex, uv, blur).rgb;
+	// Leaves are not in the copy (glass_holes.gdshaderinc): there the picture shows through.
+	float hole = GLASS_HOLE(screen_tex, uv, px * exp2(blur));
+	col /= max(1.0 - hole, 0.4);
 	// (Band-pass: the coarse mip less a coarser one keeps lamps, not the bright sky by day.)
 	vec3 lamp = max(textureLod(screen_tex, uv, 4.5).rgb - textureLod(screen_tex, uv, 7.0).rgb * 2.0 - vec3(catch_threshold * mix(4.0, 0.2, night)), vec3(0.0));
 	col += lamp * catch_gain * (1.0 - 0.5 * d);
@@ -109,7 +113,8 @@ void fragment() {
 	// (The grey it adds is daylight scattered in it: next to none at night, where a constant
 	// grey made every blotch a pale mark on the dark glass.)
 	col = mix(col, textureLod(screen_tex, centre, 5.0).rgb * mix(0.56, 0.85, night) + vec3(mix(0.07, 0.004, night)), splash * mix(0.8, 0.45, night));
-	col *= mix(1.0, mix(mix(0.6, 0.18, big), 0.4, splash), rim);
+	float shade = mix(1.0, mix(mix(0.6, 0.18, big), 0.4, splash), rim);
+	col *= shade;
 	vec3 around = textureLod(screen_tex, centre, 4.0).rgb;
 	col += around * 0.18 * smoothstep(0.85, 0.98, d) * (1.0 - smoothstep(0.98, 1.0, d));
 	// A glint of the light above on the crown.
@@ -119,6 +124,6 @@ void fragment() {
 	// (the headlight shines up from below the windscreen).
 	col += spill_color * spill * (0.04 + 0.2 * smoothstep(0.4, 1.0, d) * (1.0 - smoothstep(-0.8, 0.3, lens.y)));
 	ALBEDO = col;
-	ALPHA = edge * alpha_in * mix(1.0, 0.85, splash);
+	ALPHA = edge * alpha_in * mix(1.0, 0.85, splash) * mix(1.0, max(1.0 - shade, 0.25), hole * (1.0 - splash));
 	if (debug_solid == 1) { ALBEDO = vec3(1.0, 0.0, 0.0); ALPHA = 1.0; }
 }

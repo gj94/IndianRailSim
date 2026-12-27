@@ -102,8 +102,8 @@ Four things about Godot's sound found on the way (they matter for anything else 
   `audio_layers.gd wave()` and `stopping_audio.gd` set it that way: the rain's 10.9 s beds
   loop their first 2.2 s, the wind's 5.5 s its first 1.1 s. Measured: `rain-drops` played
   alone through `weather_audio.gd wave()` repeats itself every 2.206 s (105,892 frames at
-  48 kHz, which is its packed size over four). **Not changed** (not this agent's files):
-  `roundi(stream.get_length() * stream.mix_rate)` is the length.
+  48 kHz, which is its packed size over four). Cured on 22 December 2026: every loop goes
+  through `game/sound_loop.gd` (`docs/sound-loops.md`).
 
 ## The sounds (`assets/sounds/life/`, 156 files, 24 MB)
 

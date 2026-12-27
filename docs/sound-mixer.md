@@ -18,7 +18,7 @@ levels. Colours, faces, boxes, key caps and chips are `game/menu_theme.gd`'s.
 - **Four groups as tabs** (`GROUPS`): Overall (master, the four listening presets, headphone
   cues, reduced dynamic range, your train's automatic horn), Train (traction, horn, brake hiss,
   brake squeal, buffer clank, wind), Track (rolling roar, clacks, curve screech, flange squeal
-  at points, points clatter, wheel flats; in a journey also this train's track boost and second
+  at points, points clatter, wheel flats, bridges & crossings (`docs/structure-sounds.md`); in a journey also this train's track boost and second
   axle balance), Weather (rain, rain on roofs & glass, thunder, wind gusts, wipers, wet wheels &
   spray, frogs & crickets).
 - **A row a sound**: its name, its level as a bar from -40 dB to +6 dB with a tick at 0 dB (the

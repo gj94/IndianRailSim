@@ -8,20 +8,24 @@ static var _cache:=preload("res://game/immutable_asset_cache.gd").new(8,"station
 ## `portals`: a passenger vehicle, whose materials get the door and gangway
 ## cut-out shader straight away (game/passenger_portals.gd) and not the plain
 ## one first: each is a separate compile on the main thread.
+## (A resting desk is finished as the cab interior it was taken from: wap7_detail.gd finished_as().)
+const Detail:=preload("res://game/wap7_detail.gd")
 static func apply(model: Node3D, key: String, portals: bool=false) -> Dictionary:
 	var bundle:=_bundle(model,key,portals)
 	var materials: Dictionary=bundle.materials
 	var stats:={paint=0,metal=0,glass=0,authored=true}
 	for mesh in model.find_children("*","MeshInstance3D",true,false):
+		var part:=Detail.finished_as(str(mesh.name))
 		for i in mesh.mesh.get_surface_count():
 			var original: Material=mesh.mesh.surface_get_material(i)
-			var identity: String=str(mesh.name)+"/"+original.resource_name
+			var identity: String=part+"/"+original.resource_name
 			mesh.set_surface_override_material(i,materials[identity])
 			stats.glass+=int(materials[identity].get_meta("optical_glass"))
-		if "INTERIOR" in str(mesh.name):
+		if "INTERIOR" in part:
 			mesh.visibility_range_end=120
 			mesh.visibility_range_end_margin=20
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if part!=str(mesh.name):continue
 		var shadow:=MeshInstance3D.new()
 		shadow.name="Shadow_"+str(mesh.name)
 		shadow.mesh=bundle.shadows[str(mesh.name)]
@@ -52,7 +56,8 @@ static func _bundle(model: Node3D,key: String,portals: bool=false) -> Dictionary
 	var wear_scale:=0.0 if key.begins_with("station_") else Wear.strength()
 	var wear_frame:=Wear.frame(model,key) if wear_scale>0.0 else {}
 	for mesh in model.find_children("*","MeshInstance3D",true,false):
-		var frame: Array=index.frames[str(mesh.name)]
+		var part:=Detail.finished_as(str(mesh.name))
+		var frame: Array=index.frames[part]
 		var transform:=Transform3D(Basis(
 			Vector3(frame[0][0],frame[1][0],frame[2][0]),
 			Vector3(frame[0][1],frame[1][1],frame[2][1]),
@@ -60,7 +65,7 @@ static func _bundle(model: Node3D,key: String,portals: bool=false) -> Dictionary
 			Vector3(frame[0][3],frame[1][3],frame[2][3]))
 		for i in mesh.mesh.get_surface_count():
 			var original: Material=mesh.mesh.surface_get_material(i)
-			var identity: String=str(mesh.name)+"/"+original.resource_name
+			var identity: String=part+"/"+original.resource_name
 			if not materials.has(identity):
 				var entry: Dictionary={}
 				for candidate in index.materials:

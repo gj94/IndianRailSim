@@ -33,6 +33,9 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 	var crowd: Dictionary = Crowd.plan(graph, station)
 	if crowd.is_empty(): return out
 	var tier: String = Civil.shed_tier(station)
+	# No train of the day calls here: the staff, the dog and the birds, nobody who lives off
+	# passengers and no passengers (station_calls.gd).
+	var quiet: bool = preload("res://game/station_calls.gd").quiet(graph, station)
 	var roads: Array = crowd.keys()
 	var navs := {}
 	for road: String in roads:
@@ -74,6 +77,7 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 	# keeper beside it and somebody buying. (The platforms are 3.4 to 5 m wide: it stands
 	# against the back, as they do. The station's own kiosk and tea stall need wider ones.)
 	var trolleys: int = {"major": 2, "town": 1, "small": 1 if posmod(base, 3) == 0 else 0}.get(tier, 0)
+	if quiet: trolleys = 0
 	var stalls := []
 	for road: String in [main] + navs.keys().filter(func(r): return r != main):
 		if trolleys <= 0: break
@@ -131,15 +135,15 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 			var drinker := _actor("customer", ["man_mundu", "elder_mundu", "man_trousers", "woman_churidar"][posmod(base / 3, 4)], "", _seeded(base + 1700, 0.0, .34), main, nav_main, [drinker_at], origin)
 			drinker.face = away.rotated(Vector3.UP, -.15)
 			drinker.sips = true
-			out.actors.append(drinker)
+			if not quiet: out.actors.append(drinker)
 			floor.append(Rect2(s - .9, lateral - 1.3, 1.8, 1.7))
 			break
 
-	var sleepers := _sleepers(station, navs, main, blocked, base, origin, tier)
+	var sleepers := [] if quiet else _sleepers(station, navs, main, blocked, base, origin, tier)
 
 	# ---- porters: they wait by the way out and fetch luggage from a train that stands
 	var porters: int = {"major": 2, "town": 1}.get(tier, 0)
-	if porters > 0:
+	if porters > 0 and not quiet:
 		var runs := _beats(nav_main, blocked[main], 2.4, 46.0)
 		# The beats nearest the office first.
 		runs.sort_custom(func(a, b): return absf((a[0] as Vector2).x - by_office) < absf((b[0] as Vector2).x - by_office))
@@ -153,14 +157,23 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 			if used.any(func(x): return absf(x - (run[0] as Vector2).x) < 2.5): continue
 			if not (blocked[main] as Floor).to_stand(run[0]): continue   # (not where a player on foot is put down)
 			used.append((run[0] as Vector2).x)
-			out.actors.append(_actor("porter", "man_mundu", "porter", _seeded(base + 700 + k * 53, 0.0, .34), main, nav_main, run, origin))
+			var porter := _actor("porter", "man_mundu", "porter", _seeded(base + 700 + k * 53, 0.0, .34), main, nav_main, run, origin)
+			out.actors.append(porter)
 			# Where he waits with the load at his feet: sellers walk round.
 			var home: Vector2 = run[0]
+			# And where he steps back to from a fast train: past the load behind him.
+			var on := 1.0 if (run[mini(1, run.size() - 1)] as Vector2).x >= home.x else -1.0
+			for way: Vector2 in [Vector2(.75, .8), Vector2(.7, .55), Vector2(.75, .3)]:
+				var to := home + Vector2(way.x * on, way.y)
+				if [.34, .67, 1.0].all(func(k): return _walkable(home.lerp(to, k), blocked[main])):
+					porter.aside = nav_main.point(to, origin) - nav_main.point(home, origin)
+					break
 			blocked[main].append(Rect2(home.x - 1.0, home.y - .7, 2.0, 2.0))
 
 	# ---- sellers on their beats: both kinds on the main platform, one on each of the others
 	var sellers := 0
 	var limit: int = {"major": 6, "town": 3, "small": 1}.get(tier, 1 if station.get("major", false) else 0)
+	if quiet: limit = 0
 	var order: Array = navs.keys()
 	order.erase(main); order.push_front(main)
 	for road: String in order:
@@ -179,6 +192,7 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 	# ---- passengers who cannot stand still: they stroll a stretch of the platform, further
 	# back than the sellers, and wait a good while at each end
 	var strollers: int = {"major": 4, "town": 2, "small": 1}.get(tier, 0)
+	if quiet: strollers = 0
 	for road: String in order:
 		if strollers <= 0: break
 		var nav = navs[road]
@@ -198,6 +212,7 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 
 	# ---- people seeing somebody off: they stand near the edge and wave as the train pulls out
 	var wavers: int = {"major": 5, "town": 3, "small": 1}.get(tier, 0)
+	if quiet: wavers = 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = base + 4242
 	for road: String in order:
@@ -217,6 +232,7 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 
 	# ---- a dog asleep out of the way, crows where the platform is open
 	out.extras = _extras(world, station, navs, main, blocked, base, origin, tier)
+	if quiet: out.extras = out.extras.filter(func(extra): return extra.kind != "trolley")
 	out.extras.append_array(stalls)
 	out.extras.append_array(sleepers)
 

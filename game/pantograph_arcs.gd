@@ -22,6 +22,7 @@ extends Node3D
 ## For sound (the audio side may listen): the `arc_struck` signal and `arc_events`, the
 ## last few arcs as {position (map coordinates, coordinate origin added), strength 0..1,
 ## burn seconds, kind ("points", "overlap", "running"), train id, msec (Time.get_ticks_msec)}.
+const PoolJob := preload("res://game/pool_job.gd")
 signal arc_struck(position: Vector3, strength: float, burn: float, kind: String, train: String)
 const ArcShader := preload("res://game/shaders/pantograph_arc.gdshader")
 const POOL := 48
@@ -76,7 +77,7 @@ func _ready() -> void:
 	multimesh.mesh = quad
 	multimesh.instance_count = POOL
 	var blank := PackedFloat32Array(); blank.resize(POOL * 16)
-	multimesh.buffer = blank
+	preload("res://game/instance_buffer.gd").blank(multimesh, blank)
 	material = ShaderMaterial.new()
 	material.shader = ArcShader
 	node = MultiMeshInstance3D.new()
@@ -105,14 +106,14 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolJob.wait_for_task_completion(_task)
 		_task = -1
 
 ## Starts indexing the places where wires meet and hand over, on a worker thread. The
 ## graph's points and the overhead layout are only read.
 func index_spots(graph: TrackGraph, ohe) -> void:
 	if _task >= 0 or spots_ready: return
-	_task = WorkerThreadPool.add_task(_index.bind(graph, ohe), false, "Pantograph arc places")
+	_task = PoolJob.add_task(_index.bind(graph, ohe), false, "Pantograph arc places")
 
 func _index(graph: TrackGraph, ohe) -> void:
 	var cells := {}
@@ -134,8 +135,8 @@ func _index(graph: TrackGraph, ohe) -> void:
 
 ## Called on the main thread once the worker is done (TrainEffects polls it).
 func poll_index() -> void:
-	if _task < 0 or not WorkerThreadPool.is_task_completed(_task): return
-	WorkerThreadPool.wait_for_task_completion(_task)
+	if _task < 0 or not PoolJob.is_task_completed(_task): return
+	PoolJob.wait_for_task_completion(_task)
 	_task = -1
 	spots = _cells
 	_cells = {}

@@ -12,7 +12,7 @@ func _initialize() -> void:
 	for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		var box: AABB=mesh.global_transform*mesh.get_aabb()
 		if box.size.z<minimum and box.size.x<minimum:continue
-		if "INTERIOR" in str(mesh.name):continue
+		if "INTERIOR" in str(mesh.name) or "DESK_REST" in str(mesh.name):continue
 		print("SIDES %s | %s  x %.2f..%.2f  y %.2f..%.2f  length %.1f"%[key,mesh.name,box.position.x,box.end.x,box.position.y,box.end.y,box.size.z])
 		for i in mesh.mesh.get_surface_count():
 			var material:=mesh.mesh.surface_get_material(i)

@@ -80,6 +80,8 @@ static func chord(pad, id: int) -> bool:
 			Camera.select(g,"free");pad.last_outside="free";g.hud.toast("Free camera · LS move · RS look · R3 back inside")
 		JOY_BUTTON_DPAD_DOWN:g._toggle_clean()
 		JOY_BUTTON_LEFT_STICK:reset(pad)
+		JOY_BUTTON_A:
+			if not preload("res://game/controller_tsw.gd").trouble(pad,true):return false
 		JOY_BUTTON_B:
 			if g.get("player_tied")==false:g.on_foot.refuse("pilot")
 			else:g._toggle_cab_lamp()

@@ -74,7 +74,20 @@ INLAND = ROOT/"data/routes/kerala_inland"
 NORTH = ROOT/"data/routes/kerala_north"
 
 
+# The Dindigul and Pollachi lines (`--extension`): their own profile file, read by the game
+# only with one of the lines built. A tile the coast's roots hold as well stays in the main file.
+COAST = ROOT/"data/routes/kerala_coast"
+DINDIGUL = ROOT/"data/routes/kerala_dindigul"
+POLLACHI = ROOT/"data/routes/kerala_pollachi"
+# Elevation as game/geographic_data.gd looks it up: the first root that has the tile.
+ELEVATION_ROOTS = [COAST, INLAND, NORTH] + [ROOT/f"data/routes/kerala_{n}" for n in ("palakkad", "nilambur", "guruvayur", "dindigul", "pollachi")]
+
+
 def tile_paths(source):
+    if source == DINDIGUL:
+        held = {p.name for root in (COAST, INLAND, NORTH) for p in (root/"tiles").glob("*.json")}
+        found = {p.name: p for root in (DINDIGUL, POLLACHI) for p in (root/"tiles").glob("*.json") if p.name not in held}
+        return sorted(found.values(), key=lambda p: p.name)
     extra = {}
     if source == ROOT/"data/routes/kerala_coast":
         for root in (INLAND, NORTH):
@@ -83,6 +96,9 @@ def tile_paths(source):
 
 
 def elevation_path(source, tx, tz):
+    if source == DINDIGUL:
+        paths = [root / f"elevation/{tx}_{tz}.bin" for root in ELEVATION_ROOTS]
+        return next((p for p in paths if p.exists()), paths[0])
     path = source / f"elevation/{tx}_{tz}.bin"
     if path.exists() or source != ROOT/"data/routes/kerala_coast": return path
     inland = INLAND / f"elevation/{tx}_{tz}.bin"
@@ -699,9 +715,10 @@ def prepare(context, source, output, report_path, context_path):
         inputs[name] = file_digest(ROOT/name)
     result = dict(revision=1, source_sha256=digest.hexdigest(), grade=GRADE,
                   context_sha256=file_digest(context_path), inputs=inputs,
-                  tile_names_sha256=hashlib.sha256("\n".join(sorted(p.name for p in (source/"tiles").glob("*.json"))).encode()).hexdigest(),
+                  tile_names_sha256=hashlib.sha256("\n".join(sorted(p.name for p in (ROOT/"data/routes/kerala_coast/tiles").glob("*.json"))).encode()).hexdigest(),
                   inland_tile_names_sha256=hashlib.sha256("\n".join(sorted(p.name for p in (INLAND/"tiles").glob("*.json"))).encode()).hexdigest(),
                   north_tile_names_sha256=hashlib.sha256("\n".join(sorted(p.name for p in (NORTH/"tiles").glob("*.json"))).encode()).hexdigest(),
+                  extension_tile_names_sha256=hashlib.sha256("\n".join(p.name for p in tile_paths(DINDIGUL)).encode()).hexdigest(),
                   note="OSM/SRTM rendering reconstruction; no railway/simulation inputs changed",
                   station_pedestrian_ways=sorted(station_walkways),
                   support_posts=sorted({(round(o[key][0],3),round(o[key][1],3))
@@ -733,5 +750,9 @@ if __name__ == "__main__":
     parser.add_argument("--source",type=Path,default=ROOT/"data/routes/kerala_coast")
     parser.add_argument("--output",type=Path,default=ROOT/"assets/models/scenery/road-surfaces.json")
     parser.add_argument("--report",type=Path,default=ROOT/".local/road-surfaces-report.json")
+    parser.add_argument("--extension",action="store_true",help="the Dindigul and Pollachi lines' own file")
     args = parser.parse_args()
+    if args.extension:
+        args.source, args.output = DINDIGUL, ROOT/"assets/models/scenery/road-surfaces-extension.json"
+        args.report = ROOT/".local/road-surfaces-extension-report.json"
     prepare(json.loads(args.context.read_text(encoding="utf8")),args.source,args.output,args.report,args.context)

@@ -15,7 +15,7 @@ func landing(world, road: String, s: float, side: int, seed_value: int) -> Dicti
 	var queue: Vector2=entry.point
 	for i in 24:
 		var candidate:=Vector2(s+float(posmod(seed_value+i,11)-5)*.70,2.9+float(posmod(seed_value+i,3))*.37)
-		if nav.allowed(candidate):queue=candidate;break
+		if nav.clear(candidate):queue=candidate;break
 	return {nav=nav,entry=entry.point,queue=queue}
 
 func remember(key: String, seed_value: int, berth: Dictionary, completed: float, now: float) -> void:

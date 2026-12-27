@@ -3,8 +3,11 @@ extends Node
 const Snapshot := preload("res://sim/world_snapshot.gd")
 const Store := preload("res://persistence/save_store.gd")
 var game
+var trouble # what goes wrong, shown and answered (docs/disruptions/screens.md)
 var writer
 var views
+var book # the journey report and logbook (docs/journey-report.md)
+var cab # the real brake and the warnings of the train driven by hand (docs/disruptions/brakes.md)
 var autosaves := true
 var normal_on_clear := true
 const Assists := preload("res://game/assists.gd")
@@ -18,8 +21,11 @@ var diagnostic_directory := "user://diagnostics"
 func _ready() -> void:
 	var config:=ConfigFile.new();config.load("user://journey.cfg")
 	for key in ["autosaves","normal_on_clear"]:set(key,config.get_value("options",key,get(key))==true)
+	trouble=preload("res://game/disruption_screens.gd").new();trouble.game=game;add_child(trouble)
 	views=preload("res://game/view_bookmarks.gd").new(game)
 	writer=preload("res://game/stream_worker.gd").new();writer.start(_write)
+	book=preload("res://game/journey_book.gd").new();book.game=game;add_child(book)
+	cab=preload("res://game/cab_desk.gd").new();cab.game=game;add_child(cab)
 func _write(job: Dictionary) -> Dictionary:
 	if job.kind=="diagnostics":return preload("res://game/diagnostic_bundle.gd").write(job)
 	var store:=Store.new(job.directory)

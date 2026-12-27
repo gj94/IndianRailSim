@@ -18,6 +18,7 @@ extends Node
 ## Sounds: assets/sounds/life/ (bank.json), synthesised by tools/life-sound/. Level and mute:
 ## the mixer's "Station & lineside life" (audio_preferences.gd, key "life").
 const Space := preload("res://game/listening_space.gd")
+const SoundLoop := preload("res://game/sound_loop.gd")
 const Prefs := preload("res://game/audio_preferences.gd")
 const Gates := preload("res://game/level_crossing_view.gd")
 const State := preload("res://game/weather_state.gd")
@@ -307,12 +308,11 @@ func _ready() -> void:
 
 const BED_FILE := {murmur = "babble-platform", crowd = "babble-crowd", talk = "babble-coach", fan = "fan"}
 
-## A file of the bank is in: loops are marked (the length in frames, not the packed bytes).
+## A file of the bank is in: loops are marked.
 func _take(name: String, stream: AudioStreamWAV) -> void:
 	if stream == null: return
 	if bool(bank().files[name].get("loop", false)) and not name.begins_with("sparrows"):
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; stream.loop_begin = 0
-		stream.loop_end = roundi(stream.get_length() * stream.mix_rate)
+		SoundLoop.over(stream)
 	_streams[name] = stream
 
 ## A few of the files asked for at the start, as the loader finishes them.
@@ -474,6 +474,7 @@ func _sense() -> void:
 		station.clear()
 		if not code.is_empty():
 			var st: Dictionary = Board.station(world, code)
+			station.quiet = preload("res://game/station_calls.gd").quiet(world.graph, st)
 			station.code = code; station.tamil = Notes.tamil(st); station.platforms = (st.get("platform_tracks", []) as Array).size()
 			station.sites = []
 	# Where its screens hang, kept absolute: asked once (after a rebase the boards work them
@@ -614,6 +615,9 @@ func _events() -> void:
 		_busy = busy_of(hour, int(station.platforms), (ctx.standing as Array).size(), bool(ctx.arriving))
 		# Where the platform's people are drawn, a deserted halt is quiet and a staffed station full.
 		if bool(ctx.platform_life): _busy *= clampf(.3 + float(ctx.people) / 14.0, .3, 1.0)
+		# No train of the day calls: no crowd to murmur, no autos hooting, nobody at the tea stall.
+		var quiet: bool = station.get("quiet", false)
+		if quiet: _busy = 0.0
 		var sites: Array = station.sites
 		# The two screens nearest the listener: where the crowd's two beds are, and the lamp.
 		var near: Vector3 = sites[0]; var second: Vector3 = sites[0]
@@ -629,7 +633,7 @@ func _events() -> void:
 				_shot("whistle", _pick("whistle"), (item.tail as Vector3) + Vector3(0, 2.2, 0))
 		if heard > .03:
 			if bool(ctx.has_sellers): _bind_sellers()
-			elif not bool(ctx.platform_life): _vendor_spawn(day)
+			elif not bool(ctx.platform_life) and not quiet: _vendor_spawn(day)
 			var roof := near + Vector3(_rng.randf_range(-14, 14), _rng.randf_range(1.5, 4.0), _rng.randf_range(-14, 14))
 			if light > .5 and rain < .3 and _chance("crow", 18.0, 55.0): _shot("crow", _pick("crow"), roof + Vector3(0, 3, 0))
 			if light > .4 and rain < .5 and _chance("sparrows", 14.0, 40.0): _shot("sparrows", _pick("sparrows"), roof)
@@ -648,11 +652,11 @@ func _events() -> void:
 				_shot("trolley", _pick("trolley"), where)
 				if _rng.randf() < .6 and not bool(ctx.announcing): _shot("shout", _pick("shout-ta" if bool(station.tamil) else "shout-ml"), where)
 			# The road outside: autos and cars hooting in the forecourt.
-			if day > .3 and _chance("forecourt", 12.0, 40.0):
+			if day > .3 and not quiet and _chance("forecourt", 12.0, 40.0):
 				var turn := _rng.randf_range(0.0, TAU)
 				_shot("horn", _pick("horn-small" if _rng.randf() < .7 else "horn-car"), near + Vector3(cos(turn), 0, sin(turn)) * _rng.randf_range(60.0, 110.0) + Vector3(0, -2.0, 0))
 			# The tea stall, by the screen nearest the station's middle.
-			if day > .2 and _chance("glass", lerpf(60.0, 25.0, _busy), lerpf(120.0, 60.0, _busy)):
+			if day > .2 and not quiet and _chance("glass", lerpf(60.0, 25.0, _busy), lerpf(120.0, 60.0, _busy)):
 				_shot("glass", _pick("glass"), (sites[sites.size() / 2] as Vector3) + Vector3(2.0, -1.8, 1.0))
 	# The crossing: horns while the gates are shut, a burst as they open.
 	var crossing: Dictionary = ctx.crossing

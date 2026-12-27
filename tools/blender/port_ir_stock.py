@@ -96,16 +96,16 @@ SEATS = {
 # tools/capture_cab_views.gd). Converter frame: x forward, y to the left, z above rail.
 # A generic point (3.1 m up, 1.75 m in from the nose) had put the eye above the unit
 # cars' windscreens and below the diesels'.
-# The WDM-3 models have no forward cab windows (11 cm strips at the corners), so their
-# eye is the driver leaning from the left side window, looking along the hood.
+# The WDM-3 models had 11 cm strips at the cab's corners; tools/cab_corner_windows.py has
+# widened them to the hood's side, and the eye is the seated driver's (docs/cabs/wdm3.md).
 CAB_EYES = {
     'ir_memu_dmc': [(9.54, .62, 2.66)],
     'ir_demu_dpc': [(9.63, .62, 2.66)],
     'ir_emu_dmc': [(9.26, .62, 2.66)],
     'ir_wap4': [(7.9, .62, 3.53), (-7.9, -.62, 3.53)],
     'ir_wap5': [(7.25, .62, 2.95), (-7.24, -.62, 2.95)],
-    'ir_wdm3a': [(5.9, 1.72, 3.36)],
-    'ir_wdm3d': [(6.1, 1.75, 3.36)],
+    'ir_wdm3a': [(5.16, 1.17, 3.30)],
+    'ir_wdm3d': [(5.41, 1.17, 3.32)],
     'ir_wdp4': [(7.8, .66, 3.5)],
     'ir_wdp4b': [(7.8, .66, 3.5)],
     'ir_wdp4d': [(9.35, .62, 3.52), (-9.37, -.62, 3.52)],

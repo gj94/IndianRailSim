@@ -18,6 +18,9 @@ extends RefCounted
 ##    down from above off a few centimetres clear of the opening, to fall on the sill;
 ##  - the gutter's lip in a cloudburst (rain above OVERFLOW_FROM): it brims over at a few low
 ##    points along its length, uneven, and a few drops elsewhere: never a curtain.
+## The roof's ends (23 December 2026): a braking or starting train tips the water standing on its
+## roofs (game/train_wetness.gd): it pours off the end it is thrown at, in streams from several
+## places across it, and the corner spouts of that end run full for as long.
 const Pack := preload("res://game/train_body_pack.gd")
 const GRAVITY := 9.81
 ## A downpour (rain 1), millimetres an hour on level ground.
@@ -67,6 +70,12 @@ var splash_at := PackedFloat32Array()
 var splash_r := PackedFloat32Array()
 var splash_seed := PackedFloat32Array()
 var _splash_next := 0
+## What is thrown at the +z end and at the -z end now, 0..1 (the owner sets them).
+var pour_plus := 0.0
+var pour_minus := 0.0
+## The first of the roof's end mouths (those before it are the corner spouts).
+var first_end := 0
+const END_PLACES: Array[float] = [0.52, 0.78, 0.93]
 var stats := {poured = 0, landed = 0, dripped = 0}
 const OVERFLOW_FROM := 0.85
 ## Drips in flight from the other sources (a ring): where they let go, how far they fall, when,
@@ -93,6 +102,13 @@ func _init(shape: Dictionary, seed_value: int = 3) -> void:
 	if mouths.size() > 0:
 		var half := absf(mouths[0].z)
 		area = half * absf(mouths[0].x) * 1.08
+	first_end = mouths.size()
+	for e: Array in shape.get("roof_ends", []):
+		# (Uneven across the end, and not the same at both.)
+		for place: float in END_PLACES:
+			for side: float in [1.0, -1.0]:
+				var x := (place + rng.randf_range(-0.06, 0.04)) * float(e[0])
+				mouths.append(Vector3(x * side, float(e[1]) - 0.10 * place * place, float(e[2])))
 	for a in [flow, next_at]: a.resize(mouths.size()); a.fill(0.0)
 	for a in [drop_at, drop_h, drop_v, drop_r, drop_dx, drop_dz, drop_seed]: a.resize(mouths.size() * RING)
 	drop_at.fill(-100.0)
@@ -157,8 +173,14 @@ func step(dt: float) -> void:
 	var target := steady_flow()
 	var fill := 1.0 - exp(-dt / (4.0 if target > 0.0 else 9.0))
 	for p in mouths.size():
-		flow[p] += (target - flow[p]) * fill
-		if flow[p] < 1e-7:
+		var thrown := pour_plus if mouths[p].z > 0.0 else pour_minus
+		if p < first_end:
+			flow[p] += (target * (1.0 + 0.8 * thrown) - flow[p]) * (maxf(fill, 1.0 - exp(-dt / 0.5)) if thrown > 0.02 else fill)
+		else:
+			# (Each stream comes and goes in its own time.)
+			var most := thrown * (0.35 + 0.5 * absf(sin(float(p) * 2.7))) * area * DOWNPOUR_MM_H / 3.6e6
+			flow[p] += (most - flow[p]) * (1.0 - exp(-dt / (0.25 if most > flow[p] else 0.8)))
+		if flow[p] < 1e-7 or (p >= first_end and share(p) < 0.004):
 			flow[p] = 0.0
 			continue
 		var q := share(p)

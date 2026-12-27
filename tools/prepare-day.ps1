@@ -1,12 +1,12 @@
 # Prepares the operating day the game ships (Kerala Long Haul, 458 services; its id is still round_the_clock) on this PC.
 # The day's saved states (where every service starts, a state every five minutes for the time
-# browser) are not in the repository: they are about 5 GB and are made here from the timetable
+# browser) are not in the repository: about 0.5 GB, 5 GB while they are made here from the timetable
 # pack (art/timetables/kerala-round-the-clock.json) by running the whole day once with the
 # train simulation. Then they are checked (each state restored and compared), installed into
-# data/timetables/round_the_clock, given their traffic tables and sealed (the day replayed 64
+# data/timetables/round_the_clock, given their traffic tables, packed and sealed (the day replayed 64
 # times from its own states).
 #
-# Needs: Godot 4.7.2 (the console exe), Node.js 22 or later, and the native core built
+# Needs: Godot 4.7.2 (the console exe), Node.js 22.15 or later, and the native core built
 # (tools\native\railcore\build.bat; see README.md). About an hour on an 8-core PC, 6 GB free.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\prepare-day.ps1 [-Godot <path to Godot_v4.7.2-stable_win64_console.exe>]
@@ -50,6 +50,7 @@ Step 'Running the day with saved states (about 45 minutes)' {
 Step 'Checking every saved state restores exactly (about 10 minutes)' { node tools/verify-checkpoints.mjs $run }
 Step 'Installing the day' { node tools/install_overtake_day.mjs "--pack=$pack" --no-delayed $run $day }
 Step 'Traffic tables for the service browser' { node tools/service-traffic.mjs $run $day }
+Step 'Packing the day (several times smaller, docs/small-day.md; about 15 minutes)' { node tools/pack-day.mjs $day --before-proof "--godot=$Godot" }
 Step 'Sealing the day (64 replays, about 5 minutes)' { node tools/reseal-day.mjs --bootstrap --force "--godot=$Godot" }
 Step 'Verifying the installed day' { node tools/verify-timetable-variants.mjs --day=round_the_clock }
 Write-Host "The day is ready. Start the game (README.md, 'Play'). The run folder $run can be deleted."

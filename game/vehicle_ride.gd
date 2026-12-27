@@ -8,6 +8,7 @@ const Body := preload("res://sim/ride_dynamics.gd")
 const Sweep := preload("res://game/contact_sweep.gd")
 const Profiles := preload("res://game/ride_profiles.gd")
 const Slack := preload("res://game/ride_slack.gd")
+const Brake := preload("res://game/cab_brake.gd")
 ## Graphics -> Ride motion: 1 realistic, .5 gentle, 0 off (bodies follow the track
 ## exactly and nothing is worked out).
 static var motion_scale := 1.0
@@ -223,8 +224,10 @@ func _slack(delta: float,acceleration: float) -> void:
 	var handle: float=train.controller
 	var traction:=0.0
 	var braking:=0.0
-	if handle>.01: traction=maxf(acceleration,0.0)
-	elif handle< -.01 or train.emergency: braking=minf(acceleration,0.0)
+	# (Driven by hand, the brake works on after the handle has gone back to coast.)
+	var brake: float=Brake.effort(train) if Brake.real(train) else 0.0
+	if handle>.01 and brake<.05: traction=maxf(acceleration,0.0)
+	elif handle< -.01 or train.emergency or brake>.05: braking=minf(acceleration,0.0)
 	else:
 		traction=maxf(acceleration-.04,0.0)
 		braking=minf(acceleration+.12,0.0)

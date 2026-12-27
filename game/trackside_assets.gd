@@ -21,6 +21,7 @@ static func prepare(library) -> void:
 	catalog=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"manifest.json")).assets
 	atlases=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"impostors/catalog.json"))
 	for kind in catalog:
+		preload("res://game/start_screen.gd").beat()
 		library.asset(kind)
 		library.catalog[kind]=catalog[kind]
 	for name in TREES:
@@ -28,9 +29,18 @@ static func prepare(library) -> void:
 		var shadow_path: String=ROOT+"batched/"+name+"_shadow.res"
 		library.meshes["shadow:"+kind]=[{mesh=load(shadow_path),transform=Transform3D.IDENTITY}] if library.use_batches and ResourceLoader.exists(shadow_path) else preload("res://game/scenery_shadow.gd").build(library.asset(kind+"_LOD2"))
 		preload("res://game/world_motion.gd").dress_shadow(kind,library.meshes["shadow:"+kind]) # agent motion: a palm's shadow rides with its fronds (docs/world-motion.md)
+		# Lighter levels away from the eye (tools/build_tree_middle.gd): a fourth of the model, and of the shadow.
+		var coarsest: Array=library.asset(kind+"_LOD2")
+		library.meshes[kind+"_LOD3"]=_lighter(name,"far",coarsest,coarsest)
+		var caster: Array=library.meshes["shadow:"+kind]
+		library.meshes["shadow:"+kind]=_lighter(name,"shadow_near",caster,caster)
+		for step in SHADOW_STEPS.slice(1):
+			var light: Array=_lighter(name,step.name,caster,[])
+			if not light.is_empty():library.meshes[step.name+":"+kind]=light
 	for alias in ALIASES:
 		library.catalog[alias]=catalog["tf3_"+ALIASES[alias]]
 	for kind in atlases:
+		preload("res://game/start_screen.gd").beat()
 		var entry: Dictionary=atlases[kind]
 		var mesh:=QuadMesh.new();mesh.size=Vector2.ONE*float(entry.width)
 		mesh.center_offset=Vector3(0,float(entry.centre[1]),0)
@@ -48,9 +58,18 @@ static func prepare(library) -> void:
 			mat.set_shader_parameter("has_window_mask",true)
 		mesh.material=mat;library.impostors[kind]=mesh
 
+## A lighter mesh with the surfaces' materials of `like`, or `otherwise` where there is none.
+static func _lighter(name: String,step: String,like: Array,otherwise: Array) -> Array:
+	var path:="res://assets/models/scenery/middle/%s_%s.res" % [name.trim_prefix("KL_LS_"),step]
+	if like.size()!=1 or not ResourceLoader.exists(path) or OS.get_environment("TRAIN_GAME_NO_TREE_MIDDLE")=="1":return otherwise
+	var mesh: ArrayMesh=load(path).duplicate()
+	if mesh.get_surface_count()!=like[0].mesh.get_surface_count():return otherwise
+	for s in mesh.get_surface_count():mesh.surface_set_material(s,like[0].mesh.surface_get_material(s))
+	return [{mesh=mesh,transform=like[0].transform}]
+
 static func levels(kind: String) -> Array:
 	var name:=kind.trim_prefix("tf3_")
-	if name in TREES:return [{kind=kind,begin=0.0,end=45.0},{kind=kind+"_LOD1",begin=45.0,end=95.0},{kind=kind+"_LOD2",begin=95.0,end=190.0}]
+	if name in TREES:return [{kind=kind,begin=0.0,end=45.0},{kind=kind+"_LOD1",begin=45.0,end=95.0},{kind=kind+"_LOD2",begin=95.0,end=130.0},{kind=kind+"_LOD3",begin=130.0,end=190.0}]
 	if atlases.has(kind):return [{kind=kind,begin=0.0,end=180.0 if name.begins_with("BLD_") else 85.0}]
 	var distance:=220.0
 	if "Rice_Tuft" in name:distance=100.0
@@ -59,6 +78,24 @@ static func levels(kind: String) -> Array:
 	return [{kind=kind,begin=0.0,end=distance}]
 
 const LOD_FADE:=10.0 # fade-out band of kinds with no billboard, at the end of their range
+
+## A tree's casters, by metres from the eye to the batch's middle. The last also stands for the
+## tree in the bounced light, which takes no notice of distance.
+const SHADOW_STEPS:=[{name="shadow",from=0.0},{name="shadow_far",from=45.0},{name="shadow_least",from=100.0}]
+const SHADOW_END:=300.0
+static func casters(library,kind: String,otherwise: Array) -> Array:
+	var out:=[]
+	for step in SHADOW_STEPS:
+		var parts: Array=library.meshes.get(step.name+":"+kind,otherwise if step.from==0.0 else [])
+		if parts.is_empty():continue
+		if not out.is_empty():out[-1].end=step.from
+		out.append({parts=parts,begin=step.from,end=SHADOW_END})
+	return out
+static func dress_caster(node: GeometryInstance3D,kind: String,step: Dictionary,last: bool) -> void:
+	node.name="TreeShadow_"+kind;node.set_meta("scenery_shadow",true)
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	if step.begin>0.0 or not last:node.set_meta("shadow_band",Vector2(step.begin,step.end)) # kept by graphics_options.gd
+	if not last:node.set_meta("gi_out",true)
 
 static func flush(library,kind: String) -> void:
 	var chain:=levels(kind)
@@ -76,10 +113,11 @@ static func flush(library,kind: String) -> void:
 	if tree:
 		# One inexpensive, stable caster survives the visual LOD transitions.
 		# This replaces the expensive near-tree shadows rather than adding them.
-		for part in library.meshes.get("shadow:"+kind,library.asset(chain[-1].kind)):
-			var entry: Dictionary=part.duplicate()
-			entry.begin=0.0;entry.end=300.0;entry.impostor=false;entry.shadow=true
-			parts.append(entry)
+		for step in casters(library,kind,library.asset(chain[-1].kind)):
+			for part in step.parts:
+				var entry: Dictionary=part.duplicate()
+				entry.begin=step.begin;entry.end=step.end;entry.impostor=false;entry.shadow=true
+				parts.append(entry)
 	var handed: bool=atlases.has(kind) # model levels switch outright, the billboard dithers in (scenery_lod.gd)
 	for group in Lod.groups(library.placements[kind],parts,32.0 if "Rice_Tuft" in kind else 64.0):
 		for part in parts:
@@ -97,9 +135,8 @@ static func flush(library,kind: String) -> void:
 				node.visibility_range_begin_margin=LOD_FADE;node.visibility_range_end_margin=LOD_FADE
 				node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if part.get("shadow",false):
-				node.name="TreeShadow_"+kind;node.set_meta("scenery_shadow",true)
-				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-				node.visibility_range_end_margin=40
+				dress_caster(node,kind,part,part.end==SHADOW_END)
+				node.visibility_range_end_margin=40 if part.end==SHADOW_END else 0
 			elif tree or part.impostor or "Rice_Tuft" in kind:
 				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			library.view.root.add_child(node)

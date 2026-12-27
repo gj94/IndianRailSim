@@ -99,6 +99,10 @@ var passengers: Dictionary = {}: # journey destinations and timed platform excha
 		passengers = value
 		core_revision += 1
 var journey: Dictionary = {} # optional full off-map identity; not route authority
+## The state of the cab of a train driven by hand: how far the brake has built up, the
+## warnings, an open report to control (RailWorld.cab, docs/disruptions/brakes.md). Empty on
+## every train the computer has always driven. Saved when not empty.
+var cab: Dictionary = {}
 ## Transient look-ahead reuse for a cruising AI train (not saved); see
 ## RailWorld._drive_automatic. Empty means recompute on the next slice.
 var lookahead_cache: Dictionary = {}

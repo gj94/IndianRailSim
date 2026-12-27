@@ -183,3 +183,9 @@ platform round it, parcels on hand carts by the parcel office). No pictures were
   could take a parked bike row or a hand pump in a later pass.
 - Station classes come from the site (`halt`, `major`): most coast stations have a precinct and
   count as town stations.
+
+## Where no train calls
+
+At a station no train of the day calls at (`docs/platform-life.md`, "Stations with no trains") the
+stand keeps its board and one auto; the taxis, the loose rows of two-wheelers and the tea shop's
+regulars are left out. The shed, stalls and banners stand as they are.

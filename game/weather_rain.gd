@@ -17,10 +17,11 @@ extends Node3D
 ##  - Spray and mist thrown up by trains at speed: game/weather_spray.gd.
 ## Inside a cab or a coach the rain stops at the vehicle's own outline (no drop falls
 ## through the cab), so it shows through the windscreen and the windows right up to them.
+const PoolJob := preload("res://game/pool_job.gd")
 const WeatherState := preload("res://game/weather_state.gd")
-const NEAR := 26000
-const FAR := 22000
-const SPLASHES := 4200
+const NEAR := 32000
+const FAR := 30000
+const SPLASHES := 5200
 ## A splash lives SPLASH_LIFE of its slot's SPLASH_CYCLE seconds, within SPLASH_RADIUS of the eye.
 const SPLASH_LIFE := .30
 const SPLASH_CYCLE := .42
@@ -156,7 +157,7 @@ func _frame(_delta: float) -> void:
 	_taa(cam,on)
 	for p in [near,far,splashes]:p.emitting=on
 	near.visible=on and parts.near;far.visible=on and parts.far;splashes.visible=on and parts.splash and rain>.05
-	field.visible=on
+	field.visible=on and not _unseen()
 	if not on:
 		curtain.visible=false
 		return
@@ -167,7 +168,9 @@ func _frame(_delta: float) -> void:
 	var wind: Vector2=WeatherState.wind
 	# Rain by rate: drizzle falls slowly in small drops; a storm's big drops fast.
 	var fall:=lerpf(5.2,9.6,clampf(rain,0,1))
-	var width:=lerpf(.0012,.0023,clampf(rain,0,1))
+	var width:=lerpf(.0010,.0024,pow(clampf(rain,0,1),1.3))
+	var exposure:=lerpf(.020,.031,clampf(rain,0,1)) # fast big drops draw longer lines
+	for m in [streak_near,streak_far]:m.set_shader_parameter("exposure",exposure)
 	var taa_gain:=1.0
 	var day: float=_daylight()
 	var ambient:=lerpf(.10,.55,day)
@@ -195,7 +198,7 @@ func _drops(p: GPUParticles3D,process: ShaderMaterial,draw: ShaderMaterial,centr
 	process.set_shader_parameter("wind",wind)
 	process.set_shader_parameter("gust",WeatherState.gust)
 	process.set_shader_parameter("fall",fall)
-	process.set_shader_parameter("density",clampf(rain,0.0,1.0))
+	process.set_shader_parameter("density",drop_share(rain))
 	process.set_shader_parameter("turbulence",lerpf(.15,.7,clampf(rain,0,1))*(1.0+WeatherState.gust))
 	draw.set_shader_parameter("box_centre",centre)
 	draw.set_shader_parameter("box_half",half)
@@ -203,15 +206,36 @@ func _drops(p: GPUParticles3D,process: ShaderMaterial,draw: ShaderMaterial,centr
 	draw.set_shader_parameter("drop_width",width)
 	draw.set_shader_parameter("taa_gain",taa_gain)
 	draw.set_shader_parameter("ambient_gain",ambient)
-	draw.set_shader_parameter("light_gain",LIGHT_GAIN)
+	# Under lamps every drop of a storm shone like a flake of snow: the more of them, the less each.
+	draw.set_shader_parameter("light_gain",LIGHT_GAIN*lerpf(.7,.22,clampf(rain,0,1)))
 
 ## The collider is re-taken (a depth render from above) only when the camera has moved on
-## 14 m from its middle, set ahead along the camera's way so it covers the rain in front.
+## 14 m from its middle, set ahead along the camera's way so it covers the rain in front, and
+## once more when the loading screen lifts: the rain starts behind it, seconds before the station's
+## roofs are there, and it then fell through them until the player had walked 14 m (23 Dec 2026).
+var _field_early := false
+var _field_nudge := 0.0
 func _field(eye: Vector3,flat_v: Vector3) -> void:
+	var loading:=_scenery_loading()
 	var off:=eye-_field_at
-	if Vector2(off.x,off.z).length()>FIELD_STEP or absf(off.y)>10.0:
+	if Vector2(off.x,off.z).length()>FIELD_STEP or absf(off.y)>10.0 or (_field_early and not loading):
 		_field_at=eye+flat_v.limit_length(40.0)*.35
-		field.global_position=_field_at+Vector3(0,FIELD_SIZE.y*.5-24.0,0)
+		# Taken again only if it moves: 2 cm up or down where the camera stands still.
+		_field_nudge=.02-_field_nudge
+		field.global_position=_field_at+Vector3(0,FIELD_SIZE.y*.5-24.0+_field_nudge,0)
+		_field_early=false
+	if loading:_field_early=true
+
+## Behind the loading screen the field is not taken at all until the scenery is in: it draws every
+## roof and tree round the camera, and the renderer would stand still for each one it has no
+## pipeline for yet (docs/first-start.md).
+func _unseen() -> bool:
+	var view=game.wv if game!=null and "wv" in game else null
+	return view!=null and view.has_method("unseen") and view.unseen()
+
+func _scenery_loading() -> bool:
+	var view=game.wv if game!=null and "wv" in game else null
+	return view!=null and "loading" in view and bool(view.loading) and not (view.has_method("unseen") and not view.unseen() and not preload("res://game/loading_curtain.gd").off)
 
 ## The track centre lines within reach of the splashes, for the probe to keep the track bed dry of
 ## them (rails, sleepers and ballast hold no standing water): from an index of the railway's
@@ -223,10 +247,10 @@ var _track_index
 var _track_task := -1
 var _track_graph
 func _make_track_index() -> void:
-	_track_index = preload("res://game/scenery_clearance.gd").new(_track_graph)
+	_track_index = preload("res://game/scenery_clearance.gd").of(_track_graph)
 
 func _exit_tree() -> void:
-	if _track_task >= 0: WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
+	if _track_task >= 0: PoolJob.wait_for_task_completion(_track_task); _track_task = -1
 
 func _track_bed(centre: Vector3) -> void:
 	var now := Time.get_ticks_msec() * .001
@@ -236,9 +260,9 @@ func _track_bed(centre: Vector3) -> void:
 	var world = game.get("world") if game != null else null
 	if _track_index == null and _track_task < 0 and world != null and world.get("graph") != null:
 		_track_graph = world.graph
-		_track_task = WorkerThreadPool.add_task(_make_track_index, false, "rain splash track index")
-	if _track_task >= 0 and WorkerThreadPool.is_task_completed(_track_task):
-		WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
+		_track_task = PoolJob.add_task(_make_track_index, false, "rain splash track index")
+	if _track_task >= 0 and PoolJob.is_task_completed(_track_task):
+		PoolJob.wait_for_task_completion(_track_task); _track_task = -1
 	var index = _track_index if _track_task < 0 else null
 	if index == null or wv == null:
 		splash_probe.set_shader_parameter("track_count", 0); return
@@ -248,7 +272,7 @@ func _track_bed(centre: Vector3) -> void:
 	if _track_buffer.size() != TRACK_SEGMENTS: _track_buffer.resize(TRACK_SEGMENTS)
 	var n := 0
 	for i: int in index.candidates(Rect2(here - Vector2(reach, reach), Vector2(reach, reach) * 2.0)):
-		var a: Vector2 = index.segments[i][0]; var b: Vector2 = index.segments[i][1]
+		var ends: Array = index.segment(i); var a: Vector2 = ends[0]; var b: Vector2 = ends[1]
 		var ab := b - a
 		var t := clampf((here - a).dot(ab) / maxf(ab.length_squared(), .0001), 0.0, 1.0)
 		if here.distance_to(a + ab * t) > reach: continue
@@ -258,12 +282,18 @@ func _track_bed(centre: Vector3) -> void:
 	splash_probe.set_shader_parameter("track", _track_buffer)
 	splash_probe.set_shader_parameter("track_count", n)
 
+## The share of the drops falling at a rain rate. The rate itself is a level's step (light .25,
+## medium .5, heavy .75, a storm 1), and rain falls about 2, 10, 35 and 100 mm/h in them: in even
+## steps of drops, medium, heavy and a storm looked alike (23 Dec 2026).
+static func drop_share(rain: float) -> float:
+	return pow(clampf(rain,0.0,1.0),1.5)
+
 ## Drops the near rain lands on a square metre of ground a second at a rain rate: its drops
 ## (NEAR at full rate, by the rate) falling through its box at the rate's speed.
 static func landings(rain: float) -> float:
 	var r:=clampf(rain,0.0,1.0)
 	var fall:=lerpf(5.2,9.6,r)
-	return NEAR*r*fall/(2.0*NEAR_HALF.y)/(4.0*NEAR_HALF.x*NEAR_HALF.z)
+	return NEAR*drop_share(r)*fall/(2.0*NEAR_HALF.y)/(4.0*NEAR_HALF.x*NEAR_HALF.z)
 
 ## The share of the splash slots shown, so that as many splashes start on the ground round the eye
 ## as drops land there (each slot gives one splash every SPLASH_CYCLE seconds).

@@ -60,10 +60,7 @@ static func shared_waves() -> Dictionary:
 			kernels.append(load(Data.ROOT+"impact-%d.wav"%i))
 			routed.append([load(Data.ROOT+"impact-%d-left.wav"%i),load(Data.ROOT+"impact-%d-right.wav"%i)])
 		for side in ["left","right"]:
-			var wav: AudioStreamWAV = load(Data.ROOT+"rolling-bed-"+side+".wav").duplicate()
-			wav.loop_mode=AudioStreamWAV.LOOP_FORWARD
-			wav.loop_begin=0; wav.loop_end=Data.RATE*8
-			rolling.append(wav)
+			rolling.append(preload("res://game/sound_loop.gd").over(load(Data.ROOT+"rolling-bed-"+side+".wav").duplicate()))
 		_shared={kernels=kernels,routed=routed,rolling=rolling}
 	return _shared
 

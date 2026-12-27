@@ -69,7 +69,7 @@ func run() -> void:
 		viewport.add_child(holder)
 		surfaces = []
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			if "INTERIOR" in str(mesh.name) or str(mesh.name).begins_with("Shadow_"):mesh.visible = false
+			if "INTERIOR" in str(mesh.name) or "DESK_REST" in str(mesh.name) or str(mesh.name).begins_with("Shadow_"):mesh.visible = false
 			mesh.visibility_range_end = 0.0
 			mesh.lod_bias = 100.0
 			for i in mesh.mesh.get_surface_count():

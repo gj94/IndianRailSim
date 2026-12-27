@@ -59,16 +59,60 @@ func _ready() -> void:
 	get_tree().process_frame.connect(_on_process_frame)
 	RenderingServer.frame_pre_draw.connect(func():_pre_draw=Time.get_ticks_usec())
 	RenderingServer.frame_post_draw.connect(_drawn)
+	watch_presents()
 	if game!=null:game.profiling=true
 
 ## When each frame left the renderer (after the buffer swap), on whichever thread draws:
 ## the pacing the player sees. Written beside the trace as <name>.present.csv at exit.
-var _presents := PackedInt64Array()
-var _present_lock := Mutex.new()
-func _drawn() -> void:
+## Since 24 December 2026 from the launch scene on (`watch_presents`), so that a picture
+## standing still while a journey is prepared is on record too; what the main thread was
+## doing then is beside it in the log.
+static var _presents := PackedInt64Array()
+static var _present_lock := Mutex.new()
+static var _watching := false
+static func watch_presents() -> void:
+	if _watching or path().is_empty():return
+	_watching=true
+	RenderingServer.frame_post_draw.connect(_presented)
+## Also called on the render thread for a frame drawn from inside the set-up
+## (game/start_screen.gd): the signal for those waits until the main thread is free.
+static func _presented() -> void:
+	if not _watching:return
 	var now:=Time.get_ticks_usec()
-	_post_draw=now
 	_present_lock.lock();_presents.append(now);_present_lock.unlock()
+func _drawn() -> void:
+	_post_draw=Time.get_ticks_usec()
+	if _render_phases:_phases()
+
+## TRAIN_GAME_FRAME_TRACE_RENDER=1 with `--gpu-profile --render-thread safe` (Godot's console
+## build): a "RENDER ..." line for each frame the renderer spent over 15 ms of processor time on,
+## by its own marks, with the kinds of thing that entered or left the scene in it
+## (docs/train-hitches.md).
+var _render_phases:=OS.get_environment("TRAIN_GAME_FRAME_TRACE_RENDER")=="1"
+var _phase_frame:=-1
+var _came:={}
+func _phase_node(n: Node,sign: String) -> void:
+	if not (n is GeometryInstance3D or n is Light3D):return
+	var parent:=n.get_parent()
+	var key:=sign+(str(parent.name).left(20) if parent!=null else "")+"/"+str(n.name).left(20)
+	_came[key]=int(_came.get(key,0))+1
+func _phases() -> void:
+	var tree: SceneTree=Engine.get_main_loop()
+	if _phase_frame<0:
+		tree.node_added.connect(_phase_node.bind("+"));tree.node_removed.connect(_phase_node.bind("-"))
+	var rd:=RenderingServer.get_rendering_device()
+	var frame:=rd.get_captured_timestamps_frame()
+	var count:=rd.get_captured_timestamps_count()
+	var came:=_came;_came={}
+	if frame==_phase_frame or count<2:return
+	_phase_frame=frame
+	var whole: int=rd.get_captured_timestamp_cpu_time(count-1)-rd.get_captured_timestamp_cpu_time(0)
+	if whole<15000:return
+	var parts:=[]
+	for i in count-1:
+		var took: int=rd.get_captured_timestamp_cpu_time(i+1)-rd.get_captured_timestamp_cpu_time(i)
+		if took>1000:parts.append("%s %.1f" % [rd.get_captured_timestamp_name(i),took*.001])
+	print("RENDER clock %.2f frame %d %.1f ms: %s | %s" % [game.world.time if game!=null and game.world!=null else 0.0,frame,whole*.001,", ".join(parts),str(came).left(300)])
 
 func _begin_iteration(now: int) -> void:
 	if Engine.get_process_frames()==_frame:return
@@ -89,7 +133,76 @@ func _physics_process(_delta: float) -> void:
 	_physics_end=Time.get_ticks_usec()
 
 func _process(_delta: float) -> void:
+	if _slow_nodes:_time_nodes(_delta)
 	_process_end=Time.get_ticks_usec()
+	if _who_processes and game!=null and not game.paused and not game.wv.loading:_ask_who(_process_end-_process_start)
+
+## TRAIN_GAME_SLOW_NODES=<ms>: names the script whose _process took longer than that in one frame:
+## "SLOW NODE clock 47596.77 33.5 ms res://game/..." (this node calls them in turn, so nothing
+## changes but their order). For a hitch that main.gd's own costs do not account for.
+var _slow_nodes := OS.get_environment("TRAIN_GAME_SLOW_NODES").to_float()
+var _timed: Array=[]
+var _timed_at := 0
+func _time_nodes(delta: float) -> void:
+	if game==null or game.wv.loading:return
+	if _timed_at<=Engine.get_process_frames():
+		_timed_at=Engine.get_process_frames()+120
+		var stack:=[get_tree().root]
+		while not stack.is_empty():
+			var n: Node=stack.pop_back()
+			if n!=self and n.is_processing() and n.get_script()!=null and n.has_method("_process"):n.set_process(false);_timed.append(n)
+			stack.append_array(n.get_children())
+	_timed=_timed.filter(func(n):return is_instance_valid(n) and not n.is_queued_for_deletion())
+	for n in _timed.duplicate():
+		if not is_instance_valid(n) or not n.is_inside_tree():continue
+		if n.is_processing() or not n.can_process():continue
+		var at:=Time.get_ticks_usec()
+		n._process(delta)
+		var took:=(Time.get_ticks_usec()-at)*.001
+		if took>_slow_nodes:print("SLOW NODE clock %.2f %.1f ms %s" % [game.world.clock_seconds(),took,n.get_script().resource_path])
+
+## TRAIN_GAME_PROCESS_CENSUS=1: what each script's _process costs, measured from outside. One
+## script after another is put to sleep for a dozen frames and woken for a dozen, four times
+## over; the difference of the middle frames is its share. Ten seconds after the start, a
+## minute or so; "PROCESS 0.412 ms  res://game/weather_rain.gd (1 node)" at the end. The world
+## twitches while it runs: for measuring only.
+var _who_processes := OS.get_environment("TRAIN_GAME_PROCESS_CENSUS")=="1"
+const CENSUS_FRAMES := 12
+const CENSUS_ROUNDS := 4
+var _asked := []            # [script path, nodes, times asleep, times awake]
+var _asked_step := 0
+var _asked_from := 0
+func _ask_who(usec: int) -> void:
+	if _asked_from==0:_asked_from=Time.get_ticks_msec()+10000
+	if Time.get_ticks_msec()<_asked_from:return
+	if _asked.is_empty():
+		var found:={};var stack:=[get_tree().root]
+		while not stack.is_empty():
+			var n: Node=stack.pop_back()
+			if n.is_processing() and n.get_script()!=null and n!=self and n!=game:
+				var key: String=n.get_script().resource_path
+				if not found.has(key):found[key]=[key,[],[],[]];_asked.append(found[key])
+				found[key][1].append(n)
+			stack.append_array(n.get_children())
+	var span:=CENSUS_FRAMES*2*CENSUS_ROUNDS
+	var at:=_asked_step/span
+	if at>=_asked.size():
+		_who_processes=false
+		var rows:=[]
+		for row in _asked:rows.append([_middle(row[3])-_middle(row[2]),row[0],row[1].size()])
+		rows.sort();rows.reverse()
+		for row in rows:print("PROCESS %.3f ms  %s (%d)" % [row[0]*.001,row[1],row[2]])
+		return
+	var row: Array=_asked[at]
+	var within:=_asked_step%(CENSUS_FRAMES*2)
+	# The first two frames of each dozen are not counted: this one still ran the old way.
+	if within%CENSUS_FRAMES>=2:row[2 if within<CENSUS_FRAMES else 3].append(usec)
+	if within==0 or within==CENSUS_FRAMES:
+		for n in row[1]:
+			if is_instance_valid(n):n.set_process(within!=0)
+	_asked_step+=1
+func _middle(times: Array) -> float:
+	times.sort();return times[times.size()/2] if not times.is_empty() else 0.0
 
 func _span(a: int, b: int) -> float:
 	return (b-a)*.001 if a>0 and b>=a else 0.0
@@ -101,6 +214,7 @@ func _write(next_start: int) -> void:
 	# time): they can make the main thread wait for the render thread.
 	if not _light:
 		for monitor in _monitors:pipelines+=int(Performance.get_monitor(monitor))
+		if _names_pipelines:_name_pipelines(_span(_iteration_start,next_start))
 	var completed:=0;var activating:=0;var queue:=0;var loading:=false
 	var costs: Dictionary={}
 	var clock:=0.0;var scale:=1;var paused:=false;var speed:=0.0;var step_wait:=0.0;var step:=0.0
@@ -159,7 +273,7 @@ var _compile_before := []
 var _compile_at := 0
 func _compiles(flush_ms: float) -> String:
 	var now:=Time.get_ticks_msec()
-	if flush_ms<60.0 and now-_compile_at<10000 and not _compile_before.is_empty():return ""
+	if flush_ms<60.0 and (_light or now-_compile_at<10000) and not _compile_before.is_empty():return ""
 	var names:=["canvas","mesh","surface","draw","specialization"]
 	var values:=[]
 	for i in names.size():values.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS+i))
@@ -170,6 +284,36 @@ func _compiles(flush_ms: float) -> String:
 		text.append("(since %.1f s)" % ((now-_compile_at)*.001))
 	_compile_before=values;_compile_at=now
 	return " ".join(text)
+
+## TRAIN_GAME_PIPELINE_LOG=1 (with the full trace): which pipelines were made in play, by
+## kind, and what came into the world, was shown or was hidden in the frames before: what
+## asked for them. "PIPELINES frame 11311 273 ms surface 4 | shown /root/.../Lamp".
+var _names_pipelines := OS.get_environment("TRAIN_GAME_PIPELINE_LOG")=="1"
+var _recent := []
+var _kinds := []
+func _watch_shown(node: Node) -> void:
+	if not (node is GeometryInstance3D or node is Light3D):return
+	_recent.append([_frame,"+",node])
+	if not node.visibility_changed.is_connected(_shown.bind(node)):node.visibility_changed.connect(_shown.bind(node))
+func _shown(node) -> void:
+	if is_instance_valid(node) and node.is_visible_in_tree():_recent.append([_frame,"shown",node])
+func _name_pipelines(ms: float) -> void:
+	if _kinds.is_empty():
+		get_tree().node_added.connect(_watch_shown)
+		for node in get_tree().root.find_children("*","GeometryInstance3D",true,false):_watch_shown(node)
+	var kinds:=[];var text:=""
+	for i in _monitors.size():
+		kinds.append(int(Performance.get_monitor(_monitors[i])))
+		if not _kinds.is_empty() and kinds[i]!=_kinds[i]:text+=" %s %d" % [["canvas","mesh","surface","draw","specialization"][i],kinds[i]-_kinds[i]]
+	_kinds=kinds
+	while not _recent.is_empty() and int(_recent[0][0])<_frame-4:_recent.pop_front()
+	if text.is_empty():return
+	var named:=PackedStringArray();var seen:={}
+	for row in _recent:
+		if not is_instance_valid(row[2]) or seen.has(row[2]):continue
+		seen[row[2]]=true
+		if named.size()<14:named.append("%s %s" % [row[1],String(row[2].get_path()).right(70)])
+	print("PIPELINES frame %d %.0f ms%s | %d: %s" % [_frame,ms,text,seen.size()," ; ".join(named)])
 
 ## The train views' sections this frame, largest first ("train_pose 3.1 view_bogies 1.2"):
 ## main.gd frame_costs train_* and game/ported_train_view.gd part_us.

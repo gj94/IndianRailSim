@@ -225,6 +225,8 @@ func finish() -> void:
 	AudioServer.set_bus_mute(0,_saved.mute)
 	Engine.max_fps=_saved.fps
 	_saved.clear()
+	var book=preload("res://game/journey_book.gd").of(game)
+	if book!=null:book.skipped() # the time went by with nobody driving (docs/journey-report.md)
 	if trial is EventAdvance and not trial.last_event.is_empty() and trial.ok:
 		_dismissed.append(trial.last_event.duplicate(true))
 		if _dismissed.size()>32:_dismissed.pop_front()
@@ -260,6 +262,7 @@ func finish() -> void:
 	game._set_paused(true)
 	var options: Array=[["Resume with AI driving","skip:resume"],["Open Dispatch","skip:dispatch"],["Skip further…","skip:open"]]
 	if available:options.insert(1,["Take control of this train","skip:drive"])
+	if book!=null and book.ready_to_show():options.push_front(["Journey report","report:last"])
 	if available and not passenger_restored and game.passenger_bookmark.valid(_passenger_return):options.insert(1,["Return to passenger seat","skip:passenger"])
 	show_page("ADVANCE COMPLETE" if trial.ok else "ADVANCE STOPPED",trial.report+"\n"+(("Back in "+preload("res://game/passenger_bookmark.gd").label(_passenger_return)+" · AI driving." if passenger_restored else "You are back in "+game.train.id+" with AI driving.") if available else "Your service has finished or is unavailable. You are outside on a station platform; choose another active service in Dispatch.")+"\nPaused while you choose what to do next.",options)
 	if _quit_requested:game._request_action("quit")

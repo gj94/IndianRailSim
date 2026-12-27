@@ -49,6 +49,7 @@ func _frame(place: Dictionary, view: String) -> bool:
 		lamp_car.visible = false
 		cam.aim(eye - wv.coordinate_origin, person + Vector3.UP * 1.1 - wv.coordinate_origin)
 		if args.has("rain"):
+			preload("res://game/platform_crowd_view.gd").force_rain = 1.0   # (who can has gone in under a roof)
 			if umbrellas == null:
 				umbrellas = Umbrellas.new()
 				umbrellas.wv = wv
@@ -60,8 +61,8 @@ func _frame(place: Dictionary, view: String) -> bool:
 				umbrellas.update(.2, 1.0)
 				if i % 10 == 0: OS.delay_msec(30)   # (the crowd's plan is worked out on a worker)
 			var open_air := 0
-			for p: Dictionary in umbrellas._people:
-				if not p.covered: open_air += 1
+			for entry: Array in umbrellas._people:
+				if not entry[0].covered: open_air += 1
 			print("LOOK rain: %d people near, %d in the open, %d umbrellas, %d towels" % [umbrellas._people.size(), open_air, umbrellas.umbrella_mm.visible_instance_count, umbrellas.towel_mm.visible_instance_count])
 		print("LOOK people on %s %s, %d waiting there, group at s=%.0f" % [station.code, road, plan[road].size(), item.s])
 		return true

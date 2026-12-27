@@ -499,16 +499,12 @@ static func _flush(c,by_cell: Dictionary,counts: Dictionary) -> void:
 		var y:=0.0
 		for item in items:y+=item[0].origin.y
 		origin.y=y/items.size()
-		var mm:=MultiMesh.new()
-		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.use_custom_data=true
-		mm.mesh=m
-		mm.instance_count=items.size()
-		for i in items.size():
-			var t: Transform3D=items[i][0]
+		var poses:=[];var customs:=PackedColorArray()
+		for item in items:
+			var t: Transform3D=item[0]
 			t.origin-=origin
-			mm.set_instance_transform(i,t)
-			mm.set_instance_custom_data(i,items[i][1])
+			poses.append(t);customs.append(item[1])
+		var mm:=preload("res://game/instance_buffer.gd").make(m,poses,customs)
 		var node:=MultiMeshInstance3D.new()
 		node.name="Verge_%d_%d" % [cell.x,cell.y]
 		node.set_meta("scenery_kind","verge_growth")

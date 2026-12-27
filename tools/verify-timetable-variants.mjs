@@ -5,6 +5,7 @@ import {ceilFiveMinute} from './lib/time-grid.mjs';
 import {assertCompleteDay,OBSERVERS as OVERTAKE_OBSERVERS,PACK as OVERTAKE_PACK,ROUND_THE_CLOCK_PACK,MIN_OVERTAKES} from './install_overtake_day.mjs';
 import {readFile} from 'node:fs/promises';
 import {assertSealed} from './lib/day-seal.mjs';
+import {inventory} from './lib/day-pack.mjs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -98,6 +99,10 @@ for(const [sub,rows]of [['starts',starts.services],['times',times.states]]){
     assert.equal(sha(await readFile(`${folder}/${sub}/${row.file}`)),row.sha256);
   }
 }
+// Files an earlier day left behind are never read, but every export packs them.
+const {unlisted}=await inventory(folder,starts,times);
+if(unlisted.length)console.log(`Note: ${unlisted.length} state files in ${folder} (${(unlisted.reduce((n,f)=>n+f.bytes,0)/1e6).toFixed(0)} MB) are in no catalogue and would be exported; node tools/pack-day.mjs removes them.`);
+if(!starts.packed)console.log(`Note: ${folder} is not packed; node tools/pack-day.mjs makes it several times smaller (docs/small-day.md).`);
 console.log(`${variant.id} (${mode}) verified: ${ids.length} services, ${times.states.length} time states, ${overtakers.size} distinct K1 overtakers.`);
 
 }

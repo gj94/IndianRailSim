@@ -68,6 +68,8 @@ unchanged: shop boards, wall adverts, Tamil signs and station style keep to the 
 | Kozhinjampara | the gap's floor 5-8 km south of Kanjikode-Walayar, five rows | 600 kW-1.25 MW: hub 60 m, rotor 52 m |
 | Kinathukadavu | 3-10 km south of Madukkarai-Podanur, seven rows | 2 MW class: hub 78 m, rotor 84 m, 15 rpm |
 | Chettipalayam | south-east of Podanur towards Palladam, four rows | hub 80 m, rotor 88 m |
+| Muppandal, Panakudi, Kayathar | beside the Madurai line: the Aralvaimozhi gap (28 machines), Panakudi (11), Kayathar (21) | drawn with `dindigul_line` only |
+| Udumalai | beside the Pollachi line (39 machines) | drawn with `pollachi_line` only |
 
 Rows run north-south across the wind, rotors face west into the gap wind (±6 degrees),
 8 % stand still. None within 1.1 km of the line (Kanjikode's 550 m), in the reserve

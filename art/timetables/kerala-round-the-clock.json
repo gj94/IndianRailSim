@@ -4,7 +4,7 @@
 	"dispatcher": "predictive",
 	"format": "train-game-services",
 	"layout": "kerala_coast",
-	"layout_signature": "2cb85e02530effb98730266ac0cda60897c9f942dbdc68aa4ef7f9c598a7b136",
+	"layout_signature": "cc2cc39071addb482c38579b45fc42c6efacd4b9961fb0b001489f83e36a2ca2",
 	"name": "Kerala Round the Clock · Predictive V2",
 	"provenance": {
 		"kind": "authored representative operating day",
@@ -488,7 +488,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 460.3,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -515,7 +515,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -4548,7 +4548,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 194.3,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -4575,7 +4575,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -5087,7 +5087,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 208.3,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -5370,7 +5370,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 230.4,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -5397,7 +5397,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -5907,7 +5907,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 198.4,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -5934,7 +5934,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -11004,7 +11004,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 94.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -11031,7 +11031,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -11266,7 +11266,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 116.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -11293,7 +11293,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -11526,7 +11526,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 115.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -11553,7 +11553,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -11784,7 +11784,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 100.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -11811,7 +11811,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -12044,7 +12044,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 96.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -12071,7 +12071,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -12305,7 +12305,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 100.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -12332,7 +12332,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -12566,7 +12566,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 100.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -12593,7 +12593,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P3",
@@ -12832,7 +12832,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 90.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -12859,7 +12859,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -13089,7 +13089,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 95.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -13116,7 +13116,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -13349,7 +13349,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 103.7,
 					"name": "Nagercoil Junction",
-					"position_m": 862.1396484375
+					"position_m": 861.661193847656
 				}
 			]
 		},
@@ -13376,7 +13376,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P2",
@@ -30643,7 +30643,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 197.9,
 					"name": "Palakkad Junction",
-					"position_m": 909.297161376953
+					"position_m": 1015.25721386719
 				}
 			]
 		},
@@ -30670,7 +30670,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Palakkad Junction",
-					"position_m": 434.213000976563
+					"position_m": 284.950610839844
 				},
 				{
 					"block": "PLL_P3",
@@ -30932,7 +30932,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Palakkad Junction",
-					"position_m": 434.213000976563
+					"position_m": 284.950610839844
 				},
 				{
 					"block": "PLL_P3",
@@ -31263,7 +31263,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 62.7,
 					"name": "Palakkad Junction",
-					"position_m": 1053.35916137695
+					"position_m": 1159.31921386718
 				},
 				{
 					"block": "KJKD_P4",
@@ -31401,7 +31401,7 @@
 					"dwell_minutes": 4.0,
 					"minutes_from_origin": 87.4,
 					"name": "Palakkad Junction",
-					"position_m": 290.151000976562
+					"position_m": 140.888610839843
 				},
 				{
 					"block": "PLL_P3",
@@ -31528,7 +31528,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 46.3,
 					"name": "Palakkad Junction",
-					"position_m": 909.297161376953
+					"position_m": 1015.25721386719
 				},
 				{
 					"block": "KJKD_P4",
@@ -31655,7 +31655,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 65.6,
 					"name": "Palakkad Junction",
-					"position_m": 731.513171875
+					"position_m": 837.468005859375
 				},
 				{
 					"block": "PLL_P3",
@@ -31786,7 +31786,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 909.297161376953
+					"position_m": 1015.25721386719
 				},
 				{
 					"block": "KJKD_P4",
@@ -31917,7 +31917,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 64.6,
 					"name": "Palakkad Junction",
-					"position_m": 731.513171875
+					"position_m": 837.468005859375
 				},
 				{
 					"block": "PLL_P3",
@@ -32056,7 +32056,7 @@
 					"passers": [
 						"L206"
 					],
-					"position_m": 907.50587109375
+					"position_m": 1013.42142895508
 				},
 				{
 					"block": "KJKD_P4",
@@ -32183,7 +32183,7 @@
 					"passers": [
 						"M140"
 					],
-					"position_m": 434.213000976563
+					"position_m": 284.950610839844
 				},
 				{
 					"block": "PLL_P3",
@@ -32268,7 +32268,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Palakkad Junction",
-					"position_m": 434.213000976563
+					"position_m": 284.950610839844
 				},
 				{
 					"block": "PLL_P3",
@@ -32572,7 +32572,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 154.4,
 					"name": "Palakkad Junction",
-					"position_m": 909.297161376953
+					"position_m": 1015.25721386719
 				}
 			]
 		},
@@ -34774,7 +34774,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Nagercoil Junction",
-					"position_m": 286.826232910156
+					"position_m": 287.312133789062
 				},
 				{
 					"block": "NJT_P3",
@@ -35516,7 +35516,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 357.9,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -35593,7 +35593,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -35837,7 +35837,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -36117,7 +36117,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 458.1,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -36194,7 +36194,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -36455,7 +36455,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 506.9,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -36703,7 +36703,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 357.8,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -36780,7 +36780,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 55.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -37028,7 +37028,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -37304,7 +37304,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 441.6,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -37394,7 +37394,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 74.7,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -37650,7 +37650,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 496.4,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -37903,7 +37903,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 366.9,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -37980,7 +37980,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 54.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -38233,7 +38233,7 @@
 					"dwell_minutes": 13.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -38530,7 +38530,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 484.3,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -38607,7 +38607,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -38885,7 +38885,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 517.8,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -39133,7 +39133,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 358.8,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -39210,7 +39210,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -39475,7 +39475,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -39772,7 +39772,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 464.0,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -39849,7 +39849,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 54.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -40106,7 +40106,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 477.5,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -40358,7 +40358,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 360.9,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -40435,7 +40435,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -40687,7 +40687,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -40951,7 +40951,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 462.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -41028,7 +41028,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 55.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -41289,7 +41289,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 502.5,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -41542,7 +41542,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 367.8,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -41619,7 +41619,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -41863,7 +41863,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -42123,7 +42123,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 433.6,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -42200,7 +42200,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -42479,7 +42479,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 531.8,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -42732,7 +42732,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 357.9,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -42822,7 +42822,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 74.7,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -43070,7 +43070,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -43330,7 +43330,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 442.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -43407,7 +43407,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -43676,7 +43676,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 522.9,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -43924,7 +43924,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 358.8,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -44001,7 +44001,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 55.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -44264,7 +44264,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -44524,7 +44524,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 428.6,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -44609,7 +44609,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 82.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -44870,7 +44870,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 511.8,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -45135,7 +45135,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 383.5,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -45212,7 +45212,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -45671,7 +45671,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 375.1,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -45762,7 +45762,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 70.1,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -46026,7 +46026,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -46270,7 +46270,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 427.8,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -46347,7 +46347,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 55.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -46618,7 +46618,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 505.2,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -46883,7 +46883,7 @@
 					"dwell_minutes": 6.0,
 					"minutes_from_origin": 377.4,
 					"name": "Palakkad Junction",
-					"position_m": 1073.86487109375
+					"position_m": 1179.78042895508
 				},
 				{
 					"block": "PTJ_P1",
@@ -46960,7 +46960,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -47423,7 +47423,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 367.5,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -47504,7 +47504,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 72.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -47764,7 +47764,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -48021,7 +48021,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 440.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -48102,7 +48102,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 58.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -48379,7 +48379,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 506.4,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -49042,7 +49042,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P1",
@@ -49724,7 +49724,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 511.1,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -50958,7 +50958,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -51614,7 +51614,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 479.3,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -52842,7 +52842,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -53499,7 +53499,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 496.3,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -55856,7 +55856,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -56517,7 +56517,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 482.4,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -58897,7 +58897,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -59562,7 +59562,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 467.5,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -59671,7 +59671,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 113.7,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -59752,7 +59752,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 71.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -59943,7 +59943,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 136.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -60024,7 +60024,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 71.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -60197,7 +60197,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 115.6,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -60274,7 +60274,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 55.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -60451,7 +60451,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 121.7,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -60510,7 +60510,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 48.9,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -60688,7 +60688,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 113.7,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -60765,7 +60765,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 54.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -60942,7 +60942,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 115.6,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P4",
@@ -60954,7 +60954,7 @@
 					"passers": [
 						"S043"
 					],
-					"position_m": 795.149140625
+					"position_m": 702.216706542969
 				},
 				{
 					"block": "CBE_P1",
@@ -61005,7 +61005,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 49.5,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -61186,7 +61186,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 122.6,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -61268,7 +61268,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 68.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -61441,7 +61441,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 113.7,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -61518,7 +61518,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 54.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -61695,7 +61695,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 113.7,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P4",
@@ -61707,7 +61707,7 @@
 					"passers": [
 						"S051"
 					],
-					"position_m": 776.416140625
+					"position_m": 683.483706542969
 				},
 				{
 					"block": "CBE_P1",
@@ -61780,7 +61780,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 71.1,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -61994,7 +61994,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 195.1,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -62071,7 +62071,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 54.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -62287,7 +62287,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 137.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -62364,7 +62364,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -62555,7 +62555,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 137.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -62632,7 +62632,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -62824,7 +62824,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 134.8,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -62901,7 +62901,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 54.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -63100,7 +63100,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 141.8,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -63182,7 +63182,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 69.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -63369,7 +63369,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 137.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -63450,7 +63450,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 59.4,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -63637,7 +63637,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 137.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -63714,7 +63714,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 67.8,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -63925,7 +63925,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 189.6,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "PTJ_P1",
@@ -64002,7 +64002,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 54.8,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "OTP_P3",
@@ -68249,7 +68249,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.8,
 					"name": "Nagercoil Junction",
-					"position_m": 245.796232910156
+					"position_m": 246.282133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -68755,7 +68755,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 404.9,
 					"name": "Nagercoil Junction",
-					"position_m": 903.1696484375
+					"position_m": 902.691193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -69038,7 +69038,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 383.6,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				}
 			]
 		},
@@ -69065,7 +69065,7 @@
 					"dwell_minutes": 0.0,
 					"minutes_from_origin": 0.0,
 					"name": "Palakkad Junction",
-					"position_m": 267.854000976562
+					"position_m": 118.591610839843
 				},
 				{
 					"block": "OTP_P3",
@@ -69356,7 +69356,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P1",
@@ -69574,7 +69574,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 152.3,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -69619,7 +69619,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -69727,7 +69727,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 64.3,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -69772,7 +69772,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P1",
@@ -69880,7 +69880,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 64.3,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -69925,7 +69925,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -70147,7 +70147,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 145.3,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -70192,7 +70192,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 3.9,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -70311,7 +70311,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 65.3,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -70427,7 +70427,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -70488,7 +70488,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -70675,7 +70675,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -70736,7 +70736,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -70923,7 +70923,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -70984,7 +70984,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -71171,7 +71171,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -71232,7 +71232,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -71419,7 +71419,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -71480,7 +71480,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -71667,7 +71667,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -71728,7 +71728,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -71915,7 +71915,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -71976,7 +71976,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -72163,7 +72163,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 301.7,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -72224,7 +72224,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -72414,7 +72414,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 299.3,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -72475,7 +72475,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -72646,7 +72646,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 284.3,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -72708,7 +72708,7 @@
 					"dwell_minutes": 7.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 249.121000976562
+					"position_m": 99.8586108398432
 				},
 				{
 					"block": "TCR_P1",
@@ -72887,7 +72887,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 297.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -72948,7 +72948,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -73135,7 +73135,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 297.0,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -73196,7 +73196,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -75423,7 +75423,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 98.5,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -75484,7 +75484,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "SRR_P2",
@@ -75581,7 +75581,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 100.8,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "CBE_P1",
@@ -75624,7 +75624,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 58.2,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "SRR_P2",
@@ -75717,7 +75717,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 98.5,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -75778,7 +75778,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "SRR_P2",
@@ -75872,7 +75872,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 99.8,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "CBE_P1",
@@ -75933,7 +75933,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 52.0,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "SRR_P2",
@@ -76026,7 +76026,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 98.5,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -76087,7 +76087,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "SRR_P2",
@@ -76179,7 +76179,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 117.1,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -76240,7 +76240,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 52.3,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -76340,7 +76340,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 165.2,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "CBE_P1",
@@ -76401,7 +76401,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.3,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -76500,7 +76500,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 117.1,
 					"name": "Palakkad Junction",
-					"position_m": 1094.38916137695
+					"position_m": 1200.34921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -76561,7 +76561,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.7,
 					"name": "Palakkad Junction",
-					"position_m": 546.421171875
+					"position_m": 652.376005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -76652,7 +76652,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 116.0,
 					"name": "Palakkad Junction",
-					"position_m": 1075.65616137695
+					"position_m": 1181.61621386718
 				},
 				{
 					"block": "CBE_P1",
@@ -76713,7 +76713,7 @@
 					"dwell_minutes": 5.0,
 					"minutes_from_origin": 64.3,
 					"name": "Palakkad Junction",
-					"position_m": 565.154171875
+					"position_m": 671.109005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -77693,7 +77693,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 4.0,
 					"name": "Nagercoil Junction",
-					"position_m": 264.529232910156
+					"position_m": 265.015133789062
 				},
 				{
 					"block": "ERL_P2",
@@ -77800,7 +77800,7 @@
 					"dwell_minutes": 1.0,
 					"minutes_from_origin": 64.3,
 					"name": "Nagercoil Junction",
-					"position_m": 884.4366484375
+					"position_m": 883.958193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -78228,7 +78228,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 108.0,
 					"name": "Palakkad Junction",
-					"position_m": 1012.10916137695
+					"position_m": 1118.06921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -78289,7 +78289,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 50.8,
 					"name": "Palakkad Junction",
-					"position_m": 628.701171875
+					"position_m": 734.656005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -78388,7 +78388,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 265.5,
 					"name": "Palakkad Junction",
-					"position_m": 916.109161376953
+					"position_m": 1022.06921386719
 				},
 				{
 					"block": "CBE_P1",
@@ -78431,7 +78431,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 44.7,
 					"name": "Palakkad Junction",
-					"position_m": 724.701171875
+					"position_m": 830.656005859375
 				},
 				{
 					"block": "TCR_P1",
@@ -78515,7 +78515,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 4.0,
 					"name": "Nagercoil Junction",
-					"position_m": 424.076232910156
+					"position_m": 424.562133789062
 				},
 				{
 					"block": "TVC_P2",
@@ -78688,7 +78688,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 337.2,
 					"name": "Nagercoil Junction",
-					"position_m": 724.8896484375
+					"position_m": 724.411193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -78749,7 +78749,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 84.2,
 					"name": "Palakkad Junction",
-					"position_m": 916.109161376953
+					"position_m": 1022.06921386719
 				},
 				{
 					"block": "CBE_P1",
@@ -78810,7 +78810,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 50.8,
 					"name": "Palakkad Junction",
-					"position_m": 724.701171875
+					"position_m": 830.656005859375
 				},
 				{
 					"block": "SRR_P2",
@@ -78871,7 +78871,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 4.0,
 					"name": "Nagercoil Junction",
-					"position_m": 424.076232910156
+					"position_m": 424.562133789062
 				},
 				{
 					"block": "TVC_P2",
@@ -79044,7 +79044,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 344.1,
 					"name": "Nagercoil Junction",
-					"position_m": 724.8896484375
+					"position_m": 724.411193847656
 				},
 				{
 					"block": "NCJ_PORTAL_D",
@@ -79128,7 +79128,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 269.3,
 					"name": "Palakkad Junction",
-					"position_m": 1012.10916137695
+					"position_m": 1118.06921386718
 				},
 				{
 					"block": "CBE_P1",
@@ -79189,7 +79189,7 @@
 					"dwell_minutes": 2.0,
 					"minutes_from_origin": 50.8,
 					"name": "Palakkad Junction",
-					"position_m": 628.701171875
+					"position_m": 734.656005859375
 				},
 				{
 					"block": "TCR_P1",

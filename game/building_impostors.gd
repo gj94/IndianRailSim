@@ -56,7 +56,7 @@ static func _single_architecture(mesh: Mesh) -> bool:
 	return mesh.get_surface_count()>0
 
 static func _batch(library,kind: String,group: Dictionary,mesh: Mesh,offset: Transform3D,start: float,finish: float,role: int) -> MultiMeshInstance3D:
-	var node:=preload("res://game/scenery_lod.gd").instance(group,{mesh=mesh,transform=offset})
+	var node:=preload("res://game/scenery_lod.gd").instance(group,{mesh=mesh,transform=offset,impostor=role==1})
 	node.name="HouseLOD_"+str(role)+"_"+kind
 	node.set_meta("house_lod_role",role);node.set_meta("scenery_kind",kind)
 	var Lod:=preload("res://game/scenery_lod.gd")

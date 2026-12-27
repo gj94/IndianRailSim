@@ -15,6 +15,7 @@ extends RefCounted
 ## when its head moves onto another piece of track, when its call changes, and
 ## after REWALK metres; at most WALKS_PER_POLL walks a poll. Between walks a poll
 ## is a comparison of the odometer with the next blast's place.
+const PoolJob := preload("res://game/pool_job.gd")
 
 const Frames := preload("res://sim/line_frames.gd")
 const CROSSINGS_PATH := "res://data/terrain/level_crossings.json"
@@ -104,10 +105,10 @@ func set_maps(maps: Dictionary) -> void:
 func prepare() -> bool:
 	if ready: return true
 	if _loading < 0:
-		_loading = WorkerThreadPool.add_task(func(): _loaded = read_maps(), false, "horn practice maps")
+		_loading = PoolJob.add_task(func(): _loaded = read_maps(), false, "horn practice maps")
 		return false
-	if not WorkerThreadPool.is_task_completed(_loading): return false
-	WorkerThreadPool.wait_for_task_completion(_loading)
+	if not PoolJob.is_task_completed(_loading): return false
+	PoolJob.wait_for_task_completion(_loading)
 	set_maps(_loaded)
 	_loaded = {}
 	return true

@@ -276,9 +276,9 @@ func test_diesels_smoke_from_their_roofs_and_harder_under_power():
 	return true
 
 func test_the_crew_of_a_hood_unit_sit_inside_its_cab():
-	var eye: Array = _catalog()["ir_wdm3a"].eyes[0].position      # out of the side window
+	var eye: Array = _catalog()["ir_wdm3a"].eyes[0].position      # beside the side window
 	for m: Dictionary in Life.crew_seats("L012", Vector3(eye[0], eye[1], eye[2]), -1.0):
-		if absf(m.pose.origin.x) > .95: return "a seat %.2f m from the centre line" % absf(m.pose.origin.x)
+		if absf(m.pose.origin.x) > 1.03: return "a seat %.2f m from the centre line" % absf(m.pose.origin.x)
 	return true
 
 func test_a_coach_shows_few_figures_at_its_windows_and_women_stay_women():
@@ -392,6 +392,12 @@ func test_the_manager_peoples_a_train_near_the_camera_and_lets_it_go_far_away():
 	if failure.is_empty():
 		camera.global_position = (view.cars[-1] as Node3D).global_position + Vector3(0, 2.5, -8)
 		for i in 260: manager._process(.05)
+		# (His people are made on the pool: with every core busy they can be later than that.)
+		for i in 300:
+			var tail = entry.rigs[entry.rigs.size() - 1]
+			if manager.jobs.is_empty() and tail != null and tail.group != null and tail.group.guard != null and (tail.group.guard.flag as Node3D).visible: break
+			OS.delay_msec(10)
+			manager._process(.05)
 		var last = entry.rigs[entry.rigs.size() - 1]
 		if last == null or last.group == null or last.group.guard == null: failure = "no guard on the last coach"
 		elif not last.held: failure = "the guard's door is shut"

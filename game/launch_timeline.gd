@@ -428,7 +428,7 @@ func _enter(choice: Dictionary) -> void:
 	# Keep the exact AI controls, speeds and reservations in both entry modes.
 	choice.world=world;choice.timeline=states[requested].id
 	preload("res://persistence/operating_days.gd").stage_start(get_tree(),choice)
-	get_tree().change_scene_to_file.call_deferred("res://game/main.tscn")
+	preload("res://game/start_screen.gd").enter(get_tree(),"res://game/main.tscn")
 
 func _back() -> void:
 	if entering:return

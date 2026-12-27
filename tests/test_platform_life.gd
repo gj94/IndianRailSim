@@ -214,6 +214,52 @@ func test_porter_fetches_a_load_and_sets_it_down():
 	if not carried: return "the porter never carried a load back on his head"
 	return true if home else "the porter is not home with the load down after two minutes (d %.1f state %d)" % [porter.d, porter.state]
 
+func test_porter_steps_back_from_a_fast_train_and_comes_home():
+	var node := _life("ERS")
+	var porter := _actor(node, "porter")
+	if porter == null: node.free(); return "no porter"
+	if porter.aside == Vector3.ZERO: node.free(); return "no room for a porter to step back"
+	if porter.aside.dot(porter.out) < .25: node.free(); return "he does not step away from the track"
+	var home := porter.pos
+	var along := (porter.path[-1] - porter.path[0]).normalized()
+	var track := porter.pos - porter.out * porter.gap
+	var most := 0.0; var jump := 0.0; var last := porter.pos; var met := INF
+	for k in 30 * 40:
+		var t := 10.0 + k / 30.0
+		var nose := track + along * ((t - 10.0) * 30.0 - 300.0)
+		if k % 8 == 0: node.think(t, [[nose, nose - along * 300.0, 30.0, "", "X"]], home + Vector3(0, 1.6, 2), false)
+		node.step(1.0 / 30.0)
+		jump = maxf(jump, porter.pos.distance_to(last)); last = porter.pos
+		most = maxf(most, porter.pos.distance_to(home))
+		if (nose - track).dot(along) > 0.0 and met == INF: met = porter.pos.distance_to(home)
+	var back := porter.pos.distance_to(home)
+	var room := porter.aside.length()
+	node.free()
+	if most < room - .02: return "stepped back %.2f of %.2f m" % [most, room]
+	if met < room * .6: return "only %.2f m back when the train was there" % met
+	if jump > .07: return "moved %.2f m in a thirtieth of a second" % jump
+	return true if back < .01 else "%.2f m from home afterwards" % back
+
+## A station's nodes come into the scene one after another, in any order: the waiting crowd must
+## know its sellers either way.
+func test_the_crowd_and_the_sellers_find_each_other():
+	var Moves := preload("res://game/platform_crowd_moves.gd")
+	var View := preload("res://game/platform_crowd_view.gd")
+	var tree := Engine.get_main_loop() as SceneTree
+	for crowd_first in [true, false]:
+		var holder := Node3D.new(); tree.root.add_child(holder)
+		var node := _life("ERS"); node.name = "PlatformLife"
+		var view := View.new(); view.moves = Moves.new(); view.moves.code = node.code
+		for child: Node in ([view, node] if crowd_first else [node, view]): holder.add_child(child)
+		var moves = view.moves
+		var met: bool = moves.life == node and not moves.beats.is_empty()
+		holder.remove_child(node)
+		var let_go: bool = moves.life == null
+		node.free(); holder.free()
+		if not met: return "the crowd did not meet the sellers (%s)" % ("crowd first" if crowd_first else "sellers first")
+		if not let_go: return "the crowd still holds sellers who have left"
+	return true
+
 func test_everybody_comes_to_rest_without_trains():
 	var node := _life("KTYM") if not _station("KTYM").is_empty() else _life("ERS")
 	# Only whoever walks a beat stays busy; the rest cost nothing once written.

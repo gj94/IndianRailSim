@@ -44,13 +44,13 @@ static func roads(w,t: Train,st: Dictionary,edge: String,direction: int,free: Ar
 			# A cabin's running road (no call there): the room towards its own signal.
 			if not (call.is_empty() and st.get("cabin",false) and preload("res://sim/berth_clearance.gd").room_toward(w,road,on_road)>=t.length):continue
 		var goal:={block=road,direction=on_road,s=preload("res://sim/berth_clearance.gd").marker(w,t,road,on_road,not call.is_empty())}
-		if is_inf(w._stop_distance(edge,direction,w.graph.entry_s(edge,direction),goal,[])):continue
+		if not w._reaches(edge,direction,w.graph.entry_s(edge,direction),goal):continue
 		# A reversing call: the following call the other way (sim/reversal.gd).
 		if not following.is_empty() and Reversal.is_reversal(call):
 			if not Reversal.serves(w,t,road,on_road,following):continue
-		elif not following.is_empty() and is_inf(w._stop_distance(road,on_road,w.graph.entry_s(road,on_road),following,[])):continue
+		elif not following.is_empty() and not w._reaches(road,on_road,w.graph.entry_s(road,on_road),following):continue
 		result.append(road)
-	return result
+	return result if w.disruptions==null else w.disruptions.reachable(t,result,on_road)
 
 ## The direction on st's roads of a movement reaching them from `edge` running
 ## `direction`: `direction` unless only the other way is reachable. Topology only,
@@ -67,7 +67,7 @@ static func arrival_direction(w,st: Dictionary,edge: String,direction: int) -> i
 		for road: String in st.platform_tracks:
 			for d in [direction,-direction]:
 				if not w.graph.allows(road,d):continue
-				if is_finite(w._stop_distance(edge,direction,entry,{block=road,direction=d,s=w.graph.edges[road].length*.5},[])):
+				if w._reaches(edge,direction,entry,{block=road,direction=d,s=w.graph.edges[road].length*.5}):
 					if d==direction:same=true
 					else:other=true
 		if other and not same:result=-direction

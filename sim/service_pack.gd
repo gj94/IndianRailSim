@@ -28,6 +28,9 @@ static func blank(layout: String, boundary_network: bool=false) -> RailWorld:
 static func signature(world: RailWorld, legacy_depot_limits: bool=false) -> String:
 	# Bind the file to track geometry, points, signalling and running directions.
 	var parts: Array[String] = []
+	# Perf (exact): an edge's points are written by one format, repeated for as many
+	# points as it has, not by one each (the text is the same).
+	var formats := {}
 	var keys := world.graph.edges.keys()
 	keys.sort()
 	for id in keys:
@@ -36,7 +39,13 @@ static func signature(world: RailWorld, legacy_depot_limits: bool=false) -> Stri
 		# Geometry, points, directions and all other limits still match exactly.
 		var limit: float=40.0/3.6 if legacy_depot_limits and layout_id(world)=="kerala_coast" and "_DEPOT_" in id and id.ends_with("_ACCESS") else edge.get("static_limit",edge.speed_limit)
 		parts.append("%s|%s|%s|%d|%.4f" % [id,edge.a,edge.b,edge.allowed_dir,limit])
-		for point in edge.points: parts.append("%.3f,%.3f,%.3f" % [point.x,point.y,point.z])
+		var count: int = edge.points.size()
+		if count == 0: continue
+		if not formats.has(count): formats[count] = "%.3f,%.3f,%.3f\n".repeat(count).trim_suffix("\n")
+		var values := []
+		for point in edge.points:
+			values.append(point.x); values.append(point.y); values.append(point.z)
+		parts.append(formats[count] % values)
 	keys = world.graph.switches.keys()
 	keys.sort()
 	for id in keys:

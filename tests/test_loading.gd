@@ -55,7 +55,9 @@ func test_a_detailed_model_names_its_material_files():
 	for path: String in paths:
 		if not ResourceLoader.exists(path): return "Listed file does not exist: " + path
 	if not Queue.detail_paths("wap7").any(func(path): return "/textures/" in str(path)): return "The WAP-7's textures are not listed"
-	return Queue.detail_paths("ir_wap4").is_empty()
+	# A model without detailed materials names its far form only (docs/other-trains.md).
+	if Queue.detail_paths("ir_wap4") != preload("res://game/far_train.gd").paths("ir_wap4"): return "The WAP-4 names other files than its far form"
+	return true
 
 func test_terrain_tiles_are_started_first_behind_the_loading_screen():
 	var view = World.new()

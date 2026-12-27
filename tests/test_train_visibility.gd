@@ -49,3 +49,18 @@ func test_benchmark_override_is_reversible_and_not_a_gameplay_setting():
 	var full:=Policy.interior_allowed(Policy.CAB,false,0,-100,10) and Policy.seated_allowed(Policy.CAB,true,1,0,24) and Policy.detailed_shadows(0,false,0,-100,250)
 	Policy.benchmark_full_interiors=false
 	return full and not Policy.interior_allowed(Policy.CAB,false,0,-100,10) and not Policy.detailed_shadows(0,false,0,-100,250)
+
+## Writing cast_shadow, also with the value it has, makes the engine build the mesh's draw
+## records again (docs/train-hitches.md): a coach settled while hidden is as apply() leaves it.
+func test_a_far_coach_is_settled_while_it_is_built() -> Variant:
+	var mesh:=MeshInstance3D.new();var inside:=MeshInstance3D.new();var hull:=MeshInstance3D.new()
+	hull.visible=false
+	var on:=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var view:={interior_meshes=[[inside]],interior_visible=[true],shadow_parts=[[{node=mesh,mode=on}]],shadow_proxies=[hull],shadow_detail=[true]}
+	var game:={graphics_options=null}
+	Policy.settle(game,view,0,40.0)
+	var near_kept: bool=view.shadow_detail[0] and mesh.cast_shadow==on and inside.visible
+	Policy.settle(game,view,0,700.0)
+	var ok: bool=near_kept and not view.shadow_detail[0] and hull.visible and not inside.visible and not view.interior_visible[0] and mesh.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for n in [mesh,inside,hull]:n.free()
+	return true if ok else "the coach was not left as a far one"

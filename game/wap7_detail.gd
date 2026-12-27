@@ -4,6 +4,11 @@ static var _materials: Dictionary = {}
 static var _index: Dictionary = {}
 static var _shadows: Dictionary = {}
 
+## The resting desk of a cab (tools/cab_desk_split.py) is a piece of that cab's interior and is
+## finished as it: the same frame, the very same materials, and its shadow is in the interior's.
+const DESK_REST := "DESK_REST"
+static func finished_as(mesh_name: String) -> String: return mesh_name.replace(DESK_REST, "INTERIOR")
+
 static func apply(model: Node3D) -> Dictionary:
 	if _index.is_empty():
 		_index = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/ported/wap7_detail/materials.json"))
@@ -18,7 +23,8 @@ static func apply(model: Node3D) -> Dictionary:
 	var wear_scale := Wear.strength()
 	var wear_frame := {}
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var frame: Array = _index.frames.get(str(mesh.name), [])
+		var part := finished_as(str(mesh.name))
+		var frame: Array = _index.frames.get(part, [])
 		assert(frame.size()==4, "Missing detailed WAP-7 material frame: "+str(mesh.name))
 		var transform := Transform3D(
 			Basis(Vector3(frame[0][0],frame[1][0],frame[2][0]),
@@ -27,7 +33,7 @@ static func apply(model: Node3D) -> Dictionary:
 			Vector3(frame[0][3],frame[1][3],frame[2][3]))
 		for i in mesh.mesh.get_surface_count():
 			var original := mesh.mesh.surface_get_material(i)
-			var key := str(mesh.name)+"/"+original.resource_name
+			var key := part+"/"+original.resource_name
 			if not _materials.has(key):
 				var entry: Dictionary = {}
 				for candidate in _index.materials:
@@ -57,11 +63,12 @@ static func apply(model: Node3D) -> Dictionary:
 			stats.metal += int("steel" in original.resource_name.to_lower())
 		# Keep the full interior close up. Godot's generated geometric LODs
 		# reduce distant triangles without altering the original near meshes.
-		if "INTERIOR" in str(mesh.name) or "Rear_door" in str(mesh.name):
+		if "INTERIOR" in part or "Rear_door" in part:
 			mesh.visibility_range_end = 100.0
 			mesh.visibility_range_end_margin = 15.0
-		assert(_shadows.has(str(mesh.name)), "Missing rigid shadow geometry")
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if part != str(mesh.name): continue
+		assert(_shadows.has(part), "Missing rigid shadow geometry")
 		var shadow := MeshInstance3D.new()
 		shadow.name = "Shadow_"+str(mesh.name)
 		shadow.mesh = _shadows[str(mesh.name)]

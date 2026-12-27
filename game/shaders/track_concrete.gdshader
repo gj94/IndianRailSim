@@ -124,18 +124,21 @@ void fragment() {
 		// last), the crown holds a film while it rains, water sits in the rail-seat hollows.
 		vec4 gw = clamp(weather_ground(world_pos.xz), vec4(0.0), vec4(1.0));
 		float blot = texture(rough_tex, world_pos.xz/1.3+vec2(.37,.11)).r;
-		float wet = smoothstep(0.0, .5, ground_wetness_lit(world_pos.xz, (blot-.5)*.8-.2, vec3(0.0, 1.0, 0.0)));
+		float wet = smoothstep(0.0, .5, ground_wetness_lit(world_pos.xz, (blot-.5)*.8-.02, vec3(0.0, 1.0, 0.0)));
 		float crown = smoothstep(.22, .27, sleeper_local.y);
-		ALBEDO *= mix(1.0, mix(.62, .48, blot), wet);
+		ALBEDO *= mix(1.0, mix(.76, .58, blot), wet);
 		// Soaked PSC is porous: dark and only softly sheened (it read as white paint under
 		// the station lamps at .34, Cherthala 21:30); a film on the crown while it rains.
 		float film = crown*smoothstep(.05, .5, gw.a)*wet;
-		ROUGHNESS = mix(mix(ROUGHNESS, mix(.62, .55, crown), wet), .30, film);
+		// Soaked through after half an hour: darker (no water lies on a sleeper: the user's rule).
+		float sheet = film_sheet(gw);
+		ALBEDO *= mix(1.0, .62, wet*sheet);
+		ROUGHNESS = mix(mix(ROUGHNESS, mix(.62, .55, crown), wet), mix(.46, .38, sheet), film);
 		SPECULAR = mix(SPECULAR, .32, wet);
 		float seat = exp(-pow((abs(sleeper_local.x)-.874)/.12,2.0))*crown*smoothstep(.05, .4, gw.b);
 		ROUGHNESS = mix(ROUGHNESS, .05, seat);
 		ALBEDO *= 1.0-seat*.25;
 		// A soaked but not flooded crown: a soft sheen of the lamps, not a mirror.
-		EMISSION = wet*.35*wet_light_reflections(VERTEX, wet_mapped_normal(NORMAL, TANGENT, BINORMAL, NORMAL_MAP, NORMAL_MAP_DEPTH), VIEW_MATRIX, ROUGHNESS);
+		EMISSION = wet*.22*wet_light_reflections(VERTEX, wet_mapped_normal(NORMAL, TANGENT, BINORMAL, NORMAL_MAP, NORMAL_MAP_DEPTH), VIEW_MATRIX, ROUGHNESS);
 	}
 }

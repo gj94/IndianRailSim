@@ -401,12 +401,13 @@ func _hold_barriers() -> void:
 		var entry=built.get(id)
 		if entry!=null:entry.held_until=until
 
+const OwnThread := preload("res://game/own_thread.gd") # long jobs, not in the shared pool
 ## Starts building the tiles the sim asked for (two at a time), and frees finished builders.
 func _build_wanted() -> void:
 	for key: Vector2i in _builds.keys():
 		var task: Array=_builds[key]
-		if WorkerThreadPool.is_task_completed(task[0]):
-			WorkerThreadPool.wait_for_task_completion(task[0])
+		if OwnThread.is_task_completed(task[0]):
+			OwnThread.wait_for_task_completion(task[0])
 			_free_slots.append(task[1]);_builds.erase(key)
 			# Behind the build's own result: an empty tile, should the build have failed.
 			sim.deliver(key,{})
@@ -416,7 +417,7 @@ func _build_wanted() -> void:
 			sim.asked.erase(key)   # asked again next step
 			continue
 		var slot: int=_free_slots.pop_back()
-		_builds[key]=[WorkerThreadPool.add_task(_build.bind(key,slot),false,"Road traffic lanes"),slot]
+		_builds[key]=[OwnThread.add_task(_build.bind(key,slot),false,"Road traffic lanes"),slot]
 	sim.wanted=[]
 
 func _build(key: Vector2i,slot: int) -> void:
@@ -446,6 +447,6 @@ func _shutdown() -> void:
 		if n>0:print("ROADLIFE STATS frames' median %.4f ms, 95th percentile %.4f ms, 99th %.4f ms (a busy PC stretches the average and the worst: the clock runs while the thread waits its turn)" % [_all_samples[n/2]*.001,_all_samples[int(n*.95)]*.001,_all_samples[int(n*.99)]*.001])
 		print("ROADLIFE STATS main thread %.4f ms a frame on average, worst %.3f ms (upload %.3f, states %.3f, task %.3f), over %d frames (road life %s); %d frames started a step: %.4f ms each on average, the other %d: %.4f ms" % [_all_usec*.001/_all_frames,_all_worst*.001,_all_worst_parts[0]*.001,_all_worst_parts[1]*.001,_all_worst_parts[2]*.001,_all_frames,"on" if RoadLife.enabled else "off",_all_steps,_all_step_usec*.001/maxi(1,_all_steps),plain,(_all_usec-_all_step_usec)*.001/maxi(1,plain)])
 	if _step>=0:WorkerThreadPool.wait_for_task_completion(_step);_step=-1
-	for key in _builds:WorkerThreadPool.wait_for_task_completion(_builds[key][0])
+	for key in _builds:OwnThread.wait_for_task_completion(_builds[key][0])
 	_builds.clear()
 	sim.dispose()

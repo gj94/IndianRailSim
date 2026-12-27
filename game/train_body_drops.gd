@@ -96,6 +96,8 @@ var roof_share := -1.0
 ## game/train_body_profiles.gd `side_catch`). A monsoon storm does not fall plumb: under an ICF's
 ## gutter the side takes much of it directly, more the harder it rains.
 var side_catch := SIDE_CATCH
+## The roof's water swinging over its shoulders as the train jerks (game/train_wetness.gd), 0..1.
+var roof_surge := 0.0
 ## A cab front or nose (game/train_body_profiles.gd front_of): the air running up the face (m/s,
 ## at the face; + up) and out to its edges (m/s at an edge, less towards the middle); a front's
 ## strip does not repeat, and what leaves it at the side is gone.
@@ -281,9 +283,9 @@ func _spawn(dt: float) -> void:
 	if over < 1.0:
 		for i in _count(TOP_RATE * pow(rain, 1.5) * width * dt * (1.0 - over) * 0.5):
 			_spray(1, rng.randf(), rng.randf_range(0.0008, 0.0016))
-	if gutter: over *= smoothstep(GUTTER_SPILL, 1.0, rain)
+	if gutter: over *= maxf(smoothstep(GUTTER_SPILL, 1.0, rain), roof_surge * 0.8)
 	over *= roof_share if roof_share >= 0.0 else (0.5 if gutter else 1.0)
-	for i in _count(TOP_RATE * pow(rain, 1.5) * width * dt * over):
+	for i in _count(TOP_RATE * (pow(rain, 1.5) * (1.0 + 2.0 * roof_surge) + 0.5 * roof_surge) * width * dt * over):
 		var k := add_drop(_roof_x(), height - 0.002 - rng.randf() * 0.03, rng.randf_range(0.0020, 0.0028 + 0.0012 * rain))
 		if k >= 0:
 			moving[k] = 1

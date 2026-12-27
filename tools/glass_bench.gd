@@ -11,7 +11,7 @@ const View := preload("res://game/ported_train_view.gd")
 const Windshield := preload("res://game/windshield_view.gd")
 const Wipers := preload("res://game/wipers.gd")
 
-var args := {model = "wap7", rain = 0.75, speed = 0.0, wipers = "slow", night = false, warm = 6.0,
+var args := {model = "wap7", rain = 0.75, pour = 0.0, speed = 0.0, wipers = "slow", night = false, warm = 6.0,
 	frames = 4, interval = 0.25, out = "user://glass_bench", view = "cab", fov = 70.0, crosswind = 0.0, quality = "high", end = 0, debug = 0}
 var screen: Node
 var wipers := Wipers.new()
@@ -220,6 +220,7 @@ func _process(delta: float) -> bool:
 		return false
 	wipers.update(delta, args.rain, args.speed)
 	screen.rain = args.rain
+	screen.roof_pour = args.pour
 	screen.speed = args.speed
 	screen.crosswind = args.crosswind
 	screen.night = 1.0 if args.night else 0.0

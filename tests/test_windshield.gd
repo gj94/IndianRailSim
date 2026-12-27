@@ -381,7 +381,7 @@ func test_every_driven_family_gets_wet_glass_and_wipers():
 	var failed := []
 	# As the game has them (passenger units' materials become door cut-out shaders).
 	CabGlass._cache.clear()
-	for choice in ["icf", "lhb", "vb16", "memu3", "emu", "demu", "humsafar", "tejas", "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d"]:
+	for choice in ["icf", "lhb", "vb16", "memu3", "emu", "demu", "humsafar", "tejas", "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "icf_wdm3a", "icf_wdm3d"]:
 		var w := _world()
 		var holder := Node3D.new()
 		Engine.get_main_loop().root.add_child(holder)
@@ -399,11 +399,13 @@ func test_every_driven_family_gets_wet_glass_and_wipers():
 		holder.free()
 	return true if failed.is_empty() else ", ".join(failed)
 
-## The WDM-3A/3D's driver sits at the open corner of the cab beside the short hood and looks
-## past the glass: no windscreen water there (head-out lens drops instead, game/lens_drops.gd).
-func test_the_wdm3a_driver_looks_past_the_glass():
+## The WDM-3A/3D's driver looks out of one tall window between hood and cab side
+## (its wiper: tests/test_cab_wdm3.gd).
+func test_the_wdm3a_driver_has_one_narrow_window():
 	for key in ["ir_wdm3a", "ir_wdm3d"]:
-		if not _cab(key).is_empty(): return key + ": a sliver of side glass taken for a windscreen"
+		var g := _cab(key)
+		if g.is_empty() or g.panes.size() != 1: return key + ": not one window"
+		if g.size.x < .30 or g.size.x > .45 or g.size.y < .65: return "%s: window %s m" % [key, g.size]
 	return true
 
 ## Each wiper's blade stays on the glass from park to the far end of its sweep, parks near the
@@ -411,13 +413,19 @@ func test_the_wdm3a_driver_looks_past_the_glass():
 ## end (the Vande Bharat's stand upright), and sweeps 30-115 degrees.
 func test_wiper_sweeps_stay_on_the_glass():
 	var CabWipers := preload("res://game/cab_wipers.gd")
-	for key in ["wap7", "vb_dtc", "ir_memu_dmc", "ir_wap4", "ir_wdp4d", "ir_emu_dmc"]:
+	for key in ["wap7", "vb_dtc", "ir_memu_dmc", "ir_wap4", "ir_wdp4d", "ir_wdm3d", "ir_emu_dmc"]:
 		var g := _cab(key)
 		var wipers := CabWipers.find(g)
 		if wipers.is_empty(): return key + ": no wipers"
 		for w: Dictionary in wipers:
 			var span := absf(float(w.far) - float(w.park))
-			if span < deg_to_rad(30.0) or span > deg_to_rad(115.5): return "%s: sweep %.0f degrees" % [key, rad_to_deg(span)]
+			if w.has("hung"): # an upright blade goes from side to side: its way counts, not its angle
+				var way := 2.0 * (float(w.r0) + float(w.r1)) * 0.5 * sin(span * 0.5)
+				var widest := 0.0
+				for pane: Dictionary in g.panes:
+					if float(w.pivot.x) > pane.x0 and float(w.pivot.x) < pane.x1: widest = pane.x1 - pane.x0
+				if widest <= 0.0 or way < widest * 0.6: return "%s: the blade crosses %.2f m of a window of %.2f m" % [key, way, widest]
+			elif span < deg_to_rad(30.0) or span > deg_to_rad(115.5): return "%s: sweep %.0f degrees" % [key, rad_to_deg(span)]
 			var as_modelled := absf(float(w.model_angle) - float(w.park)) < CabWipers.PARK_SNAP
 			var tandem: bool = w.get("tandem", false)
 			if absf(sin(float(w.park))) > absf(sin(float(w.far))) + 0.01 and not as_modelled and not tandem: return key + ": parks nearer the top than its far end"
@@ -598,4 +606,21 @@ func test_a_blade_leaves_its_water_at_both_ends_of_the_stroke():
 			var a := atan2(rel.y, rel.x)
 			if absf(a - end[1]) < 0.12: heavy += 1
 		if heavy < 4: return "only %d heavy drops lie along the blade's last place at %.1f rad" % [heavy, end[1]]
+	return true
+
+func test_the_roofs_water_comes_down_the_glass_as_the_train_brakes():
+	# (No rain: only what the roof throws forward, and only while it does.)
+	var d := Drops.new(2.0, 1.0, 600, 9)
+	_run(d, 1.0)
+	if d.n != 0: return "a dry glass stays dry"
+	d.roof_pour = 0.8
+	_run(d, 1.5)
+	if d.n < 5: return "the pour brings water, %d drops" % d.n
+	var lowest := 1.0
+	for i in d.n: lowest = minf(lowest, d.py[i])
+	if lowest > 0.7: return "it runs down from the top edge, lowest at %.2f" % lowest
+	d.roof_pour = 0.0
+	_run(d, 4.0)
+	for i in d.n:
+		if d.moving[i] == 1 and d.py[i] > 0.93: return "nothing more comes over the edge once it has poured off"
 	return true

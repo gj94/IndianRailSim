@@ -89,6 +89,15 @@ func hud_state() -> Dictionary:
 	var doors: Dictionary = Passengers.door_state(game.world, game.train)
 	if doors.is_empty() or not (doors.at_stop or doors.state != "closed"): return {}
 	doors.key = _key()
+	return as_shown(doors, game.train)
+
+## `doors` as the strip words it. A train taken over at a call AI has served (every short drive begins
+## so): the exchange ends by itself and the stop counts, so there is nothing to open or to close.
+static func as_shown(doors: Dictionary, t: Train) -> Dictionary:
+	var p := t.passengers
+	if doors.served or p.get("visit", -1) != doors.call or Passengers.unserved(t, doors.call): return doors
+	doors.served = true; doors.by_itself = true
+	if doors.state == "closing" and p.phase != "closing": doors.state = "open"
 	return doors
 
 func _key() -> String:

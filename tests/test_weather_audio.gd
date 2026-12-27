@@ -184,6 +184,14 @@ func test_wind_gusts():
 		_run(node, 1.0)
 		levels[place] = node.gains.duplicate()
 		_restore(node)
+	# Each wind bed swells within its 5.5 s: two voices that never come round together, or it breathes.
+	var pair := _node("outside")
+	for key in ["roar", "rustle"]:
+		var a: AudioStreamPlayer = pair._layers[key].player; var b: AudioStreamPlayer = pair._layers[key + "2"].player
+		var apart := absf(a.pitch_scale / b.pitch_scale - 1.0)
+		if apart < .1 or absf(apart - .5) < .1: _restore(pair); return "The wind's two %s voices come round together" % key
+	_restore(pair)
+	if not is_equal_approx(levels.outside.roar, levels.outside.roar2): return "The wind's voices are not of a level"
 	if not (levels.head_out.roar > levels.outside.roar and levels.outside.roar > levels.cab.roar * 2.0): return "Gusts: loudest head out, muffled in the cab"
 	return true
 

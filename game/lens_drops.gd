@@ -9,8 +9,8 @@ const MAX := 6
 const ENABLED := false
 
 var game
-## Also in the cab when it has no windscreen in front of the eye (the WDM-3A/3D driver sits at
-## the open corner of the cab, beside the short hood): game/windshield_rain.gd sets it.
+## Also in the cab when it has no windscreen in front of the eye (none of the fleet's now; the
+## WDM-3A/3D's was one until 27 December 2026): game/windshield_rain.gd sets it.
 var exposed := false
 var _rect: ColorRect
 var _material: ShaderMaterial

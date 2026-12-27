@@ -5,6 +5,8 @@ extends Control
 ## crosses the journey, and lets the player choose the weather, draw another weather map
 ## (Y), look for one with a storm, rain or a dry day on this journey (X), and tune it with the
 ## field's sliders (LB / RB). A starts the journey with exactly the weather shown; B goes back.
+## Where a service is chosen it also asks how much is to go wrong on the way (offer_chaos();
+## docs/chaos-screens.md): one row under the forecast, the third section of LB / RB.
 ##
 ## Everything is worked out on workers (game/weather_forecast.gd's Runner, the overview's
 ## own): the main thread hands over the inputs and shows the newest finished result; the
@@ -16,6 +18,7 @@ const Forecast := preload("res://game/weather_forecast.gd")
 const Screen := preload("res://game/weather_screen.gd")
 const Weather := preload("res://game/weather.gd")
 const Clock := preload("res://sim/world_clock.gd")
+const Chaos := preload("res://game/disruption_chaos.gd")
 ## Real seconds the map takes to play the whole journey.
 const PLAY_SECONDS := 40.0
 ## One step of a slider.
@@ -36,7 +39,9 @@ var journey := false
 var choice := "clear"
 var seed_value := 1
 var tuning := {}
-var section := 0                       # 0 the weathers, 1 the sliders
+var section := 0                       # 0 the weathers, 1 the sliders, 2 the chaos (where it is offered)
+var chaos_level := ""                  # "" where it is not offered (offer_chaos)
+var _left := 0                         # which of the first two sections the left column shows
 var rows: Array = []                   # Screen.choices()
 var row_index := 0
 var slider_index := 0
@@ -83,6 +88,11 @@ var _spell_rows: Array = []            # one label a run between calls
 var _seed_label: Label
 var _status: Label
 var _start: Button
+var _chaos_row: PanelContainer         # made when it is first offered
+var _chaos_buttons: Array = []
+var _chaos_help: Label
+var _chaos_about: Label
+var _sections_hint: Label
 var _clock_label: Label
 var _lit: StyleBoxFlat
 var _lit_row := -1
@@ -130,7 +140,11 @@ func open(service: Dictionary, as_passenger: bool, settings_choice: String, from
 	for i in rows.size():
 		if rows[i].id == choice: row_index = i
 	section = 0
+	_left = 0
 	slider_index = 0
+	if _chaos_row != null: _chaos_row.visible = not chaos_level.is_empty()
+	_sections_hint.text = "Weather / Tune" + (" / Chaos" if not chaos_level.is_empty() else "") + "    "
+	_show_chaos()
 	var t0 := Time.get_ticks_usec()
 	_fill_list()
 	var t1 := Time.get_ticks_usec()
@@ -237,7 +251,7 @@ func _build() -> void:
 	column.add_child(bar)
 	for hint in [["A", "Start"], ["B", "Back"], ["Y", "New weather"], ["X", "Find"], ["LB RB", "Weather / Tune"]]:
 		Look.keycap(bar, hint[0])
-		Look.label(bar, hint[1] + "    ", Look.SMALL, Look.MUTED)
+		_sections_hint = Look.label(bar, hint[1] + "    ", Look.SMALL, Look.MUTED)
 	_status = Look.label(bar, "", Look.SMALL, Look.GOLD)
 	_status.size_flags_horizontal = SIZE_EXPAND_FILL
 	_seed_label = Look.label(bar, "", Look.CAPTION, Look.FAINT)
@@ -271,7 +285,7 @@ func _fill_list() -> void:
 		b.focus_mode = FOCUS_NONE
 		b.text = str(rows[i].name)
 		var index := i
-		b.pressed.connect(func(): section = 0; choose(index))
+		b.pressed.connect(func(): section = 0; choose(index); _show_chaos())
 		_list.add_child(b)
 		_buttons.append(b)
 	_keys = Forecast.tuning_keys()
@@ -393,12 +407,14 @@ func _show_choice(throttled: bool = false) -> void:
 	if row_index < _buttons.size(): _list_scroll.ensure_control_visible(_buttons[row_index])
 	var fixed := Overview.is_level(choice)
 	if fixed and section == 1: section = 0
-	_list_scroll.visible = section == 0
-	_tune.visible = section == 1
-	_tabs.text = "WEATHER" if fixed else ("WEATHER   ·   tune: RB" if section == 0 else "weather: LB   ·   TUNE")
+	if section < 2: _left = section
+	elif fixed: _left = 0
+	_list_scroll.visible = _left == 0
+	_tune.visible = _left == 1
+	_tabs.text = "WEATHER" if fixed else ("WEATHER   ·   tune: RB" if _left == 0 else "weather: LB   ·   TUNE")
 	_seed_label.text = "" if fixed else "weather map %d" % seed_value
 	_seed_label.visible = not fixed
-	if section == 1 or _tune.visible:
+	if _tune.visible:
 		for i in _sliders.size():
 			var entry: Dictionary = _sliders[i]
 			entry.slider.set_value_no_signal(float(tuning.get(entry.id, 0.0)))
@@ -494,7 +510,8 @@ func pad_button(button: int) -> void:
 			if not cancel_search(): back_requested.emit()
 		JOY_BUTTON_Y: regenerate()
 		JOY_BUTTON_X: find_next()
-		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER: switch_section()
+		JOY_BUTTON_LEFT_SHOULDER: switch_section(-1)
+		JOY_BUTTON_RIGHT_SHOULDER: switch_section()
 		JOY_BUTTON_DPAD_UP: navigate(Vector2i.UP)
 		JOY_BUTTON_DPAD_DOWN: navigate(Vector2i.DOWN)
 		JOY_BUTTON_DPAD_LEFT: navigate(Vector2i.LEFT)
@@ -504,13 +521,88 @@ func pad_button(button: int) -> void:
 func scroll(amount: float) -> void:
 	_calls_scroll.scroll_vertical += roundi(amount)
 
-func switch_section() -> void:
-	if Overview.is_level(choice): return
-	section = 1 - section
+func switch_section(by: int = 1) -> void:
+	if chaos_level.is_empty():
+		if Overview.is_level(choice): return
+		section = 1 - section
+	else:
+		var there := [0, 2] if Overview.is_level(choice) else [0, 1, 2]
+		section = there[posmod(there.find(section) + by, there.size())]
 	_show_choice()
+	_show_chaos()
+
+# ---- how much is to go wrong ----
+
+## Asks for the chaos too, `level` chosen at first. Before open(); a page that never calls this has no such row.
+func offer_chaos(level: String) -> void:
+	if _list == null: _build()
+	if _chaos_row == null: _build_chaos()
+	chaos_level = level
+
+func _build_chaos() -> void:
+	_chaos_row = PanelContainer.new()
+	var column := _start.get_parent().get_parent()
+	column.add_child(_chaos_row)
+	column.move_child(_chaos_row, _start.get_parent().get_index())
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	_chaos_row.add_child(line)
+	var title := Look.kicker(line, Chaos.TITLE, Look.MUTED)
+	title.custom_minimum_size.x = 208
+	for level: String in Chaos.ORDER:
+		var b := Button.new()
+		Look.button(b, 34)
+		b.focus_mode = FOCUS_NONE
+		b.text = Chaos.words(level)
+		b.custom_minimum_size.x = 84
+		b.pressed.connect(func(): section = 2; choose_chaos(level); _show_choice())
+		line.add_child(b)
+		_chaos_buttons.append(b)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 6
+	line.add_child(gap)
+	_chaos_help = Look.label(line, "", Look.SMALL, Look.MUTED)
+	_chaos_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_chaos_help.size_flags_horizontal = SIZE_EXPAND_FILL
+	_chaos_help.size_flags_vertical = SIZE_SHRINK_CENTER
+	_chaos_help.custom_minimum_size.y = 36 # two lines, so that the page does not move as the words change
+	_chaos_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_chaos_about = Look.label(line, "", Look.BODY)
+	_chaos_about.add_theme_font_override("font", Look.font(600))
+	_chaos_about.custom_minimum_size.x = 226
+	_chaos_about.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+func choose_chaos(level: String) -> void:
+	chaos_level = level
+	_show_chaos()
+
+func _show_chaos() -> void:
+	if chaos_level.is_empty() or _chaos_row == null: return
+	var box := Look.box(Look.SURFACE, 9, Look.ACCENT if section == 2 else Look.LINE)
+	box.content_margin_left = 14; box.content_margin_right = 14
+	_chaos_row.add_theme_stylebox_override("panel", box)
+	for i in _chaos_buttons.size():
+		var b: Button = _chaos_buttons[i]
+		var lit: bool = Chaos.ORDER[i] == chaos_level
+		b.add_theme_color_override("font_color", Look.TEXT if lit else Look.MUTED)
+		if lit: b.add_theme_stylebox_override("normal", Look.box(Look.RAISED, 10, Look.ACCENT))
+		else: b.remove_theme_stylebox_override("normal")
+	_chaos_help.text = Chaos.sentence(chaos_level)
+	_chaos_about.text = Chaos.about(Chaos.booked(row.get("calls", [])), chaos_level)
 
 func navigate(direction: Vector2i) -> void:
-	if section == 0:
+	if section == 2:
+		if direction.x != 0: choose_chaos(Chaos.ORDER[clampi(Chaos.ORDER.find(chaos_level) + direction.x, 0, Chaos.ORDER.size() - 1)])
+		elif direction.y < 0:
+			section = _left
+			_show_choice()
+			_show_chaos()
+	elif direction.y > 0 and not chaos_level.is_empty() and (row_index == rows.size() - 1 if section == 0 else slider_index == _sliders.size()):
+		# Down from the last weather, or from the last of the sliders: the row under them.
+		section = 2
+		_show_choice()
+		_show_chaos()
+	elif section == 0:
 		if direction.y != 0: choose(posmod(row_index + direction.y, rows.size()))
 		elif direction.x != 0:
 			_clock = clampf(_clock + direction.x * 900.0, _first, _last)

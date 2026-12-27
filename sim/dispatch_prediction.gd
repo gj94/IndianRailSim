@@ -36,7 +36,8 @@ static func arrival_seconds(w, t: Train, target: float) -> float:
 	var tt = t.timetable
 	if tt == null: return seconds
 	if tt.at_stop: seconds += maxf(0, tt.release_time() - w.clock_seconds())
-	if RailWorld.native_core:
+	var slowed: int = w.disruptions.slow.version if w.disruptions != null else 0
+	if RailWorld.native_core or slowed > 0:
 		# Fast path: the dispatcher asks this for one train against many targets
 		# at the same instant (priority_dispatch.conflict, about 400 times a
 		# cycle). Where the train's remaining calls lie, and what each adds, does
@@ -49,12 +50,12 @@ static func arrival_seconds(w, t: Train, target: float) -> float:
 			if (target - places[k]) * direction <= 500: break
 			if (places[k] - at) * direction <= 100: continue
 			fast_seconds += adds[k]
-		if not RailWorld.verify_native: return fast_seconds
+		if not RailWorld.verify_native or slowed > 0: return fast_seconds
 		var scripted := seconds
+		var fresh := call_places(w, t, at, frames, first)
 		for i in range(first, tt.stops.size()):
 			var stop: Dictionary = tt.stops[i]
-			var e: Dictionary = w.graph.edges[stop.block]
-			var s: float = preload("res://sim/line_frames.gd").seen(frames, lerpf(e.get("chainage_start", 0), e.get("chainage_end", 0), stop.s / e.length), at)
+			var s: float = fresh[i - first]
 			if (target - s) * direction <= 500: break
 			if (s - at) * direction <= 100: continue
 			scripted += INF if stop.get("reverse", false) and not stop.get("reversed", false) else stop.dwell_minutes * 60 + limit / maxf(.1, t.max_accel) * .5 + limit / maxf(.1, t.service_decel) * .5
@@ -64,10 +65,11 @@ static func arrival_seconds(w, t: Train, target: float) -> float:
 		return fast_seconds
 	# Include intervening passenger calls; a distant fast train which is still
 	# serving several stops must not be treated as a non-stop express.
-	for i in range(tt.index + (1 if tt.at_stop else 0), tt.stops.size()):
+	var from_call: int = tt.index + (1 if tt.at_stop else 0)
+	var on_way := call_places(w, t, at, frames, from_call)
+	for i in range(from_call, tt.stops.size()):
 		var stop: Dictionary = tt.stops[i]
-		var e: Dictionary = w.graph.edges[stop.block]
-		var s: float = preload("res://sim/line_frames.gd").seen(frames, lerpf(e.get("chainage_start", 0), e.get("chainage_end", 0), stop.s / e.length), at)
+		var s: float = on_way[i - from_call]
 		if (target - s) * direction <= 500: break
 		if (s - at) * direction <= 100: continue
 		# Beyond a reversal still to be made the train is not on its way (sim/reversal.gd).
@@ -78,9 +80,9 @@ static func arrival_seconds(w, t: Train, target: float) -> float:
 ## axis and what each adds to an arrival estimate (`Train.eta_calls`), kept
 ## while nothing it is made from changes.
 ##
-## Kept across instants (perf): a call's place is LineFrames.seen(frames, x, at)
-## of a fixed chainage x, which depends on `at` only through which side of the
-## two junction limits it lies (_side), and what a call adds does not depend on
+## Kept across instants (perf): the calls' places (LineFrames.calls_seen) depend on
+## `at` only through which side of its line's junctions it lies (_side) and on the
+## train's direction, and what a call adds does not depend on
 ## the train's position or the time at all. Of the calls themselves only the next
 ## one is ever changed in place (a platform change, which also empties this
 ## table), and a call passed, a skipped call or a new timetable changes `first`,
@@ -95,23 +97,42 @@ static func remaining_calls(w, t: Train, at: float, frames: Array, limit: float)
 	# what the kept table is checked against.
 	var next_road: String = tt.stops[first].block if first < tt.stops.size() else ""
 	var next_marker: float = tt.stops[first].s if first < tt.stops.size() else 0.0
-	var side: int = _side(frames, at)
-	if calls.is_empty() or calls.side != side or not _same_frames(calls.frames, frames) or calls.first != first or not is_same(calls.table, tt) or calls.limit != limit or calls.count != tt.stops.size() or calls.road != next_road or calls.marker != next_marker or calls.accel != t.max_accel or calls.decel != t.service_decel:
-		var places := PackedFloat64Array(); var adds := PackedFloat64Array()
+	var side: int = _side(frames, at) * 2 + (1 if t.path[0].dir > 0 else 0)
+	# Slow stretches on its way (disruptions/slow_table.gd) are part of the table: another number, another table.
+	var slowed: int = w.disruptions.slow.version if w.disruptions != null else 0
+	if calls.is_empty() or calls.slowed != slowed or calls.side != side or not _same_frames(calls.frames, frames) or calls.first != first or not is_same(calls.table, tt) or calls.limit != limit or calls.count != tt.stops.size() or calls.road != next_road or calls.marker != next_marker or calls.accel != t.max_accel or calls.decel != t.service_decel:
+		var places := call_places(w, t, at, frames, first); var adds := PackedFloat64Array()
 		for i in range(first, tt.stops.size()):
 			var call: Dictionary = tt.stops[i]
-			var road: Dictionary = w.graph.edges[call.block]
-			places.append(preload("res://sim/line_frames.gd").seen(frames, lerpf(road.get("chainage_start", 0), road.get("chainage_end", 0), call.s / road.length), at))
 			# Beyond a reversal still to be made the train is not on its way (sim/reversal.gd).
 			adds.append(INF if call.get("reverse", false) and not call.get("reversed", false) else call.dwell_minutes * 60 + limit / maxf(.1, t.max_accel) * .5 + limit / maxf(.1, t.service_decel) * .5)
-		calls = {side = side, frames = frames, first = first, table = tt, limit = limit, count = tt.stops.size(), road = next_road, marker = next_marker,
+		if slowed > 0:
+			var with_slow: Array = w.disruptions.slow.into(w, t, first, limit, places, adds)
+			places = with_slow[0]; adds = with_slow[1]
+		calls = {slowed = slowed, side = side, frames = frames, first = first, table = tt, limit = limit, count = tt.stops.size(), road = next_road, marker = next_marker,
 			accel = t.max_accel, decel = t.service_decel, places = places, adds = adds}
 		t.eta_calls = calls
 	return calls
 
-## What LineFrames.seen(frames, x, from) reads of `from`: whether it lies at or
-## beyond the second line's limit, and at or beyond the south junction
-## (LineFrames.side: with several lines, which link each other axis is seen by).
+## Where the calls from number `first` on lie, on the train's axis: each the booked way
+## on from the one before (LineFrames.calls_seen).
+static func call_places(w, t: Train, at: float, frames: Array, first: int) -> PackedFloat64Array:
+	const Reversal := preload("res://sim/reversal.gd")
+	var tt = t.timetable
+	var calls := []
+	for i in range(first, tt.stops.size()):
+		var call: Dictionary = tt.stops[i]
+		var road: Dictionary = w.graph.edges[call.block]
+		var turns: bool = Reversal.is_reversal(call)
+		calls.append([lerpf(road.get("chainage_start", 0.0), road.get("chainage_end", 0.0), call.s / road.length),
+			int(call.depart_direction) if turns else int(call.direction), turns])
+	# Standing at a reversing call before its driver changes ends, it leaves the other way.
+	var direction: int = t.path[0].dir
+	if Reversal.pending(tt) and t.path[0].edge == tt.stops[tt.index].block: direction = int(tt.stops[tt.index].depart_direction)
+	return preload("res://sim/line_frames.gd").calls_seen(frames, at, direction, calls)
+
+## What LineFrames.calls_seen reads of the train's position: which side of its line's
+## junction points it lies (LineFrames.side).
 static func _side(frames: Array, from: float) -> int:
 	return preload("res://sim/line_frames.gd").side(frames, from)
 
@@ -126,6 +147,7 @@ static func next_call(w, t: Train) -> Dictionary:
 	var stop: Dictionary = tt.stops[index]
 	var distance: float = w._stop_distance(t.path[0].edge, t.path[0].dir, t.head_s, stop, [])
 	var seconds := travel_seconds(distance, t.speed, cruise(t), t.max_accel)
+	if w.disruptions != null and w.disruptions.slow.version > 0: seconds += w.disruptions.slow.before_next_call(w, t, cruise(t))
 	if tt.at_stop: seconds += maxf(0, tt.release_time() - w.clock_seconds())
 	return {name=stop.name, block=stop.block, index=index, distance=distance,
 		arrival=w.clock_seconds()+seconds, booked=tt.planned_arrival(index),

@@ -26,7 +26,7 @@ from mathutils import Vector, Matrix
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'assets' / 'models' / 'people'
+OUT = Path(os.environ.get('PAX_OUT') or ROOT / 'assets' / 'models' / 'people')   # (PAX_OUT: a trial build elsewhere)
 SEAT_Z = .43      # buttock contact height above the floor (old figures used this seat)
 SEAT_BACK = .12   # back of the pelvis behind the seat origin (posing frame, +Y = back)
 SMOOTH_PASSES = 10  # relax garment shells so anatomy does not read through cloth
@@ -242,6 +242,8 @@ def shell(body, region, keep, offset, name, colour_fn, pattern='plain', thicknes
     # border pinned, so chests and navels no longer read through the fabric.
     for v in bm.verts:
         v.co += v.normal * offset(world @ v.co) * scale
+    # (The body has a hundred vertices in a square centimetre there: they crumpled any cloth over them.)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if not v.is_boundary and any((world @ v.co - t).length < .05 for t in TIPS)], dist=.011 * scale)
     inner = [v for v in bm.verts if not v.is_boundary]
     from mathutils.bvhtree import BVHTree
     skin = bmesh.new(); skin.from_mesh(body.data)
@@ -256,12 +258,157 @@ def shell(body, region, keep, offset, name, colour_fn, pattern='plain', thicknes
             depth = (v.co - hit).dot(normal)
             if depth < gap: v.co += normal * (gap - depth)
     skin.free()
+    smooth_edges(bm)
     bm.normal_update()
     bm.to_mesh(me); bm.free()
     me.materials.clear(); me.materials.append(garment_material(name, pattern))
     if thickness:
         so = ob.modifiers.new('thick', 'SOLIDIFY'); so.thickness = thickness * scale; so.offset = -1
     return ob
+
+def smooth_edges(bm, times=10):
+    """Necklines, cuffs and hems as sewn: the open edge is relaxed along itself (pushed out
+    along the body's normals it came out like a saw)."""
+    ends = {}
+    for v in bm.verts:
+        if not v.is_boundary: continue
+        near = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+        if len(near) == 2: ends[v] = near
+    for _ in range(times):
+        at = {v: v.co * .5 + (n[0].co + n[1].co) * .25 for v, n in ends.items()}
+        for v, q in at.items(): v.co = q
+
+def bridge(ob, lo, hi, side, front=.22, back=.3, narrow=2.5, pull=0.0, who=None, fade=.05):
+    """Cloth is stretched over what it covers, it does not follow it in: across the chest from
+    one side to the other, and from the bust and the shoulder blades it falls (`front`, `back`:
+    how fast it may come in again, metres a metre) and does not cling to what is below them."""
+    w = ob.matrix_world; inv = w.inverted()
+    step = .01; nx = int(2 * side / step) + 1; nz = int((hi - lo) / step) + 1
+    at = [w @ v.co for v in ob.data.vertices]
+    inside = [abs(q.x) < side and lo - .005 < q.z < hi + .005 and (who is None or who(k)) for k, q in enumerate(at)]
+    mid = sum(q.y for q, i in zip(at, inside) if i) / max(1, sum(inside))
+    for face, fall in ((-1, front), (1, back)):
+        far = np.full((nz, nx), -9.0)     # how far out the garment is, in cells of its silhouette
+        for q, i in zip(at, inside):
+            if not i or (q.y - mid) * face < 0: continue
+            a = (q.x + side) / step; b = (q.z - lo) / step
+            for r_ in (int(b), int(b) + 1):
+                for c_ in (int(a), int(a) + 1):
+                    if 0 <= r_ < nz and 0 <= c_ < nx: far[r_, c_] = max(far[r_, c_], (q.y - mid) * face)
+        # What stands out alone and narrow (a nipple, a button of a navel) is not what cloth lies on.
+        R = int(narrow); disc = [(i, j) for i in range(-R, R + 1) for j in range(-R, R + 1) if i * i + j * j <= narrow * narrow]
+        for least in (True, False):
+            pad = np.pad(far, R, mode='edge'); known = pad > -1
+            pad = np.where(known, pad, 9.0 if least else -9.0)
+            stack = np.stack([pad[R + i:nz + R + i, R + j:nx + R + j] for i, j in disc])
+            far = np.where(far > -1, stack.min(0) if least else stack.max(0), far)
+        for r_ in range(nz):
+            have = [c for c in range(nx) if far[r_, c] > -1]
+            if len(have) < 3: continue
+            # The line pulled tight across this row (its upper convex hull).
+            line = []
+            for c in have:
+                while len(line) > 1 and (far[r_, line[-1]] - far[r_, line[-2]]) * (c - line[-2]) <= (far[r_, c] - far[r_, line[-2]]) * (line[-1] - line[-2]): line.pop()
+                line.append(c)
+            for a, b in zip(line, line[1:]):
+                for c in range(a, b + 1): far[r_, c] = max(far[r_, c], far[r_, a] + (far[r_, b] - far[r_, a]) * (c - a) / (b - a))
+        for r_ in range(nz - 2, -1, -1):
+            hangs = (far[r_ + 1] - fall * step) * (far[r_ + 1] > -1) + -9.0 * (far[r_ + 1] <= -1)
+            far[r_] = np.where(far[r_] > -1, np.maximum(far[r_], hangs), far[r_])
+        soft = far.copy()
+        for _ in range(4):
+            pad = np.pad(soft, 1, mode='edge'); ok = np.pad(far > -1, 1, mode='edge').astype(float)
+            total = sum(pad[1 + i:nz + 1 + i, 1 + j:nx + 1 + j] * ok[1 + i:nz + 1 + i, 1 + j:nx + 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1))
+            count = sum(ok[1 + i:nz + 1 + i, 1 + j:nx + 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1))
+            soft = np.where(far > -1, total / np.maximum(count, 1), far)
+        for k, (q, i) in enumerate(zip(at, inside)):
+            if not i or (q.y - mid) * face < 0: continue
+            a = min(max((q.x + side) / step, 0), nx - 1.001); b = min(max((q.z - lo) / step, 0), nz - 1.001)
+            c0 = int(a); r0 = int(b); u = a - c0; t = b - r0
+            cells = [soft[r0, c0], soft[r0, c0 + 1], soft[r0 + 1, c0], soft[r0 + 1, c0 + 1]]
+            if min(cells) < -1: continue
+            want = (cells[0] * (1 - u) + cells[1] * u) * (1 - t) + (cells[2] * (1 - u) + cells[3] * u) * t
+            here = (q.y - mid) * face
+            want = max(want, here - pull)
+            if want == here: continue
+            keep = smooth(side, side - fade, abs(q.x)) * smooth(hi, hi - .05, q.z)
+            ob.data.vertices[k].co = inv @ Vector((q.x, q.y + (want - here) * keep * face, q.z))
+    if pull:
+        bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table()
+        # (Fading out at both ends: the neck and the waist are seen.)
+        for band_, times in ((.0, 5), (.03, 8)):
+            zone = [v for v in bm.verts if lo + .06 + band_ < (w @ v.co).z < hi - .05 - band_ and abs((w @ v.co).x) < side - .03 and (who is None or who(v.index))]
+            for _ in range(times): bmesh.ops.smooth_vert(bm, verts=zone, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bm.to_mesh(ob.data); bm.free()
+    ob.data.update()
+
+def in_vee(q, neck, grow=0.0):
+    """The opening of a shirt with its top button undone."""
+    return q.y < 0 and q.z > neck - .062 - grow + abs(q.x) * 1.9 and abs(q.x) < .06 and q.z < neck + .06
+
+def open_vee(ob, neck):
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    w = ob.matrix_world; inv = w.inverted()
+    for s_ in (1, -1):
+        near = [f for f in bm.faces if (w @ f.calc_center_median()).y < 0 and abs((w @ f.calc_center_median()).x) < .08 and (w @ f.calc_center_median()).z > neck - .1 and (w @ f.calc_center_median()).x * s_ > -.02]
+        geom = near + list({e for f in near for e in f.edges}) + list({v for f in near for v in f.verts})
+        normal = Vector((-s_ * 1.9, 0, 1)).normalized()
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=inv @ Vector((0, 0, neck - .062)), plane_no=(inv.to_3x3() @ normal).normalized())
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if in_vee(w @ f.calc_center_median(), neck)], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    smooth_edges(bm, 3)
+    bm.to_mesh(ob.data); bm.free()
+
+def shirt_collar(ob, neck):
+    """The collar as an object of its own: a stand round the neck and the fall turned down over
+    it, to two points either side of the open throat. It lies on the shirt, not in it."""
+    from mathutils.bvhtree import BVHTree
+    w = ob.matrix_world
+    tree = BVHTree.FromPolygons([w @ v.co for v in ob.data.vertices], [tuple(q.vertices) for q in ob.data.polygons])
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    ring = [w @ v.co for v in bm.verts if v.is_boundary and (w @ v.co).z > neck - .07 and abs((w @ v.co).x) < .11]
+    bm.free()
+    if len(ring) < 12: return None
+    cx = 0.0; cy = (min(q.y for q in ring) + max(q.y for q in ring)) / 2
+    count = 44; gap = .2     # (radians of open throat either side of the front)
+    def spot(a):
+        best = min(ring, key=lambda q: abs((math.atan2(q.x - cx, -(q.y - cy)) - a + math.pi) % math.tau - math.pi) + (0 if q.z > neck - .045 else .4))
+        return best
+    rows = [[], [], [], []]
+    for k in range(count + 1):
+        a = gap + (math.tau - 2 * gap) * k / count
+        a = a if a <= math.pi else a - math.tau
+        near = [q for q in ring if abs((math.atan2(q.x - cx, -(q.y - cy)) - a + math.pi) % math.tau - math.pi) < .22 and q.z > neck - .05]
+        if not near: near = [spot(a)]
+        radius = sum(math.hypot(q.x - cx, q.y - cy) for q in near) / len(near)
+        z = neck + .012 - .016 * smooth(1.2, .2, abs(a))
+        out = Vector((math.sin(a), -math.cos(a), 0))
+        front = smooth(1.15, .25, abs(a))
+        foot = Vector((cx, cy, 0)) + out * (radius + .001)
+        top = foot + out * -.001 + Vector((0, 0, z + .017))
+        fold = foot + out * .006 + Vector((0, 0, z + .014))
+        drop = .034 + .03 * front
+        tip = foot + out * (.017 + .012 * front) + Vector((0, 0, z + .014 - drop))
+        def lay(q, least):
+            hit, normal, _, dist = tree.find_nearest(q)
+            if hit is None: return q
+            if normal.dot(hit - Vector((cx, cy, hit.z))) < 0 and abs(normal.z) < .7: normal = -normal
+            depth = (q - hit).dot(normal)
+            return q + normal * (least - depth) if depth < least else q
+        tip = lay(tip, .005)
+        middle = lay(fold.lerp(tip, .5) + out * .003, .006)
+        rows[0].append(foot + Vector((0, 0, z - .012))); rows[1].append(top); rows[2].append(middle); rows[3].append(tip)
+    for row in rows:
+        for _ in range(3):
+            soft = [row[0]] + [row[i] * .5 + (row[i - 1] + row[i + 1]) * .25 for i in range(1, len(row) - 1)] + [row[-1]]
+            row[:] = soft
+    me = bpy.data.meshes.new('collar'); made = bpy.data.objects.new('collar', me); bpy.context.collection.objects.link(made)
+    bm = bmesh.new()
+    vs = [[bm.verts.new(q) for q in row] for row in rows]
+    for a, b in zip(vs, vs[1:]):
+        for i in range(count): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bm.to_mesh(me); bm.free()
+    return made
 
 def collar(ob, neck):
     """A shirt's turned-down collar: the neckline's edge folded out and down, deepest at the
@@ -344,8 +491,10 @@ def apply_modifiers(ob):
     old = ob.data; ob.modifiers.clear(); ob.data = me
     if old.users == 0: bpy.data.meshes.remove(old)
 
-def garment_material(name, pattern, fold_top=None):
-    """Bake-time cloth: painted colour times a woven, checked or striped pattern."""
+def garment_material(name, pattern, fold_top=None, sewn=None):
+    """Bake-time cloth: painted colour times a woven, checked or striped pattern. `sewn` (neck
+    height, hem height, breast pocket's middle x, z): a shirt's front edge with its buttons and
+    the pocket's seam, drawn at their places in the finished figure (front = +Y)."""
     mat = bpy.data.materials.new('cloth_' + name); mat.use_nodes = True
     nt = mat.node_tree; n = nt.nodes; l = nt.links
     bsdf = n['Principled BSDF']
@@ -378,9 +527,24 @@ def garment_material(name, pattern, fold_top=None):
         l.new(out, fm.inputs[6]); l.new(fr.outputs['Result'], fm.inputs[7]); out = fm.outputs[2]
     if pattern in ['check', 'stripe']:
         sep = n.new('ShaderNodeSeparateXYZ'); l.new(tex.outputs['Object'], sep.inputs[0])
+        # The threads run along the cloth: across it by x in front and behind and by y on the flanks,
+        # up it by z, over the shoulders by y (by x alone the checks swelled into rings at the sides).
+        nrm = n.new('ShaderNodeSeparateXYZ'); l.new(tex.outputs['Normal'], nrm.inputs[0])
+        def way(kind, a, b=None):
+            k = n.new('ShaderNodeMath'); k.operation = kind
+            for i, v in enumerate((a, b)):
+                if v is None: continue
+                if isinstance(v, (int, float)): k.inputs[i].default_value = v
+                else: l.new(v, k.inputs[i])
+            return k.outputs[0]
+        def pick(test, yes, no):
+            return way('ADD', way('MULTIPLY', yes, test), way('MULTIPLY', no, way('SUBTRACT', 1.0, test)))
+        flank = way('GREATER_THAN', way('ABSOLUTE', nrm.outputs[0]), way('MULTIPLY', way('ABSOLUTE', nrm.outputs[1]), 1.15))
+        flat = way('GREATER_THAN', way('ABSOLUTE', nrm.outputs[2]), .74)
+        coords = (pick(way('MULTIPLY', flank, way('SUBTRACT', 1.0, flat)), sep.outputs[1], sep.outputs[0]), None, pick(flat, sep.outputs[1], sep.outputs[2]))
         def band(axis, freq):
             m1 = n.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; m1.inputs[1].default_value = freq
-            l.new(sep.outputs[axis], m1.inputs[0])
+            l.new(coords[axis], m1.inputs[0])
             s = n.new('ShaderNodeMath'); s.operation = 'SINE'; l.new(m1.outputs[0], s.inputs[0])
             g = n.new('ShaderNodeMath'); g.operation = 'GREATER_THAN'; g.inputs[1].default_value = .55; l.new(s.outputs[0], g.inputs[0])
             return g
@@ -394,6 +558,31 @@ def garment_material(name, pattern, fold_top=None):
         lighter = n.new('ShaderNodeMix'); lighter.data_type = 'RGBA'; lighter.blend_type = 'MULTIPLY'; lighter.inputs['Factor'].default_value = 1
         l.new(out, lighter.inputs[6]); lighter.inputs[7].default_value = (.62, .62, .66, 1)
         l.new(lighter.outputs[2], dark.inputs[7]); out = dark.outputs[2]
+    if sewn is not None:
+        neck, hem, px, pz = sewn
+        pos = n.new('ShaderNodeSeparateXYZ'); l.new(tex.outputs['Object'], pos.inputs[0])
+        def op(kind, a, b=None, c=None):
+            m_ = n.new('ShaderNodeMath'); m_.operation = kind
+            for i, v in enumerate((a, b, c)):
+                if v is None: continue
+                if isinstance(v, (int, float)): m_.inputs[i].default_value = v
+                else: l.new(v, m_.inputs[i])
+            return m_.outputs[0]
+        less = lambda a, b: op('LESS_THAN', a, b)
+        x, y, z = pos.outputs[0], pos.outputs[1], pos.outputs[2]
+        ahead = op('GREATER_THAN', y, .02)
+        edge = less(op('ABSOLUTE', op('SUBTRACT', x, .016)), .0014)                       # the front's edge
+        stitch = op('MULTIPLY', less(op('ABSOLUTE', op('ADD', x, .013)), .0008), .6)       # and its stitching
+        up_ = op('SUBTRACT', op('MODULO', op('SUBTRACT', neck + 2 * .088 - .075, z), .088), .044)
+        button = less(op('SQRT', op('ADD', op('MULTIPLY', x, x), op('MULTIPLY', up_, up_))), .0056)
+        qx = op('ABSOLUTE', op('SUBTRACT', x, px)); qz = op('ABSOLUTE', op('SUBTRACT', z, pz))
+        box_ = lambda hx, hz: op('MULTIPLY', less(qx, hx), less(qz, hz))
+        pocket = op('MULTIPLY', op('SUBTRACT', box_(.0545, .0605), box_(.052, .058)), .8)
+        mouth = op('MULTIPLY', op('MULTIPLY', less(qx, .053), less(op('ABSOLUTE', op('SUBTRACT', z, pz + .058)), .0022)), 1.0)
+        dark = op('MULTIPLY', op('MAXIMUM', op('MAXIMUM', op('MAXIMUM', edge, stitch), button), op('MAXIMUM', pocket, mouth)), ahead)
+        seam = n.new('ShaderNodeMix'); seam.data_type = 'RGBA'; seam.blend_type = 'MULTIPLY'
+        l.new(op('MULTIPLY', dark, .5), seam.inputs['Factor']); l.new(out, seam.inputs[6]); seam.inputs[7].default_value = (.12, .12, .13, 1)
+        out = seam.outputs[2]
     l.new(out, bsdf.inputs['Base Color'])
     bsdf.inputs['Roughness'].default_value = .9
     return mat
@@ -432,19 +621,34 @@ def outfit(key, p, body, region, rig, m):
             cuts.append((Vector((0, -.06, neck + collar - drop)), Vector((0, -1, 1.0 if whole else 1.4)).normalized(), None if whole else {'torso', 'head'}))
         return cuts + sleeve_cuts(m, sleeve)
     if p['outfit'] in ['shirt_mundu', 'shirt_trousers', 'tee_jeans']:
-        lo = hip - .13 if p['outfit'] == 'shirt_mundu' else hip - .035
+        # (Standing, the shirt below the waist is one drape, drapes(): a shell of the body follows
+        # each thigh by itself, and its hem came out through the mundu in slits.)
+        tail = hip - .13 if p['outfit'] == 'shirt_mundu' else hip - .075
+        lo = (hip - .13 if p['outfit'] == 'shirt_mundu' else hip - .035) if p.get('_seated') else waist - .09
         keep = torso_shell(lo, p['sleeve'], .035 if p['outfit'] != 'tee_jeans' else .02)
         def off(co):
             hang = max(0, min(1, (chest - co.z) / (chest - lo)))
-            return .009 + .022 * hang
+            # (Its last hand's breadth goes in under the tail, below the line where they meet: the
+            # trunk leans, and at the back a shorter one left a slit.)
+            under = 0.0 if p.get('_seated') else smooth(waist - .045, lo, co.z)
+            return .009 + .022 * hang * (1 - .9 * under)
         shirt = p['shirt']
-        def col(co):
-            if p['outfit'] != 'tee_jeans' and co.y < 0 and abs(co.x) < .009 and co.z < neck - .03: return tuple(v * .85 for v in shirt)
-            return shirt
-        cuts = torso_cuts(lo, p['sleeve'], .02, .0 if p['outfit'] == 'tee_jeans' else .03)
+        def col(co): return shirt
+        buttoned = p['outfit'] != 'tee_jeans'
+        cuts = torso_cuts(lo, p['sleeve'], .012 if buttoned else -.004, .0 if buttoned else .022)
         made.append(shell(body, region, keep, off, 'shirt', col, p['pattern'], cuts=cuts))
-        if p['outfit'] != 'tee_jeans': collar(made[-1], neck)
-        covers.append(lambda co, r, keep=keep, ins=inside(cuts): keep(co, r) and ins(co, r))
+        p['_sewn'] = (neck, tail, -.085, chest + .005) if buttoned else None
+        bridge(made[-1], lo, neck - .02, abs(m['shoulderL'].x) * .95, .12, .16)
+        if buttoned:
+            open_vee(made[-1], neck)
+            band = shirt_collar(made[-1], neck)
+            made[-1].data.materials.clear(); made[-1].data.materials.append(garment_material('shirt', p['pattern'], sewn=p['_sewn']))
+            if band is not None:
+                for g in made[-1].vertex_groups: band.vertex_groups.new(name=g.name)
+                carry_weights(made[-1], band)
+                band.data.materials.append(garment_material('collar', p['pattern'])); paint(band, col)
+                made.append(band)
+        covers.append(lambda co, r, keep=keep, ins=inside(cuts), vee=buttoned: keep(co, r) and ins(co, r) and not (vee and in_vee(co, neck, .016)))
     if p['outfit'] in ['shirt_trousers', 'tee_jeans']:
         def keep(co, r): return co.z < waist + .05 and co.z > m['ankle'] - .02 and r not in ['armL', 'armR', 'head'] and (r != 'torso' or abs(co.x) < reach)
         made.append(shell(body, region, keep, lambda co: .011 + .012 * max(0, (m['knee'] - co.z) / (m['knee'] - m['ankle'])), 'trousers', lambda co: p['trousers'],
@@ -453,10 +657,11 @@ def outfit(key, p, body, region, rig, m):
     if p['outfit'] == 'churidar':
         # Standing, the kurta below the waist is one drape (drapes()), so it hangs straight
         # from the hips instead of ballooning out under a shell cut at the hip.
-        lo = hip - .1 if p.get('_seated') else waist - .02
+        lo = hip - .1 if p.get('_seated') else waist - .09
         keep = torso_shell(lo, p['sleeve'], .07)
         cuts = torso_cuts(lo, p['sleeve'], .01, .04, True)
-        made.append(shell(body, region, keep, lambda co: .01 + .012 * max(0, min(1, (chest - co.z) / (chest - lo))), 'kurta', lambda co: p['kurta'], p['pattern'], cuts=cuts))
+        made.append(shell(body, region, keep, lambda co: .01 + .012 * max(0, min(1, (chest - co.z) / (chest - lo))) * (1 - (0.0 if p.get('_seated') else .9 * smooth(waist - .045, lo, co.z))), 'kurta', lambda co: p['kurta'], p['pattern'], cuts=cuts))
+        bridge(made[-1], lo, neck - .04, abs(m['shoulderL'].x) * .95, .2, .25)
         covers.append(lambda co, r, keep=keep, ins=inside(cuts): keep(co, r) and ins(co, r))
         def keep_l(co, r): return co.z < waist + .04 and co.z > m['ankle'] - .02 and r not in ['armL', 'armR', 'head'] and (r != 'torso' or abs(co.x) < reach)
         made.append(shell(body, region, keep_l, lambda co: .005, 'leggings', lambda co: p['leggings'], thickness=0,
@@ -468,22 +673,214 @@ def outfit(key, p, body, region, rig, m):
         keep = torso_shell(lo, .5, .09)
         cuts = torso_cuts(lo, .5, -.012, .04, True)
         made.append(shell(body, region, keep, lambda co: .01 + .006 * smooth(-.02, .05, co.y), 'blouse', lambda co: p['blouse'], cuts=cuts))
+        bridge(made[-1], lo, neck - .06, abs(m['shoulderL'].x) * .95, .6, .6)
         covers.append(lambda co, r, keep=keep, ins=inside(cuts): keep(co, r) and ins(co, r))
-        # Pallu: diagonal from the left shoulder to the right hip, front and back.
-        sw = abs(m['shoulderL'].x)
-        top = m['shoulderL'].z + .03
-        base_z = waist - .05; H = top - base_z
-        k = .66 * H / (2 * sw); z0 = base_z + .75 * H
-        n = Vector((-k, 0, 1)).normalized(); p0 = Vector((0, 0, z0))
-        def pallu_keep(co, r):
-            if r in ['armL', 'armR'] and arm_t(co, m, r[-1]) > .32: return False
-            if r == 'head' or co.z > neck + .02 or co.z < base_z - .05: return False
-            return (co - p0).dot(n) < .05
-        def pallu_col(co):
-            return p['border'] if (co - p0).dot(n) > -.047 else p['sari']
-        made.append(shell(body, region, pallu_keep, lambda co: .017 + .01 * max(0, min(1, (chest - co.z) / .2)), 'pallu', pallu_col, thickness=.003,
-            cuts=[(p0, n, None), (p0 - n * .045, n, None, 'split'), (Vector((0, 0, base_z)), Vector((0, 0, -1)), None)] + sleeve_cuts(m, .3)))
+        # (The rest of the sari is draped over the posed figure: sari_front, pallu_tail.)
     return made, covers
+
+def carry_weights(src, ob):
+    """A piece sewn to a garment moves as the garment does at the nearest place."""
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(src.data.vertices)); w = src.matrix_world
+    for v in src.data.vertices: tree.insert(w @ v.co, v.index)
+    tree.balance()
+    for v in ob.data.vertices:
+        _, i, _ = tree.find(ob.matrix_world @ v.co)
+        for g in src.data.vertices[i].groups: ob.vertex_groups[g.group].add([v.index], g.weight, 'REPLACE')
+
+def clear_of(ob, under, gap, posed=False):
+    """Pushes a garment out wherever it is not at least `gap` outside the one worn under it."""
+    from mathutils.bvhtree import BVHTree
+    w = under.matrix_world; mine = ob.matrix_world; inv = mine.inverted()
+    at = posed_points(under) if posed else [w @ v.co for v in under.data.vertices]
+    tree = BVHTree.FromPolygons(at, [tuple(q.vertices) for q in under.data.polygons])
+    for v in ob.data.vertices:
+        q = mine @ v.co
+        hit, normal, _, dist = tree.find_nearest(q)
+        if hit is None or dist > .06: continue
+        depth = (q - hit).dot(normal)
+        if depth < gap: v.co = inv @ (q + normal * (gap - depth))
+    ob.data.update()
+
+def slim_under(ob, hem, by=.024):
+    """Trouser legs under a skirt that hangs over them: thinner above its hem and gone a hand's
+    breadth higher, so that a knee put forward does not come through the skirt."""
+    at = posed_points(ob); inv = ob.matrix_world.inverted().to_3x3()
+    side = [q.x > 0 for q in at]
+    bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table()
+    for left in (True, False):
+        ring = [q for q, s_ in zip(at, side) if s_ == left and hem - .05 < q.z < hem + .12]
+        if not ring: continue
+        mid = sum(ring, Vector()) / len(ring)
+        for v in bm.verts:
+            q = at[v.index]
+            if side[v.index] != left: continue
+            out = Vector((q.x - mid.x, q.y - mid.y, 0))
+            if out.length > 1e-4: v.co -= inv @ (out.normalized() * by * smooth(hem - .004, hem + .03, q.z))
+    gone = [at[v.index].z > hem + .11 for v in bm.verts]
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(gone[v.index] for v in f.verts)], context='FACES_ONLY')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(ob.data); bm.free()
+
+def cut_below(ob, z, way=-1):
+    """A hem: everything below `z` (above it, `way` 1) goes, and the edge is a clean line."""
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.faces[:] + bm.edges[:] + bm.verts[:], plane_co=Vector((0, 0, z)), plane_no=Vector((0, 0, way)), clear_outer=True)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    smooth_edges(bm, 4)
+    bm.to_mesh(ob.data); bm.free()
+
+def sari_front(under, J, m, colour, border):
+    """The sari across the front: out of the skirt at the right hip, round the front and up to the
+    left shoulder, its gold edge uppermost. Laid on the posed trunk as a net round it: at every
+    direction and height as far out as what is under it reaches, pulled tight over hollows.
+    Returns the object and the edge's slope and height at the middle."""
+    sh = J['shoulderL']; w0 = abs(sh.x); floor = m['waist'] - .032
+    cy = sum(q.y for q in under) / len(under)
+    a0, a1 = math.radians(-128), math.radians(97); nu, nv = 44, 20      # (0 = straight ahead, + to the left)
+    step = .012; nz = int((sh.z + .02 - floor) / step) + 1
+    field = np.zeros((nz, nu + 1))
+    for q in under:
+        a = math.atan2(q.x, -(q.y - cy)); rr = math.hypot(q.x, q.y - cy)
+        c = (a - a0) / (a1 - a0) * nu; j = (q.z - floor) / step
+        for jj in range(int(j) - 1, int(j) + 3):
+            for cc in range(int(c) - 1, int(c) + 3):
+                if 0 <= jj < nz and 0 <= cc <= nu and abs(jj - j) < 1.4 and abs(cc - c) < 1.7: field[jj, cc] = max(field[jj, cc], rr)
+    for j in range(nz):
+        for c in range(nu + 1):
+            if field[j, c] == 0: field[j, c] = max([field[jj, cc] for jj in range(max(0, j - 2), min(nz, j + 3)) for cc in range(max(0, c - 3), min(nu + 1, c + 4))] or [0])
+    close_in = field.copy()
+    # Tight across hollows, and falling from the bust.
+    for j in range(nz):
+        row = field[j].copy()
+        for c in range(nu + 1):
+            for d in range(1, 9):
+                l_, r_ = max(0, c - d), min(nu, c + d)
+                row[c] = max(row[c], (field[j, l_] * (r_ - c) + field[j, r_] * (c - l_)) / max(1, r_ - l_))
+        field[j] = row
+    for j in range(nz - 2, -1, -1): field[j] = np.maximum(field[j], field[j + 1] - .3 * step)
+    for _ in range(3):
+        pad = np.pad(field, 1, mode='edge')
+        field = np.maximum(field, sum(pad[1 + i:nz + 1 + i, 1 + j:nu + 2 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9)
+    # (Where it comes up out of the skirt it lies on the waist.)
+    for j in range(nz):
+        k = smooth(m['waist'] + .0, m['waist'] + .06, floor + j * step)
+        field[j] = field[j] * k + close_in[j] * (1 - k)
+    def reach(a, z):
+        c = min(max((a - a0) / (a1 - a0) * nu, 0), nu - .001); j = min(max((z - floor) / step, 0), nz - 1.001)
+        c0, j0 = int(c), int(j); u, t = c - c0, j - j0
+        return (field[j0, c0] * (1 - u) + field[j0, c0 + 1] * u) * (1 - t) + (field[j0 + 1, c0] * (1 - u) + field[j0 + 1, c0 + 1] * u) * t
+    xs, zs = w0 * .46, sh.z + .012      # (from there pallu_tail takes it over the shoulder)
+    slope = (zs - (m['waist'] + .055)) / (xs + w0 * .82)
+    def crest(a):
+        # How high the edge is in this direction: x where it crosses, found by going out along it.
+        z = zs
+        for _ in range(12):
+            x = math.sin(a) * reach(a, min(z, sh.z)); want = min(zs, zs + (x - xs) * slope)
+            z = z * .4 + want * .6
+        if a > math.radians(62): z = zs - (zs - (sh.z - .15)) * smooth(math.radians(62), math.radians(84), a)
+        if a < math.radians(-75): z -= (z - floor - .02) * smooth(math.radians(-75), a0, a)
+        return max(z, floor + .02)
+    tops = [crest(a0 + (a1 - a0) * i / nu) for i in range(nu + 1)]
+    grid_ = []
+    for i in range(nu + 1):
+        a = a0 + (a1 - a0) * i / nu; top = tops[i]; col_ = []
+        # (Its width is across the edge, however steep that is here.)
+        i0, i1 = max(0, i - 1), min(nu, i + 1); ai = lambda q: a0 + (a1 - a0) * q / nu
+        run = abs(math.sin(ai(i1)) * reach(ai(i1), tops[i1]) - math.sin(ai(i0)) * reach(ai(i0), tops[i0]))
+        deep = .042 * min(1.6, math.hypot(1, (tops[i1] - tops[i0]) / max(run, .004)))
+        for j in range(nv + 1):
+            down = deep * j / 3 if j <= 3 else deep + (top - deep - floor) * (j - 3) / (nv - 3)
+            z = max(top - down, floor)
+            # Folds run with the edge, gathered towards the shoulder, spread at the hip.
+            fold = (.5 + .5 * math.sin(j * 1.45 + .8 * math.sin(i * .14))) * .0045 * smooth(2.5, 5, j) * smooth(floor + .02, floor + .12, z)
+            rr = reach(a, z) + .006 + .009 * smooth(m['waist'], m['waist'] + .05, z) + fold
+            col_.append(Vector((math.sin(a) * rr, cy - math.cos(a) * rr, z)))
+        grid_.append(col_)
+    me = bpy.data.meshes.new('pallu_front'); ob = bpy.data.objects.new('pallu_front', me); bpy.context.collection.objects.link(ob)
+    bm = bmesh.new(); cl = bm.verts.layers.float_color.new('cloth')
+    # (Its top under the shoulder's folds is cloth: the edge goes on up the inner side of those.)
+    first = next((i for i in range(nu + 1) if i > nu // 2 and tops[i] > zs - .012), nu)
+    for i0, i1, j0, j1, tone in ((0, first, 0, 3, border), (first, nu, 0, 3, colour), (0, nu, 3, nv, colour)):
+        vs = [[bm.verts.new(grid_[i][j]) for j in range(j0, j1 + 1)] for i in range(i0, i1 + 1)]
+        for row in vs:
+            for v in row: v[cl] = (*srgb(tone), 1)
+        for r0, r1 in zip(vs, vs[1:]):
+            for j in range(j1 - j0):
+                if (r0[j].co - r0[j + 1].co).length + (r1[j].co - r1[j + 1].co).length < .0015: continue
+                bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j]))
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.normal_update(); bm.to_mesh(me); bm.free()
+    me.materials.append(garment_material('pallu_front', 'plain'))
+    return ob, (slope, zs - xs * slope)
+
+def pallu_tail(torso, skirt, J, m, depth, colour, border, bottom):
+    """The end of a sari: from the left shoulder it falls loose down the back in soft folds,
+    past the hip, a gold band across its end. Front is -Y here."""
+    sh = J['shoulderL']; hip = m['hip']; front, back = depth
+    x0 = sh.x * .5; x1 = sh.x * 1.04
+    under = [q for q in torso if q.z > hip - .02 and -.02 < q.x < sh.x * 1.15] + [w_ for w_ in skirt if w_.z > bottom - .03 and w_.x > -.02]
+    nu, rows = 18, []
+    over = {}
+    for i in range(nu + 1):
+        u = i / nu; x = x0 + (x1 - x0) * u
+        # Over the top of the shoulder from the front edge of the band.
+        crest = [q for q in torso if abs(q.x - min(x, sh.x * .92)) < .02 and q.z > sh.z - .07 and abs(q.y - sh.y) < .05]
+        zc = max((q.z for q in crest), default=sh.z + .02); yc = next((q.y for q in crest if q.z == zc), 0.0)
+        over[i] = (x, yc, zc)
+    for k in range(3):   # (read off scattered points: evened out)
+        over = {i: tuple(sum(over[j][c] for j in range(max(0, i - 2), min(nu, i + 2) + 1)) / len(range(max(0, i - 2), min(nu, i + 2) + 1)) if c else over[i][0] for c in range(3)) for i in over}
+    grid_ = []
+    heights = [None] * 6 + [sh.z - .02 - (sh.z - .02 - bottom) * t / 19 for t in range(20)]
+    out = [None] * (nu + 1)
+    for j, z in enumerate(heights):
+        row = []
+        for i in range(nu + 1):
+            u = i / nu; x, yc, zc = over[i]
+            xs = sh.x * .7 + (x - sh.x * .7) * .8
+            wave = .003 * math.sin(u * math.tau * 3.2 + .7)
+            if j < 3:
+                # Up from the chest, over the end of the cloth that comes across it.
+                zf = sh.z + (-.045, -.014, .014)[j]
+                y = min((q.y for q in torso if abs(q.x - xs) < .024 and abs(q.z - zf) < .014), default=yc - .05)
+                row.append(Vector((xs, y + (.02, -.001, -.008)[j] - wave, zf))); continue
+            if j < 6:
+                y = yc + (-.018, .008, .03)[j - 3]
+                lies = max((q.z for q in torso if abs(q.x - xs) < .024 and abs(q.y - y) < .016 and q.z > sh.z - .1), default=zc)
+                row.append(Vector((xs, y, lies + .012 + wave))); continue
+            fall = (sh.z - z) / (sh.z - bottom)
+            # Narrower at the shoulder, where it is gathered; it opens as it falls.
+            wide = .8 + .2 * smooth(0, .8, fall)
+            xx = sh.x * .7 + (x - sh.x * .7) * wide
+            near = [q.y for q in under if abs(q.x - xx) < .025 and abs(q.z - z) < .022]
+            y = max(near, default=out[i] if out[i] is not None else back) + .016
+            # It hangs from what stands out farthest above, coming in only slowly.
+            y = max(y, (out[i] - .0035) if out[i] is not None else y)
+            out[i] = y
+            fold = math.sin(u * math.tau * 3.2 + .7 + .5 * math.sin(fall * 2.4)) * (.006 + .009 * fall)
+            row.append(Vector((xx, y + abs(fold) * .4 + fold * .6 + .006, z + .012 * math.sin(u * 5.0) * smooth(.8, 1, fall))))
+        grid_.append(row)
+    for _ in range(2):
+        for j in range(7, len(grid_) - 1):
+            for i in range(nu + 1): grid_[j][i].y = grid_[j][i].y * .5 + (grid_[j - 1][i].y + grid_[j + 1][i].y) * .25
+    for j in range(6):
+        for _ in range(2):
+            ys = [q.y for q in grid_[j]]; zs_ = [q.z for q in grid_[j]]
+            for i in range(1, nu): grid_[j][i].y = (ys[i - 1] + 2 * ys[i] + ys[i + 1]) / 4; grid_[j][i].z = (zs_[i - 1] + 2 * zs_[i] + zs_[i + 1]) / 4
+    me = bpy.data.meshes.new('pallu_tail'); ob = bpy.data.objects.new('pallu_tail', me); bpy.context.collection.objects.link(ob)
+    bm = bmesh.new(); cl = bm.verts.layers.float_color.new('cloth')
+    last = len(grid_) - 1
+    def strip(a, b, tone, i0=0, i1=nu):
+        vs = [[bm.verts.new(q) for q in grid_[j][i0:i1 + 1]] for j in range(a, b + 1)]
+        for row in vs:
+            for v in row: v[cl] = (*srgb(tone), 1)
+        for r0, r1 in zip(vs, vs[1:]):
+            for i in range(i1 - i0): bm.faces.new((r0[i], r1[i], r1[i + 1], r0[i + 1]))
+    # (The gold edge that came across the front runs down its inner side.)
+    strip(0, last - 3, border, 0, 4); strip(0, last - 3, colour, 4, nu); strip(last - 3, last - 1, border); strip(last - 1, last, colour)
+    bm.normal_update(); bm.to_mesh(me); bm.free()
+    me.materials.append(garment_material('pallu_tail', 'plain'))
+    return ob
 
 def leg_points(body, region, m, lo, hi, z_override=None):
     dg = bpy.context.evaluated_depsgraph_get()
@@ -496,29 +893,48 @@ def leg_points(body, region, m, lo, hi, z_override=None):
     ev.to_mesh_clear()
     return pts
 
-def hug(ob, target, z_lo, z_hi, lift=.0025, grow=None):
+def hug(ob, target, z_lo, z_hi, lift=.0025, grow=None, only=None):
     """Draws the top of a drape in onto the garment it hangs from (from nothing at z_lo to
     all the way at z_hi), so the two are one surface there instead of a ledge round the hips.
     With `grow` (height -> lift) the drape is only ever let out to meet the garment, never
     drawn in: a mundu swells a few millimetres to close the gap under a shirt's hem."""
     from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get(); ev = target.evaluated_get(dg); me = ev.to_mesh()
-    tree = BVHTree.FromPolygons([ev.matrix_world @ v.co for v in me.vertices], [tuple(q.vertices) for q in me.polygons])
+    tree = BVHTree.FromPolygons([ev.matrix_world @ v.co for v in me.vertices], [tuple(q.vertices) for q in me.polygons if only is None or all(only(i) for i in q.vertices)])
     ev.to_mesh_clear()
     cx = sum(v.co.x for v in ob.data.vertices) / len(ob.data.vertices); cy = sum(v.co.y for v in ob.data.vertices) / len(ob.data.vertices)
     for v in ob.data.vertices:
         w = smooth(z_lo, z_hi, v.co.z)
         if w <= 0: continue
-        hit, normal, _, dist = tree.find_nearest(v.co)
-        if hit is None: continue
         out = Vector((v.co.x - cx, v.co.y - cy, 0))
         if out.length < 1e-4: continue
-        at = hit + out.normalized() * (lift if grow is None else grow(v.co.z))
+        hit = tree.find_nearest(v.co)[0]
+        if hit is None: continue
+        at = hit + out.normalized() * ((lift(v.co.z) if callable(lift) else lift) if grow is None else grow(v.co.z))
         if grow is not None and Vector((at.x - v.co.x, at.y - v.co.y, 0)).dot(out) <= 0: continue
         v.co.x += (at.x - v.co.x) * w; v.co.y += (at.y - v.co.y) * w
+    if grow is None: iron(ob, z_lo)
+
+def iron(ob, z_lo):
+    """The dents ironed out above z_lo (neighbours can find two places of a bent garment nearest)."""
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    near = [v for v in bm.verts if v.co.z > z_lo and not v.is_boundary]
+    for _ in range(8): bmesh.ops.smooth_vert(bm, verts=near, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=False)
+    bm.to_mesh(ob.data); bm.free()
 
 def drapes(key, p, body, region, m, seated, garments=()):
     made = []
+    if p['outfit'] in ('shirt_mundu', 'shirt_trousers', 'tee_jeans') and not seated:
+        # The shirt from the waist down: it hangs straight from the widest there is, open below.
+        shirt = next(g for g in garments if g.name.startswith('shirt'))
+        hem = m['hip'] - (.13 if p['outfit'] == 'shirt_mundu' else .075)
+        group = inflate(leg_points(body, region, m, hem - .05, m['waist'] + .012), .026)
+        tail = drape('shirt_tail', [group], lambda co: p['shirt'], p['pattern'], voxel=.011, shape=lambda ob: hug(ob, shirt, m['waist'] - .16, m['waist'] - .045, .004))
+        trousers = next((g for g in garments if g.name.startswith('trousers')), None)
+        if trousers is not None: clear_of(tail, trousers, .013, True); iron(tail, hem - .04)
+        cut_below(tail, hem); cut_below(tail, m['waist'] - .02, 1)
+        tail.data.materials.clear(); tail.data.materials.append(garment_material('shirt_tail', p['pattern'], sewn=p.get('_sewn')))
+        made.append(tail)
     def slab(lo, hi): return leg_points(body, region, m, lo, hi)
     if p['outfit'] in ['shirt_mundu', 'sari']:
         top = m['waist'] + (.03 if p['outfit'] == 'sari' else .0)
@@ -537,14 +953,18 @@ def drapes(key, p, body, region, m, seated, garments=()):
         # A sari's skirt is drawn in under the cloth across the body, so the two are one
         # garment at the hips and not a skirt with a ledge round its top.
         pallu = next((g for g in garments if g.name.startswith('pallu')), None)
-        shape = (lambda ob: hug(ob, pallu, m['waist'] - .17, m['waist'] - .045, .007)) if pallu is not None and not seated else None
-        shirt = next((g for g in garments if g.name.startswith('shirt')), None)
+        # The skirt is drawn in to the waist, the cloth across the front comes up out of it.
+        shape = (lambda ob: hug(ob, body, m['waist'] - .2, m['waist'] - .04, .017, only=lambda i: region[i] in ('torso', 'legL', 'legR'))) if p['outfit'] == 'sari' and not seated else None
+        shirt = next((g for g in made if g.name.startswith('shirt_tail')), None)
         if shirt is not None and not seated:
-            # Under the hem of the shirt the mundu comes out to meet it: the hem stood off the
-            # cloth below like a shelf, and showed as a white sliver at the hip.
+            # Under the shirt the mundu stays under it, at the hem close behind it (it stood off
+            # like a shelf) and higher up well inside.
             hem = m['hip'] - .13
-            shape = lambda ob: hug(ob, shirt, hem - .11, hem - .004, grow=lambda z: -(.003 + .6 * max(0.0, z - hem)))
-        made.append(drape('skirt', groups, col, 'drape', pleats=pleats, fold_top=m['waist'] if pallu is not None and shape else None, shape=shape))
+            shape = lambda ob: hug(ob, shirt, hem - .12, hem - .006, lift=lambda z: -(.005 + .16 * min(.06, max(0.0, z - hem))))
+        made.append(drape('skirt', groups, col, 'drape', pleats=pleats, fold_top=m['waist'] if p['outfit'] == 'sari' and shape else None, shape=shape))
+        if p['outfit'] == 'sari' and not seated: cut_below(made[-1], m['waist'] - .008, 1)   # the tuck: a clean fold over the cloth that comes out of it
+        # (Its waistband is under the shirt and never seen; it showed through at the back.)
+        if shirt is not None and not seated: cut_below(made[-1], hem + .09, 1)
         cut_floor(made[-1], bottom if not seated else .012)
         hem = min(v.co.z for v in made[-1].data.vertices)
         base = p['mundu'] if p['outfit'] == 'shirt_mundu' else p['sari']
@@ -556,8 +976,12 @@ def drapes(key, p, body, region, m, seated, garments=()):
         groups = [slab(m['knee'] - .04, top)] if seated else [slab(m['knee'] - .08, top)]
         groups = [inflate(g, .02) for g in groups if len(g) > 4]
         kurta = next((g for g in garments if g.name.startswith('kurta')), None)
-        shape = (lambda ob: hug(ob, kurta, m['waist'] - .15, m['waist'] - .025)) if kurta is not None and not seated else None
+        shape = (lambda ob: hug(ob, kurta, m['waist'] - .16, m['waist'] - .045, .004)) if kurta is not None and not seated else None
         made.append(drape('kurta_skirt', groups, lambda co: p['kurta'], 'drape', fold_top=None if seated else m['waist'], shape=shape))
+        if not seated:
+            cut_below(made[-1], m['waist'] - .02, 1); cut_below(made[-1], min(v.co.z for v in made[-1].data.vertices) + .022)
+            leggings = next((g for g in garments if g.name.startswith('leggings')), None)
+            if leggings is not None: slim_under(leggings, min(v.co.z for v in made[-1].data.vertices))
     return made
 
 def inflate(points, d):
@@ -594,6 +1018,7 @@ def hide_skirt_legs(body, region, m, top):
     bm.to_mesh(body.data); bm.free()
 
 REST_MW = {}
+TIPS = []    # the two points of the chest of the figure being built (rest pose)
 
 def soften_body(body, m, passes=3):
     """Clothes are derived from the body, so first relax the anatomy they would
@@ -615,6 +1040,7 @@ def soften_body(body, m, passes=3):
     # Spatial (not topological) smoothing: the mesh is very dense at the
     # nipples, so neighbour averaging would barely move them.
     from mathutils.kdtree import KDTree
+    reach, sigma = (.075, .036) if tips else (.05, .022)
     for _ in range(passes):
         tree = KDTree(len(bm.verts))
         for v in bm.verts: tree.insert(v.co, v.index)
@@ -622,11 +1048,34 @@ def soften_body(body, m, passes=3):
         moved = {}
         for v in soft:
             total = Vector(); weight = 0
-            for co, i, d in tree.find_range(v.co, .05):
-                g = math.exp(-(d / .022) ** 2); total += co * g; weight += g
+            for co, i, d in tree.find_range(v.co, reach):
+                g = math.exp(-(d / sigma) ** 2); total += co * g; weight += g
             moved[v] = total / weight
-        for v, co in moved.items(): v.co = co
+        # (Fading out towards the neckline: that skin is seen.)
+        for v, co in moved.items(): v.co = v.co.lerp(co, smooth(m['neck'] - .05, m['neck'] - .12, (w @ v.co).z))
     bm.to_mesh(body.data); bm.free(); body.data.update()
+    # What moves the chest is evened out too: the breast bones hold their few vertices still while
+    # the arms, lowered, draw the skin round them back, and they stood out through every garment.
+    at = [w @ v.co for v in body.data.vertices]
+    zone = [i for i, q in enumerate(at) if m['waist'] < q.z < m['neck'] - .05 and q.y < .02 and abs(q.x) < .2]
+    cells = {}
+    for i in zone: cells.setdefault((round(at[i].x / .012), round(at[i].y / .012), round(at[i].z / .012)), i)
+    few = list(cells.values()); tree = KDTree(len(few))
+    for i in few: tree.insert(at[i], i)
+    tree.balance()
+    had = {i: {g.group: g.weight for g in body.data.vertices[i].groups} for i in few}
+    fresh = {}
+    for i in zone:
+        total = {}; weight = 0
+        for co, k, d in tree.find_range(at[i], .06):
+            g = math.exp(-(d / .032) ** 2); weight += g
+            for name, value in had[k].items(): total[name] = total.get(name, 0) + value * g
+        if weight > 0: fresh[i] = {k: v / weight for k, v in total.items()}
+    for i, groups_ in fresh.items():
+        fadeout = smooth(m['neck'] - .05, m['neck'] - .1, at[i].z)
+        mine = {g.group: g.weight for g in body.data.vertices[i].groups}
+        for k in set(mine) | set(groups_):
+            body.vertex_groups[k].add([i], mine.get(k, 0) * (1 - fadeout) + groups_.get(k, 0) * fadeout, 'REPLACE')
 
 def bind(ob, rig):
     REST_MW[ob.name] = ob.matrix_world.copy()
@@ -858,7 +1307,7 @@ def recolour(mat, gain=None, hair=None, moustache=None, cap=None, dots=(), stran
         hn = n.new('ShaderNodeTexNoise'); hn.inputs['Scale'].default_value = 1; hn.inputs['Detail'].default_value = 1
         l.new(mp.outputs['Vector'], hn.inputs['Vector'])
         hr = n.new('ShaderNodeMapRange'); hr.inputs['From Min'].default_value = .3; hr.inputs['From Max'].default_value = .62
-        hr.inputs['To Min'].default_value = .5; hr.inputs['To Max'].default_value = .97
+        hr.inputs['To Min'].default_value = .8; hr.inputs['To Max'].default_value = 1.0
         l.new(hn.outputs['Fac'], hr.inputs['Value'])
         m3 = n.new('ShaderNodeMath'); m3.operation = 'MULTIPLY'; l.new(hr.outputs['Result'], m3.inputs[1]); l.new(m2.outputs[0], m3.inputs[0])
         mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; l.new(m3.outputs[0], mix.inputs['Factor'])
@@ -1271,12 +1720,17 @@ def build(key, seated, preview=None):
             if q.z > top_ - .06:
                 q.z -= .012 * smooth(top_ - .06, top_ - .02, q.z); v.co = inv_ @ q
     m = measure(rig)
+    TIPS[:] = [min((body.matrix_world @ v.co for v in body.data.vertices), key=lambda q: (q - t[1]).length) for t in m['breast'].values()]
     region = classify_geo(body, m)
     ghost = body.copy(); ghost.data = body.data.copy(); bpy.context.collection.objects.link(ghost)
     ghost_region = list(region)
     soften_body(body, m)
+    # (As if in a bodice or a vest: nothing points through the cloth.)
+    bridge(body, m['waist'], m['neck'] - .06, .24, .8, .9, 3.6 if p['gender'] < .5 else 2.6, .025, lambda i: region[i] == 'torso', .02)
     garments, covers = outfit(key, p, body, region, rig, m)
     if p['outfit'] in ['shirt_mundu', 'sari']: covers.append(lambda co, r: r in ['legL', 'legR', 'torso'] and m['ankle'] + (.08 if seated else .03) < co.z < m['hip'] - .02)
+    if p['outfit'] in ['shirt_mundu', 'shirt_trousers', 'tee_jeans', 'sari'] and not seated:
+        covers.append(lambda co, r: r in ['legL', 'legR', 'torso'] and m['hip'] - .04 < co.z < m['waist'] - (.05 if p['outfit'] == 'sari' else .01))
     cover_body(body, region, covers)
     region = classify_geo(body, m)
     bind(body, rig); bind(ghost, rig)
@@ -1302,6 +1756,17 @@ def build(key, seated, preview=None):
     brow_pts = posed_points(parts[1]) if parts[1] is not None else []
     hair_pts = posed_points(parts[2]) if parts[2] is not None else []
     torso_pts = [q for q, r in zip(ghost_pts, ghost_region) if r == 'torso' or (r in ('armL', 'armR') and q.z > J['chest'].z)]
+    if p['outfit'] == 'sari':
+        # (Sitting, the trunk is lower by as much as the hips are.)
+        at_ = dict(m); low = (J['hipL'].z + J['hipR'].z) / 2 - m['hip'] if seated else 0.0
+        at_['hip'] += low; at_['waist'] += low
+        cloth_pts = [q for g in garments for q, r in zip(posed_points(g), classify_geo(g, m)) if r == 'torso']
+        trunk = [q for q, r in zip(ghost_pts, ghost_region) if r == 'torso'] + cloth_pts
+        if seated: trunk = [q for q in trunk if q.z > at_['waist'] - .05 and q.y > depth[0] - .03]   # (not the lap)
+        front_, p['_line'] = sari_front(trunk, J, at_, p['sari'], p['border'])
+        torso_pts += posed_points(front_)
+        skirts.append(front_)
+        skirts.append(pallu_tail(torso_pts + cloth_pts, [q for g in skirts for q in posed_points(g)], J, at_, depth, p['sari'], p['border'], at_['hip'] + (.03 if seated else -.2)))
     extras = [(ob, OPTIONAL, 0) for ob in spectacles(eye_pts, face)] + [(ob, OPTIONAL, LIMB['armL']) for ob in wristwatch(ghost_pts, ghost_region, J, seated)]
     if not p.get('phone'):
         extras += [(ob, OPTIONAL, LIMB['armR']) for ob in folded_paper(J)]
@@ -1378,7 +1843,13 @@ def build(key, seated, preview=None):
     if preview:
         render_preview(preview / (name + '.png'), seated)
         b = bones(rig)
-        render_preview(preview / (name + '_close.png'), seated, (b['head'][0] + b['wrist.R'][0]) / 2)
+        chest_ = (b['neck01'][0] + b['spine03'][0]) / 2
+        render_preview(preview / (name + '_close.png'), seated, chest_ + Vector((0, 0, .02)), Vector((.25, -1.05, .12)))
+        render_preview(preview / (name + '_back.png'), seated, chest_ - Vector((0, 0, .1)), Vector((.45, 1.3, .15)))
+        if p['outfit'] == 'sari':
+            render_preview(preview / (name + '_right.png'), seated, chest_ - Vector((0, 0, .12)), Vector((-.9, -.75, .1)))
+            render_preview(preview / (name + '_left.png'), seated, chest_ - Vector((0, 0, .05)), Vector((.95, .3, .45)))
+        render_preview(preview / (name + '_neck.png'), seated, b['neck01'][0], Vector((-.18, -.55, .12)))
     # Freeze everything into world space and merge.
     frozen = []
     def add(obj, fn, budget, protect=False, cloth_kind=None, keep=None):
@@ -1411,6 +1882,9 @@ def build(key, seated, preview=None):
             wr = J['wrist' + side]; el = J['elbow' + side]
             if (co - wr).length < .2 and (co - wr).dot((wr - el).normalized()) > -.03: return .06
         if co.z > J['head'].z - .1 and co.y < face_mid_y: return .15
+        # The ears, the nape and the rim of the hole there is under the hair: reduced like the rest
+        # they became triangles up to 17 cm long, right through the head and out of the hair.
+        if co.z > J['head'].z - .06: return .15
         return 1.0
     add(body, lambda i, co, c, q: (SKIN, *limb_tag(anim_region(rest_region[i], body_raw[i], q, m) if i < len(rest_region) else 'torso', co, J)), 6300 if p['outfit'] in ('sari', 'shirt_mundu') else 7000, True, keep=looked_at)
     # There is no scalp under the hair, and reducing the body left a few long triangles
@@ -1425,24 +1899,26 @@ def build(key, seated, preview=None):
     for g in garments:
         greg = classify_geo(g, m); graw = RAW[g.name]
         lower_garment = g.name.split('.')[0] in ['trousers', 'leggings']
-        def garment_fn(i, co, c, q, greg=greg, graw=graw, lower_garment=lower_garment, pallu_cloth=g.name.startswith('pallu')):
+        def garment_fn(i, co, c, q, greg=greg, graw=graw, lower_garment=lower_garment, pallu_cloth=g.name.startswith('pallu'), on_neck=g.name.startswith('collar')):
             code, b, a = limb_tag(anim_region(greg[i % len(greg)], graw[i % len(graw)], q, m), co, J)
             # A shirt or kurta tail hangs like the skirt or mundu below it: between the legs.
             if not lower_garment and code in (LIMB['legL'], LIMB['legR']): code, b, a = skirt_tag(co, J, seated)
             # The cloth across the shoulder lies on the trunk: tied to the arm it crumpled whenever the arm was posed.
-            if pallu_cloth: code, b, a = 0, 0, 0
+            if pallu_cloth or on_neck: code, b, a = 0, 0, 0
             return (BORDER if is_border(c, REF) else (LOWER if lower_garment else UPPER), code, b, a)
         # The pallu keeps full density: decimation would saw its straight border.
         # The blouse keeps every vertex: its neckline went ragged when reduced.
         # A collar is all edges: nothing near the neck of a shirt is collapsed.
         at_neck = (lambda co: .0 if co.z > J['neck'].z - .075 and abs(co.x - J['neck'].x) < .12 else 1.0) if g.name.startswith('shirt') else None
-        add(g, garment_fn, 1500 if g.name.startswith('pallu') else (0 if g.name.startswith('blouse') else 1300), True, LOWER if lower_garment else UPPER, keep=at_neck)
+        add(g, garment_fn, 1500 if g.name.startswith('pallu') else (0 if g.name.startswith(('blouse', 'collar')) else 1500), True, LOWER if lower_garment else UPPER, keep=at_neck)
     for s in skirts:
-        kind = LOWER if p['outfit'] == 'shirt_mundu' else UPPER
-        add(s, lambda i, co, c, q, kind=kind: (BORDER if is_border(c, REF) else kind, *skirt_tag(co, J, seated)), 1600, True, kind)
+        kind = LOWER if s.name.startswith('skirt') and p['outfit'] == 'shirt_mundu' else UPPER
+        loose = s.name.startswith('pallu_')
+        # (The loose end lies on the back: above the hip it goes with the trunk.)
+        add(s, lambda i, co, c, q, kind=kind, loose=loose: (BORDER if is_border(c, REF) else kind, *((0, 0, 0) if loose and co.z > m['hip'] + .02 else skirt_tag(co, J, seated))), 0 if loose else (900 if s.name.startswith('shirt_tail') else 1600), True, kind)
     for index, part in enumerate(parts):
         if part is not None:
-            add(part, lambda i, co, c, q, k=(HAIRC if index == 2 else FIXED): (k, 0, 0, 0), 0)
+            add(part, lambda i, co, c, q, k=(FIXED if index == 0 else HAIRC): (k, 0, 0, 0), 0)
             print('PAX_PART', part.name, sum(len(q.vertices) - 2 for q in frozen[-1].data.polygons), flush=True)
     if parts[2] is not None:
         # MPFB leaves no scalp under a hair mesh, and the stock hair has gaps (a crown, a
@@ -1488,6 +1964,7 @@ def build(key, seated, preview=None):
     c01 = lambda c: [round(v / 255, 4) for v in c]
     info['upper'] = c01(upper); info['lower'] = c01(lower); info['outfit'] = p['outfit']; info['reference'] = c01(REF)
     if p.get('phone'): info['arm_r_held'] = True
+    if p.get('_line'): info['pallu_line'] = [round(p['_line'][0], 4), round(p['_line'][1], 4)]   # its slope, its height at the middle (the figure's x is mirrored by the last turn)
     if p.get('carry'): info['carry'] = p['carry']
     info['tone'] = list(p['tone'])
     return info
@@ -1635,16 +2112,16 @@ def carried(p, J, depth, torso=()):
     for ob, _ in out: apply_modifiers(ob)
     return out
 
-def render_preview(path, seated, focus=None):
+def render_preview(path, seated, focus=None, off=Vector((.25, -.95, .05))):
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x = 700; sc.render.resolution_y = 900
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = .9
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
     cam.location = (.9, -3.2, 1.05 if not seated else .8); cam.rotation_euler = (math.radians(88), 0, math.radians(15)); cam.data.lens = 50
     if focus is not None:
-        cam.location = focus + Vector((.25, -.95, .05))
+        cam.location = focus + off
         cam.rotation_euler = (focus - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 60
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 3.5
-    sun.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(50), 0, math.radians(30) + (math.pi if off.y > 0 else 0)); sc.collection.objects.link(sun)
     sc.render.filepath = str(path); bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(cam); bpy.data.objects.remove(sun)
 
@@ -1694,7 +2171,7 @@ def bake_and_export(fig, name, seated):
     # Image textures keep sampling their original UVs while the bake writes into the atlas.
     colour = bpy.data.images.new(name + '_c', ATLAS, ATLAS, alpha=False)
     alpha = bpy.data.images.new(name + '_a', ATLAS, ATLAS, alpha=False); alpha.colorspace_settings.name = 'Non-Color'
-    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 8; sc.cycles.device = 'CPU'
     sc.render.bake.margin = 6; sc.render.bake.use_clear = True
     def wire(channel):
         for mat in me.materials:

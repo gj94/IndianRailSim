@@ -20,7 +20,6 @@ const Relief := preload("res://game/relief_extent.gd")
 static var _relief: Texture2D
 static var _relief_sought := false
 const GRID := Color(1, 1, 1, .035)
-const KEY_STATIONS := ["CLT", "SRR", "TCR", "ERS", "ALLP", "QLN", "TVC", "NCJ", "KTYM", "PGT", "CBE", "NIL", "GUV"]
 var geographic := true
 ## The map turned so that the coast line runs across the view (Kozhikode at the left,
 ## Nagercoil at the right) instead of north being up: the whole railway then fills a
@@ -709,6 +708,7 @@ func _draw() -> void:
 	# water is still hinted at, and the track is what is looked at.
 	draw_rect(Rect2(Vector2.ZERO, size), Relief.LAND)
 	_draw_relief(_view, _seen, lerpf(.42, 1.0, smoothstep(6.0, 36.0, _mpp)))
+	_draw_border()
 	_hits.clear()
 	last_footprints.clear()
 	var wide := _k > 0.0
@@ -933,6 +933,59 @@ func _draw_relief(to_screen: Transform2D, ground: Rect2, strength: float = 1.0) 
 	draw_set_transform_matrix(to_screen)
 	draw_texture_rect_region(_relief, ground, Rect2((ground.position - Relief.ORIGIN) / Relief.METRES_PER_PIXEL, ground.size / Relief.METRES_PER_PIXEL), Color(1, 1, 1, strength))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+## The border between Kerala and Tamil Nadu, from the coast near Parassala to the Nilgiris
+## (data/terrain/tamil_nadu.json, OpenStreetMap), broken, with each state named on its side
+## of it: drawn with a line into Tamil Nadu's plain built, and only at the wide scales.
+const BORDER := "res://data/terrain/tamil_nadu.json"
+const BORDER_LINES := ["dindigul", "pollachi"]
+static var _border: Array = []      # the border as stretches of points, read once
+static var _border_read := false
+func _draw_border() -> void:
+	if span < 45000: return
+	if not world.scenery.get("lines", []).any(func(line): return str(line.get("id", "")) in BORDER_LINES): return
+	if not _border_read:
+		_border_read = true
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(BORDER)) if FileAccess.file_exists(BORDER) else null
+		if data is Dictionary: _border = border_stretches(data.get("rings", []))
+	var colour := Color(Look.TEXT, .26)
+	for stretch: PackedVector2Array in _border:
+		var on_screen := _view * stretch
+		# Dashes of 7 pixels, one after the other along the whole stretch.
+		var dashes := PackedVector2Array()
+		var walked := 0.0
+		for i in range(1, on_screen.size()):
+			var a := on_screen[i - 1]; var b := on_screen[i]
+			var length := a.distance_to(b)
+			if not (_seen.has_point(stretch[i - 1]) or _seen.has_point(stretch[i])): walked += length; continue
+			var t := 0.0
+			while t < length:
+				var left := 7.0 - fposmod(walked + t, 7.0)
+				var to := minf(length, t + left)
+				if int((walked + t) / 7.0) % 2 == 0: dashes.append(a.lerp(b, t / length)); dashes.append(a.lerp(b, to / length))
+				t = to + .001
+			walked += length
+		if dashes.size() >= 2: draw_multiline(dashes, colour, 1.2, true)
+	for name: Array in [["KERALA", Vector2(66000, 78000)], ["TAMIL NADU", Vector2(136000, 78000)], ["KERALA", Vector2(28000, -118000)], ["TAMIL NADU", Vector2(104000, -100000)]]:
+		var p := _view * (name[1] as Vector2)
+		if span > 90000 and Rect2(Vector2(40, 30), size - Vector2(80, 80)).has_point(p):
+			draw_string(Look.font(600, 100, false, 2), p - Vector2(_width(name[0], 12, 600) * .5, 0), name[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Look.TEXT, .34))
+
+## The parts of Tamil Nadu's outline that are its border with Kerala (the rest is its coast
+## and its borders to the north), a point every 400 m.
+static func border_stretches(rings: Array) -> Array:
+	var out := []
+	for ring: Array in rings:
+		var stretch := PackedVector2Array()
+		for point: Array in ring:
+			var p := Vector2(float(point[0]), float(point[1]))
+			if p.x < 135000.0 and p.y > -175000.0 and p.y < 187500.0:
+				if stretch.is_empty() or stretch[-1].distance_to(p) >= 400.0: stretch.append(p)
+			else:
+				if stretch.size() > 1: out.append(stretch)
+				stretch = PackedVector2Array()
+		if stretch.size() > 1: out.append(stretch)
+	return out
 
 ## Water where the line bridges it. The crossing is where it really is and as long
 ## as the bridge; the reach either side is a symbol, not the river's true course.

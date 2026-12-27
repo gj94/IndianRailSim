@@ -23,6 +23,7 @@ const SHADERS := [
 	"res://game/shaders/paddy_water.gdshader",
 	"res://game/shaders/kerala_paddy.gdshader",
 	"res://game/shaders/windshield_film.gdshader",
+	"res://game/shaders/glass_water.gdshader",
 	"res://game/shaders/weather_beam.gdshader",
 	"res://game/signal_lens.gdshader",
 	"res://game/signal_lens_halo.gdshader",

@@ -21,6 +21,12 @@ static func width_of(tags: Dictionary) -> float:
 const Support:=preload("res://game/geographic_road_support.gd")
 const Finishes:=preload("res://game/geographic_road_finishes.gd")
 
+## A piece of path within 13 m of a track (a platform, or its cross pieces).
+static func _along_the_track(c,p: Vector3,q: Vector3) -> bool:
+	var a: float=c.geo.nearest_rail(p.x+c.origin.x,p.z+c.origin.z).distance
+	var b: float=c.geo.nearest_rail(q.x+c.origin.x,q.z+c.origin.z).distance
+	return maxf(a,b)<13.0
+
 static func draw(c,feature: Dictionary) -> void:
 	var tags: Dictionary=feature.tags
 	# Mapped steps up to a raised footway deck become stair flights (raised: station fix).
@@ -35,6 +41,9 @@ static func draw(c,feature: Dictionary) -> void:
 	# Rendering the same OSM walkway as a raised road leaves duplicate decks.
 	if profiles!=null and profiles.station_walkways.has(feature.id):return
 	if c.road_water==null:c.road_water=preload("res://game/geographic_road_water.gd").new(c.tile_features)
+	# A platform mapped as a footpath: along the Dindigul and Pollachi lines the station's own
+	# platforms stand there, and the path lay as brick paving on the ballast between the tracks.
+	var platform_path: bool=highway in ["footway","path","pedestrian"] and c.has_method("_near_mapped_rail") and preload("res://game/scenery_regions.gd").on_extension(c.origin.x+256.0,c.origin.z+256.0)
 	var smooth: bool=profiles==null or not profiles.profile_ways.has(feature.id)
 	for source_line in c._lines(feature.geometry):
 		var line: Array=_rounded(c,feature,source_line) if smooth else source_line
@@ -88,6 +97,7 @@ static func draw(c,feature: Dictionary) -> void:
 			# separately against the whole footprint, including roads underneath.
 			var engineered: bool=not sample.is_empty() or (decks.has(i-1) and decks.has(i))
 			var bridge: bool=sample.get("bridge",false) or (engineered and maxf(p.y-ground[i-1],q.y-ground[i])>1.2)
+			if platform_path and not bridge and _along_the_track(c,p,q):continue
 			if not bridge and c.road_water.wet(Vector2(mid.x,mid.z)):continue
 			if tags.get("bridge","no")!="no" and sample.is_empty():continue
 			var left:=_miter(points,i-1)*width*.5

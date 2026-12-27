@@ -146,8 +146,8 @@ static func analyse(model: Node3D, key: String, eye: Vector3, forward_sign: floa
 		if not on and run_start >= 0:
 			if (x - run_start) * CELL > 0.25: panes.append(_pane(mask, gw, gh, run_start, x))
 			run_start = -1
-	# A sliver of glass beside the eye is no windscreen (the WDM-3A/3D's driver sits at the open
-	# corner of the cab, beside the short hood, and looks past the glass).
+	# A sliver of glass beside the eye is no windscreen. (The WDM-3A/3D's corner windows were 11 cm wide until
+	# tools/cab_corner_windows.py; now they are 33 to 36 cm and count.)
 	if panes.is_empty() or size.x < 0.3:
 		_cache[cache_key] = {}
 		return {}

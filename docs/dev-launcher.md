@@ -66,6 +66,14 @@ D:\Games\TrainGame-Kerala-Coast-R1xx-Windows\TrainGame.exe -- --dev-service=V001
 
 `Get-Help tools/dev-launch.ps1 -Detailed` lists the script's parameters.
 
+## Without the prepared day
+
+After a change to the map the day's prepared states do not load until the day is made again.
+`tools/journey_from_state.gd` starts the real journey from a single state file instead
+(`tools/prepare_timetable_variant.gd ... --save-at=07:00` writes one, about ten minutes to
+07:00), with this launcher's `--dev-` flags for the place and `--ui-tour` for pictures; its
+header has the command.
+
 ## The flags
 
 All after `--`. `-Service V001` in the script is `--dev-service=V001` in the game, and so on.

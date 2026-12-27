@@ -127,12 +127,41 @@ class RailTrack : public RefCounted {
 	std::vector<std::vector<int32_t>> section_claims; // [section * 2 + (dir > 0)]
 	inline int64_t route_stamp(int32_t p_signal) const;
 
+	// trains_through: marked states (edge * 2 + (dir > 0)) by mask number; and the
+	// states of each train's path and of every route that may be committed to it,
+	// made once for a stamp.
+	std::vector<std::vector<uint8_t>> masks;
+	std::vector<int32_t> gate_signals;
+	std::vector<std::vector<int32_t>> train_ways, train_chain; // (the signals of its approach chain)
+	std::vector<int32_t> gate_ways;
+	int64_t ways_stamp = -1;
+	void collect_ways(double p_range);
+
 	// sim/route_distances.gd: reverse shortest paths over directed track states
 	// (edge * 2 + (dir > 0)), by topology alone. One solve per stop, kept.
 	mutable bool stops_indexed = false;
 	mutable std::vector<int32_t> incoming_offsets, incoming_from;
 	mutable std::vector<double> incoming_length;
 	mutable std::mutex stop_mutex;
+	// Finished solves by their exact question (block, direction and the marker's
+	// bits): solve_stop is a pure function of these and of the layout, and the
+	// script's own cache of 96, emptied whenever it is full, asked nine of ten again
+	// (26 Dec 2026). Two generations of SOLVES_KEPT: the older one goes when the
+	// newer is full. An array is shared, not copied.
+	struct SolveKey {
+		int32_t target = -1;
+		uint64_t s_bits = 0;
+		bool operator==(const SolveKey &p_other) const { return target == p_other.target && s_bits == p_other.s_bits; }
+	};
+	struct SolveKeyHash {
+		size_t operator()(const SolveKey &p_key) const { return std::hash<uint64_t>()(p_key.s_bits ^ ((uint64_t)(uint32_t)p_key.target * 0x9E3779B97F4A7C15ull)); }
+	};
+	static const size_t SOLVES_KEPT = 384;
+	mutable std::unordered_map<SolveKey, PackedFloat64Array, SolveKeyHash> solves, solves_older;
+	mutable int64_t solves_asked = 0, solves_made = 0;
+	// Whether a state (edge * 2 + (dir > 0)) reaches a stop's block in its direction:
+	// where solve_stop is finite, wherever on the block the stop is. By target state.
+	mutable std::unordered_map<int32_t, std::vector<bool>> reaching;
 	void index_stops() const;
 	int32_t edge_of(const String &p_edge) const;
 	inline bool point_reversed(int32_t p_point) const;
@@ -155,6 +184,8 @@ protected:
 
 public:
 	// Static hand-over, in this order.
+	// Edges whose speed limit changed with the time of day; nothing here is kept from a limit.
+	void set_limits(const PackedStringArray &p_ids, const PackedFloat64Array &p_speeds);
 	void set_edges(const PackedStringArray &p_ids, const PackedInt32Array &p_a, const PackedInt32Array &p_b, const PackedFloat64Array &p_lengths, const PackedFloat64Array &p_speeds, const PackedInt32Array &p_allowed, const PackedInt64Array &p_hashes);
 	void set_nodes(const PackedInt32Array &p_offsets, const PackedInt32Array &p_edges);
 	void set_points(const PackedStringArray &p_ids, const PackedInt32Array &p_nodes, const PackedInt32Array &p_trunk, const PackedInt32Array &p_normal, const PackedInt32Array &p_reverse, const PackedFloat64Array &p_clearances, const Array &p_states);
@@ -173,6 +204,22 @@ public:
 	// dispatch_planner.approach_signals: the chain of signals ahead of a train
 	// through clear automatic routes, as (signal index, distance) pairs.
 	PackedFloat64Array approach_signals(const String &p_edge, int p_dir, double p_head_s, double p_range, const String &p_train) const;
+	// The trains a question about one place can concern (dispatch_planner's walks
+	// over every train's path and committed routes). `add_mask` marks edges and
+	// directions once and gives their number; `trains_through` lists, in order, the
+	// trains with any of them on their path or on a route that may be committed to
+	// them. It may name a train the script then finds not concerned, never fewer:
+	// the script's own walk still decides. `p_stamp`: the script's signal-write
+	// count; nothing else it reads changes while that is the same.
+	int add_mask(const PackedStringArray &p_edges, const PackedInt32Array &p_dirs);
+	void set_gates(const PackedStringArray &p_signals);
+	PackedInt32Array trains_through(int p_mask, int64_t p_stamp, double p_range);
+	// The listed routes' roads that a mask marks, in the order of the routes and then
+	// along each: (signal, edge) pairs. And the first train with a signal in its
+	// approach chain, -1 for none (dispatch_planner._road_owners).
+	PackedInt32Array routes_over(int p_mask) const;
+	int first_approaching(int p_signal, int64_t p_stamp, double p_range);
+	PackedInt64Array solve_counts() const;
 	int64_t signal_stamp() const;
 	// RailWorld.step's fingerprint over the script's own signal dictionaries:
 	// [sum of _route_stamp, routed signals, sum of the cleared/owned/cancel terms].
@@ -226,6 +273,8 @@ public:
 	PackedInt32Array trains_near_point(const String &p_point) const;
 	// RouteDistances._solve and one lookup in its result.
 	PackedFloat64Array solve_stop(const String &p_block, int p_stop_dir, double p_stop_s) const;
+	bool reaches(const String &p_edge, int p_dir, const String &p_block, int p_stop_dir) const;
+	bool knows_edge(const String &p_edge) const;
 	double solved_entry(const PackedFloat64Array &p_solved, const String &p_edge, int p_dir) const;
 	double step_probe(const String &p_edge, int p_dir, double p_head_s, double p_distance, const String &p_train, bool p_geographic) const;
 

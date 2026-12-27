@@ -9,7 +9,7 @@ to them. That is what this adds, on by default:
 | **Station master** (white shirt and trousers; every station that is not a halt) | Waits a few metres along from the station building, hands behind his back. When a train comes within 650 m he walks out to two steps from the edge. To a train that **runs through**, and to one that **pulls out**, he holds out a **green flag** (a **green hand lamp** at night), turned towards it, until its last coach has passed; the flag streams in the train's wind. A train booked to stop gets no flag while it runs in. Then he walks back. |
 | **Pointsman** (khaki; small and town stations whose platform runs on more than 60 m beyond the office) | Stands near the far end of the same platform and does as the master does: out to the edge for a train, the green flag (the lamp at night) to one that runs through or pulls out. |
 | **Tea seller** (steel can with a tap in the left hand, paper cups hooked on it), **snack seller** (cane basket on the head, one hand up to steady it) and, at big stations, a **drinks seller** (a blue bucket of water bottles and coloured drinks) | Walk a beat of up to 64 m along the platform, 1 to 1.6 m from the edge, weaving round whoever waits there; long waits at the ends, short stops on the way where they turn to the people waiting. When a train **runs in** they stop and watch it. Along a train that **stands** they go from window to window: a few metres, stop and face the coach for three to six seconds, on again, and back along it. |
-| **Porters** (red shirt, dark lungi; two at a major station, one at a town station) | Wait near the station building with the last load at their feet. When a train stands at their platform they walk to it, a suitcase and a bag come down onto the head (right hand up to steady it), they carry it back and set it down. Each porter's case and bag have colours of their own. |
+| **Porters** (red shirt, dark lungi; two at a major station, one at a town station) | Wait near the station building with the last load at their feet. When a train stands at their platform they walk to it, a suitcase and a bag come down onto the head (right hand up to steady it), they carry it back and set it down. While they wait, a fast train sends them a pace back past the load, eyes on it, and home again after it. Each porter's case and bag have colours of their own. |
 | **Drinking-water tap** (every station but halts, where there is room) | A cement stand with a steel trough, two brass taps, a blue enamel plate, a tumbler, wet floor in front, against the back of the main platform; somebody stands at it drinking from a glass. (The station's own water stand needs a wider platform than any on the map.) |
 | **Passengers strolling** (one to four) | Ordinary passengers (a woman in a sari, an office-goer with his bag, an old man...) walk a stretch of up to 44 m further back than the sellers and stand a long while at each end. They stop and watch a train that runs in. |
 | **People seeing somebody off** (one to five) | Stand near the edge. They watch the train that stands, and when it pulls out they turn after it and **wave** for about ten seconds. |
@@ -318,3 +318,17 @@ their keepers, 83 taps, 104 dogs, 339 sleepers).
 - `r10/ERS-2200-life-moths3.5_0.5.png`, `r4n/life-ERS-life-master3.2_-1.3-sheet0.png`,
   `r7n/ERS-2300-life-sleeper.43.5_-1.4.png`, `final-night/KUMM-2300-life-master4_-1.2.png` — night:
   moths, the green lamp, a sleeper, the clock at eleven.
+
+## Stations with no trains (22 December 2026)
+
+A station no train of the loaded day calls at is open but quiet (`game/station_calls.gd`): the
+station master, the pointsman, a stray dog and the birds, and at most two people sheltering on
+the benches. No waiting crowd or luggage, sellers, trolleys, porters, strollers, wavers or
+sleepers; one auto at the stand and no taxis; no murmur, hooting or tea glasses; nothing announced.
+
+Which stations those are is read from the timetables of all the day's trains, never from a list,
+so a station fills when a day with a call there is loaded. It is settled once for each railway,
+when the scenery is built: a service added or deleted during play changes the platforms
+at the next load. A station with calls is exactly as before, however long until its next train.
+A railway with no timetable (tests, tools) has its people everywhere; `tools/look.gd --day` reads
+the shipped day first. Tests: `tests/test_station_calls.gd`, `test_station_forecourt.gd`.

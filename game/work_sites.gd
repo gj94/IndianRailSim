@@ -32,8 +32,9 @@ static func plan(w: RailWorld) -> Array:
 func setup(w: RailWorld, coordinate_origin: Vector3, geo = null) -> void:
 	world = w; origin = coordinate_origin; name = "WorkSites"
 	_materials()
-	var clearance := Clearance.new(w.graph)
+	var clearance = Clearance.of(w.graph)
 	for group in plan(w):
+		preload("res://game/start_screen.gd").beat()
 		group.edges.sort_custom(func(a, b):return w.graph.edges[a].chainage_start < w.graph.edges[b].chainage_start)
 		var first: String = group.edges[0]; var last: String = group.edges[-1]
 		var s0: float = w.graph.edges[first].chainage_start; var s1: float = w.graph.edges[last].chainage_end

@@ -12,6 +12,7 @@ extends Node3D
 ## The strip is drawn TILES times along the straight of each side (the same MultiMesh under
 ## several MultiMeshInstance3D nodes, the far side mirrored), so one simulation covers a coach.
 ## Nothing is simulated or drawn in dry weather, or with the camera beyond REACH.
+const PoolJob := preload("res://game/pool_job.gd")
 const Drops := preload("res://game/train_body_drops.gd")
 const Profiles := preload("res://game/train_body_profiles.gd")
 const DROP_SHADER := preload("res://game/shaders/train_body_drop.gdshader")
@@ -48,6 +49,10 @@ static func fast_of(air_along: float) -> float:
 ## the vehicle in the world (m/s: the wind less its own motion), night 0..1.
 var rain := 0.0
 var wetness := 0.0
+## The roof's water thrown at its +z end, its -z end and over its shoulders, 0..1.
+var pour_plus := 0.0
+var pour_minus := 0.0
+var roof_surge := 0.0
 var air := Vector3.ZERO
 var night := 0.0
 ## The overcast sky's colour by day (the game: the sky the weather draws).
@@ -228,7 +233,10 @@ func setup_shape(s: Dictionary, level: String = "high", seed_value: int = 7) -> 
 	spray.custom_aabb = AABB(Vector3(-3.0, float(shape.ground) - 0.1, float(shape.z0) - 4.0), Vector3(6.0, (top[0] as Vector2).y - float(shape.ground) + 0.8, float(shape.z1) - float(shape.z0) + 8.0))
 	add_child(spray)
 	_nodes.append(spray)
-	if shape.has("spouts"):
+	# (A coach's whole body: what its roof throws off its ends when the train brakes or starts.)
+	var roofed := float(shape.z0) < -8.0 and float(shape.z1) > 8.0 and _sides.size() == 2
+	if roofed: shape = shape.merged({roof_ends = [[(top[0] as Vector2).x, (top[0] as Vector2).y + 0.08, float(shape.z1) + SPRAY_OVERHANG + 0.03], [(top[0] as Vector2).x, (top[0] as Vector2).y + 0.08, float(shape.z0) - SPRAY_OVERHANG - 0.03]]}, true)
+	if shape.has("spouts") or roofed:
 		spouts = Spouts.new(shape, 11)
 		_spout_buffer.resize(spouts.capacity() * 20)
 		_spout_mm = _multimesh(quad, spouts.capacity())
@@ -514,7 +522,7 @@ func _exit_tree() -> void:
 
 func _finish_task() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		PoolJob.wait_for_task_completion(_task)
 		_task = -1
 
 ## A dry body now (the lab's R key).
@@ -574,6 +582,7 @@ func update(delta: float) -> void:
 	if _task < 0 and not _falls_pending and _clock >= SIM_DT:
 		_clock = minf(_clock - SIM_DT, SIM_DT * 2.0)
 		drops.rain = rain
+		drops.roof_surge = roof_surge
 		drops.air_along = local.z
 		drops.air_on = absf(local.x) * 0.5
 		drops.side_catch = side_catch_at(_side_catch, rain)
@@ -585,6 +594,8 @@ func update(delta: float) -> void:
 			drops.spread = meets * float(shape.get("spread", 0.0))
 		if spouts != null:
 			spouts.rain = rain
+			spouts.pour_plus = pour_plus
+			spouts.pour_minus = pour_minus
 			spouts.air_along = local.z
 		if strip != null:
 			strip.rain = rain
@@ -597,7 +608,7 @@ func update(delta: float) -> void:
 			front_drops.air_on = head + absf(local.x) * 0.2
 			front_drops.air_up = head * FRONT_UP
 			front_drops.spread = head * FRONT_SPREAD
-		_task = WorkerThreadPool.add_task(_work, false, "train body water")
+		_task = PoolJob.add_task(_work, false, "train body water")
 	# (Each only when it changed: _put. since_step changes each frame for the layers with water.)
 	var since_drops := minf(_since_step, SIM_DT * 3.0)
 	var since_falls := minf(_since_falls, SIM_DT * 3.0)
@@ -694,8 +705,8 @@ func _collect() -> void:
 		_falls_pending = false
 		for layer: Layer in _fall_layers: layer.apply()
 		_since_falls = _since_step
-	if _task < 0 or not WorkerThreadPool.is_task_completed(_task): return
-	WorkerThreadPool.wait_for_task_completion(_task)
+	if _task < 0 or not PoolJob.is_task_completed(_task): return
+	PoolJob.wait_for_task_completion(_task)
 	_task = -1
 	for layer: Layer in _drop_layers: layer.apply()
 	_falls_pending = true

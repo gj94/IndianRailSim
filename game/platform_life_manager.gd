@@ -203,6 +203,13 @@ func _night() -> bool:
 ## -1 the railway's own clock; 0 or 1 for tools that have no game (tools/look_platform_life.gd).
 static var override_night := -1
 
+## The trains as last gathered (a quarter of a second ago at most): [one end, the other end, speed,
+## the station it stops at next, id, ..., the track edges it stands on], in the scene's space
+## (game/platform_crowd_view.gd: the waiting crowd stands back from them).
+func places() -> Array:
+	if not stand_ins.is_empty(): return stand_ins
+	return _trains
+
 ## The trains drawn just now: where each one's ends are, how fast it goes and where it stops next.
 ## Which trains are within the game's own drawing range is looked up once a second (the day has
 ## hundreds of trains, a few of them here); their places are read four times a second.

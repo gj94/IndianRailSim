@@ -264,8 +264,7 @@ func lines() -> Array:
 		var view = screen.get("view")
 		var glass := "no view"
 		if view != null and is_instance_valid(view):
-			var drops = view.get("drops")
-			glass = "%s, %d drops, %d wipers" % ["idle (dry)" if view.idle else "wet", int(drops.n) if drops != null else 0, view.wipers.size()]
+			glass = "%s, %d drops, %d wipers" % ["idle (dry)" if view.idle else "wet", view.drop_count(), view.wipers.size()]
 		out.append(_row("windscreen", "%s   wipers %s %s" % [glass, WeatherState.wiper_mode, _n(WeatherState.wiper_phase)]))
 	var body := _node("WeatherBodyWater")
 	if body != null:

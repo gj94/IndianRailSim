@@ -297,6 +297,10 @@ func run() -> void:
 		for row in shunts:tally[row[1]+" "+row[2]]=int(tally.get(row[1]+" "+row[2],0))+1
 		print("SHUNTS "+JSON.stringify(tally))
 		for row in shunts:print("SHUNT %s %s %s %s %s %s" % [preload("res://sim/world_clock.gd").format_time(row[0]),row[1],row[2],row[3],row[4],row[5]])
+	# What the way-out check did (sim/way_out.gd): questions, cost, and each move it refused.
+	var way_out=w.dispatcher()._planner.way_out
+	print("WAY OUT "+JSON.stringify(way_out.stats))
+	for note in way_out.refusals:print("REFUSED %s %s-%s stuck %s" % [note,preload("res://sim/world_clock.gd").format_time(way_out.refusals[note][0]),preload("res://sim/world_clock.gd").format_time(way_out.refusals[note][1]),way_out.refusals[note][2]])
 	print("AUDIT "+JSON.stringify(audit));quit(0 if audit.ok else 1)
 
 func write_state(path: String, state: Dictionary) -> String:

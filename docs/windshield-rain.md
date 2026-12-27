@@ -5,6 +5,67 @@ simulation; the weather never changes speed, adhesion or braking. The rain rate,
 come from `game/weather_state.gd` (written by the rain/sky code); this code writes the two wiper
 fields there (`wiper_mode`, `wiper_phase`) for the wiper sound.
 
+## One height map (26 December 2026)
+
+The windscreen's water is now the water of `labs/windscreen-water` (the user approved its look there). What
+stands under *How it works* and in the sections of 11 December is the water before it (`drops`), kept for where there
+is no compute (headless, the Compatibility renderer) and for comparing (`--glass-water=old`). The wiper switch, the
+sounds, the weather and the side and coach windows are as they were.
+
+- **The water** (`game/glass_water.gd`, `game/shaders/glass_water.glsl`): a film in cells and up to 65,536 drops, worked
+  out on the GPU 60 times a second in whole units, so none is lost or made. Rain lands with its size and speed; a small drop
+  hangs; one heavy enough runs, down at a stand and up the glass at speed; it takes in what it touches and leaves a wet
+  track. A blade pushes the water before it and lets it go where it turns. Its line is the blade's own straight line.
+- **The picture** (`game/shaders/glass_water.gdshader`): one height map; the bend, the dark rims and the glints all come
+  from its slope. Leaves are not in the screen copy (*Holes in the screen copy*, below): there the picture itself shows
+  through, behind the same haze and rims. `glass_water_mark.gdshader` marks the water for TAA.
+- **Lights** (`game/glass_lights.gd`): the 12 strongest signals, lamps, lit houses and headlights within 500 m, gathered
+  five times a second, glint in the drops.
+- **Quality** follows the graphics setting: Low 2.2 mm cells and 16,384 drops, High 1.5 and 40,960, Epic 1.1 and 65,536.
+- **A dry glass costs nothing:** it is not worked out in clear weather once it has dried, nor outside the cab.
+
+Checks: `tests/test_glass_water.gd` (headless: how much rain a glass meets, the swept line, lights, the fallback) and
+`tools/check_glass_water.gd` (windowed, some seconds, needs a graphics card: water balance, hanging and running, up or down with
+speed, wiping, roof water, drying). Headless Godot has no compute, so **the suite cannot test the water's behaviour**:
+run the tool after changing the shader.
+
+**Costs** (26 December 2026; `--glass-water=both --glass-gpu`, whole frame with the water on against off, medians; Vande Bharat
+cab, storm, wipers fast, 2560x1440, RTX 4090 Laptop, no vsync). The proposed limit is **1.5 ms on High**.
+
+| Scene | Water before | This water | Its own GPU work |
+|---|---|---|---|
+| High, standing view, glass at 120 km/h (two runs) | 0.0, 0.2 ms | 1.3, 1.3 ms | 0.9 to 1.0 ms |
+| High, running at 109 km/h, 40 s | - | 1.1 ms | 0.8 ms |
+| High, night, 129 km/h | 0.0 ms | 1.4 ms | 1.2 ms |
+| Performance, standing view, glass at 120 km/h | 0.2 ms | 0.7 ms | 0.4 ms |
+
+### An even load (26 December 2026)
+
+Those figures are from before this change. The water as merged added 0.5 ms a frame in a storm (V001 at 07:30, 89 km/h, wipers fast, source run, picture of
+4096x2304, R129 against the water, two runs of 25 s each: 12.09 and 12.19 ms before, 12.65 and 12.66 with it), but it was handed out unevenly, and had two stalls:
+
+- A whole step fell on every second or third frame, and up to four on the frame after a slow one. **Now** a step has four parts (`PARTS`), shared out over
+  the frames there are, and no frame gets more than one step. Below 60 frames a second a step is as long as the frame, to a thirtieth of a second.
+- The 15 programs were made at the first rain: 87 ms on the render thread. **Now** they are made with the cab, while the journey loads (`prepare`), and let go
+  with it (`forget`). One glass takes 3.5 ms (7.5 before).
+- Coming back to the cab ran four extra steps a frame for 90 frames. **Now** 24 long steps, one a frame, with more rain (`catch_up`).
+- The blades are taken where they will be when the step's picture is ready, so that the water's edge stays at the rubber.
+
+| Vande Bharat glass (3.0 x 2.2 m), storm, High; the water's GPU time | mean a frame | most in a frame |
+|---|---|---|
+| 170 frames a second | 0.38 ms | 0.79 ms |
+| 120 | 0.53 | 0.81 |
+| 60 | 1.03 | 1.13 |
+| 40 | 1.09 | 1.13 |
+| in the game, V001, 79 frames a second | 0.77 | 1.06 |
+
+At the first rain, outside and back in the cab the longest frame at 120 frames a second was 8.3 ms, as every other. The whole frame costs what it did (12.62 ms).
+The slowest frames of that scene (99th 23 ms) are the same with the old water and in clear weather: they are single railway steps of 20 to 31 ms.
+Measure again with `tools/time_glass_water.gd` (25 s; `--events`, `--stages`), in the game with `--glass-trace=<file>`. Epic and other graphics cards are not measured.
+
+Known: at platform canopies the falling roof water is drawn inside a WAP-7's cab; the water before this did the same.
+The locomotives without a windscreen that is found (WDM-3A/3D, WAG-9) still get no water.
+
 ## What you see
 
 - **Drops on the windscreen** land at the rate the rain, your speed and the wind give. They bead
@@ -48,6 +109,10 @@ fields there (`wiper_mode`, `wiper_phase`) for the wiper sound.
   trail of droplets.
 - **Head out** in heavy rain: now and then a drop on the "lens", soft and out of focus, which
   slides a little and clears in a few seconds. Facing the way you travel catches more.
+
+- As the train brakes in heavy rain, the water standing on the cab's roof comes over the top edge
+  in a few heavy runs (`roof_pour`, from `game/train_wetness.gd`; `docs/wet-weather.md`, "A
+  train's water history"; 23 December 2026).
 
 ## The wiper switch
 
@@ -193,7 +258,7 @@ within reach).
 ## Tools and flags
 
 - `tools/glass_bench.gd`: a cab alone in front of a row of lamps with the water running, ~20 s
-  windowed: `--model=wap7 --rain=0.75 --speed=0 --wipers=slow --night --warm=6 --frames=4
+  windowed: `--model=wap7 --rain=0.75 --pour=0 (the roof's water while braking) --speed=0 --wipers=slow --night --warm=6 --frames=4
   --interval=0.25 --out=<path prefix> [--view=cab|front] [--fov=70] [--debug=1 film state | 2
   drops solid]`.
 - `tools/wiper_survey.gd` (headless): every cab's windscreen and wipers as found; `--wipers-only`.
@@ -204,6 +269,8 @@ within reach).
   (water on and off every 2 s, median GPU ms, draw calls and primitives of each),
   `--glass-taa=off`, `--glass-debug=state|drops|nofilm|nodrops|nowipers` (the film's state as
   colour, drops solid red, or one layer hidden).
+  `--glass-water=old|both` (the water before 26 December; both: with `--glass-gpu`, one after the other in one run),
+  `--glass-speed=120` (km/h for the glass only: a standing view with a fast train's water, for measuring).
 - Tests: `tests/test_windshield.gd` (every driven family's lead cab, built as the game builds
   it, finds its windscreen and wipers; the WDM-3A/3D find none; sweeps stay on the glass; the
   model's wipers come off the body and go back; the pad's R3 + RB / LB steps the switch; beads hang and big drops run, air pushes drops up at speed,
@@ -283,3 +350,15 @@ there. Only what a full bank cannot hold still runs out past the tip. In the lab
 in a downpour, 30 s: 1.8e-4 left at the stroke ends in 4,974 drops, 1.2e-4 past the tips.
 Test: `test_a_blade_leaves_its_water_at_both_ends_of_the_stroke`. Seen only in lab frames,
 where the left drops are hard to tell from the rain's own; the user judges the film.
+
+## Holes in the screen copy (23 December 2026)
+
+The film, the drops and the coach windows bend a copy of the picture (`hint_screen_texture`) that the
+engine takes before the transparent pass. Leaves with soft edges (`alpha_to_coverage`: scanned leaves,
+distant trees, verge growth) are drawn in that pass, but their depth is written before it, so where they
+stand the copy holds neither ground nor sky: exactly black. Every broad-leaved tree was a black shape
+through wet glass. `game/shaders/glass_holes.gdshaderinc` finds those pixels, and there the glass lets the
+picture itself through (the leaves are in it by then), with its own shading and lights kept. The leaves are
+seen there without the film's bending and blur. A new shader that reads the screen copy needs the same.
+The headlight's milky veil lies on the glass, so it is made up in full there (24 December 2026): without it the
+shrubs beside a lit track stood black in the night's veiled glass.

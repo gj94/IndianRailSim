@@ -2,6 +2,7 @@ extends "res://game/world_view.gd"
 ## Bounded streamed presentation of a full-scale geographic simulation.
 const StartupTrace := preload("res://game/startup_trace.gd")
 const LoadLog := preload("res://game/journey_load_log.gd")
+const StartScreen := preload("res://game/start_screen.gd") # a frame of the loading screen from inside the set-up (docs/first-start.md)
 const GeoData := preload("res://game/geographic_data.gd")
 const SceneryChunk := preload("res://game/geographic_scenery_chunk.gd")
 const RailwayChunk := preload("res://game/geographic_railway_chunk.gd")
@@ -38,6 +39,7 @@ var lineside
 ## Loaded level crossings: id -> {pivots, point, track} (game/level_crossing_view.gd).
 var level_crossings := {}
 var work_sites # game/work_sites.gd: gangs at the temporary speed restrictions
+var chaos_view # game/chaos_view.gd: what is seen of chaos mode, asleep without it (docs/chaos-view.md)
 var yards # game/yard_scenery.gd: stabled rakes, the pit-line shed, masts
 var road_traffic # game/geographic_road_traffic.gd (not headless)
 var materials := {}
@@ -79,6 +81,22 @@ var _loading_label: Label
 var _loading_layer: CanvasLayer
 var _loading_panel: Control
 var _loading_screen
+## Draws nothing of the world while the screen covers it, and keeps the screen up until the
+## renderer has its pipelines (game/loading_curtain.gd).
+var _curtain:=preload("res://game/loading_curtain.gd").new()
+var _curtain_open:=false
+var _scenery_in:=false
+## Trains near enough to be drawn whose carriages are still being put together
+## (game/traffic_presentation.gd): the screen waits for them too. A train that came in just
+## after it lifted stopped the picture for one to two seconds on a first start.
+var trains_ahead:=0
+## The scenery is in and only trains are waited for: no longer than this. One that never gets
+## finished would otherwise keep the screen up for good.
+const TRAINS_WAIT_MSEC:=60000
+var _trains_since:=-1
+func may_attach() -> bool:return not loading or (_curtain.may_attach() and not _curtain.revealing)
+func attached(count: int) -> void:
+	if loading:_curtain.attached(count)
 var _labels_on := false
 var _joints_on := false
 var _joint_focus := Vector3(INF,0,INF)
@@ -97,6 +115,7 @@ var prefetch_count := 0
 var prefetch_completed := 0
 var prefetch_hits := 0
 const Budget := preload("res://game/railway_render_budget.gd")
+const Prepared := preload("res://game/prepared_scenery.gd")
 const Lookahead := preload("res://game/stream_lookahead.gd")
 var corridor_tiles: Dictionary={}
 var horizon # distant hills (game/geographic_horizon.gd), null without data
@@ -105,26 +124,31 @@ var tunnels: Array = [] # [{node, origin}] from game/geographic_tunnels.gd
 func build(w: RailWorld,parent: Node3D) -> void:
 	collect_timing=parent.get_tree().get_meta("benchmark",false)
 	world=w
-	if DisplayServer.get_name()!="headless" or OS.has_environment("TRAIN_GAME_SIGNAL_SIDES"):
+	preload("res://game/station_calls.gd").know(w) # before any builder: which stations have no trains today
+	# What the build worked out for this railway (game/prepared_scenery.gd); {}: the lanes below do it.
+	while StartScreen.up() and Prepared.reading():StartScreen.beat();OS.delay_msec(2)
+	var prepared:=Prepared.take(w)
+	if not prepared.is_empty():_signal_places=prepared.places.signals
+	elif DisplayServer.get_name()!="headless" or OS.has_environment("TRAIN_GAME_SIGNAL_SIDES"):
 		# A copy of where each signal stands: the railway steps while the pool thread reads.
 		var standing:={}
 		for sid: String in w.signals:standing[sid]={edge=w.signals[sid].edge,s=w.signals[sid].s,dir=w.signals[sid].dir}
-		_signal_sides_task=WorkerThreadPool.add_task(_place_signals.bind(w.graph,standing),false,"Signal sides")
+		_signal_sides_task=preload("res://game/pool_job.gd").add_task(_place_signals.bind(w.graph,standing),false,"Signal sides")
 	root=Node3D.new(); root.name="KeralaCoast"
 	parent.add_child(root)
 	root.tree_exiting.connect(_shutdown)
 	var t: Train=world.trains.get(selected_train,world.trains.values()[0])
 	var position:=world.graph.position(t.path[0].edge,t.head_s)
 	coordinate_origin=Vector3(floorf(position.x/1024)*1024,0,floorf(position.z/1024)*1024)
-	geo=GeoData.new(world.scenery.route)
+	geo=GeoData.new(world.scenery.route) if prepared.is_empty() else Prepared.geo_of(w,prepared)
 	StartupTrace.mark("scenery: route data")
 	# Three lanes of pure calculation run on threads while the main thread loads
 	# the model library and materials (which need the renderer). Each lane reads
 	# the railway and writes only its own results; they were a single queue of
 	# about 14 s on the main thread.
-	var lane_route:=Thread.new();lane_route.start(_lane_route)
-	var lane_clearance:=Thread.new();lane_clearance.start(_lane_clearance)
-	var lane_wires:=Thread.new();lane_wires.start(_lane_wires)
+	var lanes:=[]
+	for lane: Callable in ([_lane_route,_lane_clearance,_lane_wires] if prepared.is_empty() else [_lane_prepared.bind(prepared)]):
+		var thread:=Thread.new();thread.start(lane);lanes.append(thread)
 	assets=Library.new(self)
 	assets.catalog=JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/scenery/manifest.json"))
 	# Model files are read by background threads from now; asset() below collects them.
@@ -138,22 +162,30 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	var noise:=FastNoiseLite.new(); noise.frequency=.012
 	_noise_tex.noise=noise
 	_build_environment()
+	if graphics_options!=null and StartScreen.up():
+		graphics_options.apply_early(root.get_viewport(),root)
+		_curtain.raise(root.get_viewport())
+		StartScreen.breather=_curtain.breathe
 	StartupTrace.mark("scenery: sky and lights")
-	for kind: String in kinds:assets.asset(kind)
+	StartScreen.beat("Loading trees, houses and people",.20)
+	for kind: String in kinds:assets.asset(kind);StartScreen.beat()
 	assets.meshes["coastal_grass"]=[{mesh=preload("res://game/coastal_groundcover.gd").mesh(assets.material("grass")),transform=Transform3D.IDENTITY}]
 	assets.meshes["coastal_grass_medium"]=[{mesh=preload("res://game/coastal_groundcover.gd").mesh(assets.material("grass"),96,2.0),transform=Transform3D.IDENTITY}]
 	assets.meshes["coastal_grass_far"]=[{mesh=preload("res://game/coastal_groundcover.gd").mesh(assets.material("grass"),24,4.0),transform=Transform3D.IDENTITY}]
 	assets.prepare_impostors()
 	preload("res://game/trackside_assets.gd").prepare(assets)
+	preload("res://game/open_trackside.gd").prepare() # real houses and trees where open data has them (docs/open-trackside-data.md)
 	preload("res://game/verge_growth.gd").prepare() # agent verge: clump mesh + material before the builders (docs/verge-scenery.md)
 	preload("res://game/platform_luggage.gd").prepare() # agent bags: luggage models + material before the station builders (docs/people.md)
 	preload("res://game/line_life.gd").prepare(root,w) # agent linelife: figures, props and the one manager node before the builders (docs/line-life.md)
 	preload("res://game/sky_water_life.gd").prepare() # agent skywater: bird meshes + materials before the builders (docs/sky-water-life.md)
 	Library.tune_foliage(assets.impostors) # on the main thread, before night windows bind the same materials (thread audit, 10 Dec 2026)
 	StartupTrace.mark("scenery: model library")
+	StartScreen.beat("Mixing paint, ballast and earth",.38)
 	_make_materials()
 	day_night.bind_scenery(assets,[materials.architecture])
 	StartupTrace.mark("scenery: materials")
+	StartScreen.beat("Raising the hills",.42)
 	var Horizon:=preload("res://game/geographic_horizon.gd")
 	if Horizon.available():
 		horizon=Horizon.new()
@@ -166,6 +198,7 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	preload("res://game/sky_water_life.gd").attach(self,root) # agent skywater: the birds' clock and the egrets put up by the train (docs/sky-water-life.md)
 	preload("res://game/world_motion.gd").attach(root,self) # agent motion: the train's slipstream in the growth (docs/world-motion.md)
 	StartupTrace.mark("scenery: horizon")
+	StartScreen.beat("Laying the track",.52)
 	track_template=TrackView.new()
 	track_template.wv=self
 	track_template._materials()
@@ -176,33 +209,44 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	track_template.fishplate=track_template._fishplate_mesh()
 	track_template.single_fishplate=track_template._fishplate_mesh(true)
 	track_template.wv=null
-	_index_track()
+	var sections: Dictionary=Prepared.track_sections(w) if prepared.is_empty() else prepared.track
+	track_jobs=sections.jobs;track_index=sections.index
 	StartupTrace.mark("scenery: track template and index")
-	lane_route.wait_to_finish();lane_clearance.wait_to_finish();lane_wires.wait_to_finish()
+	StartScreen.beat("Clearing the line and stringing the wires",.56)
+	for lane: Thread in lanes:
+		while StartScreen.up() and lane.is_alive():StartScreen.beat();OS.delay_msec(2)
+		lane.wait_to_finish()
 	StartupTrace.mark("scenery: waiting for the lanes")
-	for lane: String in _lane_ms:StartupTrace.note("scenery lane: "+lane,_lane_ms[lane])
+	StartScreen.beat("Boring tunnels, setting posts and boards",.74)
+	if not prepared.is_empty():speed_boards=preload("res://game/track_speed_board_view.gd").new(w,null,prepared.places.boards)
+	else:for lane: String in _lane_ms:StartupTrace.note("scenery lane: "+lane,_lane_ms[lane])
 	geo.vegetation_clearance=_lane_clearance_result
 	night_lights.add_forecourts(world,geo.station_sites)
-	corridor_tiles=Budget.corridor_tiles(geo.segments)
+	corridor_tiles=Budget.corridor_tiles(geo.segments) if prepared.is_empty() else prepared.places.corridor
 	tunnels=preload("res://game/geographic_tunnels.gd").build(world,root,coordinate_origin,geo)
+	geo.tunnels_changed();geo._native_ground() # (their bores are measured now; made here, before the builders share it)
 	StartupTrace.mark("scenery: tunnels")
-	lineside=preload("res://game/lineside_furniture_view.gd").new(world,geo,geo.vegetation_clearance)
-	for item in lineside.jobs:
-		var p:=Vector2(item.point.x,item.point.z)
-		geo.vegetation_clearance.add_road(p,p,1.0)
+	lineside=preload("res://game/lineside_furniture_view.gd").new(world,geo,geo.vegetation_clearance,{} if prepared.is_empty() else prepared.places.lineside)
+	if prepared.is_empty():Prepared.add_lineside(geo.vegetation_clearance,lineside)
 	StartupTrace.mark("scenery: lineside furniture")
+	StartScreen.beat("Setting the gangs to work",.80)
 	work_sites=preload("res://game/work_sites.gd").new()
 	root.add_child(work_sites)
 	work_sites.setup(world,coordinate_origin,geo)
+	chaos_view=preload("res://game/chaos_view.gd").new();root.add_child(chaos_view);chaos_view.setup(world,coordinate_origin,geo,self) # asleep until its prepare() (docs/chaos-view.md)
 	StartupTrace.mark("scenery: work sites")
+	StartScreen.beat("Filling the yards",.84)
 	yards=preload("res://game/yard_scenery.gd").new()
 	root.add_child(yards)
 	yards.setup(world,self)
 	StartupTrace.mark("scenery: yards")
+	preload("res://game/signal_asset.gd").prepare();FeatherView.warm() # read back from the renderer: not in play
 	if DisplayServer.get_name()!="headless":road_traffic=preload("res://game/geographic_road_traffic.gd").new();road_traffic.setup(self)
 	performance=preload("res://game/performance_profile.gd").settings()
 	# The builders read these tables with no lock: from here on nothing may add to them
 	# (a kind left out of the preload fails loudly instead of racing; docs/thread-audit.md).
+	Library.build_primitives(assets.impostors.values());Library.build_primitives(assets.meshes.values())
+	Library.build_primitives(preload("res://game/building_impostors.gd").hulls.values())
 	assets.meshes.make_read_only();assets.finishes.make_read_only()
 	for i in performance.workers:
 		# Each builder makes its own copy of the route data on its first job
@@ -213,11 +257,17 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	_asset_worker=StreamWorker.new()
 	_asset_worker.start(_prepare_station)
 	StartupTrace.mark("scenery: worker threads")
-	_loading_layer=CanvasLayer.new(); _loading_layer.layer=8
-	parent.add_child(_loading_layer)
-	_loading_screen=preload("res://game/loading_screen.gd").new()
+	# The screen that came up before the set-up (game/start_screen.gd) goes on as this one's;
+	# it stays under the window until the set-up is over, so that no beat finds it half moved.
+	_loading_layer=StartScreen.lend()
+	if _loading_layer!=null:
+		_loading_screen=_loading_layer.get_child(0)
+	else:
+		_loading_layer=CanvasLayer.new(); _loading_layer.layer=8
+		parent.add_child(_loading_layer)
+		_loading_screen=preload("res://game/loading_screen.gd").new()
+		_loading_layer.add_child(_loading_screen)
 	_loading_panel=_loading_screen
-	_loading_layer.add_child(_loading_screen)
 	_loading_label=_loading_screen.detail
 	_request(position)
 	StartupTrace.mark("scenery: first request")
@@ -231,6 +281,7 @@ func build(w: RailWorld,parent: Node3D) -> void:
 ## and lineside furniture are built on the main thread and ask for such heights, as
 ## far ahead as scenery is prefetched: a board beside a bridge was a 200 ms hitch
 ## (5 Dec 2026, V011 south of Kuzhithurai, the same frame in every run).
+const OwnThread := preload("res://game/own_thread.gd") # long jobs, not in the shared pool
 var _underpass_task := -1
 var _underpass_found := {}
 var _underpass_geo
@@ -238,8 +289,8 @@ var _underpass_asked := {}
 var _underpass_cell := Vector2i(1<<30,0)
 func _warm_underpasses(focus: Vector3) -> void:
 	if _underpass_task>=0:
-		if not WorkerThreadPool.is_task_completed(_underpass_task):return
-		WorkerThreadPool.wait_for_task_completion(_underpass_task);_underpass_task=-1
+		if not OwnThread.is_task_completed(_underpass_task):return
+		OwnThread.wait_for_task_completion(_underpass_task);_underpass_task=-1
 		preload("res://game/geographic_earthworks.gd").adopt(geo,_underpass_found)
 		_underpass_found={}
 	var cell:=Vector2i(floori(focus.x/512),floori(focus.z/512))
@@ -255,7 +306,7 @@ func _warm_underpasses(focus: Vector3) -> void:
 	if keys.is_empty():return
 	# Nearest first: what is built soonest is ready soonest.
 	keys.sort_custom(func(a,b):return (a-cell).length_squared()<(b-cell).length_squared())
-	_underpass_task=WorkerThreadPool.add_task(_underpass_work.bind(keys),false,"Underpass roads ahead")
+	_underpass_task=OwnThread.add_task(_underpass_work.bind(keys),false,"Underpass roads ahead")
 
 func _underpass_work(keys: Array) -> void:
 	var Earthworks:=preload("res://game/geographic_earthworks.gd")
@@ -267,7 +318,7 @@ func _underpass_work(keys: Array) -> void:
 	_underpass_found=found
 
 func _worker_data():
-	var data:=GeoData.new(world.scenery.route)
+	var data:=GeoData.new(world.scenery.route,geo)
 	data.share_railway(geo)
 	data.station_sites=geo.station_sites
 	data.vegetation_clearance=geo.vegetation_clearance
@@ -292,11 +343,14 @@ func _lane_clearance() -> void:
 	var clearance=preload("res://game/vegetation_clearance.gd").build(world)
 	var cleared:=Time.get_ticks_msec()
 	speed_boards=preload("res://game/track_speed_board_view.gd").new(world,clearance)
-	for board in speed_boards.jobs:
-		var p:=Vector2(board.point.x,board.point.z)
-		clearance.add_road(p,p,1.2)
+	Prepared.add_boards(clearance,speed_boards)
 	_lane_clearance_result=clearance
 	_lane_clearance_ms=[cleared-began,Time.get_ticks_msec()-cleared]
+
+## The one lane of a prepared start: what is quicker made again than stored.
+func _lane_prepared(parts: Dictionary) -> void:
+	_lane_clearance_result=Prepared.clearance_of(parts)
+	ohe_layout=preload("res://game/geographic_ohe_layout.gd").new(world,true,parts.places.wires)
 
 ## Start-up lane: the overhead wire layout.
 func _lane_wires() -> void:
@@ -423,24 +477,6 @@ func _station_finish(kind: int,color: Color,metres: float) -> ShaderMaterial:
 	for pair in [["surface_albedo","diff"],["surface_normal","nor_gl"],["surface_rough","rough"]]:
 		material.set_shader_parameter(pair[0],ph_tex("brushed_concrete",pair[1]))
 	return material
-
-func _index_track() -> void:
-	for eid in world.graph.edges:
-		var edge: Dictionary=world.graph.edges[eid]
-		for start in range(0,ceili(edge.length),256):
-			var end:=minf(start+256,edge.length)
-			var p:=world.graph.position(eid,(start+end)*.5)
-			var nodes: Array=[]
-			# Each point assembly belongs to the last/first chunk of its trunk.
-			for node in [edge.a,edge.b]:
-				if not world.graph.switches.has(node) or world.graph.switches[node].trunk!=eid: continue
-				if (node==edge.a and start==0) or (node==edge.b and end>=edge.length): nodes.append(node)
-			var job: Dictionary={id="track:"+eid+":"+str(start),kind="track",edge=eid,start=float(start),end=end,nodes=nodes,point=p}
-			var index:=track_jobs.size()
-			track_jobs.append(job)
-			var cell:=Vector2i(floori(p.x/512),floori(p.z/512))
-			if not track_index.has(cell): track_index[cell]=[]
-			track_index[cell].append(index)
 
 func _request(focus: Vector3) -> void:
 	if not _static_indexed:_index_static()
@@ -577,7 +613,14 @@ func _remove(id: String) -> void:
 	loaded.erase(id)
 	_warm.erase(id)
 
+## A section, and the graphics programs of whatever in it fades with distance asked for.
+const FadePrograms := preload("res://game/fade_programs.gd")
 func _worker(job: Dictionary,index: int) -> Dictionary:
+	var built:=_build_section(job,index)
+	FadePrograms.ask(built.get("node"))
+	return built
+
+func _build_section(job: Dictionary,index: int) -> Dictionary:
 	if workers[index].geo==null:workers[index].geo=_worker_data()
 	var data=workers[index].geo
 	match job.kind:
@@ -661,6 +704,7 @@ func _activate() -> void:
 	# Use idle loading frames for assembly; retain the driving-time hitch budget.
 	var usec_budget: int=LOADING_ACTIVATION_USEC if loading else performance.activation_usec
 	var child_budget: int=LOADING_ACTIVATION_CHILDREN if loading else performance.activation_children
+	if loading and not _curtain.may_attach():return
 	var pending_ids:=_activating.keys()
 	pending_ids.sort_custom(func(a,b):return wanted.get(a,{}).get("priority",INF)<wanted.get(b,{}).get("priority",INF))
 	for id in pending_ids:
@@ -676,6 +720,9 @@ func _activate() -> void:
 			pending.holder.add_child(child)
 			if graphics_options!=null:graphics_options.apply_tree(child)
 			children+=1
+			if loading:
+				_curtain.attached(1)
+				if not _curtain.may_attach():return
 			if children>=child_budget or Time.get_ticks_usec()-began>=usec_budget:return
 		result.node.free()
 		result.node=pending.holder
@@ -728,17 +775,20 @@ func _free_retired() -> void:
 ## stood and waited for it, and _trim_warm asked in every frame of play (5 Dec
 ## 2026). The render thread reads it for us twice a second instead; the answer is
 ## at most that old, which is plenty for a memory ceiling.
-var _video_memory := 0.0
+class VideoMemory extends RefCounted:
+	var bytes := 0.0
+	## Bound to itself: the scenery may be gone when the renderer comes to it, and the release
+	## engine crashes on a method of an object that is (game/loading_curtain.gd _question()).
+	func question() -> Callable:return _read.bind(self)
+	func _read(_held: RefCounted) -> void:bytes=float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED))
+var _video_memory := VideoMemory.new()
 var _video_memory_asked := -1000
 func _video_memory_used() -> float:
 	var frame:=Engine.get_process_frames()
 	if frame-_video_memory_asked>=30:
 		_video_memory_asked=frame
-		RenderingServer.call_on_render_thread(_read_video_memory)
-	return _video_memory
-
-func _read_video_memory() -> void:
-	_video_memory=float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED))
+		RenderingServer.call_on_render_thread(_video_memory.question())
+	return _video_memory.bytes
 
 func _trim_warm() -> void:
 	if _warm.is_empty():return
@@ -760,14 +810,22 @@ func _place_signals(graph,signals: Dictionary) -> void:
 
 func _signal_place(sid: String) -> Dictionary:
 	if _signal_sides_task>=0:
-		WorkerThreadPool.wait_for_task_completion(_signal_sides_task);_signal_sides_task=-1
+		preload("res://game/pool_job.gd").wait_for_task_completion(_signal_sides_task);_signal_sides_task=-1
 	return _signal_places.get(sid,SignalPlace.fallback())
 
+## One builder for every signal, with its materials. Each signal had its own, made and thrown
+## away: a new steel and a new concrete a signal, and the concrete's three pictures read from
+## disk again whenever no signal nearby still held them (45-75 ms on the main thread in play,
+## `build signal:...` in the frame trace; found 24 December 2026).
+var _signal_context
 func _signal(job: Dictionary) -> Dictionary:
 	var sig: Dictionary=world.signals[job.sid]
 	var origin:=Vector3(floorf(job.point.x/256)*256,0,floorf(job.point.z/256)*256)
-	var context=load("res://game/world_view.gd").new()
+	var context=_signal_context
+	if context==null:
+		context=load("res://game/world_view.gd").new();_signal_context=context
 	context.root=Node3D.new()
+	context.labels=[];context.signal_lamps={};context.signal_feathers={};context.route_indicators={};context.signal_place={}
 	context.world=RailWorld.new()
 	context.world.graph=LocalGraph.new(world.graph,origin,[sig.edge])
 	context.world.signals={job.sid:sig}
@@ -783,6 +841,21 @@ func _signal(job: Dictionary) -> Dictionary:
 	for label in context.labels: label.visible=_labels_on
 	return {node=context.root,origin=origin,labels=context.labels}
 
+## The screen covers the world and nothing of it is being drawn (game/loading_curtain.gd).
+func unseen() -> bool:return loading and not _curtain.revealing and not _curtain.off
+
+## The player's camera was just made: the curtain goes in front of it before a frame is drawn.
+func curtain_up() -> void:
+	if loading:_curtain.raise(root.get_viewport())
+
+## Every frame: the screen lifts when the scenery, the trains near it and their pipelines are in.
+func _lift_screen(viewport: Viewport) -> void:
+	if not loading or not _scenery_in:_trains_since=-1
+	elif _trains_since<0:_trains_since=Time.get_ticks_msec()
+	if not loading:return
+	var trains_in:=trains_ahead<=0 or (_trains_since>=0 and Time.get_ticks_msec()-_trains_since>TRAINS_WAIT_MSEC)
+	if _curtain.update(viewport,_scenery_in and trains_in):_curtain_open=true;preload("res://game/pipelines_ahead.gd").end();_refresh_loading()
+
 func _refresh_loading() -> void:
 	var missing:=0
 	var required:=0
@@ -791,8 +864,13 @@ func _refresh_loading() -> void:
 		if job.priority>850000 or job.kind=="far": continue
 		required+=1
 		if not loaded.has(id): missing+=1
-	if LoadLog.open and (missing>0)!=loading:LoadLog.mark("loading screen %s: %d of %d nearby sections ready" % ["up" if missing>0 else "down",required-missing,required])
-	loading=missing>0
+	if missing>0:_curtain_open=false
+	var covered:=missing>0 or not _curtain_open
+	if LoadLog.open and missing==0 and not _scenery_in:LoadLog.mark("nearby sections all in: %d; %d of %d pipelines through" % [required,_curtain.done,_curtain.asked])
+	_scenery_in=missing==0
+	if LoadLog.open and covered!=loading:LoadLog.mark("loading screen %s: %d of %d nearby sections ready" % ["up" if covered else "down",required-missing,required])
+	loading=covered
+	preload("res://game/draw_pace.gd").open=not loading and DisplayServer.get_name()!="headless"
 	_loading_panel.visible=loading
 	_loading_render(loading)
 	if loading and _loading_screen!=null:
@@ -808,6 +886,7 @@ func _refresh_loading() -> void:
 			var job: Dictionary=_asset_worker.job
 			if wanted.has(job.id) and job.priority<=850000:station=str(world.stations[job.index].name)
 		_loading_screen.report(required-missing,required,station,generating,maxi(0,missing-generating-attaching),attaching)
+		_loading_screen.pipelines(_curtain.done-maxi(0,_curtain.before),_curtain.asked-maxi(0,_curtain.before),missing==0,trains_ahead)
 
 ## One pass of the loader: collect finished builds, hand out new ones, attach
 ## what is ready.
@@ -866,6 +945,7 @@ func _stream_step() -> void:
 		if not finished.is_empty():busy-=1
 		if worker.runner.job.is_empty() and not queue.is_empty() and busy<_builders_allowed() and _activating.size()<(LOADING_BACKLOG if loading else workers.size()*2):
 			if not loading and main_builds>=MAIN_BUILDS_A_FRAME and _on_main(queue[0]):continue
+			if loading and not _curtain.may_attach() and _on_main(queue[0]):continue
 			var job: Dictionary=_next_job()
 			if _on_main(job):
 				main_builds+=1
@@ -873,11 +953,13 @@ func _stream_step() -> void:
 				var build_began:=Time.get_ticks_usec()
 				var result: Dictionary=_signal(job) if job.kind=="signal" else (lineside.build(job,geo) if job.kind=="lineside" else speed_boards.build(job,geo))
 				var build_done:=_part("build "+job.id,build_began)
+				FadePrograms.ask(result.node)
 				result.node.position=result.origin-coordinate_origin
 				result.node.visible=not wanted[job.id].get("prefetch",false)
 				result.prefetched=not result.node.visible
 				if result.prefetched:prefetch_completed+=1
 				root.add_child(result.node); loaded[job.id]=result
+				if loading:_curtain.attached(4)
 				if LoadLog.open:LoadLog.mark("section built on the main thread and in the world: %s %s in %d ms" % [job.kind,job.id,roundi((Time.get_ticks_usec()-build_began)*.001)])
 				if result.has("crossing"):level_crossings[job.id]=result.crossing
 				_part("attach "+job.id,build_done)
@@ -920,14 +1002,16 @@ func update() -> void:
 	# fifth less. Twelve builders in place of eight made every tile slower and the
 	# screen stay up longer, so performance_profile.gd keeps eight.
 	if loading and _paced_by_frames:
-		while Time.get_ticks_usec()-began<LOADING_FRAME_USEC:
+		while Time.get_ticks_usec()-began<LOADING_FRAME_USEC and _curtain.may_attach():
 			RenderingServer.force_sync()
 			_stream_step()
 			OS.delay_usec(200)
+	_lift_screen(root.get_viewport())
 	if hang_watch!=null:hang_watch.at("stream_trim")
 	_trim_warm()
 	mark=_part("trim",mark)
 	_free_retired()
+	FadePrograms.tidy()
 	mark=_part("retire",mark)
 	if hang_watch!=null:hang_watch.at("stream_points")
 	for id in loaded:
@@ -943,8 +1027,8 @@ func update() -> void:
 	if _view_tick%6==0:
 		for sid in signal_lamps:
 			if _warm.has("signal:"+sid):continue
-			var aspect:=world.aspect(sid)
-			preload("res://game/signal_asset.gd").apply(signal_lamps[sid],aspect)
+			var signals:=preload("res://game/signal_asset.gd")
+			signals.apply(signal_lamps[sid],signals.shown(world,sid))
 		for sid in signal_feathers:
 			if _warm.has("signal:"+sid):continue
 			FeatherView.refresh(signal_feathers[sid],world,sid)
@@ -972,6 +1056,7 @@ func rebase(origin: Vector3) -> void:
 	preload("res://game/world_motion.gd").rebase(origin) # agent motion: the wind's fronts belong to the land (docs/world-motion.md)
 	for tunnel in tunnels:tunnel.node.position=tunnel.origin-origin
 	if work_sites!=null:work_sites.rebase(origin)
+	if chaos_view!=null:chaos_view.rebase(origin)
 	if yards!=null:yards.rebase(origin)
 	for chunk in loaded.values(): chunk.node.position=chunk.origin-origin
 	for pending in _activating.values():pending.holder.position=pending.result.origin-origin
@@ -1024,19 +1109,23 @@ func set_labels_visible(value: bool) -> void:
 
 func _shutdown() -> void:
 	closing=true
+	preload("res://game/draw_pace.gd").open=false
 	if _underpass_task>=0:
-		WorkerThreadPool.wait_for_task_completion(_underpass_task);_underpass_task=-1
+		OwnThread.wait_for_task_completion(_underpass_task);_underpass_task=-1
 	# Thread audit, 10 December 2026: the signal sides and the sky cells' task are joined too.
 	if _signal_sides_task>=0:
-		WorkerThreadPool.wait_for_task_completion(_signal_sides_task);_signal_sides_task=-1
+		preload("res://game/pool_job.gd").wait_for_task_completion(_signal_sides_task);_signal_sides_task=-1
 	if day_night!=null:day_night.sky_cells.finish()
 	_loading_render(false)
+	_curtain.finish()
+	if is_instance_valid(_loading_layer) and _loading_layer.get_parent()==root.get_tree().root:_loading_layer.queue_free()
 	if _asset_worker!=null:_asset_worker.close()
 	for worker in workers:
 		var finished: Dictionary=worker.runner.close()
 		if not finished.is_empty() and not finished.result.is_empty():finished.result.node.free()
 	for pending in _activating.values():pending.result.node.free()
 	_activating.clear()
+	FadePrograms.tidy(true)
 	loaded.clear()
 	_retiring.clear() # still children of the root, freed with it
 	track_template=null

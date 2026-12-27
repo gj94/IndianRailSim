@@ -59,7 +59,9 @@ static func sites_path() -> String:
 
 ## Gate sites as lineside jobs. Called on the main thread before the builders start
 ## (lineside_furniture_view.gd), so it also makes the materials the builders share.
-static func jobs() -> Array:
+## `world`: the railway they are for (its lines decide which further lines' gates are built;
+## without it, the switches as they are now).
+static func jobs(world = null) -> Array:
 	prepare()
 	var out:=[]
 	var path:=sites_path()
@@ -67,8 +69,14 @@ static func jobs() -> Array:
 	var data=JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary:return out
 	var number:=0
+	# Not the gates of a further line switched off (the file is written with every line on).
+	var built:=[]
+	if world!=null:built=world.scenery.get("lines",[]).map(func(l):return str(l.id))
+	var off: Dictionary=preload("res://sim/layouts/kerala_coast.gd").slots_switched_off(built)
 	for row: Dictionary in data.get("crossings",[]):
 		number+=1
+		var s: float=float(row.km)*1000.0
+		if s>=380000.0 and off.has(floori((s+20000.0)/400000.0)):continue
 		out.append({id=str(row.id),kind="lineside",item="level_crossing",point=Vector3(row.point[0],row.point[1],row.point[2]),
 			road=Vector2(row.road[0],row.road[1]),track=Vector2(row.track[0],row.track[1]),span=float(row.span),number=int(row.get("number",number)),
 			width=float(row.width),lodge=row.get("lodge",[]),forward=Vector3(row.road[0],0,row.road[1]),rail_y=float(row.point[1]),rails=row.get("rails",[]),approaches=row.get("approaches",[]),
@@ -174,7 +182,7 @@ static func track_crossings(job: Dictionary, clearance, reach: float) -> Array:
 	var inverse:=basis.inverse()
 	var out:=[]
 	for index in clearance.candidates(Rect2(a,Vector2.ZERO).expand(b).grow(1.0)):
-		var s: Array=clearance.segments[index]
+		var s: Array=clearance.segment(index)
 		var hit=Geometry2D.segment_intersects_segment(a,b,s[0],s[1])
 		if hit==null:continue
 		var local:=inverse*(Vector3(hit.x,origin.y,hit.y)-origin)

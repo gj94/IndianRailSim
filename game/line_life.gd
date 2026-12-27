@@ -1273,6 +1273,7 @@ static func _batch(mesh: Mesh, material: Material, pose: Transform3D, members: A
 		mm.set_instance_transform(i, at * pose)
 		mm.set_instance_custom_data(i, item.custom)
 	mm.custom_aabb = box
+	preload("res://game/draw_pace.gd").mesh(mm.mesh)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = material

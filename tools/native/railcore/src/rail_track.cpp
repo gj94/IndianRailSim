@@ -99,6 +99,7 @@ inline bool text_variant(const Variant &p_value) {
 } // namespace
 
 void RailTrack::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_limits", "ids", "speeds"), &RailTrack::set_limits);
 	ClassDB::bind_method(D_METHOD("set_edges", "ids", "a", "b", "lengths", "speeds", "allowed", "hashes"), &RailTrack::set_edges);
 	ClassDB::bind_method(D_METHOD("set_nodes", "offsets", "edges"), &RailTrack::set_nodes);
 	ClassDB::bind_method(D_METHOD("set_points", "ids", "nodes", "trunk", "normal", "reverse", "clearances", "states"), &RailTrack::set_points);
@@ -110,6 +111,14 @@ void RailTrack::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_signal_flags", "id", "cleared", "owned"), &RailTrack::set_signal_flags);
 	ClassDB::bind_method(D_METHOD("set_signal_link", "id", "owner", "destination"), &RailTrack::set_signal_link);
 	ClassDB::bind_method(D_METHOD("approach_signals", "edge", "dir", "head_s", "range", "train"), &RailTrack::approach_signals);
+	ClassDB::bind_method(D_METHOD("add_mask", "edges", "dirs"), &RailTrack::add_mask);
+	ClassDB::bind_method(D_METHOD("set_gates", "signals"), &RailTrack::set_gates);
+	ClassDB::bind_method(D_METHOD("trains_through", "mask", "stamp", "range"), &RailTrack::trains_through);
+	ClassDB::bind_method(D_METHOD("routes_over", "mask"), &RailTrack::routes_over);
+	ClassDB::bind_method(D_METHOD("first_approaching", "signal", "stamp", "range"), &RailTrack::first_approaching);
+	ClassDB::bind_method(D_METHOD("reaches", "edge", "dir", "block", "stop_dir"), &RailTrack::reaches);
+	ClassDB::bind_method(D_METHOD("knows_edge", "edge"), &RailTrack::knows_edge);
+	ClassDB::bind_method(D_METHOD("solve_counts"), &RailTrack::solve_counts);
 	ClassDB::bind_method(D_METHOD("signal_stamp"), &RailTrack::signal_stamp);
 	ClassDB::bind_method(D_METHOD("script_route_stamp", "signals"), &RailTrack::script_route_stamp);
 	ClassDB::bind_method(D_METHOD("list_routed", "signals", "target"), &RailTrack::list_routed);
@@ -181,6 +190,15 @@ void RailTrack::set_edges(const PackedStringArray &p_ids, const PackedInt32Array
 	claims.assign(count, 0);
 	claimed.clear();
 	stops_indexed = false;
+}
+
+void RailTrack::set_limits(const PackedStringArray &p_ids, const PackedFloat64Array &p_speeds) {
+	for (int i = 0; i < p_ids.size() && i < p_speeds.size(); i++) {
+		const int32_t edge = edge_of(p_ids[i]);
+		if (edge >= 0) {
+			edge_speed[edge] = p_speeds[i];
+		}
+	}
 }
 
 void RailTrack::set_nodes(const PackedInt32Array &p_offsets, const PackedInt32Array &p_edges) {
@@ -507,6 +525,191 @@ void RailTrack::set_signal_link(const String &p_id, const String &p_owner, const
 		const int32_t *destination = signal_index.getptr(p_destination);
 		signal_destination[*found] = destination ? *destination : -1;
 	}
+}
+
+int RailTrack::add_mask(const PackedStringArray &p_edges, const PackedInt32Array &p_dirs) {
+	std::vector<uint8_t> mask(edge_a.size() * 2, 0);
+	for (int i = 0; i < p_edges.size() && i < p_dirs.size(); i++) {
+		const int32_t edge = edge_of(p_edges[i]);
+		if (edge < 0) {
+			continue;
+		}
+		// 0: both ways.
+		if (p_dirs[i] >= 0) {
+			mask[edge * 2 + 1] = 1;
+		}
+		if (p_dirs[i] <= 0) {
+			mask[edge * 2] = 1;
+		}
+	}
+	masks.push_back(std::move(mask));
+	return (int)masks.size() - 1;
+}
+
+void RailTrack::set_gates(const PackedStringArray &p_signals) {
+	gate_signals.clear();
+	for (int i = 0; i < p_signals.size(); i++) {
+		const int32_t *found = signal_index.getptr(p_signals[i]);
+		if (found) {
+			gate_signals.push_back(*found);
+		}
+	}
+	ways_stamp = -1;
+}
+
+// What DispatchPlanner._committed_routes may give each train, or more: the routes
+// of its approach chain, the routes it owns, and (for every train) the routes set
+// from junction gates, of which hardly ever one is set.
+void RailTrack::collect_ways(double p_range) {
+	const size_t count = train_path.size();
+	train_ways.resize(count);
+	train_chain.resize(count);
+	const auto add_route = [this](std::vector<int32_t> &r_way, int32_t p_signal) {
+		for (const RouteEntry &entry : signal_route[p_signal]) {
+			if (entry.edge >= 0) {
+				r_way.push_back(entry.edge * 2 + (entry.dir > 0 ? 1 : 0));
+			}
+		}
+	};
+	std::vector<const String *> ids(count, nullptr);
+	for (const KeyValue<String, int32_t> &entry : train_index) {
+		if (entry.value >= 0 && (size_t)entry.value < count) {
+			ids[entry.value] = &entry.key;
+		}
+	}
+	for (size_t i = 0; i < count; i++) {
+		std::vector<int32_t> &way = train_ways[i];
+		way.clear();
+		train_chain[i].clear();
+		for (size_t j = 0; j < train_path[i].size(); j++) {
+			way.push_back(train_path[i][j] * 2 + (train_dirs[i][j] > 0 ? 1 : 0));
+		}
+		if (train_path[i].empty() || ids[i] == nullptr) {
+			continue;
+		}
+		const PackedFloat64Array chain = approach_signals(edge_ids[train_path[i][0]], train_dirs[i][0], train_head[i], p_range, *ids[i]);
+		for (int64_t n = 0; n < chain.size(); n += 2) {
+			train_chain[i].push_back((int32_t)chain[n]);
+			add_route(way, (int32_t)chain[n]);
+		}
+	}
+	for (int32_t signal : routed) {
+		if (signal_owner[signal].is_empty()) {
+			continue;
+		}
+		const int32_t *owner = train_index.getptr(signal_owner[signal]);
+		if (owner && *owner >= 0 && (size_t)*owner < count) {
+			add_route(train_ways[*owner], signal);
+		}
+	}
+	gate_ways.clear();
+	for (int32_t signal : gate_signals) {
+		add_route(gate_ways, signal);
+	}
+}
+
+PackedInt32Array RailTrack::trains_through(int p_mask, int64_t p_stamp, double p_range) {
+	PackedInt32Array result;
+	if (p_mask < 0 || (size_t)p_mask >= masks.size()) {
+		return result;
+	}
+	if (p_stamp != ways_stamp || train_ways.size() != train_path.size()) {
+		collect_ways(p_range);
+		ways_stamp = p_stamp;
+	}
+	const std::vector<uint8_t> &mask = masks[p_mask];
+	bool everyone = false;
+	for (int32_t state : gate_ways) {
+		if (mask[state]) {
+			everyone = true;
+			break;
+		}
+	}
+	for (size_t i = 0; i < train_ways.size(); i++) {
+		bool through = everyone;
+		for (size_t n = 0; !through && n < train_ways[i].size(); n++) {
+			through = mask[train_ways[i][n]] != 0;
+		}
+		if (through) {
+			result.push_back((int32_t)i);
+		}
+	}
+	return result;
+}
+
+PackedInt32Array RailTrack::routes_over(int p_mask) const {
+	PackedInt32Array result;
+	if (p_mask < 0 || (size_t)p_mask >= masks.size()) {
+		return result;
+	}
+	const std::vector<uint8_t> &mask = masks[p_mask];
+	for (int32_t signal : listed) {
+		for (const RouteEntry &entry : signal_route[signal]) {
+			if (entry.edge >= 0 && mask[entry.edge * 2 + (entry.dir > 0 ? 1 : 0)]) {
+				result.push_back(signal);
+				result.push_back(entry.edge);
+			}
+		}
+	}
+	return result;
+}
+
+int RailTrack::first_approaching(int p_signal, int64_t p_stamp, double p_range) {
+	if (p_stamp != ways_stamp || train_ways.size() != train_path.size()) {
+		collect_ways(p_range);
+		ways_stamp = p_stamp;
+	}
+	for (size_t i = 0; i < train_chain.size(); i++) {
+		for (int32_t signal : train_chain[i]) {
+			if (signal == p_signal) {
+				return (int)i;
+			}
+		}
+	}
+	return -1;
+}
+
+bool RailTrack::knows_edge(const String &p_edge) const {
+	return edge_of(p_edge) >= 0;
+}
+
+bool RailTrack::reaches(const String &p_edge, int p_dir, const String &p_block, int p_stop_dir) const {
+	const int32_t edge = edge_of(p_edge);
+	const int32_t block = edge_of(p_block);
+	if (edge < 0 || block < 0) {
+		return false;
+	}
+	std::lock_guard<std::mutex> lock(stop_mutex);
+	if (!stops_indexed) {
+		index_stops();
+	}
+	const int32_t target = block * 2 + (p_stop_dir > 0 ? 1 : 0);
+	auto found = reaching.find(target);
+	if (found == reaching.end()) {
+		std::vector<bool> from(edge_a.size() * 2, false);
+		std::vector<int32_t> open;
+		from[target] = true;
+		open.push_back(target);
+		while (!open.empty()) {
+			const int32_t state = open.back();
+			open.pop_back();
+			for (int32_t n = incoming_offsets[state]; n < incoming_offsets[state + 1]; n++) {
+				if (!from[incoming_from[n]]) {
+					from[incoming_from[n]] = true;
+					open.push_back(incoming_from[n]);
+				}
+			}
+		}
+		found = reaching.emplace(target, std::move(from)).first;
+	}
+	return found->second[edge * 2 + (p_dir > 0 ? 1 : 0)];
+}
+
+PackedInt64Array RailTrack::solve_counts() const {
+	PackedInt64Array result;
+	result.push_back(solves_asked);
+	result.push_back(solves_made);
+	return result;
 }
 
 PackedFloat64Array RailTrack::approach_signals(const String &p_edge, int p_dir, double p_head_s, double p_range, const String &p_train) const {
@@ -1304,7 +1507,10 @@ static int64_t frame_slot(double p_s) {
 	return p_s < 380000.0 ? 0 : (int64_t)std::floor((p_s + 20000.0) / 400000.0);
 }
 
-// LineFrames._route and LineFrames._seen_links.
+static const double TURN_SLACK = 700.0; // LineFrames.TURN_SLACK
+static const double WAY_MARGIN = 40000.0; // LineFrames.WAY_MARGIN
+
+// LineFrames._route, _way and _seen_links.
 double RailTrack::network_links(const double *n, double p_x, double p_from) {
 	const int64_t o = frame_slot(p_from), t = frame_slot(p_x);
 	if (o == t) {
@@ -1318,8 +1524,9 @@ double RailTrack::network_links(const double *n, double p_x, double p_from) {
 	if (r < 0) {
 		return p_x;
 	}
-	const int64_t hops = (int64_t)n[r];
-	int64_t p = r + 1, near_at = -1, far_at = -1;
+	const int64_t hops = (int64_t)n[r + 1];
+	int64_t p = r + 2, near_at = -1, far_at = -1;
+	bool runs = true; // a train runs over the hops without turning back
 	double inner = 0.0;
 	for (int64_t h = 0; h < hops; h++) {
 		const int64_t m = (int64_t)n[p];
@@ -1340,9 +1547,39 @@ double RailTrack::network_links(const double *n, double p_x, double p_from) {
 			near_at = record;
 		} else {
 			inner += std::fabs(n[far_at + 4] - n[record + 1]);
+			runs = runs && n[far_at + 5] * n[record + 2] < 0.0 && (n[record + 1] - n[far_at + 4]) * n[record + 2] >= -TURN_SLACK;
 		}
 		far_at = record;
 		p += 2 + 6 * m;
+	}
+	// LineFrames._way, no direction given: the other ways round a ring.
+	const int64_t w = (int64_t)n[r];
+	const int64_t usable = w < 0 ? 0 : (int64_t)n[w + 1];
+	if (usable > 0) {
+		double length = std::fabs(n[near_at + 1] - p_from) + inner + std::fabs(p_x - n[far_at + 4]);
+		runs = runs && (n[near_at + 1] - p_from) * n[near_at + 2] >= -TURN_SLACK && (n[far_at + 4] - p_x) * n[far_at + 5] >= -TURN_SLACK;
+		if (runs) {
+			length = (n[near_at + 1] - p_from) * n[near_at + 2] + inner + (n[far_at + 4] - p_x) * n[far_at + 5];
+		}
+		const double slack = runs ? 0.0 : TURN_SLACK;
+		double limit = runs ? length - WAY_MARGIN : length + WAY_MARGIN;
+		int64_t best = -1;
+		for (int64_t j = 0; j < usable; j++) {
+			const int64_t at = w + 2 + 5 * j;
+			const double before = (n[at] - p_from) * n[at + 1];
+			const double beyond = (p_x - n[at + 3]) * n[at + 4];
+			if (before < -slack || beyond < -slack) {
+				continue;
+			}
+			const double cost = before + n[at + 2] + beyond;
+			if (cost < limit) {
+				limit = cost;
+				best = at;
+			}
+		}
+		if (best >= 0) {
+			return n[best] + n[best + 1] * (n[best + 2] + n[best + 4] * (p_x - n[best + 3]));
+		}
 	}
 	const int64_t kind = (int64_t)n[far_at + 3];
 	double d;
@@ -1403,7 +1640,7 @@ double RailTrack::network_seen(const double *n, int64_t p_size, double p_x, doub
 				} else if (t == h) {
 					cx = p_x + frame_delta(n, g, p_x);
 				} else {
-					const double y = network_links(n, p_x, n[g + 2]);
+					const double y = network_links(n, p_x, i >= 0 ? p_from - n[i + 6] : n[g + 2]);
 					cx = y + frame_delta(n, g, y);
 				}
 				if (i >= 0) {
@@ -1825,6 +2062,26 @@ PackedFloat64Array RailTrack::solve_stop(const String &p_block, int p_stop_dir, 
 		}
 	}
 	const int32_t target = block * 2 + (p_stop_dir > 0 ? 1 : 0);
+	SolveKey question;
+	question.target = target;
+	std::memcpy(&question.s_bits, &p_stop_s, sizeof(p_stop_s));
+	{
+		std::lock_guard<std::mutex> lock(stop_mutex);
+		solves_asked++;
+		const auto found = solves.find(question);
+		if (found != solves.end()) {
+			return found->second;
+		}
+		const auto older = solves_older.find(question);
+		if (older != solves_older.end()) {
+			result = older->second;
+			if (solves.size() < SOLVES_KEPT) {
+				solves.emplace(question, result);
+			}
+			return result;
+		}
+		solves_made++;
+	}
 	result.resize(edge_a.size() * 2);
 	double *distances = result.ptrw();
 	for (size_t i = 0; i < edge_a.size() * 2; i++) {
@@ -1848,6 +2105,14 @@ PackedFloat64Array RailTrack::solve_stop(const String &p_block, int p_stop_dir, 
 				heap.push(Entry(candidate, incoming_from[n]));
 			}
 		}
+	}
+	{
+		std::lock_guard<std::mutex> lock(stop_mutex);
+		if (solves.size() >= SOLVES_KEPT) {
+			solves_older.swap(solves);
+			solves.clear();
+		}
+		solves[question] = result;
 	}
 	return result;
 }
@@ -2454,6 +2719,14 @@ double RailTrack::stop_distance(Dictionary &p_cache, int32_t p_edge, int32_t p_d
 		}
 		kept = solve_stop(edge_ids[p_block], p_stop_dir, p_stop_s);
 		p_cache[r_target] = kept;
+	} else if (kept.get_type() == Variant::PACKED_FLOAT64_ARRAY) {
+		// A stop only asked whether it can be reached (RouteDistances.reaches): one
+		// number, where it stands, to solve now that the distance is wanted.
+		const PackedFloat64Array asked = kept;
+		if (asked.size() == 1) {
+			kept = solve_stop(edge_ids[p_block], p_stop_dir, asked[0]);
+			p_cache[r_target] = kept;
+		}
 	}
 	double entry_distance = INF;
 	if (kept.get_type() == Variant::PACKED_FLOAT64_ARRAY) {

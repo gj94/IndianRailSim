@@ -90,6 +90,10 @@ static func _search(m: Dictionary, layer: Dictionary, targets: Dictionary, p: Di
 	var heap: Array = []
 	var best := {}
 	var back := {}
+	# The search's bound is on this run between two calls, not on the journey so far (a
+	# Madurai-Mangaluru service that changes ends at Nagercoil was "no route" at Alappuzha).
+	var least := INF
+	for state: String in layer:least = minf(least, float(layer[state].cost))
 	for state: String in layer:
 		var s: Dictionary = layer[state]
 		var seed_key := "@" + state
@@ -123,7 +127,7 @@ static func _search(m: Dictionary, layer: Dictionary, targets: Dictionary, p: Di
 				arrived[key] = {cost = item[0], road = road, dir_in = dir, prev = origin, hops = hops}
 				if bound == INF:bound = item[0] + 1800.0
 			continue
-		if item[0] > SEARCH_SECONDS:continue
+		if item[0] - least > SEARCH_SECONDS:continue
 		var links: Array = m.links.get("%s|%d" % [road, dir], [])
 		for i in links.size():
 			var link: Array = links[i]

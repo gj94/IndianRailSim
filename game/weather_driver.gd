@@ -19,6 +19,7 @@ extends Node3D
 ## Time: showers, wetness and puddles follow the railway clock (fast-forward dries the
 ## platform faster, a pause holds it); the rain's look, wind, gusts and lightning follow
 ## the wall clock, so they stay natural at any game speed.
+const PoolJob := preload("res://game/pool_job.gd")
 const WeatherState := preload("res://game/weather_state.gd")
 const Weather := preload("res://game/weather.gd")
 const Tunnels := preload("res://game/geographic_tunnels.gd")
@@ -89,6 +90,8 @@ var _f_storm := 0.0
 var _f_gust := 0.0
 var _f_wind := Vector2.ZERO
 var _f_ground := Vector2.ZERO
+## Film, soil and standing water there by the ground map's model (x < 0: not sampled yet).
+var _f_soak := Vector3(-1, 0, 0)
 ## Eased: the cloud overhead (rain-equivalent) and the mean wind of the field.
 var _cloud := 0.0
 var _mean_wind := Vector2.ZERO
@@ -101,6 +104,7 @@ class FieldJob extends RefCounted:
 	var place := Vector2.ZERO
 	var clock := 0.0
 	var want_ground := false
+	var want_soak := false # the hours replayed for one place (tens of ms): not once the map is in
 	var want_cells := false
 	var snap_gen := 0
 	var rain := 0.0
@@ -111,18 +115,25 @@ class FieldJob extends RefCounted:
 	var gloom := 0.0
 	var wind := Vector2.ZERO
 	var ground := Vector2.ZERO
+	var soak := Vector3(-1, 0, 0)
 	var cells: Array = []
 	var cells_ready := false
 	func run() -> void:
 		var s: Dictionary = field.sample(place, clock)
 		rain = s.rain; cloud = s.cloud; cover = s.cover; storm = s.storm; gust = s.gust; wind = s.wind; gloom = s.gloom
-		if want_ground: ground = field.ground(place, clock)
+		if want_ground:
+			ground = field.ground(place, clock)
+			soak = preload("res://game/weather_ground.gd").point_history(field, place, clock) if want_soak else Vector3(-1, 0, 0)
 		cells_ready = want_cells
 		if want_cells: cells = field.cells_near(place, clock, WeatherField.CELLS_REACH)
 
 ## The player's choice (graphics_options.apply, the dev launcher). The first choice of a
-## journey starts the weather already in its stride: ground wet, puddles formed. Later
-## changes ease in: rain builds over half a minute, the ground wets over a minute or two.
+## journey starts with the rain falling at its full rate on ground that has had it for
+## START_MINUTES (the resumed journey RESUME_MINUTES): soaked, its first puddles forming, so the
+## player sees the water build up over the next hour (23 Dec 2026, the user: the weather is not
+## "accumulative"; till then every journey began with all the water there could be). Later
+## changes ease in: rain builds over half a minute, the ground answers by the water model
+## (WeatherGround.step_point), the same as the map's.
 func choose(name: String, haze_range: Dictionary) -> void:
 	var n:=Weather.canonical(name)
 	if not _started:
@@ -267,6 +278,7 @@ func _choose_field() -> void:
 		WeatherState.gloom=0.0;_f_gloom=0.0;_f_storm=0.0
 		_mean_wind=WIND_TOWARDS*float(look.get("wind",1.5));_f_wind=_mean_wind;_field_gust=float(look.get("gusty",.3));_f_gust=_field_gust
 		_f_ground=Vector2(WeatherState.wetness,WeatherState.puddles)
+		_f_soak=Vector3(WeatherState.wetness,WeatherState.soil,WeatherState.puddles)
 	WeatherState.field=WeatherField.make(choice,_run_seed,_run_tuning)
 	# Another preset mid-journey eases in (as a level change does); the first choice snaps.
 	_have_sample=false;_snap_on_sample=false
@@ -310,14 +322,44 @@ func snap() -> void:
 	WeatherState.rain=target
 	look=Weather.preset(choice).duplicate()
 	WeatherState.set_level(_level(target))
-	var wet:=_wet_target(target)
-	WeatherState.wetness=wet
-	WeatherState.puddles=_puddle_target(target,wet)
+	_ground_at_snap(target)
 	WeatherState.darkness=float(look.dark)
 	WeatherState.cover=float(look.cover);WeatherState.cloud=target;WeatherState.storm=0.0;WeatherState.gloom=0.0
 	WeatherState.cells=[]
 	WeatherState.lightning.clear()
 	_apply_look(true)
+
+## Minutes of a fixed level's rain the ground has had when a journey starts in it (START), and
+## when a saved one is resumed (the save keeps no ground: docs/wet-weather.md).
+const START_MINUTES := 3.0
+const RESUME_MINUTES := 20.0
+var _ground_begun := false
+
+## The ground under a fixed level when the weather snaps: a journey's start, or (once begun) the
+## railway clock's jump since the last frame lived through at the level's rain.
+func _ground_at_snap(rain: float) -> void:
+	var clock:=_clock()
+	if not _ground_begun:
+		_ground_begun=true
+		WeatherState.wetness=0.0;WeatherState.soil=0.0;WeatherState.puddles=0.0
+		_step_ground((RESUME_MINUTES if _saved_weather()!=null else START_MINUTES)*60.0,rain)
+	elif _last_clock>-INF:
+		if clock<_last_clock:WeatherState.wetness=0.0;WeatherState.soil=0.0;WeatherState.puddles=0.0 # back in time: from dry
+		_step_ground(minf(absf(clock-_last_clock),21600.0),rain)
+
+## Moves the ground at the camera on by `sim` seconds of rain at a fixed level: the ground water
+## map's own model (film, soil, standing water), in steps of at most a minute.
+func _step_ground(sim: float,rain: float) -> void:
+	const Ground:=preload("res://game/weather_ground.gd")
+	var s:=Vector3(WeatherState.wetness,WeatherState.soil,WeatherState.puddles)
+	var night:=_night();var clear:=1.0-WeatherState.cover
+	while sim>0.0:
+		var dt:=minf(sim,60.0)
+		s=Ground.step_point(s,rain,dt,night,clear)
+		sim-=dt
+	# Under an overcast sky the ground stays a little damp (the levels' own `wet`).
+	if rain<=.02 and float(Weather.PRESETS[choice].rain)<=0.0:s.x=maxf(s.x,minf(float(look.wet),.15))
+	WeatherState.wetness=s.x;WeatherState.soil=s.y;WeatherState.puddles=s.z
 
 ## Everything at once to the field's weather at the camera (its last sample).
 func _snap_field() -> void:
@@ -327,10 +369,25 @@ func _snap_field() -> void:
 	WeatherState.cloud=_cloud
 	look=_field_look(_f_rain,_f_cloud,_f_cover,_f_gloom)
 	WeatherState.set_level(_field_level(_f_rain,_f_cover))
-	WeatherState.wetness=_f_ground.x;WeatherState.puddles=_f_ground.y
+	# (After a jump to another place the map still shows the old one: this place's own replay first.)
+	var g:=_f_soak if _f_soak.x>=0.0 else _field_ground()
+	WeatherState.wetness=g.x;WeatherState.soil=g.y;WeatherState.puddles=g.z
 	WeatherState.darkness=float(look.dark)
 	WeatherState.lightning.clear()
 	_apply_look(true)
+
+## The ground water map holds the railway's time now (within half a minute).
+func _map_in() -> bool:
+	const Ground:=preload("res://game/weather_ground.gd")
+	return Ground.ready_clock>-INF and absf(_clock()-Ground.ready_clock)<30.0
+
+## The ground at the camera under the field: the ground water map's own values there once it is in,
+## before that the same model run for this one place, so nothing jumps when the map arrives.
+func _field_ground() -> Vector3:
+	const Ground:=preload("res://game/weather_ground.gd")
+	if _map_in():return Vector3(Ground.here.r,Ground.here.g,Ground.here.b)
+	if _f_soak.x>=0.0:return _f_soak
+	return Vector3(_f_ground.x,_f_ground.x*.8,_f_ground.y)
 
 ## Until the field's first sample: the preset's dry weather (no rain, the cloud between cells,
 ## dry ground), so nothing of an earlier journey or level shows.
@@ -338,7 +395,7 @@ func _neutral() -> void:
 	var cover:=float(WeatherField.preset_info(WeatherState.field.preset).get("cover",.5))
 	_f_rain=0.0;_f_cloud=0.0;_f_cover=cover;_f_storm=0.0;_f_gust=0.0;_f_gloom=0.0
 	_f_wind=WIND_TOWARDS*float(WeatherField.preset_info(WeatherState.field.preset).get("wind",1.5))
-	_f_ground=Vector2.ZERO
+	_f_ground=Vector2.ZERO;_f_soak=Vector3(-1,0,0)
 	_snap_field()
 
 func _enter_tree() -> void:
@@ -394,11 +451,12 @@ func _field_look(rain: float,cloud: float,cover: float,gloom: float=0.0) -> Dict
 	return out
 
 ## Inputs for the next worker sampling (only while no task runs).
-func _fill_job(ground: bool,cells: bool) -> void:
+func _fill_job(ground: bool,cells: bool,soak:=true) -> void:
 	_job.field=WeatherState.field
 	_job.place=_eye_place()
 	_job.clock=_clock()
 	_job.want_ground=ground
+	_job.want_soak=soak
 	_job.want_cells=cells
 	_job.snap_gen=_snap_gen
 
@@ -407,7 +465,7 @@ func _take_job() -> void:
 	if _job.field!=WeatherState.field:return # sampled for a field since replaced
 	var moved:=_have_sample and _job.place.distance_to(WeatherState.place)>JUMP
 	_f_rain=_job.rain;_f_cloud=_job.cloud;_f_cover=_job.cover;_f_storm=_job.storm;_f_gust=_job.gust;_f_wind=_job.wind;_f_gloom=_job.gloom
-	if _job.want_ground or not _have_sample:_f_ground=_job.ground
+	if _job.want_ground or not _have_sample:_f_ground=_job.ground;_f_soak=_job.soak
 	if _job.cells_ready:
 		WeatherState.cells=_job.cells;WeatherState.cells_clock=_job.clock
 		_job.cells_ready=false
@@ -437,15 +495,15 @@ func _request(everything: bool) -> void:
 	var cells:=everything or _cells_wait<=0.0
 	if ground:_ground_wait=GROUND_EVERY
 	if cells:_cells_wait=CELLS_EVERY
-	_fill_job(ground or not _have_sample,cells)
+	_fill_job(ground or not _have_sample,cells,everything or not _have_sample or not _map_in())
 	if not _job_run.is_valid():_job_run=_job.run
-	_task=WorkerThreadPool.add_task(_job_run,false,"weather field")
+	_task=PoolJob.add_task(_job_run,false,"weather field")
 
 ## Picks up a finished sampling (or, `wait`, waits for one still running).
 func _finish_task(wait: bool) -> void:
 	if _task<0:return
-	if not wait and not WorkerThreadPool.is_task_completed(_task):return
-	WorkerThreadPool.wait_for_task_completion(_task)
+	if not wait and not PoolJob.is_task_completed(_task):return
+	PoolJob.wait_for_task_completion(_task)
 	_task=-1
 	_take_job()
 
@@ -642,49 +700,35 @@ static func _h(n: int) -> float:
 	h=((h^(h>>15))*2246822519)&0x7fffffff
 	return float(h^(h>>13))/2147483647.0
 
-## Wetness rises within a minute or two of rain (faster in a downpour), and dries over a
-## quarter of an hour by day, longer at night. Puddles need a few minutes of medium rain or
-## more to form, and take longer than the ground to go. Railway time.
+## The ground at the camera, railway time. With a fixed level the ground water map's own model
+## runs here (_step_ground), so the water goes on building for an hour and more; with the field it
+## is the ground the rain there over the last hours made.
 func _wet(sim: float,rain: float) -> void:
 	if _field_mode():
 		# The ground where the camera is, as the rain there over the last hours made it
 		# (WeatherField.ground, on the worker), eased over several seconds of play.
+		var g:=_field_ground()
 		if _ground_settling and _have_sample:
 			# After a change of weather: the ground wets and dries towards the new weather's at
 			# the usual rates (a minute or two to wet, a quarter of an hour and more to dry).
 			if sim<=0.0:return
 			var night:=_night()
-			var wet:=WeatherState.wetness;var goal:=_f_ground.x
+			var wet:=WeatherState.wetness;var goal:=g.x
 			wet=lerpf(wet,goal,1.0-exp(-sim/(lerpf(80.0,22.0,clampf(rain*1.4,0,1)) if goal>wet else lerpf(700.0,1500.0,night))))
-			var pud:=WeatherState.puddles;var pgoal:=_f_ground.y
+			var pud:=WeatherState.puddles;var pgoal:=g.z
 			pud=lerpf(pud,pgoal,1.0-exp(-sim/(lerpf(420.0,110.0,clampf(rain,0,1)) if pgoal>pud else lerpf(1500.0,2600.0,night))))
-			WeatherState.wetness=clampf(wet,0,1);WeatherState.puddles=clampf(minf(pud,wet),0,1)
+			WeatherState.wetness=clampf(wet,0,1);WeatherState.puddles=clampf(pud,0,1)
+			WeatherState.soil=lerpf(WeatherState.soil,g.y,1.0-exp(-sim/600.0))
 			if absf(wet-goal)<.02 and absf(pud-pgoal)<.02:_ground_settling=false
 			return
 		if _ground_settling:return # the new field's first sample not in yet: the ground stands
 		var k:=1.0-exp(-maxf(sim,0.0)/8.0)
-		WeatherState.wetness=lerpf(WeatherState.wetness,_f_ground.x,k)
-		WeatherState.puddles=clampf(minf(lerpf(WeatherState.puddles,_f_ground.y,k),WeatherState.wetness),0,1)
+		WeatherState.wetness=lerpf(WeatherState.wetness,g.x,k)
+		WeatherState.soil=lerpf(WeatherState.soil,g.y,k)
+		WeatherState.puddles=lerpf(WeatherState.puddles,g.z,k)
 		return
 	if sim<=0.0:return
-	var night: float=_night()
-	var wet:=WeatherState.wetness
-	var goal:=_wet_target(rain)
-	if goal>wet:wet=lerpf(wet,goal,1.0-exp(-sim/lerpf(80.0,22.0,clampf(rain*1.4,0,1))))
-	else:wet=lerpf(wet,goal,1.0-exp(-sim/lerpf(700.0,1500.0,night)))
-	WeatherState.wetness=clampf(wet,0,1)
-	var pud:=WeatherState.puddles
-	var pgoal:=_puddle_target(rain,wet)
-	if pgoal>pud:pud=lerpf(pud,pgoal,1.0-exp(-sim/lerpf(420.0,110.0,clampf(rain,0,1))))
-	else:pud=lerpf(pud,pgoal,1.0-exp(-sim/lerpf(1500.0,2600.0,night)))
-	WeatherState.puddles=clampf(minf(pud,wet),0,1)
-
-func _wet_target(rain: float) -> float:
-	if rain>.03:return maxf(float(look.wet),.6+.4*rain)
-	return float(look.wet) if float(look.rain)<=0.0 else 0.0
-
-static func _puddle_target(rain: float,wet: float) -> float:
-	return preload("res://game/weather_field.gd").puddle_goal(rain,wet)
+	_step_ground(sim,rain)
 
 ## The volumetric haze multiplier shown: in rain, the level's haze by day, cut towards the
 ## clear night's at night (never below it).

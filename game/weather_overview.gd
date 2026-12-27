@@ -10,6 +10,7 @@ extends Control
 ## uploads a 31 KB picture and draws a handful of polylines when one arrives.
 ##
 ## A fixed level (Clear .. Stormy, one weather everywhere) shades the whole map evenly.
+const PoolJob := preload("res://game/pool_job.gd")
 const Look := preload("res://game/menu_theme.gd")
 const Relief := preload("res://game/relief_extent.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
@@ -40,7 +41,7 @@ static var _relief: Texture2D
 static func warm() -> void:
 	if _geo_task < 0 and _lines.is_empty():
 		_geo_made = []
-		_geo_task = WorkerThreadPool.add_task(_read_railway.bind(_paths(), _geo_made), false, "Weather overview: railway")
+		_geo_task = PoolJob.add_task(_read_railway.bind(_paths(), _geo_made), false, "Weather overview: railway")
 	if not _relief_requested and ResourceLoader.exists(Relief.PICTURE):
 		_relief_requested = true
 		ResourceLoader.load_threaded_request(Relief.PICTURE)
@@ -49,8 +50,8 @@ static func warm() -> void:
 static func railway_ready() -> bool:
 	if _geo_task >= 0:
 		# Nothing the worker writes is read before it has finished.
-		if not WorkerThreadPool.is_task_completed(_geo_task): return false
-		WorkerThreadPool.wait_for_task_completion(_geo_task)
+		if not PoolJob.is_task_completed(_geo_task): return false
+		PoolJob.wait_for_task_completion(_geo_task)
 		_geo_task = -1
 		_adopt_railway()
 	if _lines.is_empty(): warm()
@@ -285,7 +286,7 @@ static func words(s: Dictionary, clock: float) -> String:
 	return "clear" if hour < 6.0 or hour >= 19.0 else ("sunny" if float(s.get("cover", 0.0)) < .5 else "dry")
 
 ## The places the line under the overview speaks of (station codes, in order).
-const PLACES := ["CLT", "PGT", "ERS", "KTYM", "TVC"]
+const PLACES := ["CLT", "PGT", "ERS", "KTYM", "TVC", "MDU"]
 ## A storm mark within MARK_GAP pixels of one already drawn is left out: a squall line of
 ## cells is one row of bolts, not a heap.
 const MARK_GAP := 20.0
@@ -576,7 +577,7 @@ func _say(text: String) -> void:
 ## Waits for the railway and the picture on the way and takes them (tests, captures).
 func settle() -> void:
 	if _geo_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_geo_task)
+		PoolJob.wait_for_task_completion(_geo_task)
 		_geo_task = -1
 		_adopt_railway()
 	railway_ready()
@@ -621,7 +622,7 @@ func busy() -> bool:
 
 ## The transform from map metres to the control: north up, the railway fitted.
 func map_transform() -> Transform2D:
-	var area := _bounds if _bounds.has_area() else Rect2(-60000, -200000, 200000, 400000)
+	var area := _bounds if _bounds.has_area() else Rect2(-60000, -200000, 270000, 400000)
 	var room := size - Vector2(24, 24 + (34 if show_legend else 0))
 	var scale := minf(room.x / area.size.x, room.y / area.size.y)
 	if scale <= 0.0: scale = 1e-4
@@ -742,7 +743,7 @@ func _draw_rails(canvas: Control) -> void:
 		if not str(st[0]) in PlanMap.KEY_STATIONS: continue
 		var name := str(st[1]).replace(" Junction", "").replace(" Jn", "").replace(" Central", "")
 		# Coast stations named to seaward, inland ones to landward.
-		var east: bool = str(st[0]) in ["CBE", "PGT", "NIL", "KTYM", "SRR"]
+		var east: bool = str(st[0]) in ["CBE", "PGT", "NIL", "KTYM", "SRR", "TEN", "VPT", "MDU", "DG", "POY", "PLNI"]
 		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.CAPTION).x
 		var at := p + (Vector2(8, 4) if east else Vector2(-8 - w, 4))
 		canvas.draw_string(font, at + Vector2(1, 1), name, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.CAPTION, Color(0, 0, 0, .7))

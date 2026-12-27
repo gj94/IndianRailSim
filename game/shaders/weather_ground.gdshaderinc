@@ -195,6 +195,37 @@ float ground_wetness_lit(vec2 xz, float gather, vec3 face_normal) {
  float dry=.5*weather_sunlit(face_normal)*(1.0-smoothstep(0.0,.05,g.a));
  return weather_ground_patchy(xz,max(g.r*(1.0-dry),g.g*.6*(1.0-.5*dry)),gather+land_gather(xz)-dry*.6);
 }
+// THE STAGES (23 Dec 2026, docs/wet-weather.md "Stages"): what a player tells apart as rain goes on
+// is how much of the ground is under water, so the amount to stand (.b) maps to coverage here, once,
+// for every surface. A puddle pattern's `level` is value noise in octaves (mean .5, deviation about
+// .13) plus the place's own readiness; water stands where it passes this line:
+//   .b .07 (2 min of heavy rain) .89   nothing yet but in drains
+//   .b .17 (5 min)   .80               first small puddles
+//   .b .30 (10 min)  .71               one spot in ten
+//   .b .52 (20 min)  .58               a quarter of level ground, puddles joining
+//   .b .78 (40 min)  .45               more than half: sheets
+//   .b .91 (90 min)  .40               all but the crowns
+// (Till then the line was 1.12 - .62 sqrt(b): nothing stood on level ground before forty minutes,
+// so two minutes and ninety of heavy rain could not be told apart.)
+float puddle_line(float amount) { return mix(1.02,.36,pow(clamp(amount,0.0,1.0),.62)); }
+// How far the film has become a sheet of water, 0 (the first minutes: soaked, dark, dull) .. 1
+// (a quarter of an hour of heavy rain on: glossy all over).
+float film_sheet(vec4 g) { return smoothstep(.03,.34,g.b)*smoothstep(.1,.6,g.r); }
+// The mark long rain leaves while its water goes down, at a puddle pattern's `level`: x the silt
+// where water stood and stands no more, y the tide lines (the highest, and the fainter ones each
+// pause left inside it). The soaked soil (.g, which outlasts the water by hours) remembers how high
+// it stood. Nothing while it rains: rain rinses it.
+vec2 tide_mark(float level, vec4 g) {
+ float peak=min(g.g*1.05,1.0);
+ float gone=smoothstep(.04,.22,peak-g.b)*(1.0-smoothstep(0.0,.06,g.a));
+ if(gone<=0.0) return vec2(0.0);
+ float was=puddle_line(peak),now=puddle_line(g.b);
+ float silt=smoothstep(was-.004,was+.03,level)*(1.0-smoothstep(now-.05,now,level));
+ float d=(level-was)/.012;
+ float step_=fract((level-was)/.055)-.5;
+ float lines=exp(-d*d)+.18*silt*exp(-step_*step_*90.0);
+ return vec2(silt,clamp(lines,0.0,1.0))*gone;
+}
 float ground_water(vec2 xz) { return weather_ground(xz).b; }
 float ground_rain(vec2 xz) { return weather_ground(xz).a; }
 #endif

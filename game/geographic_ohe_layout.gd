@@ -26,7 +26,6 @@ const LIFT := .3 # out-of-running wire at an overlap support
 const TENSION_LENGTH := 1500.0
 const MAST := 8.0 # cantilever mast height
 const ANCHOR_MAST := 8.9
-const ROADS := "res://assets/models/scenery/road-surfaces.json"
 const REACH := 14.0 # a raised road this close to a track has its deck checked against supports
 const DECK_HALF := 4.5 # half a deck with its parapets; supports keep outside
 const UNDER := 3.5 # a track this close to a deck centreline runs under the carriageway
@@ -59,11 +58,17 @@ var _unheld_cache := {} # ... -> registrations a hung row there leaves without s
 ## overbridges clear of these supports, so supports placed around the overbridges would make
 ## each depend on the other and never settle. Supports as laid out without overbridges are the
 ## conservative case for the roads (more of them, where a bridge might be).
-func _init(world: RailWorld, road_bridges: bool=true) -> void:
+## `saved`: a layout worked out before (state(), game/prepared_scenery.gd).
+func _init(world: RailWorld, road_bridges: bool=true, saved: Dictionary={}) -> void:
 	graph=world.graph
 	stations=world.stations
 	lines=world.scenery.get("lines",[])
-	clearance=Clearance.new(graph)
+	clearance=Clearance.of(graph)
+	if not saved.is_empty():
+		for name: String in STATE:
+			if name=="blocks":blocks.assign(saved.blocks)
+			else:set(name,saved[name])
+		return
 	for eid in graph.edges:
 		var e: Dictionary=graph.edges[eid]
 		for k in range(floori(e.chainage_start/250),floori(e.chainage_end/250)+1):
@@ -79,6 +84,13 @@ func _init(world: RailWorld, road_bridges: bool=true) -> void:
 	_clear_cache.clear();_unheld_cache.clear()
 	_choose_overlaps()
 	_number_rows()
+
+const STATE := ["bins","rows","blocks","overlaps","soffit","decks","axes","numbers"]
+func state() -> Dictionary:
+	if axes.is_empty() and not lines.is_empty():axes=LineKm.axes(lines)
+	var out:={}
+	for name: String in STATE:out[name]=Array(blocks) if name=="blocks" else get(name)
+	return out
 
 # --- Mast numbers -------------------------------------------------------------
 
@@ -302,21 +314,24 @@ func row_at(chain: float) -> int:
 ## no mast, cantilever or portal girder enters the deck or stands under it with
 ## its piers. The wire passes underneath on a longer span.
 func _structure_zones() -> void:
-	if not FileAccess.file_exists(ROADS):return
-	var data=JSON.parse_string(FileAccess.get_file_as_string(ROADS))
-	if not data is Dictionary:return
+	if preload("res://game/geographic_road_profiles.gd").files().is_empty():return
+	var roads:=[]
+	for path: String in preload("res://game/geographic_road_profiles.gd").files():
+		var data=JSON.parse_string(FileAccess.get_file_as_string(path))
+		if data is Dictionary:roads.append_array(data.get("segments",[]))
+	if roads.is_empty():return
 	var owners:=PackedInt32Array();var names:=[]
 	var count:=0
 	for eid in graph.edges:
 		owners.append(count);names.append(eid)
 		count+=graph.edges[eid].points.size()-1
-	for row: Array in data.get("segments",[]):
+	for row: Array in roads:
 		var a:=Vector2(row[1],row[2]);var b:=Vector2(row[4],row[5])
 		var area:=Rect2(a,Vector2.ZERO).expand(b).grow(REACH)
 		var sample:=-1
 		for x in range(floori(area.position.x/Clearance.CELL),floori(area.end.x/Clearance.CELL)+1):
 			for z in range(floori(area.position.y/Clearance.CELL),floori(area.end.y/Clearance.CELL)+1):
-				var cell: Array=clearance.bins.get(Vector2i(x,z),[])
+				var cell: Array=clearance.cell(Vector2i(x,z))
 				if not cell.is_empty():sample=cell[0]
 		if sample<0:continue
 		# Roads at grade beside the railway (nearly all of them) are no overbridge.
@@ -324,7 +339,7 @@ func _structure_zones() -> void:
 		var level: float=graph.edges[names[owner_of]].points[sample-owners[owner_of]].y
 		if maxf(row[3],row[6])-level<1.5 or minf(row[3],row[6])-level>16.0:continue
 		for index: int in clearance.candidates(area):
-			var s: Array=clearance.segments[index]
+			var s: Array=clearance.segment(index)
 			var pair:=Geometry2D.get_closest_points_between_segments(a,b,s[0],s[1])
 			if pair[0].distance_to(pair[1])>REACH:continue
 			var owner:=owners.bsearch(index,false)-1
