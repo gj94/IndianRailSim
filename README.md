@@ -1,28 +1,33 @@
 # IndianRailSim
 A Railway Simulator for the Indian Railways built from scratch.
 
-![An express of LHB coaches on the coast line among the coconut palms](docs/readme/outside.jpg)
+![A Vande Bharat crossing the Periyar near Aluva](showcase/14-periyar.jpg)
 
 A 3D train simulation of the railways of Kerala and their neighbours, built with Godot 4: drive any
 train from its cab, ride as a passenger, or run the dispatcher's desk. The map follows the real
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
 Coimbatore and along the Nilambur and Guruvayur branches, and on into Tamil Nadu: Nagercoil to
-Tirunelveli, Madurai and Dindigul, and Palakkad and Podanur by Pollachi and Palani to Dindigul
-(built to be explored; no trains are booked there yet). One operating day ships: **Kerala Long
-Haul**, 458 services from midnight to midnight: mails, superfasts and Vande Bharats on long routes,
-most of them to or from beyond the map, with MEMUs and locals between them, all running on signals,
-interlocking and a predictive dispatcher.
+Tirunelveli, Madurai and Dindigul, and Palakkad and Podanur by Pollachi and Palani to Dindigul.
+One operating day ships, 582 trains from midnight to midnight, over all of it: mails, superfasts and Vande Bharats on
+long routes, most of them to or from beyond the map, with MEMUs and locals between them, all running
+on signals, interlocking and a predictive dispatcher.
 
 Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is recommended).
 
 ## Pictures
 
+The pictures and the figures on this page are of build R135 (28 December 2026). The source in this repository is
+build R133 for now: it has the timetable of 458 services, and the bridges, roads and land look plainer.
+
+Many more, with a caption each: **[the showcase](showcase/README.md)**.
+
 | | |
 |---|---|
-| ![The driver's desk of a Vande Bharat at 109 km/h, an express coming the other way](docs/readme/cab.jpg) **Drive from the cab.** Desks that follow the train, the next signal and the line ahead. | ![Inside a Vande Bharat chair car](docs/readme/passenger.jpg) **Ride as a passenger.** Take a seat, walk the train, lean out of the door. |
-| ![An Antyodaya Express standing at a platform with passengers waiting](docs/readme/platform.jpg) **Stand on any platform.** Watch the day's trains come and go, and board one. | ![The dispatcher's desk with the map at Cherthala](docs/readme/desk.jpg) **Run the railway.** The dispatcher's desk: every train, route and reason on the map. |
-| ![Head out of the door in a thunderstorm, water running down a rock cutting](docs/readme/storm.jpg) **Weather over the whole map.** Storms you drive into and out of; cuttings that run with water. | ![Rain on the cab's windscreen at a station in a storm](docs/readme/windscreen-rain.jpg) **Rain on the glass.** Drops, streaks and wipers on the windscreen. |
-| ![A station at night in heavy rain, lamps on the wet platform](docs/readme/night-rain.jpg) **Day and night.** Kottayam at half past eight on a wet night. | ![A double-decker passing a level crossing at dusk with a car waiting at the barrier](docs/readme/level-crossing-dusk.jpg) **A living lineside.** Road traffic waits at the barriers as a train goes by at dusk. |
+| ![Driving a Vande Bharat](showcase/22-cab-vande-bharat.jpg) **Drive from the cab.** Working desks: gauges, handles, screens and lamps follow the train. | ![A window seat in the Vande Bharat](showcase/43-window-seat.jpg) **Ride as a passenger.** Take a seat, walk the train, lean out of the door. |
+| ![A WAP-7 with LHB coaches in the morning](showcase/05-wap7-lhb.jpg) **The trains of the Indian Railways.** Old and new, each running to its own performance. | ![An Amrit Bharat Express in the dry country](showcase/03-amrit-bharat.jpg) **From the wet coast to the dry plains.** The country changes with the line. |
+| ![Madurai at dusk](showcase/41-madurai-dusk.jpg) **Stand on any platform.** Watch the day's trains come and go, and board one. | ![The whole map from the dispatcher's desk](showcase/52-dispatcher-map.jpg) **Run the railway.** The dispatcher's desk: every train, route and reason on the map. |
+| ![Heavy rain near Kottayam](showcase/28-rain.jpg) **Weather over the whole map.** Storms you drive into and out of; the land gets wet and dries again. | ![A Vande Bharat in a station at night](showcase/34-station-night.jpg) **Day and night.** Headlights, platform lamps and lit windows. |
+| ![An express leaving Kollam, from the air](showcase/19-kollam-from-the-air.jpg) **Real places.** Houses, trees, rivers and roads where the open maps have them. | ![A landslide on the track](showcase/44-landslide.jpg) **When things go wrong.** Chaos mode puts trouble on your own route, with people at work on it. |
 
 ## What is in the game
 
@@ -53,13 +58,13 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
   Thiruvananthapuram to beyond Nagercoil, the Kottayam line, the Palakkad line through the Walayar
   ghat to Coimbatore, the Nilambur and Guruvayur branches and the chords at Shoranur and Ernakulam.
   In Tamil Nadu, Nagercoil–Tirunelveli–Virudhunagar–Madurai–Dindigul and
-  Palakkad/Podanur–Pollachi–Palani–Dindigul, without booked trains so far.
+  Palakkad/Podanur–Pollachi–Palani–Dindigul.
   Track, curves, gradients, bridges, tunnels and station layouts follow OpenStreetMap and SRTM
   terrain.
 - **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
   with route indicators, speed restrictions and speed boards, level crossings whose barriers come
   down for trains, overhead wires, rail joints you hear and can show.
-- **A whole day of trains:** 458 services round the clock, booked from each train's own running
+- **A whole day of trains:** 582 services round the clock, booked from each train's own running
   performance, on believable routes (Thiruvananthapuram to beyond Coimbatore by Kottayam and the
   Palakkad Gap, to beyond Kozhikode by the coast), with overtakes booked at passing loops,
   crossings on single line and rakes that come from and return to depots. A predictive dispatcher
@@ -72,7 +77,7 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 - **Stock:** LHB and ICF rakes in several classes, Vande Bharat (8 and 16 cars), Amrit Bharat
   push-pull, Tejas, Humsafar, Garib Rath, Antyodaya, Double Decker, Vistadome, MEMU, DEMU and
   suburban EMU sets, each running to its own performance.
-- **Working cabs** in all eleven vehicles that lead the day's trains: WAP-4, WAP-5, WAP-7, WDM-3A, WDM-3D,
+- **Working cabs** in all the vehicles that lead the day's trains: Amrit Bharat, WAP-4, WAP-5, WAP-7, WDM-3A, WDM-3D,
   WDP-4, WDP-4B, WDP-4D, Vande Bharat, MEMU and DEMU. Speedometers, handles, screens and lamps follow
   the train; what the game does not simulate, such as air pressure, rests at zero. What is known and
   what is guessed is written down for each (`docs/cabs/`).
