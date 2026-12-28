@@ -16,9 +16,11 @@ const RANGE := 9000.0
 const MAX_TRAINS := 32
 const SCAN_EVERY := .5
 const MOVE_EVERY := .1
-## Lamp heights over the rail top (body origin .5 over it; headlight 2.25 over that).
-const HEAD_HEIGHT := 2.75
-const TAIL_HEIGHT := 1.75
+## The rail top lies this far over the track's own line (ported_train_view.gd). A headlight's height
+## over it is its vehicle's (headlamp_places.gd); a tail lamp stands 1.25 m over it.
+const RAIL_TOP := .5
+const TAIL_HEIGHT := RAIL_TOP+1.25
+const Places := preload("res://game/headlamp_places.gd")
 const NightLights := preload("res://game/train_night_lights.gd")
 var source: Object
 var multimesh: MultiMesh
@@ -112,7 +114,7 @@ static func lamp_pose(g: TrackGraph,t: Train,back: float,origin: Vector3) -> Tra
 	if at.is_empty():return Transform3D()
 	var ahead: Vector3=g.tangent(at.edge,at.s,at.dir)
 	var head:=back<=0.0
-	var point: Vector3=g.position_relative(at.edge,at.s,origin)+Vector3.UP*(HEAD_HEIGHT if head else TAIL_HEIGHT)
+	var point: Vector3=g.position_relative(at.edge,at.s,origin)+Vector3.UP*(RAIL_TOP+Places.height_of(t) if head else TAIL_HEIGHT)
 	var beam:=ahead if head else -ahead
 	beam.y=0.0
 	if beam.length_squared()<1e-6:return Transform3D()

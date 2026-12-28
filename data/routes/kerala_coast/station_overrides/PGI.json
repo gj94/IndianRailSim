@@ -1,0 +1,67 @@
+{
+ "code": "PGI",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 270.0,
+ "yard_half_R": 696.0,
+ "fans": {
+  "D": {
+   "L": 270.0,
+   "R": 696.0
+  },
+  "U": {
+   "L": 270.0,
+   "R": 696.0
+  }
+ },
+ "station_heart": 38.7,
+ "roads": [
+  {
+   "offset": -4.94,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 584906452,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 584906452, mapped -4.9 m from the axis; no platform"
+  },
+  {
+   "offset": 0.02,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 45099758,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -180.0,
+    420.0
+   ],
+   "evidence": "OSM way 45099758, mapped +0.0 m from the axis; as before"
+  },
+  {
+   "offset": -11.2,
+   "road": 4,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 635866356,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -141.3,
+    458.7
+   ],
+   "evidence": "OSM way 635866356, mapped -11.2 m from the axis; turnouts -270 and 696 m from the station point; no platform mapped; the tracks lie a track spacing apart, so the only room for one is outside the loop"
+  }
+ ],
+ "register_platforms": 2
+}

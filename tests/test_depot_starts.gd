@@ -16,7 +16,21 @@ func world() -> RailWorld:
 	var w := Kerala.build_traffic()
 	w.trains.clear()
 	w.dispatcher().future_clearances.enabled = false
+	w.dispatcher().rules.own_road = false # the platforms by number; with the rule, the booked one (below)
 	return w
+
+## Rule own_road (27 Dec 2026): the platform it is booked on when that is free, else as before.
+func test_with_own_road_the_rake_goes_to_the_platform_it_is_booked_on():
+	for taken in [false, true]:
+		var w := world()
+		w.dispatcher().rules.own_road = true
+		if taken: w.place_train(Train.new("Z", 150.0), "TVC_P3", 300.0, -1)
+		var t := service(w, "S1", "TVC_P3", -1, "TVCN_P1", DepotStarts.LEAD - 1.0)
+		if taken: w.place_train(w.trains.Z, "TVC_P3", 300.0, -1)
+		Lifecycle.update(w)
+		if t.lifecycle != "active": return "Not started: " + t.status
+		if t.timetable.stops[0].block != ("TVC_P5" if taken else "TVC_P3"): return "Booked on 3, %s, it runs to %s" % ["taken" if taken else "free", t.timetable.stops[0].block]
+	return true
 
 ## A service booked from `origin` (leaving in edge direction `dir`) to `to`,
 ## departing `leaves_in` seconds from now; not yet on the map.

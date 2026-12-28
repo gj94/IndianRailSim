@@ -31,21 +31,30 @@ static func _seen_trains(w, seen: Dictionary) -> bool:
 	if not seen.has("occupancy"): seen.occupancy = occupancy
 	return true
 
-## Every road in a locked route (and seen.origins: every road a locked route
-## starts from). The routed signals are the ones with a route, so the signals are
-## walked directly (no list of them is made first).
-static func seen_reserved(w, seen: Dictionary) -> Dictionary:
-	if not seen.has("reserved"):
-		var roads := {}
-		var origins := {}
-		for sig in w.signals.values():
-			var route: Array = sig.route
-			if route.is_empty(): continue
-			origins[sig.edge] = true
-			for r in route: roads[r.edge] = true
-		seen.reserved = roads
-		seen.origins = origins
-	return seen.reserved
+## Whether `road` is in a locked route. Only the signals whose routes can hold it are asked
+## (Planner.road_signals), each road once in `seen` (perf, exact: this was a walk over every
+## signal of the railway, 3,400, once a second while any service waited to start, for the few
+## roads it asks about: 2 to 6 ms in that step; 27 Dec 2026).
+static func reserved(w, seen: Dictionary, road: String) -> bool:
+	if not seen.has("reserved"): seen.reserved = {}
+	var known = seen.reserved.get(road)
+	if known != null: return known
+	var held := false
+	for sid: String in w.dispatcher()._planner.road_signals(w, road):
+		for r in w.signals[sid].route:
+			if r.edge == road:
+				held = true
+				break
+		if held: break
+	seen.reserved[road] = held
+	return held
+
+## Whether a locked route starts from a signal on `road`, either way.
+static func reserved_from(w, road: String) -> bool:
+	for dir: int in [1, -1]:
+		for sid: String in w._signals_on.get(w._key(road, dir), []):
+			if not w.signals[sid].route.is_empty(): return true
+	return false
 
 ## Where each active service calls next: block -> the trains calling there.
 static func seen_calling(w, seen: Dictionary) -> Dictionary:
@@ -67,13 +76,12 @@ static func can_enter(w, t: Train, seen = null) -> bool:
 	# Both tests need a route: only signals with one are looked at (Job D). A
 	# route through this berth, or one departing it (which also needs the origin
 	# clear): every routed signal has a route, so these are its roads and its edge.
-	var reserved: Dictionary = seen_reserved(w, seen)
-	if reserved.has(road) or seen.origins.has(road): return false
+	if reserved(w, seen, road) or reserved_from(w, road): return false
 	if not w.dispatcher().future_clearances.owner(road).is_empty(): return false
 	var station: Dictionary=preload("res://sim/priority_dispatch.gd").station(w,road)
 	if station.is_empty():return true
 	var occupied: Dictionary=seen_occupancy(w, seen)
-	var free: Array=station.platform_tracks.filter(func(r):return r!=road and not occupied.has(r) and not reserved.has(r))
+	var free: Array=station.platform_tracks.filter(func(r):return r!=road and not occupied.has(r) and not reserved(w, seen, r))
 	var claims:=[]
 	var planner=w.dispatcher()._planner
 	for other: Train in seen_active(w, seen):
@@ -92,6 +100,28 @@ static func can_enter(w, t: Train, seen = null) -> bool:
 	# Several lines only: a starter for a single line leaves a road for trains off it.
 	if planner._network(w) and not planner.old_coast_station(station) and not planner.keep_crossing_road(w,t,station,t.path[0].dir,[road]).is_empty():return false
 	return true
+
+## Puts t, not yet on the railway, on another platform road of its origin that it can start from
+## and that shuts nobody in; false when there is none.
+static func _another_road(w, t: Train, seen: Dictionary) -> bool:
+	const Berth := preload("res://sim/berth_clearance.gd")
+	var origin: Dictionary = t.timetable.stops[0]
+	var st: Dictionary = preload("res://sim/priority_dispatch.gd").station(w, str(origin.block))
+	if st.is_empty() or origin.has("boundary") or t.timetable.stops.size() < 2: return false
+	var planner = w.dispatcher()._planner
+	var dir := int(origin.direction)
+	var was := [t.path, t.head_s]
+	for road: String in preload("res://sim/depot_starts.gd")._free_platforms(w, st, t, seen):
+		if road == str(origin.block): continue
+		var s: float = Berth.marker(w, t, road, dir)
+		if not Berth.fits(w, t, road, s, dir) or not w._reaches(road, dir, w.graph.entry_s(road, dir), t.timetable.stops[1]): continue
+		if not planner.way_out.shut_in(w, planner, t, road).is_empty(): continue
+		w.place_train(t, road, s, dir)
+		if can_enter(w, t, seen):
+			origin.block = road; origin.s = s
+			return true
+		t.path = was[0]; t.head_s = was[1]
+	return false
 
 static func update(w) -> void:
 	var scheduled := []
@@ -132,6 +162,12 @@ static func update(w) -> void:
 		if w.clock_seconds() < t.timetable.departure - PREPARATION: continue
 		if not can_enter(w,t,seen):
 			t.status = "Awaiting a clear origin berth · " + t.path[0].edge
+			continue
+		# Not on a road that is the last way out for trains on the single line (WayOut.shut_in):
+		# on another that is not, or it waits and says for whom.
+		var shut: Array = w.dispatcher()._planner.way_out.shut_in(w, w.dispatcher()._planner, t)
+		if not shut.is_empty() and not _another_road(w, t, seen):
+			t.status = "Awaiting a clear origin berth · %s is the way out for %s" % [t.path[0].edge, ", ".join(shut)]
 			continue
 		t.lifecycle = "active"
 		t.status = "Preparing for booked departure"

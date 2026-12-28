@@ -82,3 +82,19 @@ func test_streams_through_water_polygon_holes_remain_visible():
 func test_multipart_water_clips_each_body_without_duplicating_dry_stream():
 	var c=water({type="MultiPolygon",coordinates=[[[[0,0],[3,0],[3,10],[0,10],[0,0]]],[[[7,0],[10,0],[10,10],[7,10],[7,0]]]]})
 	return absf(total_length(Streams.uncovered(c,[[-5,5],[15,5]]))-14)<.0001 and absf(total_length(Streams.uncovered(c,[[-5,15],[15,15]]))-20)<.0001
+## A dry tile draws its 2 m cells with the dry country's ground, a tile of the wet coast as ever.
+func test_fine_cells_take_the_tiles_own_ground():
+	for dry in [false,true]:
+		var c=bank();c.batch=preload("res://game/geographic_mesh.gd").new()
+		if dry:
+			c.land_regions.resize(65*65);c.land_regions.fill(Color(.8,.2,0,.4))
+		c._shore_cell(Vector2(64,64),8,Array(corners(c,Vector2(64,64))))
+		var kinds: Array=c.batch.surfaces.keys()
+		if kinds!=(["ground_dry"] if dry else ["ground"]):return "A %s tile's fine cells go into %s" % ["dry" if dry else "wet",kinds]
+		var custom=c.batch.surfaces[kinds[0]].commit_to_arrays()[Mesh.ARRAY_CUSTOM0]
+		if not dry and custom!=null:return "Wet ground carries regions"
+		if dry:
+			if custom==null or custom.size()==0:return "Dry ground without its regions"
+			for i in range(0,custom.size(),4):
+				if absi(custom[i]-204)>1 or absi(custom[i+3]-102)>1:return "Regions not joined between the corners: "+str(custom.slice(i,i+4))
+	return true

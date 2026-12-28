@@ -177,6 +177,7 @@ var pools:=PackedFloat32Array()
 var pool_count:=0
 var spray:=PackedFloat32Array()
 var spray_count:=0
+var mirrors:=[]                     # near vehicles for a wet road to mirror: [centre, frame, kind, speed]
 var streaks:=PackedFloat32Array()
 var streak_count:=0
 var out_origin:=Vector2.ZERO
@@ -628,6 +629,9 @@ func _forget(car: Car) -> void:
 	cars.erase(car)
 
 ## Half widths by kind (Vehicles.ORDER), for keeping wide vehicles off the centre line.
+## How tall each kind stands (metres, about), and how near one is mirrored in a wet road.
+const HEIGHT := [1.45,1.45,1.65,1.70,1.45,1.45,3.10,3.10,2.90,1.80,1.60,1.05]
+const MIRROR_REACH := 40.0
 const HALF_WIDTH := [.85,.87,.92,.65,.38,.36,1.28,1.28,1.23,.75,.28,.38]
 
 ## How far left of its lane a vehicle rides: two-wheelers near the edge, wide vehicles
@@ -656,7 +660,7 @@ func _plan(car: Car) -> void:
 		w*=1.0+2.0*maxf(0.0,straight)
 		if Vehicles.KINDS[Vehicles.ORDER[car.kind]].heavy and not out.heavy_ok:w*=.02
 		if car.figure>=0 and not out.walk:continue   # nobody walks beside a bridge's deck
-		if out_of.get(out.to,[]).size()<=1:w*=.25   # a dead end beyond
+		if out_of.get(out.to,[]).size()<=1:w*=.02   # a dead end beyond
 		options.append(out);weights.append(w);total+=w
 	if options.is_empty():
 		car.next=null
@@ -744,6 +748,8 @@ func _spawn(lane: Lane,hidden: bool) -> bool:
 	var info: Dictionary=Vehicles.KINDS[name]
 	var length: float=info.length
 	if lane.length<length+2.0:return false
+	# Towards a dead end hardly anybody drives: who gets there turns round on the spot.
+	if out_of.get(lane.to,[]).size()<=1 and rng.randf()<.9 and _inside_drop(lane.to):return false
 	var s:=rng.randf_range(length,lane.length)
 	var p:=lane_point(lane,s-length*.5)
 	var to:=Vector2(p.x+anchor_x,p.z+anchor_z)-camera
@@ -876,6 +882,7 @@ func write() -> void:
 	var walkers:=[]
 	for k in RoadLife.FIGURES.size():walkers.append([[],[]])
 	occupied=[]
+	var mirror_list:=[]
 	for car: Car in cars:
 		if car.lane==null:continue
 		var front:=_path_point(car,car.s-car.length*.15)
@@ -908,6 +915,7 @@ func write() -> void:
 		if night>.02 and d<GLOW_REACH:glows.append(entry)
 		if night>.02 and d<POOL_REACH:pool_list.append(entry)
 		if SPRAY and wet_any and d<SPRAY_REACH*spray_scale:spray_list.append(entry)
+		if wet_any and d<MIRROR_REACH:mirror_list.append([at,basis,car.kind,car.v])
 	_lamp_rows=[]
 	if RoadLife.enabled:_write_life(walkers)
 	if RoadLife.enabled:_write_parked(near_lists,far_lists,walkers)
@@ -920,6 +928,7 @@ func write() -> void:
 			_fill_people(people[k],2,walkers[k][1],k)
 	_write_glow(glows,pool_list)
 	_write_wet(glows,spray_list)
+	mirrors=mirror_list
 
 static func _capacity(count: int) -> int:
 	var cap:=16

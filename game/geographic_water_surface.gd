@@ -15,6 +15,7 @@ extends RefCounted
 ##             lower, so the waterline creeps up the real bank. 0 for the water itself.
 ## Presentation only. Dry, the margins have no area and the water is where it always was.
 const Ribbon := preload("res://game/geographic_ground_ribbon.gd")
+const Bridges := preload("res://game/rail_bridge_works.gd")
 const Shores := preload("res://game/geographic_shore_context.gd")
 const Stations := preload("res://game/coastal_station_sites.gd")
 const KIND_POND := 0
@@ -154,6 +155,8 @@ static func margins(c, a: Vector2, b: Vector2, width: float, kind: int) -> void:
 			_ribbon_tri(c, t, a, along, side, width, total, kind, true)
 
 static func _ribbon_tri(c, t: PackedVector3Array, a: Vector2, along: Vector2, side: Vector2, width: float, total: float, kind: int, margin: bool) -> void:
+	# (the margin too: drawn in to the water's edge, its outer corners stood there as high as the bank)
+	for i in 3: t[i].y = minf(t[i].y, Bridges.flood(t[i].x + c.origin.x, t[i].z + c.origin.z) - c.origin.y)
 	var colours := []; var offsets := []
 	for v: Vector3 in t:
 		var across: float = (Vector2(v.x, v.z) - a).dot(side)

@@ -60,7 +60,7 @@ static func sites(graph, station: Dictionary, origin: Vector3) -> Array:
 			if face_number(station,road,face.platform_side) in all[g].numbers:group=g
 		var side: float=face.platform_side
 		var width: float=face.platform_width*2.0 if face.island else face.platform_width
-		var mid: float=graph.edges[road].length*.5
+		var mid: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 		# Hang midway between shelter columns (every 12 m from the shelter start).
 		var first:=ceilf(mid-(48.0 if halt else 180.0))
 		var spots:=[mid+14.0] if halt else [mid-96.0,mid+14.0,mid+110.0]

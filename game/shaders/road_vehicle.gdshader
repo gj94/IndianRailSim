@@ -10,6 +10,9 @@ shader_type spatial;
 render_mode cull_back, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
+// How dark it really is: `night` also rises by day in heavy rain, when drivers put their lamps on. The tubes in a
+// bus, which light its windows up as white panels at night, are hardly seen by day.
+uniform float dark : hint_range(0.0, 1.0) = 0.0;
 uniform float run_age = 0.0;
 // Reads only the camera's wetness, never a place's: no ground or land map sampler bound.
 #ifndef WEATHER_GROUND_NO_MAPS
@@ -110,7 +113,7 @@ void fragment() {
 		albedo = vec3(.02, .026, .03);
 		rough = .08;
 		spec = .8;
-		glow = vec3(.75, .88, .80) * night * .55;
+		glow = vec3(.75, .88, .80) * (dark * .55 + (1. - dark) * night * .03);
 		if (grime > 0. && abs(body_normal.x) > .7) {
 			// Kerala buses run with their side windows open: seat backs in the lower
 			// part, and a canvas shutter let down here and there.

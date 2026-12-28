@@ -41,9 +41,13 @@ func _index(features: Array) -> void:
 							if not roads.has(key):roads[key]=[]
 							roads[key].append(item)
 
-func plan(c,way: String,top: Array[Vector3],a: Vector3,b: Vector3) -> Dictionary:
+## `sure`: the plan of the whole bridge says a ramp stands here (tools/maps/road_bridges.py), clear of tracks, water and
+## the roads that pass under it; only the wider earth bank is still tried against what stands beside it.
+func plan(c,way: String,top: Array[Vector3],a: Vector3,b: Vector3,sure: bool=false) -> Dictionary:
 	var ring:=_ring(top)
-	if not clear(c,way,ring,a,b):return {}
+	if sure:
+		if not valid_ring(ring):return {}
+	elif not clear(c,way,ring,a,b):return {}
 	var foot:=PackedVector3Array()
 	var highest:=0.0
 	for p in top:
@@ -146,9 +150,10 @@ static func draw(c,plan: Dictionary) -> void:
 	plan.bank=bank
 	for i in top.size():
 		var next: int=(i+1)%top.size()
+		if i%2==1 and plan.get("joined",[false,false])[i>>1]:continue   # the next piece of the same ramp stands against it
 		# Subdivide the ground contact, so an 8 m DEM triangle ridge cannot
 		# leave a gap underneath a long end wall or diagonal road edge.
-		var steps:=maxi(1,ceili(foot[i].distance_to(foot[next])/2))
+		var steps:=maxi(1,roundi(foot[i].distance_to(foot[next])/1.5))
 		for j in steps:
 			var t0:=j/float(steps);var t1:=(j+1)/float(steps)
 			var low_a:=foot[i].lerp(foot[next],t0);var low_b:=foot[i].lerp(foot[next],t1)
@@ -160,7 +165,7 @@ static func draw(c,plan: Dictionary) -> void:
 			# an impossibly steep earth wedge at the transition.
 			var bank_a:=bank_point(high_a,low_a);var bank_b:=bank_point(high_b,low_b)
 			_face(c,"road_shoulder",low_a,low_b,bank_b,bank_a)
-			_face(c,"concrete",bank_a,bank_b,high_b,high_a)
+			preload("res://game/road_bridge_works.gd").panels(c,bank_a,bank_b,high_b,high_a,plan.get("colour",Color(.88,.86,.81)))
 	var occupied=c.get("occupancy")
 	if occupied!=null:occupied.add_polygon(_ring(foot),.2)
 	# Present only in the static audit subclass, never retained by game tiles.
@@ -195,6 +200,7 @@ func flush(c) -> void:
 			foot.y=minf(point.y-.05,surface_height(c,Vector2(foot.x,foot.z))-.18)
 			plan.foot[i]=foot;earth=earth or width>.05
 		plan.kind="earth" if earth else "retained"
+		plan.joined=[joins[plan.top[1]].count>1 and joins[plan.top[2]].count>1,joins[plan.top[3]].count>1 and joins[plan.top[0]].count>1]
 		draw(c,plan)
 	pending.clear()
 

@@ -137,8 +137,12 @@ func test_a_service_at_a_time_rides_it_there_or_says_when_it_runs():
 	var state: Array = Times.catalogue().data.states.filter(func(row): return absf(row.clock - 26400.0) < .5)
 	if at.mode != "ride" or at.service != "V001" or state.is_empty() or at.timeline != state[0].id: return "staged %s %s %s" % [at.mode, at.service, at.timeline]
 	if absf(at.world.clock_seconds() - 26400.0) > .01: return "clock %s" % at.world.clock_text()
-	var later := Dev.prepare(_request(["--dev-service=L056", "--dev-time=07:20"]))
-	if later.ok: return "L056 (19:50 from Thiruvananthapuram) was found running at 07:20"
+	# One that leaves in the evening.
+	var day := preload("res://persistence/operating_days.gd").definition("round_the_clock")
+	var evening: Array = preload("res://persistence/service_starts.gd").catalogue(day.starts).data.services.filter(func(r): return r.departure >= 19 * 3600.0 + 300.0 and r.departure < 19 * 3600.0 + 3000.0)
+	if evening.is_empty(): return "nothing leaves between 19:05 and 19:50"
+	var later := Dev.prepare(_request(["--dev-service=" + str(evening[0].id), "--dev-time=07:20"]))
+	if later.ok: return "%s, an evening train, was found running at 07:20" % evening[0].id
 	return true if "Try --dev-time=" in later.reason and "19:" in later.reason else "said: " + later.reason
 
 func test_a_time_between_the_five_minute_states_is_run_on_to_the_second():
@@ -185,3 +189,19 @@ func test_a_platform_or_a_track_becomes_explore_by_times_start_there():
 func test_a_missing_save_file_is_named():
 	var r := Dev.prepare(_request(["--dev-save=C:/no/such/folder/save-9.tgs"]))
 	return true if not r.ok and "no save file at C:/no/such/folder/save-9.tgs" in r.reason else "%s" % [r.get("reason", "accepted")]
+
+## The build plays these starts for the shader files (tools/gather-shader-cache.mjs). A new day gives
+## the numbers to other trains, and a start that cannot begin stops the build at its end.
+func test_every_start_the_build_plays_is_out_on_the_railway_then():
+	var day := preload("res://persistence/operating_days.gd").definition("round_the_clock")
+	var rows := {}
+	for row: Dictionary in preload("res://persistence/service_starts.gd").catalogue(day.starts).data.services: rows[str(row.id)] = row
+	var starts := RegEx.create_from_string("--dev-service=(\\w+)', '--dev-time=(\\d\\d):(\\d\\d)'").search_all(FileAccess.get_file_as_string("res://tools/gather-shader-cache.mjs"))
+	if starts.size() < 8: return "only %d starts read" % starts.size()
+	for found: RegExMatch in starts:
+		var id := found.get_string(1)
+		if not rows.has(id): return id + " is not in the day"
+		var clock := int(found.get_string(2)) * 3600.0 + int(found.get_string(3)) * 60.0
+		var calls: Array = rows[id].calls
+		if clock < float(rows[id].departure) or clock > float(calls[-1].arrival) - 180.0: return "%s at %s:%s: it runs from %s to %s" % [id, found.get_string(2), found.get_string(3), Dev.time_text(float(rows[id].departure)), Dev.time_text(float(calls[-1].arrival))]
+	return true

@@ -100,10 +100,9 @@ static func _free_platforms(w, st: Dictionary, t: Train, seen: Dictionary, neede
 		if kept_for_start(w, road, t, seen): continue
 		unlocked.append(road)
 	if unlocked.size() < needed: return []
-	var reserved: Dictionary = Life.seen_reserved(w, seen)
 	var free: Array = []
 	for road: String in unlocked:
-		if not reserved.has(road): free.append(road)
+		if not Life.reserved(w, seen, road): free.append(road)
 	return free
 
 ## Whether `road` is kept for a service not yet on the map that leaves from it
@@ -174,6 +173,34 @@ static func _called(calling: Dictionary, road: String, t: Train, w = null, seen 
 		if seen.near[other.id]: return true
 	return false
 
+## Rule start_road (27 Dec 2026): the roads of st that trains due to start there within START_AHEAD
+## are booked on and have not come onto yet: {road: train}. A train that is not booked on such a
+## road takes another while it has a choice: the road costs it START_COST more here and in
+## dispatch_planner.candidates. It is never held for this, so nothing can wait for ever by it. On the
+## planner's day 14 of 29 late starters found a train booked elsewhere on their road, 176 min in all:
+## Shoranur's 09:25 waited 31 min for a mail booked on road 5 that stood on its road 1.
+const START_AHEAD := 1200.0
+const START_COST := 500.0
+static func start_roads(w, st: Dictionary) -> Dictionary:
+	var result := {}
+	if not w.dispatcher().rules.get("start_road", false) or st.is_empty(): return result
+	# Looked for once in ten seconds, by the clock alone: a restored railway finds the same.
+	var tick := int(w.clock_seconds() / 10.0)
+	var kept: Dictionary = w.dispatcher().starting_soon
+	if kept.get("tick", -1) != tick or kept.trains != w.trains.size():
+		kept.clear(); kept.tick = tick; kept.trains = w.trains.size(); kept.at = {}
+		for t: Train in w.trains.values():
+			if t.service_complete or t.timetable == null or t.timetable.index > 0 or t.timetable.stops.is_empty() or t.timetable.stops[0].has("boundary") or t.timetable.departure > (tick + 1) * 10.0 + START_AHEAD: continue
+			var code: String = str(t.timetable.stops[0].block).get_slice("_P", 0)
+			if not kept.at.has(code): kept.at[code] = []
+			kept.at[code].append(t.id)
+	for id: String in kept.at.get(st.code, []):
+		var t: Train = w.trains.get(id)
+		if t == null or t.timetable == null: continue
+		if t.lifecycle == "scheduled": result[str(t.timetable.stops[0].block)] = id
+		elif positioning(t) and not t.depot.has("service"): result[str(t.timetable.stops[0].block)] = id # (the platform it runs to)
+	return result
+
 static func _number(road: String) -> int:
 	return int(road.get_slice("_P", 1))
 
@@ -186,7 +213,10 @@ static func _plan(w, t: Train, st: Dictionary, roads: Array, dir: int, early: bo
 	# so that it does not cross the other main to leave.
 	var own_lane: String = "D" if dir == 1 else "U"
 	var double := true
+	# (Rule own_road: the road it is booked on before all.)
+	var booked: String = str(t.timetable.stops[0].block) if w.dispatcher().rules.get("own_road", false) else ""
 	free.sort_custom(func(a, b):
+		if (a == booked) != (b == booked): return a == booked
 		var sa: bool = not double or str(st.platform_details[a].get("lane", own_lane)) == own_lane
 		var sb: bool = not double or str(st.platform_details[b].get("lane", own_lane)) == own_lane
 		return sa if sa != sb else _number(a) > _number(b))
@@ -198,7 +228,7 @@ static func _plan(w, t: Train, st: Dictionary, roads: Array, dir: int, early: bo
 		if occupied.has(road) or w.depot_reservations.has(road) or not future.owner(road).is_empty(): continue
 		if Berth.capacity(w, road, false) < t.length: continue
 		# In a locked route (was: any routed signal's route has it).
-		if Life.seen_reserved(w, seen).has(road): continue
+		if Life.reserved(w, seen, road): continue
 		depots.append(road)
 	if depots.is_empty(): return {}
 	var following: Dictionary = t.timetable.stops[1]
@@ -212,7 +242,8 @@ static func _plan(w, t: Train, st: Dictionary, roads: Array, dir: int, early: bo
 				if last.edge != platform or last.dir != dir: continue
 				if best.is_empty() or option.cost < best.cost: best = {depot = road, platform = platform, s = s, cost = option.cost}
 		if best.is_empty(): continue
-		if is_inf(w._stop_distance(platform, dir, w.graph.entry_s(platform, dir), following, [])): continue
+		if not w._reaches(platform, dir, w.graph.entry_s(platform, dir), following): continue
+		if not w.dispatcher()._planner.way_out.shut_in(w, w.dispatcher()._planner, t, platform).is_empty(): continue
 		best.early = early
 		return best
 	return {}

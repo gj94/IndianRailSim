@@ -1,0 +1,77 @@
+{
+ "code": "KRKD",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 345.2,
+ "yard_half_R": 573.6,
+ "fans": {
+  "U": {
+   "L": 344.6,
+   "R": 572.4
+  },
+  "D": {
+   "L": 345.2,
+   "R": 573.6
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": -5.3,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 584893282,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 584893282, mapped -5.3 m from the axis; no platform"
+  },
+  {
+   "offset": 0.0,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 1313121723,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 1313121723, mapped +0.0 m from the axis; no platform"
+  },
+  {
+   "offset": 5.22,
+   "road": 3,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 514673526,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -227.1,
+    372.9
+   ],
+   "evidence": "OSM way 514673526, mapped +5.2 m from the axis; turnouts -345 and 572 m from the station point; no platform mapped; the tracks lie a track spacing apart, so the only room for one is outside the loop"
+  },
+  {
+   "offset": -10.23,
+   "road": 4,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 514673527,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -231.0,
+    369.0
+   ],
+   "evidence": "OSM way 514673527, mapped -10.2 m from the axis; turnouts -345 and 574 m from the station point; no platform mapped; the tracks lie a track spacing apart, so the only room for one is outside the loop"
+  }
+ ],
+ "register_platforms": 2
+}

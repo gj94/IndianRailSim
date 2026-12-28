@@ -48,9 +48,10 @@ func _chunk(tile_x: int,land: Land) -> Chunk:
 	return c
 
 func _vertices(c: Chunk) -> PackedVector3Array:
-	if not c.batch.surfaces.has(Details.KIND):return PackedVector3Array()
-	var arrays: Array=(c.batch.surfaces[Details.KIND] as SurfaceTool).commit_to_arrays()
-	return arrays[Mesh.ARRAY_VERTEX]
+	var out:=PackedVector3Array()
+	if c.batch.surfaces.get(Details.KIND)!=null:out=(c.batch.surfaces[Details.KIND] as SurfaceTool).commit_to_arrays()[Mesh.ARRAY_VERTEX]
+	if c.batch.bulk.has(Details.KIND):out.append_array(c.batch.bulk[Details.KIND].v)
+	return out
 
 func _build(tile_x: int) -> Dictionary:
 	var c:=_chunk(tile_x,Land.new())
@@ -76,6 +77,28 @@ func test_culverts_walls_and_cess_material_appear():
 	if a.stacks+b.stacks+a.rails+b.rails<1:return "No permanent-way material on 1 km of cess: %s %s" % [a,b]
 	return true
 
+## With a loop beside the line, the headwall between the two is not drawn; the one on the other side
+## is, and the water keeps both mouths.
+func test_no_headwall_between_two_tracks():
+	const Culverts:=preload("res://game/weather_water_culverts.gd")
+	const LOOP:=RAIL_Z+12.0
+	var found:=0
+	for tile in [0,1]:
+		var land:=Land.new()
+		land.vegetation_clearance.add_road(Vector2(-800,LOOP),Vector2(1600,LOOP),3.15)
+		Culverts.clear()
+		var c:=_chunk(tile,land)
+		Details.add(c)
+		var walls: Array=c.root.get_meta("culvert_walls",[])
+		c.root.free()
+		for w: Dictionary in walls:
+			var between: bool=w.at.z>RAIL_Z and w.at.z<LOOP
+			if between:found+=1
+			if w.drawn==between:return "Headwall at %s, loop at %.0f: drawn %s" % [w.at,LOOP,w.drawn]
+			if Culverts.nearest(Vector2(w.at.x,w.at.z),1,1.0).is_empty():return "No mouth for the water at %s" % w.at
+	Culverts.clear()
+	return true if found>0 else "No culvert between the line and its loop to test"
+
 func test_relay_huts_by_level_crossings_keep_off_the_road():
 	var built:=_build(1)
 	if built.counts.huts<1:return "No relay hut at three level crossings: %s" % built.counts
@@ -94,3 +117,44 @@ func test_switch_leaves_them_out():
 	var built:=_build(0)
 	OS.unset_environment("TRAIN_GAME_NO_TRACKSIDE_DETAILS")
 	return true if built.vertices.is_empty() else "Details built with the switch set"
+
+## Where the real houses are mapped (game/railway_walls.gd) the walls go on where the old rule
+## leaves off: hardly a gap beside 300 m of houses, clear of tracks and crossings, none without houses.
+func test_walls_follow_one_another_beside_mapped_houses():
+	const Walls:=preload("res://game/railway_walls.gd")
+	var land:=Land.new()
+	var c:=_chunk(0,land)
+	c.open={full=true}
+	Details.add(c)
+	var panels: Array=c.root.get_meta("railway_walls",[])
+	var error:=""
+	var covered:={}
+	for w: Dictionary in panels:
+		covered[w.step]=true
+		if absf(w.a.z-RAIL_Z)<2.65+3.15+Walls.CLEAR_TRACK-.2:error="A wall %.1f m from the line's middle" % absf(w.a.z-RAIL_Z)
+		if w.high<1.4 or w.high>2.4:error="A wall %.1f m high" % w.high
+		if w.a.x>290+40+Details.STEP or w.a.z<RAIL_Z:error="A wall without a house behind it at %.0f, %.0f" % [w.a.x,w.a.z]
+		if (w.out as Vector3).z*(RAIL_Z-w.a.z)<=0:error="The wall's face looks away from the line"
+		if c.occupancy.clear(Vector2(w.a.x,w.a.z).lerp(Vector2(w.b.x,w.b.z),.5),.1):error="A wall the trees know nothing of"
+	c.root.free()
+	if not error.is_empty():return error
+	var runs:={}
+	for step: int in covered:
+		if not covered.has(step-1):
+			var n:=0
+			while covered.has(step+n):n+=1
+			runs[step]=n
+	if runs.values().min()<2:return "A loose panel: runs %s" % runs
+	if panels.size()<3:return "Only %d wall panels fill the gaps beside the houses" % panels.size()
+	# The same place shows the same walls.
+	var again:=_chunk(0,land);again.open={full=true}
+	Details.add(again)
+	var second: Array=again.root.get_meta("railway_walls",[])
+	again.root.free()
+	if str(second)!=str(panels):return "Another visit, other walls"
+	# And without the mapped houses nothing of it.
+	var plain:=_chunk(0,land)
+	Details.add(plain)
+	var none: bool=plain.root.has_meta("railway_walls")
+	plain.root.free()
+	return true if not none else "Walls of the mapped houses where none are mapped"

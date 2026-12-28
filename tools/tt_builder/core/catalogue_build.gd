@@ -43,7 +43,7 @@ const KIND_CLASS := {memu = "local", mail = "mail", express = "mail", superfast 
 
 ## The Kerala layout's switches that change which railway is built.
 const SWITCHES := ["branch_lines", "north_line", "palakkad_line", "nilambur_line", "guruvayur_line",
-	"shoranur_chord", "ernakulam_chord", "kayamkulam_junction", "test_lines"]
+	"shoranur_chord", "ernakulam_chord", "kayamkulam_junction", "dindigul_line", "pollachi_line", "mapped_loops", "test_lines"]
 
 ## The shipped railway, built as the shipped day plays on it (boundary network).
 static func shipped_world() -> RailWorld:

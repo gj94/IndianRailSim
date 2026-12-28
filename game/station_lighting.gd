@@ -50,7 +50,7 @@ func _init(w: RailWorld,parent: Node3D) -> void:
 			# neighbouring track get no lamps.
 			for face: Dictionary in preload("res://game/station_platform_bands.gd").faces(station):
 				if not preload("res://game/station_platform_bands.gd").usable(face):continue
-				var mid: float=w.graph.edges[face.edge].length*.5
+				var mid: float=preload("res://game/station_furniture.gd").middle_of(w.graph.edges[face.edge])
 				var half:=48.0 if station.get("through_halt",false) else 180.0
 				if station.code=="VRLR":half=0.0 # Its authored shelters have other datums.
 				var span:=preload("res://sim/berth_clearance.gd").platform_span(w,face.edge)
@@ -60,7 +60,7 @@ func _init(w: RailWorld,parent: Node3D) -> void:
 					# canopy (station_platform_civil.shelters), wherever that runs.
 					var roof_s:=[]
 					if face.island and not face.primary:
-						var pm: float=w.graph.edges[face.partner].length*.5
+						var pm: float=preload("res://game/station_furniture.gd").middle_of(w.graph.edges[face.partner])
 						for ps in range(ceili(pm-half),floori(pm+half),24):
 							if Civil.near_bridge(w.graph,station,face.partner,ps,-16,28):continue
 							roof_s.append(preload("res://game/station_platform_bands.gd").closest_s(w.graph,face.edge,w.graph.position(face.partner,ps)))
@@ -95,6 +95,7 @@ func _init(w: RailWorld,parent: Node3D) -> void:
 		groups.append({code=station.get("code",station.name),origin=station.origin,sites=sites})
 	var metal:=StandardMaterial3D.new();metal.albedo_color=Color(.22,.25,.27);metal.metallic=.6;metal.roughness=.6
 	var galvanised:=StandardMaterial3D.new();galvanised.albedo_color=Color(.52,.54,.53);galvanised.metallic=.75;galvanised.roughness=.48
+	preload("res://game/weather_soak.gd").add(metal,.5);preload("res://game/weather_soak.gd").add(galvanised,.5)
 	lens_material=StandardMaterial3D.new();lens_material.albedo_color=Color(.82,.86,.84)
 	lens_material.emission_enabled=true;lens_material.emission=Color(1.0,.89,.7)
 	var box:=BoxMesh.new();box.size=Vector3(.28,.12,1.15)

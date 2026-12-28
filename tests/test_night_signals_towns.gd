@@ -54,7 +54,7 @@ func test_far_station_glow_holds_a_visible_point():
 
 func test_town_rooms_vary_and_half_are_cool():
 	var ok:=true
-	for path in ["res://game/shaders/scenery_architecture.gdshader","res://game/shaders/night_window.gdshader","res://game/shaders/scenery_impostor.gdshader"]:
+	for path in ["res://game/shaders/scenery_architecture.gdshader","res://game/shaders/night_window.gdshader","res://game/shaders/scenery_impostor.gdshaderinc"]:
 		var code: String=load(path).code
 		ok=ok and not code.contains("step(.83") and code.contains("step(.5,fract(home_seed*5.71+")
 	var cool:=0

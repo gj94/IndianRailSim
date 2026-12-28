@@ -1,13 +1,19 @@
 extends RefCounted
 ## Dense nearby cover with finite distance/cell culling, generated once per tile.
 static func groundcover(chunk) -> void:
-	# The verge's rank growth first (game/verge_growth.gd, docs/verge-scenery.md): its
-	# cards cover the railway's land, and the blade patches keep out of the 4 m cells it
+	# The closed verge first (game/verge_growth.gd, docs/ground-as-it-is.md): it covers the
+	# railway's land, and the tufts beyond it, the same plants, keep out of the 4 m cells it
 	# holds (after drawing their random numbers, so the sequence is unchanged).
+	# The houses' swept yards and the paths to them: nothing grows there (game/yard_ground.gd).
+	var yards=preload("res://game/yard_ground.gd").plan(chunk)
+	if yards!=null:
+		yards.dress(chunk);chunk.root.set_meta("yard_ground",yards)
 	var verge: Dictionary=preload("res://game/verge_growth.gd").add(chunk)
+	var off: bool=not preload("res://game/verge_growth.gd").enabled()
 	var spacing:=2.8
 	var count:=floori(512/spacing)
 	var rail_cells:={}
+	var tufts:=[]
 	for z in count:
 		for x in count:
 			var p:=Vector3((x+.5)*spacing+chunk.rng.randf_range(-.7,.7),0,(z+.5)*spacing+chunk.rng.randf_range(-.7,.7))
@@ -37,4 +43,9 @@ static func groundcover(chunk) -> void:
 				if float(w.forest)>.3 and rail.distance<float(w.clearance)+2.0:scale.y*=.4
 			var turn: float=chunk.rng.randf()*TAU
 			if verge.has(Vector2i(floori(p.x/4.0),floori(p.z/4.0))):continue
-			chunk.library.place(grass,p,turn,scale)
+			if yards!=null and yards.inside(Vector2(p.x,p.z))>-.3:continue
+			if off:chunk.library.place(grass,p,turn,scale)
+			else:tufts.append([p,turn,scale.y])
+	preload("res://game/verge_growth.gd").scatter(chunk,tufts)
+	preload("res://game/verge_growth.gd").basins(chunk)
+	if yards!=null:chunk.root.remove_meta("yard_ground")

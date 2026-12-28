@@ -31,6 +31,11 @@ var protection := true   # emergency intervention before passing a red signal
 var stations: Array = [] # layout data for rendering: {code, name, platforms: [Rect2 in x/z], building}
 var automatic_signals: Array[String] = [] # fixed plain-line block signals; never station routes
 var scenery: Dictionary = {} # geographic/layout metadata consumed by rendering
+## Places where two tracks that share no points come too close for two trains (sim/fouling.gd),
+## as given to set_fouls, and by edge and signal. Layout only. Empty: nothing is asked.
+const Fouling := preload("res://sim/fouling.gd")
+var foul_rows: Array = []
+var _fouls: Dictionary = {}
 var single_line_sections: Dictionary = {} # edge -> direction-locked section between passing places
 ## Time-of-day speed limits (the Walayar ghat's elephant limits): [{id, variants:
 ## [{variant, from, to (minutes of the day), limit, goods (m/s)}], edges}], from the
@@ -106,6 +111,10 @@ static var route_index_kept := 0
 ## and the mirror instead of reading all 1,521 signals (about 9 ms per simulated
 ## second at x16). Code that changes signals without the world's methods calls
 ## `native_invalidate()`, as a restored state does, or turns this off.
+## Whoever writes route, cleared, owner or cancel_pending of one signal must call
+## `_native_signal(sig)` (or `native_invalidate()`) at once: since 27 Dec 2026 no step
+## reads the signals again after a route change, so a write nobody passed on stays
+## unnoticed until the next full copy. `verify_signal_trust` finds such a write.
 static var trust_signal_writes := true
 ## Test aid: on every trusted step, read the signals anyway and count the steps
 ## where the fingerprints differ from those the step trusted.
@@ -256,6 +265,10 @@ func _index_route_claims() -> void:
 	if _cache_occupancy and not _claims_dirty and not _script_index_stale:
 		if verify_route_index:_verify_route_index()
 		return
+	# Between two steps the claims are made from the signals and `_claims_dirty` goes down, but the
+	# step's list of routes stays as it was: the next step lists them again, or a route the dispatcher
+	# set for the player just now would be missing there.
+	if not _cache_occupancy and _claims_dirty:_route_order_plain=false
 	_edge_claims.clear();_point_claims.clear();_direction_claims.clear();_section_claims.clear();_section_directions.clear()
 	_ensure_automatic_index()
 	var stamp := 0
@@ -579,6 +592,10 @@ func switch_lock_reason(node_id: String) -> String:
 
 ## A berth may be occupied while the throat behind its tail is free.
 ## Station turnouts have long clearance zones; small test points use 12 m.
+## A loop that leads to both mains has two distances (Berth.short_of): its long one keeps its two
+## leads apart, and holds for a body on a lead. One on the loop itself is clear of both mains from
+## `standing` on. With the long one alone a 475 m train at Aluva kept the points as long as it
+## stood, and with them the home signal behind it: nobody could pass (27 Dec 2026).
 func _train_near_switch(t: Train, node_id: String) -> bool:
 	if _native_live:
 		var native: int=_core.train_near_point(t.id,node_id)
@@ -595,7 +612,7 @@ func _train_near_switch(t: Train, node_id: String) -> bool:
 		var start: float = t.head_s if i == 0 else graph.exit_s(seg.edge, seg.dir)
 		var covered := minf(remaining, t._available_behind(graph, i))
 		var end: float = start - seg.dir * covered
-		var zone: float = graph.switches[node_id].clearance
+		var zone: float = preload("res://sim/berth_clearance.gd").short_of(graph.switches[node_id], seg.edge)
 		if (edge.a == node_id and minf(start, end) < zone) or (edge.b == node_id and maxf(start, end) > edge.length - zone):
 			return true
 		remaining -= covered
@@ -842,7 +859,20 @@ func _route_reason(sig_id: String, destination: String) -> String:
 				# The train waiting at this entrance may occupy its approach.
 				if not _train_waiting_before_point(t,e.switch,sig_id):
 					return "Point clearance zone occupied by " + t.id
+	if not _fouls.is_empty():
+		var other: Dictionary = Fouling.first(self, sig, candidate.edges)
+		if other.has("route"):return "Conflicts with route from " + other.route
+		if other.has("train"):return "Track %s, too close beside this one, occupied by %s" % [other.edge, other.train]
 	return ""
+
+
+## Rows {a, a0, a1, b, b0, b1}: sim/fouling.gd. Once the signals are placed.
+func set_fouls(rows: Array) -> void:
+	foul_rows = rows
+	_fouls = {} if rows.is_empty() else Fouling.index(self, rows)
+	if not _fouls.is_empty():
+		for sid: String in Fouling.to_be_cleared(self): automatic_signals.erase(sid)
+	if _memo_on: _memo_signal_written()
 
 
 ## A route between a platform road of a station and a road of one of that
@@ -877,6 +907,8 @@ func set_route(sig_id: String, destination: String) -> Dictionary:
 		if not _route_signals.has(sig_id):_route_order_plain=false
 		_route_signals[sig_id] = sig
 		if _core!=null:_core.list_route(sig_id)
+	else:
+		_route_order_plain=false # not on the list of the step: the next one makes it anew
 	_claims_dirty=true
 	_native_signal(sig)
 	return {ok = true, reason = ""}
@@ -904,6 +936,7 @@ func reverse_train(train_id: String) -> Dictionary:
 	var refused: String = cab.refuses(t) if cab != null else ""
 	if refused != "":return {ok = false, reason = refused}
 	# A booked reversal (sim/reversal.gd): the timetable carries on the other way.
+	if not Fouling.may_turn(self,t):return {ok = false, reason = "A train has the track that comes close behind this one: wait until it has passed"}
 	if preload("res://sim/reversal.gd").pending(t.timetable):
 		if not preload("res://sim/reversal.gd").change_ends(self,t):
 			return {ok = false, reason = "Stop at the booked call before changing ends"}
@@ -974,7 +1007,7 @@ func step(dt: float) -> void:
 	if profile_enabled:prelude = _profile_phase("step_trains", prelude)
 	# Was any route changed since the index was built, by the world or behind
 	# its back (a test, a restored save)? Only then list and index them again.
-	var route_stamp := 0; var routed := 0; var native_stamp := 0; var listed := false
+	var route_stamp := 0; var routed := 0; var native_stamp := 0; var listed := false; var mirrored := false
 	var trusted: bool = trust_signal_writes and native_core and _core != null and not verify_native and not _native_resync and not _claims_dirty and _route_order_plain
 	if trusted:signal_trust_steps += 1
 	if trusted and not verify_signal_trust:
@@ -985,7 +1018,21 @@ func step(dt: float) -> void:
 		# A dirty or reordered index is listed again below whatever the sums: then
 		# the same pass lists it (RailTrack.stamp_and_list), _route_signals unread till then.
 		listed = _claims_dirty or not _route_order_plain
-		var sums: PackedInt64Array = _core.stamp_and_list(signals, _route_signals) if listed else _core.script_route_stamp(signals)
+		# While its writes are trusted (above) the mirror knows which signals have a route and
+		# their sums, so none is read (RailTrack.list_from_mirror; perf, exact).
+		var sums: PackedInt64Array
+		mirrored = listed and trust_signal_writes and not _native_resync and signals.size() == _native_signal_ids.size() and _core.has_method("list_from_mirror")
+		if not listed:sums = _core.script_route_stamp(signals)
+		elif mirrored:
+			sums = [0, 0, _core.list_from_mirror(signals, _route_signals)]
+			sums[1] = _route_signals.size()
+		else:sums = _core.stamp_and_list(signals, _route_signals)
+		if mirrored and verify_signal_trust:
+			var whole := {}
+			var read: PackedInt64Array = _core.stamp_and_list(signals, whole)
+			if read[0] + read[2] != sums[2] or whole.keys() != _route_signals.keys() or not whole.keys().all(func(id): return is_same(whole[id], _route_signals[id])):
+				signal_trust_mismatches += 1
+				if signal_trust_mismatches <= 10:push_error("The mirror's routed signals differ at %.2f s" % time)
 		route_stamp = sums[0]; routed = sums[1]; native_stamp = sums[2]
 		if trusted and (route_stamp != _claims_stamp or routed != _route_signals.size() or route_stamp + native_stamp != _core.signal_stamp()):
 			signal_trust_mismatches += 1
@@ -1009,12 +1056,14 @@ func step(dt: float) -> void:
 			_route_signals.clear()
 			for sig in signals.values():
 				if not sig.route.is_empty(): _route_signals[sig.id] = sig
+			# The core was switched off in this railway: its list is no longer this one.
+			if _core != null and not native_core:_native_resync=true
 		_route_order_plain=true
 	else:
 		route_index_kept += 1
 	_cache_occupancy = true
 	if profile_enabled:prelude = _profile_phase("step_prelude", prelude)
-	if native_core:_native_begin(route_stamp+native_stamp,relisted,synced)
+	if native_core:_native_begin(route_stamp+native_stamp,relisted and not mirrored,synced)
 	if profile_enabled:prelude = _profile_phase("native_begin", prelude)
 	var remaining := maxf(dt, 0.0)
 	while remaining > 0.000001:
@@ -1585,12 +1634,33 @@ func _stop_distance(edge: String, dir: int, from_s: float, stop: Dictionary, vis
 	return _route_distances.distance(edge,dir,from_s,stop)
 
 
-## is_finite(_stop_distance(...)): whether the stop can be reached at all.
+## Whether the stop is ahead by a way that is a way for a train: not at all, and round the
+## map, are both no (RouteDistances.WAY_ROUND). Never ask is_finite(_stop_distance(...)): the lines
+## form rings, so that is true both ways out of every station.
 func _reaches(edge: String, dir: int, from_s: float, stop: Dictionary) -> bool:
 	if _route_distances == null: _route_distances = preload("res://sim/route_distances.gd").new(graph)
 	_route_distances.mirror=_core
 	_route_distances.mirror_live=_native_live or _mirror_fits()
 	return _route_distances.reaches(edge,dir,from_s,stop)
+
+## Whether the stop can be reached, but only round the map.
+func _only_round(edge: String, dir: int, stop: Dictionary) -> bool:
+	if _route_distances == null: _route_distances = preload("res://sim/route_distances.gd").new(graph)
+	_route_distances.mirror=_core
+	_route_distances.mirror_live=_native_live or _mirror_fits()
+	return _route_distances.only_round(edge,dir,stop)
+
+## _reaches for train t: a train that is on its way round the map already (a save made
+## before the rule, a road it was sent into by hand) has no other way to its next call, and
+## runs on; for it the long way counts. Every other train is never given one.
+func _leads(t: Train, edge: String, dir: int, from_s: float, stop: Dictionary) -> bool:
+	return _reaches(edge,dir,from_s,stop) or (_only_round(edge,dir,stop) and _on_way_round(t))
+
+func _on_way_round(t: Train) -> bool:
+	if t.timetable == null or t.path.is_empty() or t.timetable.complete():return false
+	# Standing at a reversing call it has yet to turn round: its way out is behind it.
+	if preload("res://sim/reversal.gd").pending(t.timetable):return false
+	return _only_round(t.path[0].edge,t.path[0].dir,t.timetable.stop_ahead())
 
 
 func _mirror_fits() -> bool:

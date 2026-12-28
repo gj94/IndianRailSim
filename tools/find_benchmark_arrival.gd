@@ -23,8 +23,16 @@ func _initialize() -> void:
 	var catalogue := Times.catalogue()
 	if not catalogue.ok:
 		printerr("no catalogue: ", catalogue.reason); quit(1); return
+	var found := candidates(catalogue.data.states, from, to, near, far)
+	print("ARRIVALS %d candidates" % found.size())
+	for c: Dictionary in found.slice(0, 25):
+		print("  %s  %-5s %-28s -> %-30s %5.0f m  %3.0f km/h  standing %d  around %d" % [c.clock, c.service, c.name.left(28), c.station, c.to_go, c.speed, c.standing, c.around])
+	quit(0)
+
+## The best first (tools/choose_benchmark_arrival.gd follows them in turn).
+static func candidates(states: Array, from: float, to: float, near: float, far: float) -> Array:
 	var found := []
-	for row: Dictionary in catalogue.data.states:
+	for row: Dictionary in states:
 		if row.clock < from or row.clock > to: continue
 		var loaded := Times.load_state(row)
 		if not loaded.ok: continue
@@ -55,7 +63,4 @@ func _initialize() -> void:
 			if standing < 2: continue
 			found.append({clock = w.clock_text(), service = t.id, name = t.service_name, station = stop.name, to_go = to_go, speed = t.speed * 3.6, standing = standing, around = around})
 	found.sort_custom(func(a, b): return a.standing * 1000 - absf(a.to_go - 3500.0) > b.standing * 1000 - absf(b.to_go - 3500.0))
-	print("ARRIVALS %d candidates" % found.size())
-	for c: Dictionary in found.slice(0, 25):
-		print("  %s  %-5s %-28s -> %-30s %5.0f m  %3.0f km/h  standing %d  around %d" % [c.clock, c.service, c.name.left(28), c.station, c.to_go, c.speed, c.standing, c.around])
-	quit(0)
+	return found

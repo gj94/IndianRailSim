@@ -107,3 +107,34 @@ func test_rake_profiles_survive_export_and_validate_full_length():
 	if decoded.world.trains.T1.length!=stock.length_of("lhb"): return "legacy formation was not upgraded"
 	pack.services[0].stops[0].position_m=300
 	return not Pack.build(pack).ok
+
+## A stopping train over the whole map, more than 64 calls: its pack is accepted, and a save of
+## the railway it runs on comes back.
+func test_a_service_may_call_at_every_station_of_a_long_line():
+	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
+	const Services := preload("res://sim/trial_services.gd")
+	const Snapshot := preload("res://sim/world_snapshot.gd")
+	Kerala.todays_railway(false)
+	var w := Kerala.build(true)
+	var express: Train = Services.service(w, "WAY", "memu3", [["SRR", 1], ["ERS", 1], ["ALLP", 1], ["TVC", 1], ["NCJ", 1]], "06:00")
+	var calls := []
+	if express != null:
+		for code: String in w.dispatcher()._planner.booked_way._of(w, express).stations:
+			# (Two junctions and a cabin on the way, where no train can call.)
+			if code not in ["SRRB", "TNU", "NBPA"]: calls.append([code, 1])
+		w.trains.erase("WAY")
+	var long: Train = Services.service(w, "LONG", "memu3", calls, "06:00") if calls.size() > 64 else null
+	var why = true
+	if long == null: why = "no train with over 64 calls (%d stations)" % calls.size()
+	else:
+		var stops: Array = long.timetable.stops.map(func(s): return {name = s.name, block = s.block, direction = s.direction, position_m = s.s, minutes_from_origin = s.minutes_from_origin, dwell_minutes = s.dwell_minutes})
+		var pack := {format = "train-game-services", version = 1, layout = "kerala_coast", layout_signature = Pack.signature(w), boundary_network = true, name = "Long", world_start = "06:00",
+			services = [{id = "LONG", name = "Long", stock = "memu3", departure = "06:00", stops = stops}]}
+		var made := Pack.build(pack)
+		if not made.ok: why = made.reason
+		else:
+			var back := Snapshot.restore(Snapshot.capture(made.world, {service_pack = made.data}))
+			if not back.ok: why = "the save does not come back: " + str(back.reason)
+			elif back.world.trains.LONG.timetable.stops.size() != stops.size(): why = "calls lost"
+	Kerala.todays_railway(true)
+	return why

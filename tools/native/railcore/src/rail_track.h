@@ -73,6 +73,7 @@ class RailTrack : public RefCounted {
 		int32_t trunk, normal, reverse;
 		int32_t node;
 		double clearance;
+		double standing; // the same for a train on the trunk (a loop that leads to both mains)
 		Dictionary state; // the script's own switch Dictionary
 	};
 	struct Step {
@@ -97,6 +98,7 @@ class RailTrack : public RefCounted {
 	PackedStringArray edge_ids, signal_ids, point_ids;
 	std::vector<Variant> edge_keys; // edge_ids[i] as a Variant, for dictionary keys and values
 	std::vector<Variant> signal_keys; // signal_ids[i] as a StringName Variant, for dictionary lookups
+	std::vector<Variant> signal_names; // signal_ids[i] as a String Variant, for dictionary keys
 
 	// --- dynamic ---
 	std::vector<uint8_t> signal_cleared, signal_owned, signal_cancel;
@@ -140,7 +142,8 @@ class RailTrack : public RefCounted {
 	// sim/route_distances.gd: reverse shortest paths over directed track states
 	// (edge * 2 + (dir > 0)), by topology alone. One solve per stop, kept.
 	mutable bool stops_indexed = false;
-	mutable std::vector<int32_t> incoming_offsets, incoming_from;
+	mutable std::vector<int32_t> incoming_offsets, incoming_from, outgoing_offsets, outgoing_to;
+	std::vector<int32_t> edge_place; // set_places
 	mutable std::vector<double> incoming_length;
 	mutable std::mutex stop_mutex;
 	// Finished solves by their exact question (block, direction and the marker's
@@ -162,6 +165,9 @@ class RailTrack : public RefCounted {
 	// Whether a state (edge * 2 + (dir > 0)) reaches a stop's block in its direction:
 	// where solve_stop is finite, wherever on the block the stop is. By target state.
 	mutable std::unordered_map<int32_t, std::vector<bool>> reaching;
+	// way_kind's answers for every state, by target state; made for one detour.
+	mutable std::unordered_map<int32_t, std::vector<uint8_t>> kinds;
+	mutable double kinds_detour = -1.0;
 	void index_stops() const;
 	int32_t edge_of(const String &p_edge) const;
 	inline bool point_reversed(int32_t p_point) const;
@@ -189,6 +195,7 @@ public:
 	void set_edges(const PackedStringArray &p_ids, const PackedInt32Array &p_a, const PackedInt32Array &p_b, const PackedFloat64Array &p_lengths, const PackedFloat64Array &p_speeds, const PackedInt32Array &p_allowed, const PackedInt64Array &p_hashes);
 	void set_nodes(const PackedInt32Array &p_offsets, const PackedInt32Array &p_edges);
 	void set_points(const PackedStringArray &p_ids, const PackedInt32Array &p_nodes, const PackedInt32Array &p_trunk, const PackedInt32Array &p_normal, const PackedInt32Array &p_reverse, const PackedFloat64Array &p_clearances, const Array &p_states);
+	void set_standing(const PackedFloat64Array &p_standing);
 	void set_signals(const PackedStringArray &p_ids, const PackedInt32Array &p_edges, const PackedInt32Array &p_dirs, const PackedFloat64Array &p_s, const PackedInt64Array &p_hashes, const PackedInt32Array &p_order);
 
 	// Dynamic state.
@@ -230,6 +237,10 @@ public:
 	// script_route_stamp and then list_routed, in one pass over the signals (for
 	// a step that lists the routes again whatever the fingerprint).
 	PackedInt64Array stamp_and_list(const Dictionary &p_signals, Dictionary p_target) const;
+	PackedInt64Array stamp_values(const Array &values, Dictionary p_target) const;
+	// stamp_and_list's list and list_routes of it from the mirror's own routed signals; answers
+	// signal_stamp. No signal is read, and an unchanged list is left as it is (rail_track.cpp).
+	int64_t list_from_mirror(const Dictionary &p_signals, Dictionary p_target);
 	// RailWorld.step's first pass (also active_trains() then occupancy() outside a
 	// step): the trains whose lifecycle is "active", in the order of `p_trains`,
 	// and in `p_occupancy` (empty) each edge of their paths -> the train's id.
@@ -274,6 +285,9 @@ public:
 	// RouteDistances._solve and one lookup in its result.
 	PackedFloat64Array solve_stop(const String &p_block, int p_stop_dir, double p_stop_s) const;
 	bool reaches(const String &p_edge, int p_dir, const String &p_block, int p_stop_dir) const;
+	int way_kind(const String &p_edge, int p_dir, const String &p_block, int p_stop_dir, double p_detour) const;
+	void set_places(const PackedInt32Array &p_places);
+	PackedInt32Array places_on_way(const String &p_edge, int p_dir, const String &p_block, int p_stop_dir) const;
 	bool knows_edge(const String &p_edge) const;
 	double solved_entry(const PackedFloat64Array &p_solved, const String &p_edge, int p_dir) const;
 	double step_probe(const String &p_edge, int p_dir, double p_head_s, double p_distance, const String &p_train, bool p_geographic) const;

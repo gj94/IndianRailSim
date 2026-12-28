@@ -48,6 +48,7 @@ func _scene(serving: bool, s_dep: String, release: bool) -> Dictionary:
 	var w := _world()
 	w.dispatcher().rules.serving_side = serving
 	w.dispatcher().rules.section_release = release
+	w.dispatcher().rules.open_ring = false # (it opens this one too, by the names in the refusals)
 	var l := Trial.service(w, "L", "memu3", [["SRR", 1, "", [6]], ["VTK", 1]], "08:12")
 	var m := Trial.service(w, "M", "icf", [["VTK", -1], ["SRR", -1, "", [5]], ["AAM", 1]], "08:00")
 	var s := Trial.service(w, "S", "humsafar", [["KRKD", 1], ["SRR", 1, "", [5]], ["TCR", 1]], s_dep, 60.0, true)

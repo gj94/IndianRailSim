@@ -1,0 +1,89 @@
+{
+ "code": "KN",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 664.5,
+ "yard_half_R": 334.1,
+ "fans": {
+  "D": {
+   "L": 664.5,
+   "R": 291.4
+  },
+  "U": {
+   "L": 604.5,
+   "R": 334.1
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": -11.8,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 584942371,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -398.6,
+    201.4
+   ],
+   "evidence": "OSM way 584942371, mapped -11.8 m from the axis; as before"
+  },
+  {
+   "offset": 0.47,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 45099761,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -355.9,
+    244.1
+   ],
+   "evidence": "OSM way 45099761, mapped +0.5 m from the axis; as before"
+  },
+  {
+   "offset": -5.56,
+   "road": 3,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 635870956,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 635870956, mapped -5.6 m from the axis; turnouts -665 and 291 m from the station point; no platform"
+  }
+ ],
+ "road_ends_L": {
+  "3": {
+   "node": "KN_M3L",
+   "s": -478,
+   "link": "KN_LADDER_LD3",
+   "other_link": "KN_LADDER_LU3",
+   "other_lane": "U",
+   "clearance": 12.0,
+   "signal": 22.0
+  }
+ },
+ "road_ends_R": {
+  "3": {
+   "node": "KN_M3R",
+   "s": 162,
+   "link": "KN_LADDER_RD3",
+   "other_link": "KN_LADDER_RU3",
+   "other_lane": "U",
+   "clearance": 12.0,
+   "signal": 22.0
+  }
+ },
+ "register_platforms": 2
+}

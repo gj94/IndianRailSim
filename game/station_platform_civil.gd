@@ -288,15 +288,14 @@ static func _own_runs(graph,station: Dictionary,face: Dictionary) -> Array:
 				if count>=3:ranges.append(Vector2i(-4,-3))
 			else:ranges=[Vector2i(-1,0)]
 	var road: String=face.edge
-	var length: float=graph.edges[road].length
-	var centre:=float(ceili(length*.5))
-	var half_span:=maxf(0,minf(320,length*.5-200))
+	var span:=_span(graph,road)
+	var centre:=float(ceili(preload("res://game/station_furniture.gd").middle_of(graph.edges[road])))
 	var runs:=[]
 	for r: Vector2i in ranges:
 		var run:=[]
 		for k in range(r.x,r.y+1):
 			var s:=centre+BAY*k
-			if s<length*.5-half_span+8 or s>length*.5+half_span-8 or near_bridge(graph,station,road,s,-10,22):
+			if s<span.x+8 or s>span.y-8 or near_bridge(graph,station,road,s,-10,22):
 				if not run.is_empty():runs.append(run)
 				run=[];continue
 			run.append(s)
@@ -308,10 +307,10 @@ static func _own_runs(graph,station: Dictionary,face: Dictionary) -> Array:
 ## middle + half, half 180 m (48 m at through halts), less the stair windows.
 static func _legacy_runs(graph,station: Dictionary,face: Dictionary) -> Array:
 	var road: String=face.edge
-	var length: float=graph.edges[road].length
+	var middle: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 	var half:=48.0 if station.get("through_halt",false) else 180.0
 	var runs:=[];var run:=[]
-	for s in range(ceili(length*.5-half),floori(length*.5+half),12):
+	for s in range(ceili(middle-half),floori(middle+half),12):
 		if near_bridge(graph,station,road,s,-10,22):
 			if not run.is_empty():runs.append(run)
 			run=[];continue
@@ -330,7 +329,7 @@ static func shed_span(graph,station: Dictionary,face: Dictionary) -> Vector2:
 	var lo:=INF;var hi:=-INF
 	for run: Array in shed_runs(graph,station,face):
 		for s: float in run:lo=minf(lo,s-BAY*.5);hi=maxf(hi,s+BAY*.5)
-	if lo>hi:return Vector2(graph.edges[face.edge].length*.5,0.0)
+	if lo>hi:return Vector2(preload("res://game/station_furniture.gd").middle_of(graph.edges[face.edge]),0.0)
 	return Vector2((lo+hi)*.5,(hi-lo)*.5)
 
 ## Bay centres (midway between neighbouring columns of one shed), in order.
@@ -416,7 +415,7 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 	var truss:=lin(Dressing.TRUSS_WHITE if dressed else TRUSS_GREY)
 	var fascia:=lin(Dressing.VALANCE if dressed else FASCIA_BROWN)
 	var underside:=lin(roof_colour(station).lerp(Color(.66,.67,.66),.55) if dressed else SHEET_UNDERSIDE)
-	var mid_s: float=graph.edges[road].length*.5
+	var mid_s: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 	var tier:=shed_tier(station)
 	# Runners at TIE under the column line and, on an island, under each half's middle.
 	var runners:=[0.0]
@@ -598,12 +597,12 @@ static func _plan_bridge(graph,station: Dictionary) -> Dictionary:
 	var Bands:=preload("res://game/station_platform_bands.gd")
 	var faces:=Bands.faces(station).filter(func(face):return face.platform_width>=2.6 or (face.island and face.platform_width*2.0>=2.6))
 	var road: String=station.platform_tracks[0]
-	var length: float=graph.edges[road].length
+	var middle: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 	var best:={}
 	for k in 61:
 		# 60, 64, 56, 68, 52 ... metres past the middle: nearest valid first.
 		var shift:=60.0+(4.0*ceilf(k*.5))*(1.0 if k%2==1 else -1.0)
-		var s_ref:=length*.5+shift
+		var s_ref:=middle+shift
 		var p: Vector3=graph.position(road,s_ref)
 		var f: Vector3=graph.tangent(road,s_ref,1);f=Vector3(f.x,0,f.z).normalized()
 		var landings:={};var valid:=true
@@ -625,9 +624,7 @@ static func _plan_bridge(graph,station: Dictionary) -> Dictionary:
 	return best
 
 static func _span(graph,road: String) -> Vector2:
-	var midpoint: float=graph.edges[road].length*.5
-	var half:=maxf(0,minf(320,midpoint-200))
-	return Vector2(midpoint-half,midpoint+half)
+	return preload("res://game/station_furniture.gd")._span_of(graph.edges[road])
 
 ## True when s on `road` lies in the window (from..to metres along the stair's
 ## run, measured from its landing) that the stairs of the footbridge occupy.

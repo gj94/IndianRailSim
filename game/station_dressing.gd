@@ -544,7 +544,7 @@ const ROOM_NAMES:=[
 static func building_wall(batch,root: Node3D,world: RailWorld,station: Dictionary,origin: Vector3) -> void:
 	var Building:=preload("res://game/kerala_station_building.gd")
 	var road: String=station.platform_tracks[0]
-	var floor_y: float=world.graph.position(road,world.graph.edges[road].length*.5).y+1.26
+	var floor_y: float=world.graph.position(road,preload("res://sim/berth_clearance.gd").heart(world.graph.edges[road])).y+1.26
 	for plan: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world,station):
 		if not Building.replaces(plan.id):continue
 		var kind: String=Building.style(station,plan.id)

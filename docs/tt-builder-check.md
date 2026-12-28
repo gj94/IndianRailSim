@@ -193,8 +193,9 @@ platform on one line only: `station_no_platform`, error, suggesting a pass); a
 reversal with less than the stock's reversal time (`reversal_time`, error).
 
 **Platform clashes**: where a call names its platform, the road is held from the
-train's head entering it (or 12 min before departure at a depot station, 2 min
-elsewhere, as the depot starts and service entry bring rakes out) until its tail
+train's head entering it (or, for a train that starts there, from when its rake is
+out of the depot: the lead of `sim/depot_starts.gd` that way less 5 min, 2 min before
+departure where no depot leads out that way; one from beyond the map from when it runs in) until its tail
 clears it (or, at the end, 90 s of unloading and 2 min to clear). Two holds
 overlapping: `platform_clash` (error), with a free road that suits; less than
 2 min between them: `platform_tight` (warn). More trains standing at a station

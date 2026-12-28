@@ -1,6 +1,8 @@
 extends RefCounted
 ## Material-batched geometry in metres, with explicit clockwise front faces.
 var surfaces := {}
+## Packed parts of the drawn houses, by surface (game/house_mesh.gd): joined on in finish().
+var bulk := {}
 func surface(kind: String) -> SurfaceTool:
 	if not surfaces.has(kind):
 		var tool := SurfaceTool.new()
@@ -48,15 +50,19 @@ func beam(kind: String,a: Vector3,b: Vector3,width: float,color: Color=Color.WHI
 	var basis := Basis.looking_at(along,up)
 	box(kind,(a+b)*.5,Vector3(width,depth if depth>0 else width,a.distance_to(b)),color,basis)
 func finish(parent: Node3D,materials: Dictionary,label: String) -> void:
+	for kind in bulk:
+		if not surfaces.has(kind) and not bulk[kind].v.is_empty():surfaces[kind]=null # packed parts alone
 	for kind in surfaces:
 		var st: SurfaceTool=surfaces[kind]
-		st.generate_tangents()
-		st.index()
+		if st!=null:
+			st.generate_tangents()
+			st.index()
 		var node := MeshInstance3D.new()
 		node.name=label+"_"+kind
 		# The same mesh as st.commit(), committed when this frame's upload budget allows
 		# (game/upload_pacer.gd).
-		var arrays:=st.commit_to_arrays()
+		var arrays: Array=st.commit_to_arrays() if st!=null else []
+		if bulk.has(kind) and not bulk[kind].v.is_empty():arrays=preload("res://game/house_mesh.gd").join(arrays,bulk[kind])
 		preload("res://game/upload_pacer.gd").acquire(preload("res://game/upload_pacer.gd").size_of(arrays))
 		var mesh:=ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
@@ -66,7 +72,7 @@ func finish(parent: Node3D,materials: Dictionary,label: String) -> void:
 			node.visibility_range_end=650
 			node.visibility_range_end_margin=100
 			node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if kind=="water" or kind=="water_margin": node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind in ["water","water_margin","bridge_lamp_light"]: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind=="wire_shadow":
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			node.set_meta("ohe_shadow",true)
@@ -74,3 +80,4 @@ func finish(parent: Node3D,materials: Dictionary,label: String) -> void:
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(node)
 	surfaces.clear()
+	bulk.clear()

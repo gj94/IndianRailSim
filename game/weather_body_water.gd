@@ -106,6 +106,15 @@ class Source:
 	## [the leader's material, this one, names of the uniforms carried over, its TAA mark or
 	## null, the values last set]
 	var pairs := []
+	## The materials still to be looked through ([key, own, the leader's]) while it is being made, one a frame.
+	var todo := []
+	var making := false        # the water itself is still being set up, a step a frame
+	var leader: Node3D
+	var door_side := 0
+	var turned := false
+	var z_middle := 0.0
+	var marked := false
+	func pending() -> bool: return making or not todo.is_empty()
 
 ## A car's nodes drawing the leader's MultiMeshes.
 class Copy:
@@ -114,7 +123,8 @@ class Copy:
 	var source_key := ""
 	var turned := false
 	var placed := false
-	var keeps := {}            # node name -> the body_keep it was last given
+	var keep_p := 1.0          # the share of the drops its two sides were last given
+	var keep_n := 1.0
 	var shown_as := -1         # what _show last applied (skipped while nothing changed)
 
 class Group:
@@ -122,6 +132,7 @@ class Group:
 	var signature := ""
 	var key := ""              # the model key the leader was set up with
 	var leader: Node3D         # train_body_water.gd
+	var making: Node3D         # the leader while it is being set up, a step a frame
 	var leader_car := -1
 	var copies := {}           # car index -> Copy (every car drawn, the leader's own as well)
 	var sources := {}          # "<model>|<open door side>|<turned>" -> Source
@@ -132,6 +143,8 @@ class Group:
 	## Looked at 4 times a second, not every frame: the nearest car, the last car, which cab ends
 	## are outer ends, the doors.
 	var refresh := 0.0
+	var share_due := false
+	var writes := []           # [copy, side], see _write_shares()
 	var sync_clock := 0.0
 	var plan := []             # see _plan()
 	var leader_nodes := []     # the leader's MultiMeshInstance3D nodes
@@ -187,14 +200,21 @@ static func has_shape(model_key: String) -> bool:
 ## The leader for a car: a train_body_water.gd node set up for the model and put under it, or
 ## null when the model has no measured shape.
 static func dress(model: Node3D, model_key: String, level: String = "high") -> Node3D:
+	var water := begin_leader(model_key, level)
+	if water == null: return null
+	while not water.setup_step(): pass
+	model.add_child(water)
+	return water
+
+## The same in steps: this, then its setup_step() until it is true, then add_child().
+static func begin_leader(model_key: String, level: String) -> Node3D:
 	# (Development: TRAIN_GAME_BODY_WATER_SCRIPT=res://... a script extending train_body_water.gd,
 	# e.g. one that times its parts.)
 	var script_path := OS.get_environment("TRAIN_GAME_BODY_WATER_SCRIPT")
 	var water: Node3D = (load(script_path) as GDScript).new() if script_path != "" else BodyWater.new()
-	if not water.setup(model_key, 24.0, level):
+	if not water.begin_setup(model_key, level):
 		water.free()
 		return null
-	model.add_child(water)
 	return water
 
 ## The materials for one model, door state (the open side, 0 shut) and turn, the per-frame
@@ -202,15 +222,29 @@ static func dress(model: Node3D, model_key: String, level: String = "high") -> N
 ## night, fade, air, sky...; the ones it set are the model's own: holes, glass, lips, stream
 ## width) and, under TAA, each material's mark.
 static func source_of(leader: Node3D, model_key: String, door_side: int, turned: bool, z_middle: float, marked: bool) -> Source:
+	var source := begin_source(leader, model_key, door_side, turned, z_middle, marked)
+	while source != null and source.pending(): continue_source(source)
+	return source
+
+## The same in small steps (the whole took 4-14 ms in one frame at a busy station): the nodes and materials first,
+## then continue_source() for one material at a time until `todo` is empty.
+static func begin_source(leader: Node3D, model_key: String, door_side: int, turned: bool, z_middle: float, marked: bool) -> Source:
 	var water: Node3D = BodyWater.new()
-	if not water.setup(model_key, 24.0, "low"):
+	if not water.begin_setup(model_key, "low"):
 		water.free()
 		return null
-	if door_side != 0 and water.has_method("set_doors_open"): water.set_doors_open(float(door_side), true)
 	var source := Source.new()
 	source.water = water
+	source.making = true
+	source.leader = leader; source.door_side = door_side
+	source.turned = turned; source.z_middle = z_middle; source.marked = marked
+	return source
+
+static func _collect_source(source: Source) -> void:
+	var water := source.water
+	if source.door_side != 0: water.set_doors_open(float(source.door_side), true)
 	var theirs := {}
-	for entry: Array in layer_nodes(leader): theirs[entry[0]] = entry[1]
+	for entry: Array in layer_nodes(source.leader): theirs[entry[0]] = entry[1]
 	var paired := {}
 	for entry: Array in layer_nodes(water):
 		var node: MultiMeshInstance3D = entry[1]
@@ -221,15 +255,34 @@ static func source_of(leader: Node3D, model_key: String, door_side: int, turned:
 		var from: MultiMeshInstance3D = theirs.get(entry[0])
 		if from == null or paired.has(own): continue
 		paired[own] = true
-		if turned: _mirror_along(own, z_middle)
+		source.todo.append([entry[0], own, from.material_override])
+
+static func continue_source(source: Source) -> void:
+	if source.making:
+		if source.water.setup_step():
+			source.making = false
+			_collect_source(source)
+		return
+	var entry: Array = source.todo.pop_front()
+	var own: ShaderMaterial = entry[1]
+	if source.turned: _mirror_along(own, source.z_middle)
+	var names := []
+	for n: String in _uniforms_of(own.shader, true):
+		if own.get_shader_parameter(n) == null: names.append(n)
+	source.pairs.append([entry[2], own, names, _add_mark(own) if source.marked else null, {}, entry[0]])
+
+## The names of a shader's uniforms, all of them and those that are values (no textures). Looked up once a shader:
+## the engine asks the render thread for them and waits until it answers.
+static var _names := {}
+static func _uniforms_of(shader: Shader, values_only: bool = false) -> Array:
+	if not _names.has(shader):
 		var names := []
-		for u: Dictionary in own.shader.get_shader_uniform_list():
-			var n := str(u.name)
-			if int(u.type) == TYPE_OBJECT or own.get_shader_parameter(n) != null: continue
-			names.append(n)
-		var mark: ShaderMaterial = _add_mark(own) if marked else null
-		source.pairs.append([from.material_override, own, names, mark, {}, entry[0]])
-	return source
+		var values := []
+		for u: Dictionary in shader.get_shader_uniform_list():
+			names.append(str(u.name))
+			if int(u.type) != TYPE_OBJECT: values.append(str(u.name))
+		_names[shader] = [names, values]
+	return _names[shader][1 if values_only else 0]
 
 ## The water's drawing nodes under a train_body_water.gd node, its parts' too (a locomotive's
 ## cab fronts and hoods are child nodes with their own strips, some turned): [[path from it,
@@ -275,14 +328,16 @@ static func copy_of(leader: Node3D, model: Node3D, source: Source) -> Copy:
 		node.custom_aabb = from.custom_aabb
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		node.set_instance_shader_parameter("body_place", from.get_instance_shader_parameter("body_place"))
+		# (From the node's meta: get_instance_shader_parameter() waits for the render thread. Twenty-two of them made
+		# a copy take 4 ms in play until 28 December 2026.)
+		if from.has_meta("body_place"): node.set_instance_shader_parameter("body_place", from.get_meta("body_place"))
 		node.visible = false
 		if str(entry[0]).begins_with("Front"):
 			node.name = "%s_%s" % [copy.holder.name, node.name]
 			model.add_child(node)
 		else:
 			copy.holder.add_child(node)
-		copy.nodes[entry[0]] = [node, from]
+		copy.nodes[entry[0]] = [node, from, float(from.get_meta("side", 0.0))]
 	_use_source(copy, source, "")
 	return copy
 
@@ -300,9 +355,9 @@ static func _add_mark(material: ShaderMaterial) -> ShaderMaterial:
 	var mark := ShaderMaterial.new()
 	mark.shader = shader
 	mark.render_priority = material.render_priority
-	for u: Dictionary in material.shader.get_shader_uniform_list():
-		var value = material.get_shader_parameter(str(u.name))
-		if value != null: mark.set_shader_parameter(str(u.name), value)
+	for n: String in _uniforms_of(material.shader):
+		var value = material.get_shader_parameter(n)
+		if value != null: mark.set_shader_parameter(n, value)
 	material.next_pass = mark
 	return mark
 
@@ -394,10 +449,13 @@ func _level() -> String:
 	var detail: float = float(options.values.get("train_detail", 1.0)) if options != null else 1.0
 	return "low" if detail <= 0.6 else ("epic" if detail >= 1.4 else "high")
 
+var _taken := false          # one of the longer pieces of work was done in this frame
+
 ## `rain` and `wet` 0..1 (game/weather_wet.gd's state).
 func update(delta: float, rain: float, wet: float) -> void:
 	var began := Time.get_ticks_usec()
 	_f = {}
+	_taken = false
 	if _eye != "": _place_eye()
 	if not off.is_empty(): _others_off()
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -422,6 +480,7 @@ func update(delta: float, rain: float, wet: float) -> void:
 		_scan = 0.25
 		var tp := Time.get_ticks_usec()
 		_pick(eye)
+		_taken = true
 		timing.pick = maxf(timing.pick, (Time.get_ticks_usec() - tp) * .001); _f[&"pick"] = float(_f.get(&"pick", 0.0)) + (Time.get_ticks_usec() - tp) * .001
 	var night := 0.0
 	if wv != null and wv.get("day_night") != null:
@@ -430,13 +489,13 @@ func update(delta: float, rain: float, wet: float) -> void:
 		if env is Environment:
 			var haze: Color = (env as Environment).fog_light_color * 1.16
 			_sky = Color(minf(haze.r, 1.0), minf(haze.g, 1.0), minf(haze.b, 1.0))
-	var builds := BUILDS_A_FRAME
+	var builds := 0 if _taken else BUILDS_A_FRAME
 	sims = 0; dressed = 0
 	for key in _groups:
 		var g: Group = _groups[key]
 		if g.leader == null:
 			# Made one a frame (setting up is the costly part: a MultiMesh of 1000-3000 drops).
-			if builds == BUILDS_A_FRAME: builds = _start(g)
+			if builds == BUILDS_A_FRAME: builds = _start(g); _taken = true
 			continue
 		var tr := Time.get_ticks_usec()
 		builds = _run(g, delta, eye, rain, wet, night, builds)
@@ -562,7 +621,11 @@ func _start(g: Group) -> int:
 	var near := _nearest(g, get_viewport().get_camera_3d().global_position)
 	if near < 0: return BUILDS_A_FRAME
 	var t0 := Time.get_ticks_usec()
-	g.leader = dress(g.view.models[near], g.key, _level())
+	if g.making == null: g.making = begin_leader(g.key, _level())
+	elif g.making.setup_step():
+		g.leader = g.making
+		g.making = null
+		g.view.models[near].add_child(g.leader)
 	if g.leader != null:
 		# The leader only simulates: what is seen are the cars' copies (the leader's own car too),
 		# each with its own model's materials. Its nodes are in no camera's layers.
@@ -609,19 +672,34 @@ func _run(g: Group, delta: float, eye: Vector3, rain: float, wet: float, night: 
 	lead.update(delta)
 	timing.step = maxf(timing.step, (Time.get_ticks_usec() - ts) * .001); _f[&"step"] = float(_f.get(&"step", 0.0)) + (Time.get_ticks_usec() - ts) * .001
 	g.refresh -= delta
-	if g.refresh <= 0.0:
+	# (The look for trains, each group's plan, its shares and the full carrying over of values: one of them a frame.)
+	if g.refresh <= 0.0 and not _taken:
+		_taken = true
 		g.refresh = 0.25
+		var tl := Time.get_ticks_usec()
 		_plan(g, eye)
-		_share(g, rain)
+		_note(&"plan", tl)
+		g.share_due = true
 		leader_car = cars[g.leader_car]
+	elif g.share_due and g.writes.is_empty() and not _taken:
+		# (What it finds to write is written a car's side a frame, below.)
+		_taken = true
+		g.share_due = false
+		var tl := Time.get_ticks_usec()
+		_share(g, rain)
+		_note(&"share", tl)
+	if not g.writes.is_empty(): _write_shares(g)
+	if _taken: builds = 0
 	# The sources' per-frame uniforms, once for all the cars that draw with them.
 	var tq := Time.get_ticks_usec()
 	var values := {}
 	# (Every frame only the time since the step, which moves the drops on between steps; the rest,
 	# which changes slowly or with the steps, ten times a second.)
 	g.sync_clock -= delta
-	var full := g.sync_clock <= 0.0
-	if full: g.sync_clock = 0.1
+	var full := g.sync_clock <= 0.0 and (not _taken or delta > .025)
+	if full:
+		_taken = true
+		g.sync_clock = 0.1
 	for key in g.sources: _sync_source(g.sources[key], values, not full)
 	_sync_usec += Time.get_ticks_usec() - tq
 	_f[&"sync"] = float(_f.get(&"sync", 0.0)) + (Time.get_ticks_usec() - tq) * .001
@@ -642,13 +720,23 @@ func _run(g: Group, delta: float, eye: Vector3, rain: float, wet: float, night: 
 			if builds <= 0: continue
 			var t0 := Time.get_ticks_usec()
 			g.sources[source_key] = _pooled(source_key, lead)
-			if g.sources[source_key] == null: g.sources[source_key] = source_of(lead, entry[6], entry[7], entry[8], g.z_middle, _temporal)
+			if g.sources[source_key] == null: g.sources[source_key] = begin_source(lead, entry[6], entry[7], entry[8], g.z_middle, _temporal)
 			builds -= 1
 			timing.build = maxf(timing.build, (Time.get_ticks_usec() - t0) * .001); _f[&"build"] = float(_f.get(&"build", 0.0)) + (Time.get_ticks_usec() - t0) * .001
 			if g.sources[source_key] == null: continue
-			_sync_source(g.sources[source_key], {})
+			if not (g.sources[source_key] as Source).pending(): _sync_source(g.sources[source_key], {})
 		var source: Source = g.sources[source_key]
 		if source == null: continue
+		if source.pending():
+			# (Being made: one material a frame, then its values; its cars show it from the next frame on.)
+			if builds > 0:
+				builds -= 1
+				var t2 := Time.get_ticks_usec()
+				continue_source(source)
+				if not source.pending(): _sync_source(source, {})
+				timing.build = maxf(timing.build, (Time.get_ticks_usec() - t2) * .001)
+				_note(&"build", t2)
+			continue
 		if not g.copies.has(i):
 			if builds <= 0: continue
 			var t1 := Time.get_ticks_usec()
@@ -661,10 +749,20 @@ func _run(g: Group, delta: float, eye: Vector3, rain: float, wet: float, night: 
 		var as_shown: int = state * 8 + int(turned) * 4 + int(entry[5]) * 2 + int(entry[4])
 		if copy.shown_as != as_shown:
 			copy.shown_as = as_shown
+			var tw := Time.get_ticks_usec()
 			_show(copy, turned, g.z_middle, entry[5], entry[4])
-		_carry(g, i, car, drawn)
+			_note(&"show", tw)
+		if drawn != g.carried.has(i):
+			var tc := Time.get_ticks_usec()
+			_carry(g, i, car, drawn)
+			_note(&"carry", tc)
 		if drawn: dressed += 1
+	if builds <= 0: _taken = true
 	return builds
+
+## One part's time in this frame, for the development log.
+func _note(part: StringName, since: int) -> void:
+	_f[part] = float(_f.get(part, 0.0)) + (Time.get_ticks_usec() - since) * .001
 
 func _measuring() -> bool:
 	var owner = get_parent()
@@ -681,15 +779,26 @@ func _share(g: Group, rain: float) -> void:
 		if c == null: continue
 		var copy: Copy = g.copies[i]
 		most = maxf(most, maxf(c[Wetness.RUN_P], c[Wetness.RUN_N]))
-		for name: String in copy.nodes:
-			var node = copy.nodes[name][0]
-			var side: float = (copy.nodes[name][1] as Node).get_meta("side", 0.0) if is_instance_valid(copy.nodes[name][1]) else 0.0
-			var keep := 1.0
-			if side != 0.0: keep = side_share(c[Wetness.RUN_P if side > 0.0 else Wetness.RUN_N], c[Wetness.FILM_P if side > 0.0 else Wetness.FILM_N], maxf(rain, g.seep))
-			if absf(float(copy.keeps.get(name, 1.0)) - keep) > .02:
-				copy.keeps[name] = keep
-				(node as GeometryInstance3D).set_instance_shader_parameter("body_keep", keep)
+		# (One share a side, worked out once: the nodes of a car's side all get the same. Until 28 December 2026 it
+		# was worked out again for every node of every car, some 350 at a busy platform: 6-9 ms, four times a second.)
+		var falling := maxf(rain, g.seep)
+		var keep_p := side_share(c[Wetness.RUN_P], c[Wetness.FILM_P], falling)
+		var keep_n := side_share(c[Wetness.RUN_N], c[Wetness.FILM_N], falling)
+		if absf(copy.keep_p - keep_p) > .02: copy.keep_p = keep_p; g.writes.append([copy, 1.0])
+		if absf(copy.keep_n - keep_n) > .02: copy.keep_n = keep_n; g.writes.append([copy, -1.0])
 	g.seep = seep(most)
+
+## The shares _share() found changed, given to their nodes a car's side a frame. All are through before the next look.
+func _write_shares(g: Group) -> void:
+	var began := Time.get_ticks_usec()
+	var entry: Array = g.writes.pop_back()
+	var copy: Copy = entry[0]
+	var side: float = entry[1]
+	var keep := copy.keep_p if side > 0.0 else copy.keep_n
+	for name: String in copy.nodes:
+		var pair: Array = copy.nodes[name]
+		if float(pair[2]) * side > 0.0 and is_instance_valid(pair[0]): (pair[0] as GeometryInstance3D).set_instance_shader_parameter(&"body_keep", keep)
+	_note(&"writes", began)
 
 ## The rain that stands for what a body sheds with this much still running down it.
 static func seep(run: float) -> float:
@@ -734,10 +843,7 @@ func _plan(g: Group, eye: Vector3) -> void:
 			marked[m] = true
 			var mark := _add_mark(m)
 			if mark == null: continue
-			var names := []
-			for u: Dictionary in m.shader.get_shader_uniform_list():
-				if int(u.type) != TYPE_OBJECT: names.append(str(u.name))
-			own.pairs.append([m, mark, names, null, {}, paths[k]])
+			own.pairs.append([m, mark, _uniforms_of(m.shader, true), null, {}, paths[k]])
 		g.sources["%s|0|0" % _drawn_key(g.key)] = own
 	var forward := lead_car.global_basis.z
 	var tail := _tail(g.view)
@@ -881,11 +987,12 @@ func _retire(g: Group) -> void:
 	for key in g.sources:
 		var source: Source = g.sources[key]
 		if source == null or not is_instance_valid(source.water): continue
-		if _pooled_count >= POOL: source.water.free(); continue
+		if _pooled_count >= POOL or source.pending(): source.water.free(); continue
 		if not _pool.has(key): _pool[key] = []
 		(_pool[key] as Array).append(source)
 		_pooled_count += 1
 	g.sources.clear()
+	if g.making != null: g.making.free(); g.making = null
 	if is_instance_valid(g.leader):
 		g.leader.visible = false
 		_retiring.append(g.leader)

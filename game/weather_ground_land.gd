@@ -19,6 +19,8 @@ extends RefCounted
 ## derived values are worked out again over the whole map: half a second on a worker).
 const GeoData := preload("res://game/geographic_data.gd")
 const Earthworks := preload("res://game/geographic_earthworks.gd")
+const BridgeEnds := preload("res://game/bridge_end_banks.gd")
+const Flyover := preload("res://game/flyover_works.gd")
 const LandScript := preload("res://game/weather_ground_land.gd")
 
 const NEAR := 256
@@ -175,6 +177,8 @@ class Job extends RefCounted:
 			var cut_width := -1.0 if plain else Earthworks.cut_half_width(geo.formation_bins, best_s[k])
 			var natural := level.h[k]
 			level.h[k] = Earthworks.grade(natural, rail, width, cut_width)
+			var at_x := (level.ix0 + k % n + .5) * level.texel; var at_z := (level.iz0 + k / n + .5) * level.texel
+			level.h[k] = BridgeEnds.ground(geo, at_x, at_z, Flyover.ground(geo, at_x, at_z, level.h[k], natural), natural)
 			# The formation's edge as grade() narrows it in a cutting.
 			if cut_width >= 0.0 and cut_width < width and not bridge: width = lerpf(width, cut_width, smoothstep(.5, 2.5, natural - (best_h[k] - .15)))
 			level.edge[k] = best_d[k] - width

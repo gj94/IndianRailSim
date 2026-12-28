@@ -36,7 +36,7 @@ static func parcel(p: Vector2) -> Dictionary:
 	var main:=(column>=2.5 and PLOT.x-q.x<=4.0) or (column<=.5 and q.x<=4.0)
 	var seed:=_hash(cell.x*2.0+sub,cell.y)
 	var centre:=(cell+Vector2(.5,.5))*PLOT*.0021
-	return {edge=edge,stage=fposmod(_noise(centre)*1.6+seed*.22,1.0),main=main}
+	return {edge=edge,stage=fposmod(_noise(centre)*1.6+seed*.22,1.0),main=main,seed=seed}
 
 static func parcel_edge(p: Vector2) -> float:
 	return parcel(p).edge
@@ -45,8 +45,9 @@ static func parcel_stage(p: Vector2) -> float:
 	return parcel(p).stage
 
 static func crops(c) -> void:
-	# Restrained 3D rice near the observer; the continuous parcel shader carries
+	# Rice in rows near the observer (game/paddy_rice.gd); the continuous parcel shader carries
 	# the field to the horizon. No randomness shared with the tree generator.
+	var rice:=[]
 	for z in range(3,512,2):
 		for x in range(3,512,2):
 			if c._class_at(x,z)!=2:continue
@@ -59,10 +60,9 @@ static func crops(c) -> void:
 			if stage<.07 or stage>.90:continue
 			var rail: Dictionary=c.geo.nearest_rail(absolute.x,absolute.y)
 			if rail.distance>preload("res://game/railway_render_budget.gd").CORRIDOR_WIDTH or not dry_clear(c,p,1.4):continue
-			var jitter:=Vector2(posmod(x*17+z*13,11)-5,posmod(x*7+z*19,11)-5)*.035
-			var planted:=p+jitter
-			var height: float=preload("res://game/geographic_planting_site.gd").height(c,planted,.2)
-			if is_finite(height):c.library.place("rice_ripe" if stage>.7 else "rice_green",Vector3(planted.x,height,planted.y),float(posmod(x*17+z*13,628))*.01,Vector3(1.85,.9,1.85))
+			var height: float=preload("res://game/geographic_planting_site.gd").height(c,p,.2)
+			if is_finite(height):rice.append([Vector3(p.x,height,p.y),plot,posmod(x*7919+z*104729,512)])
+	preload("res://game/paddy_rice.gd").add(c,rice)
 
 static func dry_clear(c,p: Vector2,radius: float=2.5) -> bool:
 	# Complete object envelope must belong to this tile; adjacent workers never

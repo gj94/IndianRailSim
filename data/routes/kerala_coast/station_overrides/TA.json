@@ -1,0 +1,105 @@
+{
+ "code": "TA",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count. DOUBT: no platform is mapped; the island stands where the Down main and the loop lie 13 m apart",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 401.5,
+ "yard_half_R": 752.1,
+ "fans": {
+  "D": {
+   "L": 401.5,
+   "R": 752.1
+  },
+  "U": {
+   "L": 299.7,
+   "R": 692.6
+  }
+ },
+ "station_heart": 69.0,
+ "roads": [
+  {
+   "offset": -18.4,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 777442347,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -229.0,
+    371.0
+   ],
+   "evidence": "OSM way 777442347, mapped -18.4 m from the axis; no platform mapped; an island fits only where the tracks stand 10 m and more apart, which they do here"
+  },
+  {
+   "offset": 0.41,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 45099755,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -209.7,
+    390.3
+   ],
+   "evidence": "OSM way 45099755, mapped +0.4 m from the axis; as before"
+  },
+  {
+   "offset": -4.81,
+   "road": 3,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 635865356,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -111.0,
+    489.0
+   ],
+   "evidence": "OSM way 635865356, mapped -4.8 m from the axis; turnouts -402 and 752 m from the station point; no platform mapped; an island fits only where the tracks stand 10 m and more apart, which they do here"
+  }
+ ],
+ "fan_lateral": {
+  "D": {
+   "L": -11.65,
+   "R": -11.19
+  }
+ },
+ "ease": {
+  "D": {
+   "L": 392.0,
+   "R": 448.0
+  }
+ },
+ "road_ends_L": {
+  "3": {
+   "node": "TA_M3L",
+   "s": -182,
+   "link": "TA_LADDER_LD3",
+   "other_link": "TA_LADDER_LU3",
+   "other_lane": "U",
+   "clearance": 61,
+   "signal": 71
+  }
+ },
+ "road_ends_R": {
+  "3": {
+   "node": "TA_M3R",
+   "s": 575,
+   "link": "TA_LADDER_RD3",
+   "other_link": "TA_LADDER_RU3",
+   "other_lane": "U",
+   "clearance": 61,
+   "signal": 71
+  }
+ },
+ "register_platforms": 3
+}

@@ -1,0 +1,103 @@
+{
+ "code": "CNGR",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 542.3,
+ "yard_half_R": 486.5,
+ "fans": {
+  "D": {
+   "L": 542.3,
+   "R": 486.5
+  },
+  "U": {
+   "L": 451.5,
+   "R": 416.0
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": -0.23,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 619134441,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -359.0,
+    241.0
+   ],
+   "evidence": "OSM way 619134441, mapped -0.2 m from the axis; platform as mapped"
+  },
+  {
+   "offset": 18.53,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 608429011,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -347.0,
+    253.0
+   ],
+   "evidence": "OSM way 608429011, mapped +18.5 m from the axis; platform as mapped"
+  },
+  {
+   "offset": 4.49,
+   "road": 3,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 641316566,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -292.0,
+    308.0
+   ],
+   "evidence": "OSM way 641316566, mapped +4.1 m from the axis; turnouts -542 and 486 m from the station point; platform as mapped"
+  },
+  {
+   "offset": 24.62,
+   "road": 4,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 641316571,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 641316571, mapped +24.6 m from the axis; turnouts -451 and 416 m from the station point; no platform"
+  }
+ ],
+ "fan_lateral": {
+  "U": {
+   "L": 14.12
+  }
+ },
+ "ease": {
+  "U": {
+   "L": 257.6
+  }
+ },
+ "road_ends_L": {
+  "3": {
+   "node": "CNGR_M3L",
+   "s": -342,
+   "link": "CNGR_LADDER_LD3",
+   "other_link": "CNGR_LADDER_LU3",
+   "other_lane": "U",
+   "clearance": 40,
+   "signal": 50,
+   "other_at": 502.4
+  }
+ },
+ "register_platforms": 3
+}

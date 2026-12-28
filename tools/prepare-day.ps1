@@ -1,4 +1,4 @@
-# Prepares the operating day the game ships (Kerala Long Haul, 458 services; its id is still round_the_clock) on this PC.
+# Prepares the operating day the game ships (its id is round_the_clock, whatever day it is) on this PC.
 # The day's saved states (where every service starts, a state every five minutes for the time
 # browser) are not in the repository: about 0.5 GB, 5 GB while they are made here from the timetable
 # pack (art/timetables/kerala-round-the-clock.json) by running the whole day once with the
@@ -48,9 +48,10 @@ Step 'Running the day with saved states (about 45 minutes)' {
     & $Godot --headless --path . --script res://tools/prepare_timetable_variant.gd -- "--pack=res://$pack" "--output=res://$run" --predictive --network --lively --native-core --snapshots --defer-verify
 }
 Step 'Checking every saved state restores exactly (about 10 minutes)' { node tools/verify-checkpoints.mjs $run }
-Step 'Installing the day' { node tools/install_overtake_day.mjs "--pack=$pack" --no-delayed $run $day }
+Step 'Installing the day' { node tools/install-day.mjs "--pack=$pack" --no-delayed $run $day }
 Step 'Traffic tables for the service browser' { node tools/service-traffic.mjs $run $day }
 Step 'Packing the day (several times smaller, docs/small-day.md; about 15 minutes)' { node tools/pack-day.mjs $day --before-proof "--godot=$Godot" }
+Step 'Choosing the arrival the benchmark rides (docs/whole-map/re-make.md)' { & $Godot --headless --path . --script res://tools/choose_benchmark_arrival.gd -- --if-missing }
 Step 'Sealing the day (64 replays, about 5 minutes)' { node tools/reseal-day.mjs --bootstrap --force "--godot=$Godot" }
 Step 'Verifying the installed day' { node tools/verify-timetable-variants.mjs --day=round_the_clock }
 Write-Host "The day is ready. Start the game (README.md, 'Play'). The run folder $run can be deleted."

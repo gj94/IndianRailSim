@@ -674,6 +674,13 @@ static func by_code(w, code: String) -> Dictionary:
 		if st.code == code: return st
 	return {}
 
+## The station a timetable stop is a call at, "" for a timing point at the edge of the map
+## (`boundary`): PCO_PORTAL_D begins like Palayankottai's roads and is none of them. A train
+## that passed Palayankottai without a call was taken to stop there, on a road the portal
+## does not have, and waited for ever at Tirunelveli (24 Dec 2026).
+static func call_code(stop: Dictionary) -> String:
+	return "" if stop.has("boundary") else str(stop.get("block", "")).get_slice("_P", 0)
+
 ## The first station with `road` among its platform roads, as a walk over
 ## w.stations finds it, or {} when none has it.
 static func platform_station(w, road: String) -> Dictionary:

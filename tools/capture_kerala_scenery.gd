@@ -74,7 +74,7 @@ func run() -> void:
 			var pose: Transform3D=target.pose
 			await shot(code.to_lower()+"-water",pose.origin,water_side(pose),19,16)
 		p=game.world.graph.position_relative(road,game.world.graph.edges[road].length*.5,game.wv.coordinate_origin)
-		target=nearest_kind(["rice_green","rice_ripe"],p)
+		target=nearest_kind(["rice"],p)
 		if not target.is_empty():await shot(code.to_lower()+"-fields",target.pose.origin,Vector3(.8,0,-.6),45,18)
 		# Wider setting shows settlement/cultivation/terrain variety around the stop.
 		p=game.world.graph.position_relative(road,game.world.graph.edges[road].length*.5,game.wv.coordinate_origin)

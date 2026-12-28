@@ -18,6 +18,7 @@ func _run(minutes: int, rules: Dictionary) -> Dictionary:
 	var w := Kerala.build(false)
 	Rest.switches([])
 	w.clock_start = 11.9 * 3600.0
+	w.dispatcher().rules.own_road = false # the start road is not the matter here, and it moves the scene by two minutes
 	var l := Trial.service(w, "L", "memu3", [["TVC", -1], ["QLN", -1], ["KYJ", -1]], "12:00", 60.0, true)
 	var v := Trial.service(w, "V", "humsafar", [["TVC", -1], ["QLN", -1], ["KYJ", -1]], "12:%02d" % minutes, 90.0, true)
 	if l == null or v == null: return {error = "not bookable %s %s" % [l, v]}

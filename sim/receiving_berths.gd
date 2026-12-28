@@ -1,10 +1,11 @@
 extends RefCounted
 const Reversal := preload("res://sim/reversal.gd")
+const Frames := preload("res://sim/line_frames.gd")
 ## Shared compatibility rule for admission and crossing/overtake predictions.
 ## A platform must fit this service and permit its following booked call.
 ## `arrive`: the direction on the station's roads when it differs from the one
 ## on `edge` (a line that joins with the sense reversed); 0 for the same.
-static func roads(w,t: Train,st: Dictionary,edge: String,direction: int,free: Array,arrive: int=0) -> Array:
+static func roads(w,t: Train,st: Dictionary,edge: String,direction: int,free: Array,arrive: int=0, through: bool=false) -> Array:
 	var on_road: int=direction if arrive==0 else arrive
 	# Several lines only: with no arrival direction given, the one the track itself
 	# gives (a line joining with the sense reversed; callers that pass the edge's own
@@ -18,7 +19,7 @@ static func roads(w,t: Train,st: Dictionary,edge: String,direction: int,free: Ar
 	if t.timetable!=null:
 		for i in range(t.timetable.index+(1 if t.timetable.at_stop else 0),t.timetable.stops.size()):
 			var stop: Dictionary=t.timetable.stops[i]
-			if str(stop.block).get_slice("_P",0)==st.code:
+			if Frames.call_code(stop)==st.code:
 				call=stop;final_call=i==t.timetable.stops.size()-1
 				if not final_call:following=t.timetable.stops[i+1]
 				break
@@ -32,7 +33,8 @@ static func roads(w,t: Train,st: Dictionary,edge: String,direction: int,free: Ar
 			# Vallapuzha but not at Angadippuram), is behind it at this station; the way
 			# out must lead on to its first call beyond.
 			var frames: Array=w.scenery.get("frames",[])
-			if not frames.is_empty() and frames[0].has("net") and not following.is_empty():
+			# (A map without frames as well: "reached" from beyond a call behind only means round.)
+			if (frames.is_empty() or frames[0].has("net")) and not following.is_empty():
 				following=_first_call_beyond(w,t,st,edge,direction,on_road)
 	var result:=[]
 	for road: String in free:
@@ -42,13 +44,15 @@ static func roads(w,t: Train,st: Dictionary,edge: String,direction: int,free: Ar
 		if final_call and not preload("res://sim/depot_workings.gd").terminal_road_compatible(w,st,road,on_road,[{edge=edge}] if st.has("fan_leads") else []):continue
 		if preload("res://sim/berth_clearance.gd").capacity(w,road,not call.is_empty())<t.length:
 			# A cabin's running road (no call there): the room towards its own signal.
-			if not (call.is_empty() and st.get("cabin",false) and preload("res://sim/berth_clearance.gd").room_toward(w,road,on_road)>=t.length):continue
+			if not (call.is_empty() and st.get("cabin",false) and preload("res://sim/berth_clearance.gd").room_toward(w,road,on_road)>=t.length):
+				# Rule short_main: an overtaker that runs through on its own line (`through`).
+				if not (through and call.is_empty() and preload("res://sim/berth_clearance.gd").passes(w,st,road,on_road,t.length)):continue
 		var goal:={block=road,direction=on_road,s=preload("res://sim/berth_clearance.gd").marker(w,t,road,on_road,not call.is_empty())}
 		if not w._reaches(edge,direction,w.graph.entry_s(edge,direction),goal):continue
 		# A reversing call: the following call the other way (sim/reversal.gd).
 		if not following.is_empty() and Reversal.is_reversal(call):
 			if not Reversal.serves(w,t,road,on_road,following):continue
-		elif not following.is_empty() and not w._reaches(road,on_road,w.graph.entry_s(road,on_road),following):continue
+		elif not following.is_empty() and not w._leads(t,road,on_road,w.graph.entry_s(road,on_road),following):continue
 		result.append(road)
 	return result if w.disruptions==null else w.disruptions.reachable(t,result,on_road)
 

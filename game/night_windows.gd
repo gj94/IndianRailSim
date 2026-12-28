@@ -68,6 +68,7 @@ static func porch_sites(library) -> Array:
 			var p:=pose.origin
 			var seed:=float(posmod(roundi(p.x*17+p.z*31),127))/126.0
 			sites.append({position=pose*anchor,seed=seed})
+	sites.append_array(library.get_meta("drawn_porches",[])) # game/open_trackside_houses.gd
 	return sites
 
 func bind(library,extras: Array=[]) -> void:

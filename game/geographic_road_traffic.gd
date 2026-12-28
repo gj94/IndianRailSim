@@ -11,6 +11,7 @@ extends Node3D
 ## (each vehicle kind near and far, the night's lamp glow and headlight pools). No nodes
 ## or scripts per vehicle.
 const Sim := preload("res://game/road_traffic_sim.gd")
+const Reflections := preload("res://game/weather_reflections.gd")
 const Lanes := preload("res://game/road_traffic_lanes.gd")
 const Vehicles := preload("res://game/road_vehicles.gd")
 const Gates := preload("res://game/level_crossing_view.gd")
@@ -124,10 +125,11 @@ static func _flare_mesh() -> Mesh:
 	quad.size=Vector2.ONE
 	return quad
 
-## A card on the road ahead of a vehicle's nose: 3.2 m wide, from 0.5 to 13 m ahead
+## A card on the road ahead of a vehicle's nose: from 0.5 to 13 m ahead, 3.2 m wide at the
+## vehicle and 7.2 m at the far end (road_vehicle_glow.gdshader reads both back from the place)
 ## (UV.y 1 at the vehicle, 0 far ahead).
 static func _pool_mesh() -> Mesh:
-	var v:=PackedVector3Array([Vector3(-1.6,0,-.5),Vector3(1.6,0,-.5),Vector3(1.6,0,-13.0),Vector3(-1.6,0,-13.0)])
+	var v:=PackedVector3Array([Vector3(-1.6,0,-.5),Vector3(1.6,0,-.5),Vector3(3.6,0,-13.0),Vector3(-3.6,0,-13.0)])
 	var uv:=PackedVector2Array([Vector2(0,1),Vector2(1,1),Vector2(1,0),Vector2(0,0)])
 	var arrays:=[];arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=v;arrays[Mesh.ARRAY_TEX_UV]=uv
@@ -211,7 +213,7 @@ func _process(_delta: float) -> void:
 	sim.amount=amount
 	if Time.get_ticks_msec()-_night_read>1000:
 		_night_read=Time.get_ticks_msec()
-		var night: float=Gates._night(world)
+		var night: float=Gates._night(world);var dark:=night
 		# Headlights on in heavy rain by day too (drivers in Kerala do), softer than at night.
 		var g: Color=preload("res://game/weather_ground.gd").here
 		night=maxf(night,.45*smoothstep(.45,.8,g.a))
@@ -220,6 +222,7 @@ func _process(_delta: float) -> void:
 		if night!=_lamps or Time.get_ticks_msec()-_wet_read>4000:
 			_lamps=night;_wet_read=Time.get_ticks_msec()
 			for material: ShaderMaterial in [body_material,glow_material,pool_material,streak_material]:material.set_shader_parameter("night",night)
+			body_material.set_shader_parameter("dark",dark)
 		# The road's water round the camera: pools dim and streaks grow on a wet road.
 		var wet: float=clampf(maxf(g.r,g.b),0.0,1.0)
 		# (With a map, a place out of view may be wet when the camera's is not: each vehicle asks.)
@@ -293,6 +296,7 @@ var _mark_task:=0
 func _run_on(age: float) -> void:
 	if age==_age:return
 	_age=age
+	Reflections.vehicles_age=age
 	body_material.set_shader_parameter("run_age",age)
 	var base:=near_nodes.size()*2
 	if _shown.size()>base+3:
@@ -307,6 +311,7 @@ func _run_on(age: float) -> void:
 ## MultiMesh a frame.
 func _upload() -> void:
 	var place:=Vector3(sim.out_origin.x-view.coordinate_origin.x,0,sim.out_origin.y-view.coordinate_origin.z)
+	Reflections.vehicles=sim.mirrors;Reflections.vehicles_from=place
 	if place!=position:position=place   # (setting it moves every MultiMesh node under this one)
 	if _shown.is_empty():
 		_order=[]

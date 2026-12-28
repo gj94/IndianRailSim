@@ -8,6 +8,7 @@ from shapely.strtree import STRtree
 from shapely import affinity
 from shapely.ops import unary_union
 from audit_road_surfaces import plane_height
+import shifted_roads
 
 def records(path):
     with path.open(encoding='utf-8') as stream:
@@ -54,7 +55,7 @@ def audit(context,path):
         key=tuple(row['tile']);ox,oz=(v*512 for v in key)
         if key not in cached:
             ways={}
-            for f in json.loads((ROOT/f'data/routes/kerala_coast/tiles/{key[0]}_{key[1]}.json').read_text(encoding='utf-8')).get('features',[]):
+            for f in shifted_roads.apply(key,json.loads((ROOT/f'data/routes/kerala_coast/tiles/{key[0]}_{key[1]}.json').read_text(encoding='utf-8')).get('features',[])):
                 if f['kind']!='road':continue
                 geometry=affinity.translate(shape(f['geometry']),ox,oz)
                 if geometry.geom_type not in ('LineString','MultiLineString'):continue

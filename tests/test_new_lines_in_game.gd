@@ -122,3 +122,29 @@ func _packed(path: String, filters: PackedStringArray) -> bool:
 	for f in filters:
 		if path.match(f.strip_edges()): return true
 	return false
+
+## A platform squeezed between two tracks a double line's width apart is a strip nobody could stand
+## on (Minatchipuram 0.85 m until 26 December 2026): it belongs on the outer side.
+func test_no_platform_is_squeezed_between_two_tracks():
+	var w := _shipped()
+	if not Kerala.switch_on("mapped_loops"): return true # the railway up to R130 has five
+	var narrow := []
+	for s: Dictionary in w.stations:
+		if str(s.get("line", "")).is_empty() or s.get("cabin", false) or not s.get("passenger_open", true) or s.get("platform_tracks", []).is_empty(): continue
+		for f: Dictionary in preload("res://game/station_platform_bands.gd").faces(s):
+			if float(f.nominal_width) > 0.0 and float(f.platform_width) < 2.0: narrow.append("%s %.2f m" % [f.edge, f.platform_width])
+	return true if narrow.is_empty() else "Too narrow to stand on: " + ", ".join(narrow)
+
+## A halt whose loops are laid from the map is a station: its staff and sheds are a station's. Ernakulam
+## Town, Edappally and Kallayi kept the mark of a halt, and nobody worked there.
+func test_a_halt_with_its_loops_laid_is_no_halt() -> Variant:
+	var w := _shipped()
+	if not Kerala.switch_on("mapped_loops"): return true
+	var wrong := []; var seen := 0
+	for st: Dictionary in w.stations:
+		if st.get("through_halt", true) or st.get("cabin", false): continue
+		if not FileAccess.file_exists("res://data/routes/kerala_coast/station_overrides/%s.json" % st.code): continue
+		seen += 1
+		if st.get("halt", false): wrong.append(st.code)
+	if seen < 30: return "Only %d stations laid from a file" % seen
+	return true if wrong.is_empty() else "Still marked as halts: %s" % [wrong]

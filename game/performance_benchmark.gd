@@ -46,7 +46,13 @@ const KEPT:=12
 ## L190 at 14:40 are held on the way in. M108 at 09:55 was held 1.2 km out and found one; V001 into Ernakulam
 ## Junction at 07:20 on the 446-service day, R109-R114; S023 into Thiruvananthapuram Central at
 ## 08:50 until R108's day.)
-const ARRIVAL:={clock="13:10",service="M069",station="Ernakulam Junction"}
+## Those are the figures for a day without a card. A day installed since then names its own
+## arrival on it (`benchmark` in the day's starts/day.json, tools/choose_benchmark_arrival.gd).
+const ARRIVAL_BEFORE:={clock="13:10",service="M069",station="Ernakulam Junction"}
+static var ARRIVAL: Dictionary=arrival_of(preload("res://persistence/operating_days.gd").definition("round_the_clock"))
+static func arrival_of(day: Dictionary) -> Dictionary:
+	var named=preload("res://persistence/operating_days.gd").card(day.starts).get("benchmark",{})
+	return named if named is Dictionary and named.has_all(["clock","service","station"]) else ARRIVAL_BEFORE
 const VIEWS:={arrival_cab="Cab view, running in to the station",arrival_head_out="Head out, entering the platforms",
 	arrival_looking_back="Looking back along the train, coming to a stand",
 	day_fast_forward_x8="Fast-forward ×8",day_fast_forward_x16="Fast-forward ×16"}

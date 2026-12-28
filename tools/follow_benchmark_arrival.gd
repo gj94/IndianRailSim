@@ -20,22 +20,23 @@ func _init() -> void:
 		probe(catalogue.data.states, parts[0], parts[1])
 	quit()
 
-func probe(states: Array, clock_text: String, id: String) -> void:
+## Prints how it went, and gives it back: {seconds (-1: not in), held, standing} or {}.
+static func probe(states: Array, clock_text: String, id: String) -> Dictionary:
 	var clock := Clock.parse_time(clock_text)
 	var row: Dictionary = {}
 	for r: Dictionary in states:
 		if absf(r.clock - clock) < .5: row = r
-	if row.is_empty(): print("%s %s: no state" % [clock_text, id]); return
+	if row.is_empty(): print("%s %s: no state" % [clock_text, id]); return {}
 	var loaded := Times.load_state(row)
-	if not loaded.ok: print("%s %s: %s" % [clock_text, id, loaded.reason]); return
+	if not loaded.ok: print("%s %s: %s" % [clock_text, id, loaded.reason]); return {}
 	var w: RailWorld = loaded.world
-	if not w.trains.has(id): print("%s %s: not in the state" % [clock_text, id]); return
+	if not w.trains.has(id): print("%s %s: not in the state" % [clock_text, id]); return {}
 	var t: Train = w.trains[id]
 	var tt = t.timetable
 	var call := -1
 	for i in range(tt.index + (1 if tt.at_stop else 0), tt.stops.size()):
 		if not tt.stops[i].has("boundary"): call = i; break
-	if call < 0: print("%s %s: no next call" % [clock_text, id]); return
+	if call < 0: print("%s %s: no next call" % [clock_text, id]); return {}
 	var stop: Dictionary = tt.stops[call]
 	var place: Vector3 = w.graph.position(stop.block, float(stop.s))
 	var start_to_go := w.graph.position(t.path[0].edge, t.head_s).distance_to(place)
@@ -65,3 +66,4 @@ func probe(states: Array, clock_text: String, id: String) -> void:
 		("stands at the platform after %.0f s" % stopped_at) if stopped_at >= 0 else "NOT at the platform after 900 s", held, stops.size(), standing])
 	for s: Dictionary in stops: print("    stop at %.0fs, %.0f m out, %.0f s: %s" % [s.at, s.to_go, s.seconds, s.reason.substr(0, 140)])
 	print("    " + ", ".join(trace.slice(0, 12)))
+	return {seconds = stopped_at, held = held, standing = standing}

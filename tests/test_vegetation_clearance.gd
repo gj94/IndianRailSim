@@ -37,3 +37,28 @@ func test_grass_mesh_is_bounded_bent_geometry_with_fixed_triangle_budget():
 	for p in points:
 		if Vector2(p.x,p.z).length()>2.01:return "Grass exceeds exclusion radius"
 	return true
+
+## What _open (game/kerala_roadside.gd) asks of a tile, on dry open land with no road near.
+class OpenTile:
+	class Ground:
+		var station_sites := {}
+		var vegetation_clearance
+		## The main line's own index: it leaves out loops near the line.
+		func nearest_rail(_x: float, z: float) -> Dictionary: return {distance = absf(z - 200.0)}
+	class Roads:
+		func clear(_p: Vector2, _radius: float) -> bool: return true
+	var geo := Ground.new()
+	var mapped_road_clearance := Roads.new()
+	var water_levels := []
+	func _class_at(_x: float, _z: float) -> int: return 1
+	func _near_mapped_rail(_p: Vector2, _reach: float) -> bool: return false
+
+## Nine utility poles stood on the loops laid 20 to 26 m from the line at Ettumanur (27 December 2026).
+func test_no_pole_stands_on_a_loop_far_from_the_main_line():
+	var w:=world()
+	for at in [["A2",0.0],["B2",550.0]]:w.graph.add_node(at[0],Vector3(at[1],0,226))
+	w.graph.add_edge("LOOP","A2","B2")
+	var tile:=OpenTile.new();tile.geo.vegetation_clearance=Clearance.build(w)
+	var Roadside:=preload("res://game/kerala_roadside.gd")
+	if Roadside._open(tile,Vector2(250,226),Vector2(250,226)):return "A pole may stand on the loop"
+	return Roadside._open(tile,Vector2(250,240),Vector2(250,240))

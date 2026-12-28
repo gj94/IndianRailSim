@@ -2,7 +2,7 @@ extends RefCounted
 ## Immutable, rendering-only bridge/approach elevations shared by tile workers.
 ## Source: tools/maps/road_surfaces.py; simulation never reads these profiles.
 const PATH:="res://assets/models/scenery/road-surfaces.json"
-## The Dindigul and Pollachi lines' own profiles, read only with one of them built.
+## The further lines' own profiles (Palakkad, Nilambur, Guruvayur, Dindigul, Pollachi), read only with one of them built.
 const EXTENSION:="res://assets/models/scenery/road-surfaces-extension.json"
 const CELL:=64.0
 var cells:={}
@@ -16,7 +16,10 @@ var support_clearance=preload("res://game/geographic_scenery_occupancy.gd").new(
 static func files() -> Array:
 	const Kerala:=preload("res://sim/layouts/kerala_coast.gd")
 	var out:=[PATH]
-	if Kerala.branch_lines and (Kerala.dindigul_line or Kerala.pollachi_line):out.append(EXTENSION)
+	if Kerala.branch_lines and (Kerala.palakkad_line or Kerala.nilambur_line or Kerala.guruvayur_line or Kerala.dindigul_line or Kerala.pollachi_line):out.append(EXTENSION)
+	# (TRAIN_GAME_ROAD_SURFACES: a folder with other files of the same names, to compare pictures.)
+	var other:=OS.get_environment("TRAIN_GAME_ROAD_SURFACES")
+	if not other.is_empty():out=out.map(func(path: String):return other.path_join(path.get_file()))
 	return out.filter(func(path):return FileAccess.file_exists(path))
 
 func _init(data: Dictionary={}) -> void:

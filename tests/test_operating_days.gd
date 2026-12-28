@@ -62,20 +62,43 @@ func test_round_the_clock_day_is_available_and_every_vande_bharat_runs_the_whole
 	if day.id!="round_the_clock" or day.dispatcher!="predictive":return "Round the Clock day missing"
 	if not Days.available("round_the_clock"):return "Prepared Round the Clock data not loadable"
 	var pack: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://art/timetables/kerala-round-the-clock.json"))
-	# The long-haul day (docs/long-haul-day.md, 458 services since 13 Dec 2026).
+	# As many services as the game says, once this pack's day is the installed one; what they are
+	# is read from the pack, so another day needs nothing changed here.
 	var installed: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(day.starts.path_join("catalogue.json")))
 	if pack.services.size()!=day.count and installed.get("layout_signature","")==pack.get("layout_signature",""):return "Roster differs from the registered count"
-	# Eight Vande Bharat pairs: the three real routes and five in their manner.
 	var vb: Array=pack.services.filter(func(s):return s.journey.category=="vb")
-	if vb.size()!=16:return "Expected eight Vande Bharat pairs"
+	if vb.is_empty():return "No Vande Bharat runs"
 	if pack.services.any(func(s):return s.get("speed_limit_kmh",0)!=(130 if s.journey.category=="vb" else 110)):return "Booked speeds: Vande Bharat 130, others 110"
-	# A Vande Bharat starts and ends at a terminal it is named for, or beyond the
-	# railway; the Thiruvananthapuram-Coimbatore pair never crosses an edge.
-	var inside:=["Kozhikode","Shoranur Junction","Thrissur","Ernakulam Junction","Thiruvananthapuram Central","Coimbatore Junction"]
+	# A Vande Bharat starts and ends at a terminal it is named for, or beyond the railway, and
+	# there are as many each way between two places (tools/lib/day-card.mjs asks the same).
+	var balance:={}
 	for s in vb:
 		var enters: bool=s.stops[0].get("boundary","")=="entry"
 		var leaves: bool=s.stops[-1].get("boundary","")=="exit"
-		if not s.stock in ["vb16","vb8"]:return s.id+" is not a Vande Bharat rake"
-		if not (enters or s.stops[0].name in inside) or not (leaves or s.stops[-1].name in inside):return s.id+" starts or ends short of a boundary or terminal"
-		if not enters and not str(s.name).begins_with(str(s.stops[0].name)):return s.id+" starts at a station it is not named for"
+		var title: PackedStringArray=str(s.name).split("\u2013")
+		if not str(s.stock).begins_with("vb"):return s.id+" is not a Vande Bharat rake"
+		if not enters and title[0]!=str(s.stops[0].name):return s.id+" starts at a station it is not named for"
+		if not leaves and not title[1].begins_with(str(s.stops[-1].name)):return s.id+" ends at a station it is not named for"
+		var ends:=[s.journey.origin,s.journey.destination];ends.sort()
+		balance[ends]=balance.get(ends,0)+(1 if ends[0]==s.journey.origin else -1)
+	for ends in balance:
+		if balance[ends]!=0:return "Vande Bharats between %s and %s do not run as many each way" % ends
 	return true
+
+func test_a_day_is_called_what_its_card_says_and_the_old_words_stand_without_one():
+	var folder:="user://test_day_card"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var place:={id="round_the_clock",name="Old",description="Old words",starts=folder,times="",count=3,dispatcher="predictive"}
+	var path:=folder.path_join(Days.CARD)
+	if FileAccess.file_exists(path):DirAccess.remove_absolute(path)
+	if Days.described(place)!=place:return "A day without a card changed"
+	var write:=func(value):FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(value))
+	write.call({format=Days.CARD_FORMAT,name="New day 612",description="New words",count=612,benchmark={clock="09:05",service="M001",station="Madurai Junction"}})
+	var day:=Days.described(place)
+	var arrival: Dictionary=preload("res://game/performance_benchmark.gd").arrival_of(place)
+	write.call({format="something else",name="No"})
+	var other:=Days.described(place)
+	DirAccess.remove_absolute(path)
+	if day.name!="New day 612" or day.description!="New words" or day.count!=612 or day.starts!=folder:return "The card is not read: %s" % day
+	if arrival.service!="M001" or arrival.station!="Madurai Junction":return "The benchmark does not ride the card's arrival"
+	return true if other==place else "Another file was read as a card"

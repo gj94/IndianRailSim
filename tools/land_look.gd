@@ -14,7 +14,11 @@ extends "res://tools/look_wet.gd"
 ##   --swap=<from>=<to>,...   replace shaders (res:// paths) on every material of the scene before
 ##         the pictures: a working copy in .local/ seen in the real scenery before it is swapped in
 ##   --seq=<n>           also n frames 1/30 s apart at each state (motion: flow, surges, rings)
+##   --variants=<dir>,<dir>  the same moment again with each folder's shaders in place (as --ab): <name>+<dir>.png
+##   --stand               ten plain people and a coach before the camera, for the wet floor to mirror
+##                         (game/weather_standing.gd takes them from the game, which is not there); eyes 1.6 m up
 ##   --ab=<dirA>,<dirB>  after the last state, the GPU cost of two sets of shaders in turn: every
+##         (nossr,ssr: screen-space reflections off and on)
 ##         material whose shader's file is in dirA or dirB takes that folder's file of the same name,
 ##         A and B alternating for --rounds=<n> (default 16) rounds of 60 frames; LANDAB lines
 ##         with the p10 / median / p90 GPU ms of each (p10 is the least disturbed by other programs) (alternating cancels other programs' load drifting)
@@ -22,6 +26,8 @@ const STATES := "dry:0,0,0,0,clear,clear;start:.45,.05,0,.8,monsoon,heavy;hour:.
 
 func _settle(first: bool) -> void:
 	await super._settle(first)
+	if args.has("ssr"): _reflect()
+	if args.has("stand"): _stand()
 	if args.has("swap"):
 		_swap()
 		for i in 20: await process_frame
@@ -49,6 +55,13 @@ func _settle(first: bool) -> void:
 		var file := "%s/%s-%s-%s-%s.png" % [out, _tag_now, str(args.get("time", "12:00")).replace(":", ""), view.replace("@", ""), name]
 		root.get_texture().get_image().save_png(file)
 		print("LANDLOOK %s %s %s %s -> %s" % [_tag_now, view, name, g, ProjectSettings.globalize_path(file)])
+		var variants: PackedStringArray = str(args.get("variants", "")).split(",", false)
+		for dir: String in variants:
+			await _swap_dir(dir)
+			for i in 12: await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(file.trim_suffix(".png") + "+" + dir.get_file() + ".png")
+		if not variants.is_empty(): await _swap_dir("res://game/shaders")
 		for i in int(args.get("seq", "0")):
 			var until := Time.get_ticks_msec() + 33
 			while Time.get_ticks_msec() < until: await process_frame
@@ -68,6 +81,32 @@ func _land_ground(g: Vector4) -> void:
 		wet_node.override = Vector3(g.x, g.z, g.w)
 		for beam in lamp_car.find_children("Headlight", "SpotLight3D", true, false):
 			preload("res://game/weather_reflections.gd").wet_beam(beam, g.x)
+
+var _stood: Array = []
+func _stand() -> void:
+	const Standing := preload("res://game/weather_standing.gd")
+	const Reflections := preload("res://game/weather_reflections.gd")
+	for old: Node in _stood: old.queue_free()
+	_stood = []; Standing.pinned = true
+	var ahead := -cam.global_basis.z; ahead.y = 0; ahead = ahead.normalized()
+	var side := ahead.cross(Vector3.UP); var eye := cam.global_position
+	var floor_y := eye.y - float(args.get("eye", "1.6"))
+	var posts := PackedColorArray(); var tops := PackedColorArray()
+	for i in Standing.MAX:
+		var at := eye + ahead * (3.5 + i * 1.7) + side * (sin(i * 2.4) * 2.2 + .6); at.y = floor_y
+		_stood.append(_box(Vector3(.44, 1.62, .28), Transform3D(Basis(), at + Vector3.UP * .81), Color.from_hsv(i * .19, .55, .6)))
+		posts.append(Color(at.x, at.y, at.z, .24)); tops.append(Color(at.y + 1.62, .20, 0, 0))
+	var frame := Transform3D(Basis(side, Vector3.UP, -ahead), eye + ahead * 17.0 - side * float(args.get("coach", "6.0"))); frame.origin.y = floor_y - 1.4
+	_stood.append(_box(Vector3(3.2, 3.1, 23.0), frame.translated_local(Vector3.UP * 2.55), Color(.45, .06, .05)))
+	var ends := PackedColorArray(); var heights := PackedColorArray()
+	for wall: Array in Standing.walls(frame, 11.5, eye): ends.append(wall[0]); heights.append(wall[1])
+	Reflections.set_row(5, posts); Reflections.set_row(6, tops); Reflections.set_row(7, ends); Reflections.set_row(8, heights)
+
+func _box(size: Vector3, at: Transform3D, colour: Color) -> Node3D:
+	var node := MeshInstance3D.new(); var mesh := BoxMesh.new(); mesh.size = size; node.mesh = mesh
+	var mat := StandardMaterial3D.new(); mat.albedo_color = colour; node.material_override = mat
+	stage.add_child(node); node.global_transform = at
+	return node
 
 var _view_now := ""
 var _tag_now := ""
@@ -112,7 +151,7 @@ func _ab() -> void:
 	var times := [[], []]
 	for round in int(args.get("rounds", "16")):
 		for k in 2:
-			_swap_dir(dirs[k])
+			await _swap_dir(dirs[k])
 			for i in 30: await RenderingServer.frame_post_draw
 			for i in 60:
 				await RenderingServer.frame_post_draw
@@ -123,6 +162,11 @@ func _ab() -> void:
 
 ## Every material whose shader file name is in `dir` takes that folder's shader.
 func _swap_dir(dir: String) -> void:
+	if dir == "ssr" or dir == "nossr":
+		var began := Time.get_ticks_usec()
+		_reflect(dir == "ssr")
+		await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
+		print("LANDAB %s: the two frames after the change took %.1f ms" % [dir, (Time.get_ticks_usec() - began) / 1000.0]); return
 	var names := {}
 	for f in DirAccess.get_files_at(dir):
 		if f.ends_with(".gdshader"): names[f] = load(dir + "/" + f)
@@ -173,3 +217,10 @@ func _swap() -> void:
 					sm.shader = pairs[sm.shader.resource_path]; swapped += 1
 				sm = sm.next_pass as ShaderMaterial
 	print("LANDLOOK swapped %d materials" % swapped)
+
+## --ssr[=<steps>]: screen-space reflections on, as weather_reflections.gd would have them.
+func _reflect(on := true) -> void:
+	var env: Environment = root.get_viewport().find_world_3d().environment
+	if env == null: print("LOOK no environment for --ssr"); return
+	env.ssr_enabled = on; env.ssr_max_steps = int(args.ssr) if args.ssr is String else 48
+	env.ssr_fade_in = .1; env.ssr_fade_out = 1.0; env.ssr_depth_tolerance = .3

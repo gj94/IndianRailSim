@@ -486,6 +486,11 @@ def station_roads(T, code, s, platforms_research, b_ways=()):
     faces = defaultdict(set)
     for p in plats:
         lo, hi = p['lo']-u0, p['hi']-u0
+        under = [r for r in roads if hi-lo >= .5 and lo < r['offset'] < hi]
+        if len(under) == 1:
+            # Drawn over a track: the platform of that road, on the side most of it lies, and
+            # no face for the road beyond (Nanguneri: 5.3 m apart, no room between).
+            faces[under[0]['way']].add((1 if (lo+hi)/2 > under[0]['offset'] else -1, p['way'])); continue
         for r in roads:
             if hi-lo < .5:
                 if abs(r['offset']-lo) < 4.2 and not any(abs(o['offset']-lo) < abs(r['offset']-lo) for o in roads): faces[r['way']].add((1 if lo > r['offset'] else -1, p['way']))

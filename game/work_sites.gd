@@ -213,6 +213,7 @@ func _materials() -> void:
 		if pair[4] > 0.0:
 			m.emission_enabled = true; m.emission = pair[1]; m.emission_energy_multiplier = pair[4]
 		if pair[0] == "flag":m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		preload("res://game/weather_soak.gd").add(m, float({vest = .55, flag = .7, wood = .7, concrete = .7, ballast = .6}.get(pair[0], .1)))
 		_mat[pair[0]] = m
 
 func rebase(coordinate_origin: Vector3) -> void:

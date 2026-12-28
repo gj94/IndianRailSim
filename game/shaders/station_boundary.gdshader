@@ -94,7 +94,8 @@ void fragment() {
   float runs=smoothstep(mix(.6,.3,gw.g),mix(.8,.6,gw.g),noise(vec2((local_position.x+local_position.z)*3.0,above_foot*.6-TIME*.05)));
   float soaked=weather_ground_patchy(world_xz,max(gw.r,gw.g*.5),0.0);
   float wet=soaked*mix(mix(.4,1.0,runs),1.0,max(top,low*max(gw.a*1.3,.5)));
-  ALBEDO*=mix(1.0,mix(.70,.55,low),wet);
+  // The runs are the last to go: the masonry under them drank most (dark, no shine).
+  ALBEDO*=mix(1.0,mix(.70,.55,low),max(wet,wall_held(gw,runs)*(1.0-top)));
   ROUGHNESS=mix(ROUGHNESS,mix(.38,.18,top),wet);
   // In heavy rain water streams down the face in a moving film from the copings above.
   // A passing train's spray beats against the platform's face and runs down it.

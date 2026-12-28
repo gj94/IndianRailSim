@@ -27,7 +27,9 @@ was the same on every renderer.
 Nothing that hands over fades through the engine, so nothing leaves the opaque pass.
 
 - **Model levels** (`Lod.level`): a tree's LOD0/LOD1/LOD2 and a house's model switch
-  outright, with 2 m of hysteresis so a level does not chatter at its distance.
+  outright, with 2 m of hysteresis so a level does not chatter at its distance. Between two levels the ranges
+  overlap by up to 1 m (`Lod.joined`): the engine shows a hidden node only once it is its margin inside its range, so
+  with a plain margin a batch first seen right at a joint had no level drawn at all.
 - **Billboard** (`Lod.billboard`, `Lod.hand_over`): appears tree by tree over 12 m of
   that tree's own distance from the eye, through a fixed screen pattern in
   `scenery_impostor.gdshader`. Each billboard carries its batch's model end and reach
@@ -50,6 +52,10 @@ Nothing that hands over fades through the engine, so nothing leaves the opaque p
 - The vegetation and building distance settings move the hand-over with the model
   (`graphics_options.gd` sets the shader global in `apply`, and each billboard batch's
   own start in `apply_geometry`).
+- The trees of `game/tree_models.gd` have no model batches in a tile any more: `game/near_trees.gd` makes the near ones as the
+  camera comes (`docs/trees.md`), and the tile holds their billboards alone. The hand-over is the same. A second shader global,
+  `near_trees_radius`, says how far out every model is made. Beyond it the billboards show, however near: only for some frames
+  after a jump of the camera.
 - Kinds with no billboard (rice tufts, grass, small furniture) still fade out through
   the engine at the end of their range: small, soft, and a hard edge would show.
 

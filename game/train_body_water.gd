@@ -143,7 +143,23 @@ var _shown := [0, 0, 0]
 ## Builds the water for a vehicle model (its key in the manifest). False when the model's shape
 ## is not measured (game/train_body_profiles.gd).
 func setup(model_key: String, _pitch: float = 24.0, level: String = "high") -> bool:
-	if not setup_shape(Profiles.of(model_key), level): return false
+	if not begin_setup(model_key, level): return false
+	while not setup_step(): pass
+	return true
+
+## The same in steps for the game, one a frame: begin_setup(), then setup_step() until it is true.
+var _steps := []
+func begin_setup(model_key: String, level: String) -> bool:
+	var s: Dictionary = Profiles.of(model_key)
+	if s.is_empty(): return false
+	_steps = [_begin_shape.bind(s, level, 7), _finish_shape, _setup_rest.bind(model_key, level)]
+	return true
+
+func setup_step() -> bool:
+	if not _steps.is_empty(): (_steps.pop_front() as Callable).call()
+	return _steps.is_empty()
+
+func _setup_rest(model_key: String, level: String) -> void:
 	name = "BodyWater"
 	# (A unit's cab front, game/train_body_units.gd: the model's `front`.)
 	var quad := QuadMesh.new()
@@ -165,15 +181,19 @@ func setup(model_key: String, _pitch: float = 24.0, level: String = "high") -> b
 		_parts.append(node)
 	# (Again, with the front's layers and nodes.)
 	_build_layers()
-	return true
 
 ## The parts of a vehicle (train_body_profiles.gd `parts`), each a node like this one.
 var _parts: Array = []
 
 ## Builds the water for one strip of a shape (Profiles.of / parts_of). False when there is none.
 func setup_shape(s: Dictionary, level: String = "high", seed_value: int = 7) -> bool:
+	if s.is_empty(): return false
+	_begin_shape(s, level, seed_value)
+	_finish_shape()
+	return true
+
+func _begin_shape(s: Dictionary, level: String, seed_value: int) -> void:
 	shape = s
-	if shape.is_empty(): return false
 	quality = level if QUALITY.has(level) else "high"
 	var tiles := int(shape.get("tiles", TILES))
 	var width: float = (float(shape.z1) - float(shape.z0)) / tiles
@@ -218,8 +238,14 @@ func setup_shape(s: Dictionary, level: String = "high", seed_value: int = 7) -> 
 				node.set_meta("side", side)
 				# (Where the node sits on the model: the shaders work out the body frame from the node.)
 				node.set_instance_shader_parameter("body_place", Vector2(side, place.origin.z))
+				node.set_meta("body_place", Vector2(side, place.origin.z))
 				add_child(node)
 				_nodes.append(node)
+
+func _finish_shape() -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	var top: Array = Profiles.at(shape, float(shape.height))
 	# Spray off the trailing end at speed: one node for the whole vehicle (not tiled), drawn by
 	# the fall shader (kind 3).
 	_spray_buffer.resize(Drops.SPRAYS * 2 * 20)
@@ -263,7 +289,6 @@ func setup_shape(s: Dictionary, level: String = "high", seed_value: int = 7) -> 
 	if shape.has("behind"): _drop_mat.set_shader_parameter("far_behind", float(shape.behind))
 	_set_holes()
 	_build_layers()
-	return true
 
 func _build_layers() -> void:
 	_drop_layers = [Layer.new(_drop_mm, 256)]
@@ -329,6 +354,7 @@ func _setup_front(model_key: String, quad: QuadMesh) -> void:
 		node.set_meta("side", 0.0)
 		# (The front's body frame is its own strip's: x out of the front, z across it.)
 		node.set_instance_shader_parameter("body_place", Vector2(1.0, 0.0))
+		node.set_meta("body_place", Vector2(1.0, 0.0))
 		add_child(node)
 		_nodes.append(node)
 
@@ -364,6 +390,7 @@ func _setup_strip(quad: QuadMesh) -> void:
 		node.transform = Transform3D(Basis.from_scale(Vector3(side, 1.0, 1.0)), Vector3.ZERO)
 		node.set_meta("side", side)
 		node.set_instance_shader_parameter("body_place", Vector2(side, 0.0))
+		node.set_meta("body_place", Vector2(side, 0.0))
 		add_child(node)
 		_nodes.append(node)
 

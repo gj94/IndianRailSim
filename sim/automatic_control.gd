@@ -56,24 +56,37 @@ static func station_curve(t: Train, distance: float) -> float:
 	var usable := maxf(0, distance - .35 - t.speed * 1.6)
 	return sqrt(2 * final_decel * usable) if usable < final_distance else sqrt(final_speed * final_speed + 2 * comfort * (usable - final_distance))
 
-static func arrival_target(t: Train, distance: float, zone: float, target: float) -> float:
+## `stop_at`: the nearest thing to stop at. Where that is short of the platform the train brakes for a
+## signal or another train, not for its stop: once that is out of the way it goes on under the
+## curves, as after a stand. (A train down to 7 km/h as its home signal cleared kept to 7 km/h over
+## all the points to the platform: five minutes at Ernakulam, with others waiting for them.)
+const SHORT_OF_STOP := 60.0
+static func arrival_target(t: Train, distance: float, zone: float, target: float, stop_at: float=INF) -> float:
 	if t.timetable == null or t.timetable.at_stop or not is_finite(distance):
 		t.station_approach.clear()
 		return target
 	var stop: Dictionary = t.timetable.stop_ahead()
 	var key := "%d:%s:%d" % [t.timetable.index, stop.block, stop.direction]
 	if t.station_approach.get("key", "") != key: t.station_approach.clear()
-	if distance <= zone and t.station_approach.is_empty() and t.speed>2.5 and (t.controller < -.015 or t.path[0].edge == stop.block):
+	var short: bool=stop_at<distance-SHORT_OF_STOP
+	if distance <= zone and not short and t.station_approach.is_empty() and t.speed>2.5 and (t.controller < -.015 or t.path[0].edge == stop.block):
 		t.station_approach = {key=key, ceiling=maxf(2.0,t.speed)}
+	# It brakes for (or is held at) that signal within reach of its platform: noted, or the speed at which
+	# it comes onto the platform's track after it, still gathering way, would be its ceiling to the stop.
+	elif distance <= zone and short and t.station_approach.is_empty() and t.controller < -.015:
+		t.station_approach = {key=key, ceiling=t.max_speed, restarting=true}
 	if not t.station_approach.is_empty():
 		# A complete stand short of the berth ends the uninterrupted arrival.
 		# Restart under the same station/signal curves, then latch again when
 		# braking resumes. Never crawl hundreds of metres on a stale ceiling.
-		if t.speed<.08 and distance>60:
+		if short or t.speed<.08 and distance>SHORT_OF_STOP:
 			t.station_approach.restarting=true
 			t.station_approach.ceiling=t.max_speed
+		if short: t.station_approach.held=true
 		if t.station_approach.get("restarting",false):
-			if t.speed>2.5 and t.controller<-.015:
+			# The brake put on for that signal is not the braking for the stop: it has to come off first.
+			if not short and t.controller>=-.015: t.station_approach.erase("held")
+			if not short and not t.station_approach.get("held",false) and t.speed>2.5 and t.controller<-.015:
 				t.station_approach.erase("restarting")
 				t.station_approach.ceiling=t.speed
 		else:
@@ -86,7 +99,7 @@ static func drive(w, t: Train, stop_at: float, dt: float, prepared: Dictionary={
 	var envelope:=speed_envelope(w,t) if prepared.is_empty() else prepared
 	var station_is_nearest := is_finite(station_distance) and absf(stop_at-station_distance)<.01
 	var target:=minf(envelope.target,station_curve(t,stop_at) if station_is_nearest else curve(t,stop_at,0.0))
-	target=arrival_target(t,station_distance,station_zone,target)
+	target=arrival_target(t,station_distance,station_zone,target,stop_at)
 	var must_brake: bool=envelope.must_brake or urgent(t,stop_at,0.0)
 	if must_brake or (stop_at < .7 and t.speed < .08):
 		t.controller = -1.0

@@ -1,0 +1,77 @@
+{
+ "code": "TUA",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count. DOUBT: which Down track has the platform (10 m lie between them); kept at the main, as before",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 493.9,
+ "yard_half_R": 462.8,
+ "fans": {
+  "U": {
+   "L": 493.9,
+   "R": 418.0
+  },
+  "D": {
+   "L": 493.7,
+   "R": 462.8
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": -5.1,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 584897667,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -300.0,
+    300.0
+   ],
+   "evidence": "OSM way 584897667, mapped -5.1 m from the axis; as before: DOUBTFUL"
+  },
+  {
+   "offset": -0.03,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 753323837,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 753323837, mapped -0.0 m from the axis; no platform"
+  },
+  {
+   "offset": 5.99,
+   "road": 3,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 635860090,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -308.2,
+    291.8
+   ],
+   "evidence": "OSM way 635860090, mapped +6.0 m from the axis; turnouts -494 and 418 m from the station point; no platform mapped; the tracks lie a track spacing apart, so the only room for one is outside the loop"
+  },
+  {
+   "offset": -15.28,
+   "road": 4,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 635860089,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 635860089, mapped -15.3 m from the axis; turnouts -494 and 463 m from the station point; no platform"
+  }
+ ],
+ "register_platforms": 2
+}

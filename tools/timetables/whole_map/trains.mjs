@@ -1,0 +1,95 @@
+// The catalogue's rows as trains on the railway: every station on the way with the direction in
+// and out, where it calls and how long, and what each time given for it means.
+import { BOOK, CAP, RANK } from './settings.mjs';
+
+export const clock = s => { const m = Math.round(s / 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const parse = text => { const [h, m] = String(text).split(':').map(Number); return (h * 60 + m) * 60; };
+
+export function trainOf(w, row, index) {
+  const fail = why => ({ row, key: row.key, cls: row.class, index, error: why });
+  const cls = row.class; if (!(cls in RANK)) return fail(`class ${cls}`);
+  let [stock, rake] = Array.isArray(row.stock) ? row.stock : typeof row.stock === 'object' ? [row.stock.stock, row.stock.rake] : String(row.stock).split(/[\/|]/);
+  let t = null;
+  for (const r of [rake, cls === 'local' ? 'passenger' : 'express', 'fixed', 'express']) if (r && !t) t = w.fleet.get(`${stock}|${r}|${CAP[cls]}`);
+  if (!t) return fail(`no such train ${row.stock}`);
+  const wps = [];
+  for (const raw of row.route) {
+    const portal = raw.startsWith('@'), code = raw.replace(/^~/, '').replace(/!$/, '');
+    if (portal && !w.portals[raw]) return fail(`no portal ${raw}`);
+    const st = w.codeOf.get(portal ? w.portals[raw].station : code);
+    if (st === undefined) return fail(`no station ${code}`);
+    wps.push({ st, call: !portal && !raw.startsWith('~'), pass: raw.startsWith('~'), reverse: raw.endsWith('!'), portal: portal ? raw : null });
+  }
+  const entry = wps[0].portal, exit = wps.at(-1).portal;
+  const seq = [{ st: wps[0].st, wp: wps[0] }];
+  for (let k = 1; k < wps.length; k++) {
+    if (wps[k].st === wps[k - 1].st) { if (wps[k - 1].portal) { const p = wps[k - 1].portal; seq[seq.length - 1].wp = { ...wps[k], portal: p }; } else if (wps[k].portal) seq[seq.length - 1].wp = { ...wps[k - 1], portal: wps[k].portal }; continue; }
+    const path = w.shortest(wps[k - 1].st, wps[k].st);
+    if (!path.length) return fail(`no way from ${w.stations[wps[k - 1].st].code} to ${w.stations[wps[k].st].code}`);
+    path.slice(1).forEach((st, x) => seq.push({ st, wp: x === path.length - 2 ? wps[k] : null }));
+  }
+  if (seq.length < 2) return fail('a single station');
+  const all = row.calls === 'all', wanted = new Set(Array.isArray(row.calls) ? row.calls : []), notes = [];
+  const nodes = [];
+  for (let k = 0; k < seq.length; k++) {
+    const { st, wp } = seq[k], S = w.stations[st];
+    let dirIn = 0, dirOut = 0;
+    if (k > 0) { const l = w.linkBetween(seq[k - 1].st, st); dirIn = l ? l.to_dir : (S.s > w.stations[seq[k - 1].st].s ? 1 : -1); }
+    if (k < seq.length - 1) { const l = w.linkBetween(st, seq[k + 1].st); dirOut = l ? l.from_dir : (w.stations[seq[k + 1].st].s > S.s ? 1 : -1); }
+    if (k === 0) dirIn = dirOut; if (k === seq.length - 1) dirOut = dirIn;
+    const reverse = dirIn !== dirOut;
+    if (reverse && !(wp && wp.call)) return fail(`would change ends at ${S.code}`);
+    if (wp && wp.reverse && !reverse) return fail(`cannot change ends at ${S.code}`);
+    const first = k === 0 && !entry, last = k === seq.length - 1 && !exit;
+    const forced = first || last || (wp && wp.call);
+    const roads = S.roadIds.filter(r => { const R = w.roads[r]; return R.face && !R.storage && R.room >= t.length - .01 && w.allows(r, dirIn) && w.allows(r, dirOut); });
+    // A journey starts and ends on a road that suits its rake's way out of or into the depot; on another only when none of those leads on.
+    const second = new Set(roads.filter(r => (first && !S.ends[dirOut].includes(w.roads[r].id)) || (last && !S.ends[dirIn].includes(w.roads[r].id))));
+    // A stand for another train needs a platform too: the game takes no booked stop on a road without one (sim/timetable.gd).
+    const holdRoads = S.roadIds.filter(r => { const R = w.roads[r]; return R.face && !R.storage && R.room >= t.length - .01 && w.allows(r, dirIn) && w.allows(r, dirOut); });
+    let call = forced || (!(wp && wp.pass) && S.open && (all || wanted.has(S.code)));
+    if (call && !roads.length) { if (forced) return fail(`no platform for the train at ${S.code}`); notes.push(`cannot call at ${S.code}`); call = false; }
+    // A train too long for the platform of its own side does not cut across the other side's traffic to call at a small station.
+    if (call && !forced && S.kind !== 'major') {
+      if (S.roadIds.some(r => w.roads[r].face && w.ownSide(r, dirOut)) && !roads.some(r => w.ownSide(r, dirOut))) { notes.push(`too long to call at ${S.code}`); call = false; }
+    }
+    let dwell = 0;
+    if (call) {
+      dwell = t.change_ends && t.length < BOOK.shortTrain ? BOOK.dwell : BOOK.locoDwell; // a long train takes longer to empty and fill
+      if (S.kind === 'major' || cls === 'vb') dwell = BOOK.majorDwell;
+      if (S.kind === 'major' && S.faces >= BOOK.bigFaces && (cls === 'sf' || cls === 'mail')) dwell = BOOK.bigDwell;
+      if (reverse) dwell = Math.max(dwell, t.turn_minutes * 60 + BOOK.turnSpare);
+    }
+    nodes.push({ second, st, S, dirIn, dirOut, call, dwell, reverse, roads: call ? roads : holdRoads, wp });
+  }
+  nodes[0].dwell = 0; nodes.at(-1).dwell = 0;
+  // Halts left out of a very long stopping train: the timetable has a limit.
+  const most = BOOK.mostStops - BOOK.spareStops - (entry ? 1 : 0) - (exit ? 1 : 0), called = nodes.filter(n => n.call);
+  if (called.length > most) {
+    const spare = called.filter(n => n.S.kind === 'halt' && !n.wp), drop = called.length - most;
+    if (spare.length < drop) return fail(`${called.length} calls`);
+    for (let k = 0; k < drop; k++) { const n = spare[Math.floor((k + .5) * spare.length / drop)]; n.call = false; n.dwell = 0; }
+    notes.push(`passes ${drop} halts (the timetable's limit)`);
+  }
+  // Times, unwrapped along the way.
+  const times = row.times ?? {}, anchors = [];
+  let before = -Infinity;
+  const take = (name, k) => { if (times[name] === undefined) return; let s = parse(times[name]); while (s < before - 3 * 3600) s += 86400; if (s < before) return; before = s; anchors.push({ k, s, name }); };
+  const portalTime = p => times[p] !== undefined ? p : Object.keys(times).find(x => x.startsWith('@') && w.portals[x]?.station === w.portals[p].station);
+  if (entry) { const n = portalTime(entry); if (n) take(n, -1); }
+  nodes.forEach((n, k) => take(n.S.code, k));
+  if (exit) { const n = portalTime(exit); if (n) take(n, nodes.length); }
+  if (!anchors.length) return fail('no times');
+  const tr = { row, key: row.key, index, cls, rank: RANK[cls], t, nodes, notes, anchors, move: Math.max(row.move ?? 20, BOOK.freeMove[row.evidence] ?? 0) * 60, must: row.must ?? 'want', most: (BOOK.farthest[row.evidence] ?? BOOK.farthest.published) * 60 };
+  if (entry) tr.entry = portalLeg(w, entry, t, nodes[0].dirIn, true);
+  if (exit) tr.exit = portalLeg(w, exit, t, nodes.at(-1).dirOut, false);
+  if ((entry && !tr.entry) || (exit && !tr.exit)) return fail('the portal has no road that way');
+  return tr;
+}
+
+function portalLeg(w, token, t, dir, into) {
+  const p = w.portals[token], R = p.roads[String(dir)];
+  if (!R) return null;
+  const S = w.stations[w.codeOf.get(p.station)], marker = R.middle + dir * t.length * .5, s = R.from + (R.to - R.from) * marker / R.length;
+  return { token, road: R.road, dir, marker, station: S.index, secs: Math.ceil(Math.abs(S.s - s) / BOOK.portalMps / 6) * 6, single: S.beyond[String(-p.out)] === 1, into };
+}

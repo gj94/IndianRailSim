@@ -6,6 +6,9 @@ lawn, trees ending 1.1-1.3 km from the line, dark umbrella-pine impostors, pale
 jackfruit/mango and banana over the homesteads, with paddy and water as the open
 ground. All of this is rendering only (`game/`): no sim, route data or road change.
 
+Since 27 December 2026 the trees themselves are other models (`docs/trees.md`); the bands below still hold. The colours under
+"Colour" are those of the older trees, which the game shows with `TRAIN_GAME_OLD_TREES=1`.
+
 ## Bands, from the line outwards
 
 | Band | What draws it | Where |

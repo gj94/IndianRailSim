@@ -176,6 +176,34 @@ func test_a_time_skip_through_rain_brings_its_water():
 	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
 	return true if before < .2 and after > .7 else "puddles %f before the skip, %f an hour on" % [before, after]
 
+## 28 Dec 2026 (the user: the transition between wetness across rain levels): changing the weather
+## while the train runs, nothing the world is drawn with moves by more than a hair in one frame.
+func test_no_level_change_jumps_between_two_frames():
+	var game := Stand.new()
+	Engine.get_main_loop().root.add_child(game)
+	Weather.apply(game, "clear", {begin=300.0, end=2200.0})
+	var driver = game.get_node("Weather")
+	for i in 60: driver._process(1.0 / 60.0)
+	var now := func() -> Dictionary: return {rain=WeatherState.rain, film=WeatherState.wetness, soil=WeatherState.soil, water=WeatherState.puddles, dark=WeatherState.darkness, cover=WeatherState.cover}
+	var worst := {}
+	for level in ["stormy", "drizzle", "heavy", "light", "medium", "clear", "stormy", "clear"]:
+		var before: Dictionary = now.call()
+		Weather.apply(game, level, {begin=300.0, end=2200.0})
+		for i in 90 * 60:
+			driver._process(1.0 / 60.0)
+			var after: Dictionary = now.call()
+			for key in after:
+				var step := absf(after[key] - before[key])
+				if step > float(worst.get(key, [0.0])[0]): worst[key] = [step, level, i]
+			before = after
+	game.queue_free()
+	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
+	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	if OS.get_environment("SHOW_STEPS") == "1": print("STEPS ", worst)
+	for key in worst:
+		if worst[key][0] > .01: return "%s moves %.3f in one frame on the way to %s (frame %d)" % [key, worst[key][0], worst[key][1], worst[key][2]]
+	return true
+
 func test_a_paused_railway_holds_the_wetness():
 	var game := Stand.new()
 	game.paused = true
@@ -277,6 +305,48 @@ func test_the_sky_darkens_and_the_wind_rises_before_a_shower():
 	if field == null or field.preset != "changing": return "Monsoon (changing) did not make the weather field"
 	if after != null: return "a fixed level kept the field"
 	if heavy_look != steady: return "a steady level should keep its preset"
+	return true
+
+class Line extends Clock:
+	var stations := []
+
+## The rain's nodes stand after the first frame, also on a fixed dry level: the first rain the player
+## asks for builds none (it was one frame of 69 ms at 4K, 28 Dec 2026).
+func test_first_rain_builds_no_node():
+	var game := Stand.new()
+	game.world = Line.new()
+	var root: Window = Engine.get_main_loop().root
+	root.add_child(game)
+	var camera := Camera3D.new()
+	game.add_child(camera)
+	camera.make_current()
+	Weather.apply(game, "clear", {begin = 300.0, end = 2200.0})
+	var driver = game.get_node("Weather")
+	driver.snap()
+	var step := func() -> void:
+		driver._process(.05)
+		if driver.rain_view != null:
+			for n: Node in [driver.rain_view] + driver.rain_view.get_children():
+				if n.has_method("_process"): n._process(.05)
+	step.call()
+	var fixed: bool = WeatherState.field == null
+	var made: bool = driver.rain_view != null
+	var dry_shown: bool = made and (driver.rain_view.near.visible or driver.rain_view.far.visible)
+	var before := driver.find_children("*", "", true, false).size()
+	Weather.apply(game, "heavy", {begin = 300.0, end = 2200.0})
+	for i in 400: step.call()
+	var rain: float = WeatherState.rain
+	var falls: bool = made and driver.rain_view.near.visible
+	var after := driver.find_children("*", "", true, false).size()
+	game.queue_free()
+	WeatherState.set_level("clear"); WeatherState.choice = "clear"; WeatherState.rain = 0.0
+	WeatherState.wetness = 0.0; WeatherState.soil = 0.0; WeatherState.puddles = 0.0; WeatherState.darkness = 0.0
+	if not fixed: return "a fixed level made the weather field"
+	if not made: return "the rain view was not made on the first dry frame"
+	if dry_shown: return "rain is drawn in dry weather"
+	if rain < .7: return "the heavy level did not come (rain %.2f)" % rain
+	if not falls: return "it rains and no drops are drawn"
+	if after != before: return "the first rain built nodes: %d before, %d after" % [before, after]
 	return true
 
 func test_monsoon_lightning_is_rare_and_veiled_by_the_rain():

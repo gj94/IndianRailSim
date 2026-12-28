@@ -1,5 +1,8 @@
 # The verge: rank growth beside the line (agent verge, 10 December 2026)
 
+**Replaced on 27 December 2026** by a closed verge (`docs/ground-as-it-is.md`). The fields, the creepers on walls and
+`TRAIN_GAME_NO_VERGE` below still hold; the clumps, their rows and their picture do not.
+
 The user's own video shows, more than anything else, tall wet rank grass and weed bushes
 massed right up to the cess, creepers over the bushes, taro in the wet hollows, red earth
 where it is trodden: never a lawn. The cab view showed a smooth green lawn with sparse

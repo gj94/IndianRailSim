@@ -29,7 +29,7 @@ static func draw(batch,root: Node3D,graph: TrackGraph,station: Dictionary,face: 
 	var nominal: float=face.get("nominal_width",width)
 	var island: bool=face.get("island",false)
 	var length: float=graph.edges[road].length
-	var mid:=length*.5
+	var mid:=middle_of(graph.edges[road])
 	var half:=48.0 if station.get("through_halt",false) else 180.0
 	if station.code=="VRLR":half=0.0
 	var span:=_span_of(graph.edges[road])
@@ -111,7 +111,7 @@ static func footprints(graph: TrackGraph,station: Dictionary,face: Dictionary,be
 	var width: float=face.platform_width
 	var nominal: float=face.get("nominal_width",width)
 	var length: float=graph.edges[road].length
-	var mid:=length*.5
+	var mid:=middle_of(graph.edges[road])
 	var half:=48.0 if station.get("through_halt",false) else 180.0
 	if station.code=="VRLR":half=0.0
 	var span:=_span_of(graph.edges[road])
@@ -154,6 +154,19 @@ static func _span_of(edge: Dictionary) -> Vector2:
 		var reach:=maxf(0,minf(320,(length-float(ends[0])-float(ends[1]))*.5))
 		return Vector2(centre-reach,centre+reach)
 	return _span(length)
+
+## The point of a platform that its sheds, lamps, screens, boards and people are laid out from: the
+## middle of its road, as ever, unless the platform is mapped so far off it that they would stand
+## past its end (Maniyachchi 3 lies at 80-527 m of a road whose middle is at 648); then as near
+## to the road's middle as leaves them on the platform, or the platform's own middle if it is short.
+const REACH := 190.0
+static func middle_of(edge: Dictionary) -> float:
+	# A station laid from its mapped turnouts says where its middle is (kerala_coast.gd _real_road).
+	var middle: float=float(edge.get("station_heart",edge.length*.5))
+	if edge.get("platform_span")==null:return middle
+	var span:=_span_of(edge)
+	if span.y-span.x<=REACH*2.0:return (span.x+span.y)*.5
+	return clampf(middle,span.x+REACH,span.y-REACH)
 
 static func _span(length: float) -> Vector2:
 	var midpoint:=length*.5

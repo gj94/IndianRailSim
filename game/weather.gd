@@ -3,7 +3,8 @@ extends RefCounted
 ## timetables or adhesion. Each preset scales the day-night lighting:
 ##   cover    sky cumulus coverage (day_night_sky.gdshader cloud_cover)
 ##   overcast grey sky veil, sun disc, stars and moon hidden
-##   sun      direct sunlight (and moonlight) multiplier
+##   sun      direct sunlight (and moonlight) multiplier (rain cloud lets next to none through: until 28 Dec 2026
+##            heavy rain had .08 and things threw sharp shadows in it; the ambient took over what it gave)
 ##   ambient  sky ambient multiplier (overcast skies are bright and shadowless)
 ##   fog      distance-haze range multiplier (<1 = thicker)
 ##   haze     volumetric (near) haze density multiplier
@@ -24,10 +25,10 @@ const PRESETS := {
 	"clear":    {cover=.45,overcast=0.0,sun=1.0, ambient=1.0, fog=1.0, haze=1.0,wet=0.0, rain=0.0, dark=0.0, wind=1.5, gusty=.3, strikes=0.0, visibility=60000.0},
 	"hazy":     {cover=.30,overcast=.25,sun=.80, ambient=1.05,fog=.62, haze=1.8,wet=0.0, rain=0.0, dark=0.0, wind=1.0, gusty=.2, strikes=0.0, visibility=60000.0},
 	"overcast": {cover=.95,overcast=.75,sun=.30, ambient=1.25,fog=.70, haze=1.4,wet=.15, rain=0.0, dark=.08, wind=1.2, gusty=.4, strikes=0.0, visibility=60000.0},
-	"light":    {cover=1.0,overcast=.90,sun=.20, ambient=1.15,fog=.58, haze=1.7,wet=.85, rain=.25, dark=.20, wind=1.5, gusty=.4, strikes=0.0, visibility=9000.0},
-	"medium":   {cover=1.0,overcast=.96,sun=.13, ambient=1.15,fog=.46, haze=1.9,wet=1.0, rain=.50, dark=.36, wind=2.4, gusty=.45,strikes=0.0, visibility=4000.0},
-	"heavy":    {cover=1.0,overcast=1.0,sun=.08, ambient=1.15,fog=.34, haze=2.3,wet=1.0, rain=.75, dark=.54, wind=3.6, gusty=.5, strikes=.35, visibility=1800.0},
-	"stormy":   {cover=1.0,overcast=1.0,sun=.05, ambient=1.05,fog=.26, haze=2.7,wet=1.0, rain=1.0, dark=.70, wind=5.5, gusty=.5, strikes=1.3, visibility=900.0},
+	"light":    {cover=1.0,overcast=.90,sun=.12, ambient=1.38,fog=.58, haze=1.7,wet=.85, rain=.25, dark=.20, wind=1.5, gusty=.4, strikes=0.0, visibility=9000.0},
+	"medium":   {cover=1.0,overcast=.96,sun=.06, ambient=1.42,fog=.46, haze=1.9,wet=1.0, rain=.50, dark=.36, wind=2.4, gusty=.45,strikes=0.0, visibility=4000.0},
+	"heavy":    {cover=1.0,overcast=1.0,sun=.025,ambient=1.45,fog=.34, haze=2.3,wet=1.0, rain=.75, dark=.54, wind=3.6, gusty=.5, strikes=.35, visibility=1800.0},
+	"stormy":   {cover=1.0,overcast=1.0,sun=.01, ambient=1.32,fog=.26, haze=2.7,wet=1.0, rain=1.0, dark=.70, wind=5.5, gusty=.5, strikes=1.3, visibility=900.0},
 }
 ## The menu's values, in order (the rule since 8 Dec 2026): the fixed levels (FIXED, one
 ## weather everywhere), then the presets of the weather over the whole map in

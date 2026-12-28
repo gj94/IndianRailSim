@@ -135,7 +135,9 @@ void fragment() {
 		// The splash band: rain bouncing off the ground wets the wall's foot while it pours.
 		if (top < .3) wet = max(wet, (1.0 - smoothstep(.15, .75, uv.y)) * max(gw.a * 1.2, gw.r * .6) * (1.0 - underside));
 		wet = clamp(wet, 0.0, 1.0);
-		ALBEDO *= mix(1.0, wet_darkening(porosity), wet);
+		// The runs are the last to go: the plaster under them drank most (dark, no shine).
+		float held = category == 1 ? wall_held(gw, runs) * (1.0 - underside) * (1.0 - top) : 0.0;
+		ALBEDO *= mix(1.0, wet_darkening(porosity), max(wet, held));
 		ROUGHNESS = mix(ROUGHNESS, mix(.08, .34, porosity), wet);
 		SPECULAR = mix(SPECULAR, .5, wet);
 	}

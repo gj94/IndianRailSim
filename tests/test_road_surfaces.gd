@@ -174,7 +174,7 @@ func test_station_footbridge_copy_is_removed_while_public_road_bridge_remains():
 	if not chunk.batch.surfaces.is_empty():return "Duplicate station deck retained"
 	feature.id="public-road";feature.tags.highway="service"
 	Road.draw(chunk,feature)
-	return chunk.batch.surfaces.has("road") and chunk.batch.surfaces.has("concrete")
+	return chunk.batch.surfaces.has("road") and chunk.batch.surfaces.has("bridge_concrete")
 
 func test_flyover_join_opens_its_barrier_but_separate_levels_keep_it():
 	var counts:=[]
@@ -189,7 +189,7 @@ func test_flyover_join_opens_its_barrier_but_separate_levels_keep_it():
 		chunk.tile_features=[main,{id="ramp",kind="road",tags={highway="service",bridge="yes"},
 			geometry={type="LineString",coordinates=[[18,0],[18,20]]}}]
 		Road.draw(chunk,main)
-		counts.append(chunk.batch.surfaces.metal.commit().surface_get_array_len(0))
+		counts.append(chunk.batch.surfaces.bridge_concrete.commit().surface_get_array_len(0))
 		decks.append(chunk.batch.surfaces.road.commit().surface_get_array_len(0))
 	if counts[1]<=0 or counts[1]>=counts[0]:return "Joining ramp still fenced off, or all barriers removed"
 	return decks[0]==decks[1] and decks[1]>0

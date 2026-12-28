@@ -437,6 +437,7 @@ def shade(objs, rays, around=()):
                     k = free / max(total, 1e-6); seen[key] = max(.62 if faced else (.45 if o.parent else .18), k)      # a dial or a part that moves is never left dark
             k = seen[key]; col.data[li].color = (k, k, k, 1)
 
+DARKEST = .18     # how far a corner may darken what stands still; more where a lid hangs over the boards
 def bake(objs, rays, reach=.20):
     """The same by Cycles, for a whole room: a hundred times quicker, any wall within `reach` counting full."""
     s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = rays; s.cycles.use_denoising = False
@@ -450,7 +451,7 @@ def bake(objs, rays, reach=.20):
         if not o.hide_render:
             for q in bpy.context.selected_objects: q.select_set(False)
             o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO'); col = me.color_attributes['Shade']
-            col.data.foreach_get('color', v); floor = .62 if o.name == 'Faces' else (.45 if o.parent else .18); v = [1.0 if i % 4 == 3 else max(floor, c) for i, c in enumerate(v)]
+            col.data.foreach_get('color', v); floor = .62 if o.name == 'Faces' else (.45 if o.parent else DARKEST); v = [1.0 if i % 4 == 3 else max(floor, c) for i, c in enumerate(v)]
             if o.name == 'Room': v = [.40 + .60 * c for c in v]       # wide faces with few corners: a deep shade would run far along them
         col.data.foreach_set('color', v); o.hide_render = False
 
@@ -460,7 +461,7 @@ def finish(around=(), baked=False):
     for h, e in frames.items(): e.matrix_world = HOLDERS[h].matrix()
     objects = [build(p) for p in Part.all if p.f]
     bpy.context.view_layer.update()
-    if baked: bake(objects, 8 if FAST else 128)
+    if baked: bake(objects, 8 if FAST else 1024)      # (128 left clouds on plain walls)
     else: shade(objects, 24 if FAST else 160, around)
     tris = 0
     for o in objects: o.data.calc_loop_triangles(); tris += len(o.data.loop_triangles)

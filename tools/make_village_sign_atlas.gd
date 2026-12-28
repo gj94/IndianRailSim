@@ -1,6 +1,6 @@
 extends SceneTree
 ## Draws the hoardings and boards of game/village_signs.gd into
-## assets/textures/village_signs.png (1024 x 1024, full colour), with Godot's text
+## assets/textures/village_signs.png (1024 x 1536, full colour), with Godot's text
 ## shaping (Malayalam needs it). Windowed (it renders):
 ##   <godot> --path . --script res://tools/make_village_sign_atlas.gd
 ## then import (--headless --import) to refresh the texture.
@@ -13,11 +13,11 @@ func _initialize() -> void:
 	font.font_names = PackedStringArray(["Nirmala UI", "Noto Sans Malayalam", "Arial"])
 	font.font_weight = 700
 	var viewport := SubViewport.new()
-	viewport.size = Vector2i(SIZE, SIZE)
+	viewport.size = Vector2i(SIZE, roundi(SIZE * Signs.TALL))
 	viewport.transparent_bg = false
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
-	var canvas := Control.new();canvas.size = Vector2(SIZE, SIZE)
+	var canvas := Control.new();canvas.size = Vector2(viewport.size)
 	viewport.add_child(canvas)
 	for i in Signs.HOARDINGS.size():_hoarding(canvas, Signs.hoarding(i), Signs.HOARDINGS[i])
 	for i in Signs.BOARDS.size():_board(canvas, Signs.board(i), Signs.BOARDS[i])
@@ -30,7 +30,7 @@ func _initialize() -> void:
 	quit()
 
 func _px(r: Rect2) -> Rect2:
-	return Rect2(r.position * SIZE, r.size * SIZE)
+	return Rect2(r.position * Vector2(SIZE, SIZE * Signs.TALL), r.size * Vector2(SIZE, SIZE * Signs.TALL))
 
 func _rect(parent: Control, r: Rect2, colour: Color, radius: int = 0) -> Panel:
 	var p := Panel.new()
@@ -101,5 +101,11 @@ func _wall_ad(canvas: Control, cell: Rect2, w: Dictionary) -> void:
 	_rect(canvas, r, bg)
 	_rect(canvas, Rect2(r.position + Vector2(0, r.size.y * .80), Vector2(r.size.x, r.size.y * .20)), band)
 	_rect(canvas, Rect2(r.position + Vector2(0, r.size.y * .74), Vector2(r.size.x, r.size.y * .03)), band)
-	_text(canvas, w.ml, Rect2(r.position + Vector2(8, 4), Vector2(r.size.x - 16, r.size.y * .46)), 52, ink)
-	_text(canvas, w.en, Rect2(r.position + Vector2(8, r.size.y * .46), Vector2(r.size.x - 16, r.size.y * .27)), 26, ink)
+	var left := 0.0
+	if w.has("mark"):
+		# A round mark at the left, as painters put before a name.
+		left = 84.0
+		_rect(canvas, Rect2(r.position + Vector2(14, 12), Vector2(70, 70)), w.mark, 35)
+		_rect(canvas, Rect2(r.position + Vector2(27, 25), Vector2(44, 44)), bg, 22)
+	_text(canvas, w.ml, Rect2(r.position + Vector2(8 + left, 4), Vector2(r.size.x - 16 - left, r.size.y * .46)), 52, ink)
+	_text(canvas, w.en, Rect2(r.position + Vector2(8 + left, r.size.y * .46), Vector2(r.size.x - 16 - left, r.size.y * .27)), 26, ink)

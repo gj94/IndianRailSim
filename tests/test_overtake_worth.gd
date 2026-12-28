@@ -24,6 +24,7 @@ static func _world(clock: float) -> RailWorld:
 	var w := Kerala.build(false)
 	Rest.switches([])
 	w.clock_start = clock * 3600.0
+	w.dispatcher().rules.own_road = false # the start road is not the matter here, and it moves the scene by a minute
 	return w
 
 ## A local from Thiruvananthapuram Central standing at its call at Murukkampuzha (two

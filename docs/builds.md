@@ -1,4 +1,42 @@
-**Play folders kept:** R130, R131, R132 and R133, in `export/` and `D:/Games`. R125 to R129 were deleted from both at the user's word, 27 December 2026.
+**Play folders kept:** R130 to R135, in `export/` and `D:/Games`. R125 to R129 were deleted from both at the user's word, 27 December 2026.
+
+## R135 — real bridges, smoother roads, rain that comes and goes (local, 28 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R135-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R135-Windows` (4.8 GB, 599 files, every one compared by its SHA-256). At the user's word (go on until 10:00 without waiting; a finished build is committed and pushed as usual).
+
+- **In it:** `docs/r135-release-notes.md`. Source `0927b22f1`, no uncommitted changes. `sim/`, the route data and the native library are those of R134: its saved games load.
+- **Suite** (native, on `d48337525`, the source without the gathered lists): 3,139 passed, none failed. Shader check: 165 shaders, no error. Built with `-SkipTests`.
+- **The package**, 3840x2160, High, about 50 s of play each after the first 5 s, alone on the graphics card:
+
+| Place | median / p95 / p99 / worst, ms | over 33 ms |
+|---|---|---|
+| V005 07:30, Lakkiti, clear, cab | 13.5 / 16.4 / 18.1 / 22.0 | 0 |
+| V005 07:30, Lakkiti, heavy rain, cab, three times | 16.6 to 17.1 / 20.2 to 20.7 / 22.0 to 22.5 / 58.8, 27.7, 29.5 | 1, 0, 0 |
+| M096 20:00, near Madurai, light rain, head out | 10.7 / 12.4 / 14.8 / 41.0 | 1 |
+| Ernakulam platform 08:40, heavy rain | 16.9 / 17.2 / 17.5 / 26.8 | 0 |
+| L217 21:10, Thiruvananthapuram, night, head out | 12.0 / 13.8 / 14.5 / 230.7 | 2 |
+| the same in R134 | 11.5 / 13.6 / 14.4 / 230.7 | 2 |
+
+  The 231 ms are the simulation's first step after the clock starts at 21:10 (222 ms of waiting for it), the same in R134: for the timetable PC. The 58.8 ms did not come again; its cause is not known. `TRAIN_GAME_BODY_WATER_LOG=1` was on in these drives and costs about 20 ms every 5 s in rain (it reads back from the card): never on for a player, and not to be used when measuring; a fourth heavy drive without it: 16.6 / 20.1 / 21.8 / 25.4, none over 33 ms. No script errors; the known `p_image.is_null()`.
+- **Not proven:** the first rain in a dry journey was measured from source only (68.6 to about 12 ms), not in the package; a drive past a lit road bridge (the night drive's pictures show none close by); a long drive; a journey driven by hand; Home in the package.
+
+## R134 — the whole map runs, scenery from real data (local, 28 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R134-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R134-Windows` (4.9 GB, 599 files, every one compared by its SHA-256). At the user's word ("When R134 is ready, commit and push as usual. Don't wait for my approval").
+
+- **In it:** `docs/r134-release-notes.md`. Source `dbd5e3484`, no uncommitted changes.
+- **The day:** the whole-map day (582 services, 384 saved states), sealed: 64 of 64 replays the same with the lock round the native library. **Saves from before R134 do not load.**
+- **Suite** (native, on `5cbb626e8`): 3,069 passed, 1 failed (`test_home_preferences`: a settings file of the test could not be written while seven runs worked at once; it passes alone). The commits after it (things that get wet, the drain, light rain, wet crowns, the sound at changing ends) had the tests of what they touch; the group `test_crossing_*` did not end within its limit there and was only run in the full suite. Built with `-SkipTests`.
+- **The package**, 3840x2160, High, cab, about 50 s of play each after the first 5 s, while seven agents worked on the same PC:
+
+| Place | median / p95 / p99 / worst, ms | over 33 ms |
+|---|---|---|
+| V005 07:30, Lakkiti, clear | 13.5 / 16.3 / 18.0 / 40.3 | 1 |
+| V005 07:30, Lakkiti, heavy rain | 16.5 / 20.6 / 22.6 / 35.5 | 1 |
+| M096 20:00, near Madurai, light rain, head out | 10.7 / 14.6 / 19.3 / 40.8 | 3 |
+
+  In the first 5 s of each: 3 frames over 33 ms, the worst 64 ms. No script errors; the known `p_image.is_null()`.
+- **Not proven:** Home and the service list in the package itself, a long drive, a journey driven by hand, Pollachi, Dindigul and Madurai stations by day in the package.
 
 ## R133 — working cabs, lighter trains far away (local, 27 December 2026)
 

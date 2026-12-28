@@ -117,7 +117,10 @@ void fragment() {
 		float film = ground_wetness_lit(world_pos.xz, -.25-(1.0-smoothstep(1.2, 2.4, across))*.35, vec3(0.0, 1.0, 0.0));
 		float footprint = length(fwidth(world_pos.xz));
 		// The first minute stone by stone: each darkens as its own drop finds it.
-		float wet = gw.a>.02 ? mix(wet_first_drops(world_pos.xz, film, footprint), smoothstep(0.0, .5, film), .35) : smoothstep(0.0, .5, film);
+		// (Faded, never switched, as the rain begins and ends: a switch showed as a jump.)
+		float raining = smoothstep(0.0, .08, gw.a);
+		float wet = smoothstep(0.0, .5, film);
+		if(raining>0.0 && film<.8) wet = mix(wet, wet_first_drops(world_pos.xz, film, footprint), .65*raining);
 		// Then the bed soaks through: from damp dull stone in the first minutes to black glossy
 		// stone after half an hour (the soil under it as the measure of how long).
 		float soak = max(film_sheet(gw)*.7, smoothstep(.10, .65, gw.y)*smoothstep(.15, .6, gw.x));
@@ -130,6 +133,10 @@ void fragment() {
 		float soaked = smoothstep(.06, .80, gw.y);
 		float damp = smoothstep(.10, .45, weather_ground_patchy(world_pos.xz, gw.y, -.10+smoothstep(1.2, 2.6, across)*.25));
 		float bed = max(wet, damp);
+		// After the rain the tops of the stones dry first; between them the bed stays dark for hours.
+		float bare_top = top*(1.0-raining)*(1.0-smoothstep(.25, .75, film));
+		bed *= 1.0-.6*bare_top;
+		wet *= 1.0-.7*bare_top;
 		ALBEDO *= mix(1.0, mix(.80, mix(.33, .27, oil), soaked)*mix(mix(.90, .62, soaked), 1.0, top)*mix(1.0, .80, shoulder), bed);
 		ALBEDO = mix(ALBEDO, ALBEDO*vec3(1.12, .86, .70), dust*bed*.5);
 		// Dark stones with glints on the faces that catch the light, not a grey sheen of the

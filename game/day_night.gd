@@ -140,6 +140,10 @@ func _update(clock: float,force: bool=false) -> bool:
 	RenderingServer.global_shader_parameter_set("train_night_glow",1.8*state.night)
 	preload("res://game/train_night_lights.gd").set_night(state.night)
 	_ambient_energy=lerpf(NIGHT_AMBIENT,DAY_AMBIENT,state.daylight)*lerpf(1.0,float(weather.ambient),state.daylight)
+	# With global illumination on, the engine takes that in place of the ambient light within some 130 m of the eye, so
+	# the grey light that stands for the sun in rain (game/weather.gd) has to be given to it too.
+	var gi: float=GI_ENERGY*lerpf(1.0,maxf(float(weather.ambient)/1.15,1.0),smoothstep(0.0,.25,float(weather.get("rain",0.0)))*float(state.daylight))
+	if absf(environment.sdfgi_energy-gi)>.002:environment.sdfgi_energy=gi
 	# Tropical midday is crisp: firmer contrast and fuller colour by clear day,
 	# gentler at night so dark ground is not crushed to black.
 	var clear: float=state.daylight*(1.0-float(weather.overcast))
@@ -219,6 +223,7 @@ const SUN_PEAK:=2.4
 ## ballast clearly at 22:00 without the headlight.
 const MOON_PEAK:=.11
 const DAY_AMBIENT:=.8
+const GI_ENERGY:=1.3   # as world_view.gd sets it up
 const NIGHT_AMBIENT:=.55
 const DAY_CONTRAST:=1.1
 const GROUND_BOUNCE:=Color(.47,.37,.25)

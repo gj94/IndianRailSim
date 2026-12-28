@@ -3,6 +3,7 @@ import argparse,json,sys,math
 from pathlib import Path
 from collections import defaultdict
 from road_surfaces import ROOT,Ground,WIDTHS
+import shifted_roads
 from shapely.geometry import Polygon,Point,shape
 from shapely import affinity
 
@@ -25,7 +26,7 @@ def audit(report,context):
                 if key not in tiles:
                     path=ROOT/f'data/routes/kerala_coast/tiles/{tx}_{tz}.json';rows=[]
                     if path.exists():
-                        for f in json.loads(path.read_text(encoding='utf8')).get('features',[]):
+                        for f in shifted_roads.apply(key,json.loads(path.read_text(encoding='utf8')).get('features',[])):
                             if f['kind']!='road' or f['tags'].get('tunnel','no')!='no' or f['tags'].get('highway') in ('proposed','construction'):continue
                             line=affinity.translate(shape(f['geometry']),tx*512,tz*512)
                             # Runtime roads are flat-ended ribbons, not capsules

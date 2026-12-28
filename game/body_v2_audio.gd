@@ -93,13 +93,15 @@ func set_axles(axles: Array) -> void:
 	reset_positions()
 	_sched.setup(axles,JOINT_SPACING,JOINT_OFFSET)
 	for b in _bogies:
-		for id in b.ids: _roll_pb.stop_stream(id)
+		if _roll_pb!=null:
+			for id in b.get("ids",[]): _roll_pb.stop_stream(id) # (none while it rests: a standing or far train has no rolling sound running)
 	_smooth_normalizer=0.0
 	var described:=Model.describe(axles)
 	_identities=described.axles; _bogies=described.bogies
 	for i in _bogies.size():
 		var b: Dictionary=_bogies[i]
 		b.ids=[]; b.pitch=1.0; b.position=Vector3.ZERO; b.started=false
+		if _roll_pb==null: continue # it starts again with the next movement
 		for side in 2:
 			b.ids.append(_roll_pb.play_stream(_rolling_waves[side],fmod(i*Data.LOOP_STAGGER,8.0),-100.0,1.0))
 

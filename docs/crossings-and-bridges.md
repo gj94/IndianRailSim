@@ -76,7 +76,7 @@ railway near Ernakulam; its place on the map was not clear, so it was not built.
 
 | Item | Where |
 |---|---|
-| **Solid parapet** (1.1 m) and the **OHE protection screen** on it (steel posts every 2 m, top rail, dark see-through mesh with heavier wires every 0.5 m), up to 2.2 m over the deck | Every road overbridge deck segment that passes over a track (the scenery's railway footprint, `vegetation_clearance`), both sides |
+| (Since 28 Dec the bridge itself, its barriers and piers come from `docs/road-bridges.md`.) **Solid parapet** (1.1 m) and the **OHE protection screen** on it (steel posts every 2 m, top rail, dark see-through mesh with heavier wires every 0.5 m), up to 2.2 m over the deck | Every road overbridge deck segment that passes over a track (the scenery's railway footprint, `vegetation_clearance`), both sides |
 | **"അപകടം DANGER / 25000 VOLTS" plates** on the parapet face towards the trains | Over each track, both faces |
 | **ROB number plate** (yellow, "ROB No. n", n from the road's way id) | On the girder face over the track, one face |
 | **Soffit soot**: the deck's underside over the wires darkened | Over the tracks |

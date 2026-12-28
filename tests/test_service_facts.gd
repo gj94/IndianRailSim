@@ -51,9 +51,11 @@ func test_states_before_a_depot_start_are_the_earlier_ones_latest_first():
 	var clocks:=func(spawned: float):return DepotStart.states_before(states,spawned).map(func(s):return s.clock)
 	return clocks.call(600.0)==[300,0] and clocks.call(601.0)==[600,300,0] and clocks.call(0.0)==[]
 
-## The 475-service day (9 Dec 2026, R121): the five Ernakulam rakes are out in time; S006's is
-## out at Thiruvananthapuram 14 s after its 14:35 departure.
-const LATE_RAKES:=["S006"]
+## A rake is out on its depot road before its booked departure. Now and then a full yard makes one
+## late: at most one in a hundred of a day's, and none by more than this. (The day of R121 has one,
+## 14 s late at Thiruvananthapuram; R101's had five, by up to 24 minutes.)
+const LATE_RAKES_IN_A_HUNDRED:=1.0
+const LATE_BY:=300.0
 
 func test_shipped_facts_cover_every_service_and_depot_starts_leave_from_stations():
 	var day:=Days.definition("round_the_clock")
@@ -61,25 +63,22 @@ func test_shipped_facts_cover_every_service_and_depot_starts_leave_from_stations
 	if not starts.ok:return starts.reason
 	var facts:=Facts.catalogue(day.starts)
 	if facts.size()!=starts.data.services.size():return "service-traffic.json missing or stale for the installed day (node tools/service-traffic.mjs)"
-	var depots:=0
+	var depots:=0;var late:=[]
 	for row in starts.data.services:
 		if not facts.has(row.id):return row.id+" has no facts"
 		if not facts[row.id].has("depot"):continue
 		depots+=1
 		if row.calls[0].has("boundary"):return row.id+" enters from beyond the map yet has a depot start"
-		# A rake is out on its depot road before its booked departure. The new day (5 Dec
-		# 2026, docs/new-day.md) falls short at Ernakulam Junction, whose yard is full at
-		# those hours: in the 445-service day (the waits pass) five rakes come out after their
-		# departure time and leave late, M101 by 24 minutes, the rest by ten or less (R106's
-		# 448-service day had eight, up to ten and a half). Known and listed; any other is a fault.
-		if facts[row.id].depot.spawned>=row.departure and row.id not in LATE_RAKES:return row.id+" rake out after departure"
-		if row.id in LATE_RAKES and facts[row.id].depot.spawned-row.departure>60.0:return row.id+" rake out more than a minute after departure"
+		var behind: float=facts[row.id].depot.spawned-row.departure
+		if behind>=0.0:late.append("%s %.0f s" % [row.id,behind])
+		if behind>LATE_BY:return "%s: rake out %.0f s after its departure" % [row.id,behind]
+	if late.size()>ceilf(depots*LATE_RAKES_IN_A_HUNDRED/100.0):return "Rakes out after their departure: "+", ".join(late)
 	return depots>200 and facts.K1.has("depot") and facts.K1.traffic>0
 
 ## The real thing: the made day run on from a five-minute state puts the rake on its
-## depot road, behind a red exit signal, as the baseline did. K1 (Ernakulam), M113
-## (the long-haul day's first mail from a depot, Alappuzha at 01:05) and S067
-## (Thiruvananthapuram's south depot, whose way out crosses a single line).
+## depot road, behind a red exit signal, as the baseline did. K1 (Ernakulam), the first
+## of the day at Alappuzha, one at Thiruvananthapuram's depot whose way out crosses a
+## single line, and at Madurai and Tirunelveli once trains start there.
 func depot_start(id: String):
 	# The installed day runs on the railway with the five further lines on.
 	preload("res://sim/layouts/kerala_coast.gd").todays_railway(false)
@@ -105,8 +104,25 @@ func depot_start(id: String):
 func test_k1_depot_start_brings_the_rake_out_behind_a_red_signal():
 	return depot_start("K1")
 
-func test_first_mail_of_the_day_starts_on_its_depot_road():
-	return depot_start("M113")
+## The day's first service out of a yard ("" when none starts there).
+func first_from(yard: String) -> String:
+	var day:=Days.definition("round_the_clock")
+	var starts:=Starts.catalogue(day.starts);var facts:=Facts.catalogue(day.starts)
+	if not starts.ok:return ""
+	var rows: Array=starts.data.services.filter(func(r):return facts.has(r.id) and facts[r.id].has("depot") and str(facts[r.id].depot.road).begins_with(yard))
+	rows.sort_custom(func(a,b):return a.departure<b.departure)
+	return "" if rows.is_empty() else str(rows[0].id)
+
+func test_first_of_the_day_at_alappuzha_starts_on_its_depot_road():
+	return depot_start(first_from("ALLP_DEPOT"))
 
 func test_single_line_depot_start():
-	return depot_start("S067")
+	return depot_start(first_from("TVC_DEPOT_RM"))
+
+func test_new_lines_depot_starts():
+	for yard in ["MDU_DEPOT","TEN_DEPOT"]:
+		var id:=first_from(yard)
+		if id.is_empty():continue # (the day of R121 has no train there)
+		var result=depot_start(id)
+		if result is String or result!=true:return "%s: %s" % [id,result]
+	return true

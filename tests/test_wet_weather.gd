@@ -289,3 +289,49 @@ func test_roof_runoff_follows_the_rain_and_drains_after_it():
 func test_the_track_beds_standing_water_ships_off():
 	if not "const bool TRACK_STANDING_WATER = false;" in FileAccess.get_file_as_string("res://game/shaders/track_water.gdshaderinc"): return "switched on"
 	return true if "if(TRACK_STANDING_WATER &&" in FileAccess.get_file_as_string("res://game/shaders/track_ballast.gdshader") else "the ballast's water is not behind its switch"
+
+## Plain things made outside the shared materials (signal posts, boards, bridge paint) get wet and dry back exactly.
+func test_plain_things_soak_and_dry():
+	const Soak := preload("res://game/weather_soak.gd")
+	var post := StandardMaterial3D.new(); post.albedo_color = Color(.6, .5, .4); post.roughness = .7
+	var stone := StandardMaterial3D.new(); stone.albedo_color = Color(.6, .5, .4); stone.roughness = .9
+	Soak.add(post, .1); Soak.add_all({stone = stone, lamp = StandardMaterial3D.new()}, .3, {stone = .7, lamp = null})
+	Soak.update(1.0)
+	if post.roughness > .2 or stone.roughness > .4: return "not glossy: %.2f, %.2f" % [post.roughness, stone.roughness]
+	if stone.albedo_color.r >= post.albedo_color.r or post.albedo_color.r >= .6: return "stone should soak darker than paint"
+	var late := StandardMaterial3D.new(); late.roughness = .8; Soak.add(late, .1)
+	if late.roughness > .2: return "one made in the rain is dry"
+	Soak.update(0.0)
+	return true if post.albedo_color.is_equal_approx(Color(.6, .5, .4)) and is_equal_approx(stone.roughness, .9) and is_equal_approx(late.roughness, .8) else "not dry again"
+
+## A dry roof takes the first rain itself: a drizzle hardly drips off it, light rain after minutes, a storm at once.
+func test_a_dry_roof_takes_the_first_rain():
+	var began := {}
+	for rain: float in [.08, .25, .75, 1.0]:
+		var d = Drips.new(); d.runoff(1.0, 0.0, 0.0)
+		for second in 1200:
+			if d.runoff(1.0, rain, 1.0) > rain * .5: began[rain] = second; break
+		d.free()
+	if began.has(.08): return "twenty minutes of drizzle run off the roof"
+	if began[.25] < 180 or began[.25] > 700: return "light rain drips after %d s" % began[.25]
+	if began[.75] > 60 or began[1.0] > 25: return "heavy rain runs after %d s, a storm after %d s" % [began[.75], began[1.0]]
+	return true
+
+## What long rain put into stone outlasts its shine; paint dries with the film.
+func test_stone_stays_dark_after_the_film():
+	const Soak := preload("res://game/weather_soak.gd")
+	var stone := StandardMaterial3D.new(); stone.albedo_color = Color(.6, .6, .6); stone.roughness = .9
+	var paint := StandardMaterial3D.new(); paint.albedo_color = Color(.6, .6, .6); paint.roughness = .9
+	Soak.apply(stone, .65, 0.0, 1.0); Soak.apply(paint, .1, 0.0, 1.0)
+	if stone.albedo_color.r > .5 or not is_equal_approx(stone.roughness, .9): return "stone %.2f, %.2f" % [stone.albedo_color.r, stone.roughness]
+	return true if is_equal_approx(paint.albedo_color.r, .6) else "wet paint without a film"
+
+## The side of a car a wet floor mirrors is the one that faces the camera.
+func test_the_side_of_a_train_stands_beside_a_wet_floor():
+	const Standing := preload("res://game/weather_standing.gd")
+	var sides := Standing.walls(Transform3D(Basis(), Vector3(10, 2, 0)), 12.0, Vector3(16, 4, 0))
+	if sides.size() != 1: return "%d sides" % sides.size()
+	var ends: Color = sides[0][0]; var heights: Color = sides[0][1]
+	if absf(ends.r - 11.6) > .01 or absf(ends.b - 11.6) > .01 or absf(absf(ends.g - ends.a) - 24.0) > .01: return str(ends)
+	if heights.r < 2.5 or heights.g < 5.5 or heights.a != 1.0: return str(heights)
+	return true if Standing.walls(Transform3D(), 12.0, Vector3(0, 2, 0)).size() == 2 else "from inside both sides stand"

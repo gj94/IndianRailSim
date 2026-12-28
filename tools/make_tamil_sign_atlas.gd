@@ -14,9 +14,13 @@ func _initialize() -> void:
 	viewport.transparent_bg = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Nirmala UI", "Noto Sans Tamil", "Noto Sans Malayalam", "Arial"])
-	font.font_weight = 700
+	var thin := SystemFont.new()
+	thin.font_names = PackedStringArray(["Nirmala UI", "Noto Sans Tamil", "Noto Sans Malayalam", "Arial"])
+	thin.font_weight = 700
+	# Windows gives the thin face whatever weight is asked for; sign painters use a broad brush.
+	var font := FontVariation.new()
+	font.base_font = thin
+	font.variation_embolden = .85
 	var texts: Array = Words.all_texts()
 	for i in texts.size():
 		var r: Rect2 = Words.cell(i)

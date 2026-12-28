@@ -16,12 +16,13 @@ const RANGE := 700.0
 ## The cone drawn round a beam: a little wider than the lamp's 12 degrees, so the soft edge
 ## fits inside it.
 const HALF_ANGLE := 15.0
-## Light scattered by rain at full rate (heavy .75, stormy 1), per unit of lamp energy.
+## Light scattered by rain at full rate (heavy .75, stormy 1) for a bright headlight.
 ## (.009 until 7 December 2026: head out at night in a storm it laid a flat grey sheet over the
 ## track ahead, hiding the ballast the lamp lights. Rain in a headlight shows as lit streaks
 ## and a faint glow near the lamp, not as fog: a quarter of it.)
-## (.0022 was still a plain grey disc over the track head out, the same evening: .0009.)
-const GAIN := .0009
+## (.0022 was still a plain grey disc over the track head out, the same evening: .0009. That was per unit
+## of the lamp's energy, 105 then.)
+const GAIN := .0945
 var rain
 var _cones: Array[MeshInstance3D] = []
 var _materials: Array[ShaderMaterial] = []
@@ -101,14 +102,14 @@ func _frame(delta: float) -> void:
 		m.set_shader_parameter("lamp_position",at)
 		m.set_shader_parameter("lamp_direction",d)
 		m.set_shader_parameter("colour",Vector3(lamp.light_color.r,lamp.light_color.g,lamp.light_color.b))
-		m.set_shader_parameter("strength",lamp.light_energy*GAIN*density*(1.0+.4*WeatherState.gust)*share)
+		m.set_shader_parameter("strength",NightLights.level(lamp)*GAIN*density*(1.0+.4*WeatherState.gust)*share)
 		m.set_shader_parameter("sheet_phase",_phase)
 
 ## The lit headlight beams within range, nearest first.
 func _choose(eye: Vector3) -> Array:
 	var found:=[]
 	for lamp in NightLights.beams:
-		if not is_instance_valid(lamp) or not lamp.is_inside_tree() or not lamp.is_visible_in_tree() or lamp.light_energy<5.0:continue
+		if not is_instance_valid(lamp) or not lamp.is_inside_tree() or not lamp.is_visible_in_tree() or NightLights.level(lamp)<.05:continue
 		var d:=lamp.global_position.distance_to(eye)
 		if d<RANGE:found.append([d,lamp])
 	found.sort_custom(func(a,b):return a[0]<b[0])

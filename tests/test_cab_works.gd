@@ -382,7 +382,8 @@ func test_the_classes_descriptions():
 ## The floor of a cab with a room of its own is baked anew (tools/blender/bake_cab_floor.py): one stands up
 ## beside the seat, walks out of the cab and comes back in.
 func test_the_floor_of_a_new_room_leads_out_and_in():
-	var grids: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/walkways.json"))
+	preload("res://game/cab/floors.gd").add()      # (some are in assets/models/cabs/floors.json)
+	var grids: Dictionary = preload("res://game/train_walk.gd")._profiles
 	for key: String in Classes.DESKS:
 		var d := Classes.desk(key)
 		if not d.has("room"): continue

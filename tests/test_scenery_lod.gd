@@ -77,3 +77,19 @@ func test_shadow_batch_keeps_all_triangles_and_rejects_alpha_or_deformation():
 	if not result[0].mesh.get_aabb().grow(.001).encloses(bounds):return "Transformed source silhouette lost"
 	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	return preload("res://game/scenery_shadow.gd").build(parts)==parts
+
+## However a batch comes into being (far off, near by, or right at a joint) one of its levels is drawn.
+## The engine shows a hidden node once it is a margin inside its range, and hides a shown one a margin outside.
+func test_no_gap_between_levels() -> Variant:
+	var Lod:=preload("res://game/scenery_lod.gd")
+	var ends:=[0.0,40.0,85.0,140.0,230.0];var nodes:=[]
+	for i in 4:
+		var node:=MeshInstance3D.new();Lod.joined(node,ends[i],ends[i+1],i==3);nodes.append(node)
+	var bad:=""
+	for step in range(1,2270):
+		var d:=step*.1;var drawn:=0
+		for node: MeshInstance3D in nodes:
+			if d>node.visibility_range_begin+node.visibility_range_begin_margin-.001 and d<node.visibility_range_end-node.visibility_range_end_margin+.001:drawn+=1
+		if drawn==0:bad="nothing drawn at %.1f m" % d
+	for node in nodes:node.free()
+	return bad if not bad.is_empty() else true

@@ -59,6 +59,6 @@ Copy-Item -LiteralPath $dll -Destination (Join-Path $Out 'railcore.dll')
 & $Godot --headless --path $root --script res://tools/write_export_notices.gd -- ((Join-Path $Out 'ENGINE-LICENSES.txt').Replace('\', '/'))
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $Out 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'docs/assets.md') -Destination (Join-Path $Out 'ASSET-SOURCES.md')
-$notice = (@(Get-ChildItem -LiteralPath (Join-Path $root 'data/routes') -Directory) + @(Get-Item -LiteralPath (Join-Path $root 'data/scenery/open_trackside')) | ForEach-Object { Join-Path $_.FullName 'README.md' } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { [IO.File]::ReadAllText($_) }) -join "`n---`n`n"
+$notice = (@(Get-ChildItem -LiteralPath (Join-Path $root 'data/routes') -Directory) + @(Get-Item -LiteralPath (Join-Path $root 'data/scenery/open_trackside')) + @(Get-Item -LiteralPath (Join-Path $root 'assets/open_trackside')) | ForEach-Object { Join-Path $_.FullName 'README.md' } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { [IO.File]::ReadAllText($_) }) -join "`n---`n`n"
 [IO.File]::WriteAllText((Join-Path $Out 'MAP-DATA-LICENSE.md'), $notice)
 Write-Host "Ready: $(Join-Path $Out 'TrainGame.exe')"

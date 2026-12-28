@@ -324,7 +324,12 @@ func test_a_timetable_without_reversals_is_untouched():
 		if stops.any(func(c): return c.has("reverse")): return t.id + " reverses"
 		for stop in stops:
 			for k in stop: keys[k] = true
+	# (What the timetable books itself is no gain: a long train's call may name the platforms it fits.)
+	var booked := {}
+	for s: Dictionary in data.services:
+		for stop: Dictionary in s.stops:
+			for k in stop: booked[k] = true
 	for k in ["reverse", "reversed", "depart_direction", "platforms"]:
-		if keys.has(k): return "A shipped call has " + k
+		if keys.has(k) and not booked.has(k): return "A shipped call has " + k
 	if JSON.stringify(built.data) != JSON.stringify(JSON.parse_string(JSON.stringify(data))) and built.data.services.size() != data.services.size(): return "Normalised day differs"
 	return true

@@ -4,6 +4,7 @@ extends RefCounted
 const DESKS := {
 	wap7 = "res://game/cab/wap7.gd",
 	ir_wap5 = "res://game/cab/wap5.gd",
+	ab2_wap5 = "res://game/cab/ab2_wap5.gd",
 	vb_dtc = "res://game/cab/vande_bharat.gd",
 	ir_wdm3a = "res://game/cab/wdm3.gd",
 	ir_wdm3d = "res://game/cab/wdm3d.gd",
@@ -13,6 +14,9 @@ const DESKS := {
 	ir_wdp4 = "res://game/cab/wdp4.gd",
 	ir_wdp4b = "res://game/cab/wdp4b.gd",
 	ir_wdp4d = "res://game/cab/wdp4d.gd",
+	wag9 = "res://game/cab/wag9.gd",
+	wag12b_a = "res://game/cab/wag12b.gd",
+	wag12b_b = "res://game/cab/wag12b.gd",
 }
 ## Descriptions given by a test or a tool, before those above: key -> description.
 static var given := {}

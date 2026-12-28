@@ -153,12 +153,12 @@ func test_deterministic_across_threads():
 ## takes the switch.
 func test_shaders_carry_the_wear():
 	var arch:=FileAccess.get_file_as_string("res://game/shaders/scenery_architecture.gdshader")
-	if not arch.contains("house_wear.gdshaderinc") or not arch.contains("house_weather("):return "architecture shader lacks the wear"
+	if not arch.contains("house_wear.gdshaderinc") or not arch.contains("house_weather_by("):return "architecture shader lacks the wear"
 	if not arch.contains("category==11"):return "no mapped-building facade"
 	var inc:=FileAccess.get_file_as_string("res://game/shaders/house_wear.gdshaderinc")
 	if not inc.contains("uniform float house_wear"):return "no house_wear uniform"
 	if inc.contains("sampler2D"):return "the wear must not bring textures"
-	var imp:=FileAccess.get_file_as_string("res://game/shaders/scenery_impostor.gdshader")
+	var imp:=FileAccess.get_file_as_string("res://game/shaders/scenery_impostor.gdshaderinc")
 	if not imp.contains("building_wear"):return "impostors do not follow the wear"
 	var veh:=FileAccess.get_file_as_string("res://game/shaders/road_vehicle.gdshader")
 	if not veh.contains("uniform float grime"):return "vehicles have no grime switch"

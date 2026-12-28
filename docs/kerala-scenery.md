@@ -110,6 +110,7 @@ The full-mesh tree band still ends 220 m from the line (1,800 attempts per tile)
 
 OSM maps only part of the lineside houses, so the corridor read as open lawn.
 (Between Kollam and Kayamkulam the real houses and trees stand in their place: `docs/open-trackside-data.md`.)
+(What the real houses, flats and shops look like since 27 December 2026: `docs/houses.md`.)
 
 `game/kerala_homesteads.gd` adds reconstructed homesteads (tagged
 `source=reconstructed_infill`; artistic, not surveyed):

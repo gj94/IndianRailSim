@@ -61,7 +61,7 @@ static func _batch(library,kind: String,group: Dictionary,mesh: Mesh,offset: Tra
 	node.set_meta("house_lod_role",role);node.set_meta("scenery_kind",kind)
 	var Lod:=preload("res://game/scenery_lod.gd")
 	if role==1:Lod.billboard(node,group,start,finish,kind,true)
-	else:Lod.level(node,start,finish)
+	else:Lod.joined(node,start,finish,role==2) # (the model gives way to the hull's shadow: no gap between them)
 	if role==1:
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.set_meta("impostor",true)
@@ -72,5 +72,5 @@ static func _batch(library,kind: String,group: Dictionary,mesh: Mesh,offset: Tra
 static func set_reference(root: Node,enabled: bool) -> void:
 	for node in root.find_children("HouseLOD_*","MultiMeshInstance3D",true,false):
 		var role: int=node.get_meta("house_lod_role")
-		if role==0:node.visibility_range_end=1800.0 if enabled else NEAR
+		if role==0:node.visibility_range_end=1800.0 if enabled else NEAR+.5
 		else:node.visible=not enabled

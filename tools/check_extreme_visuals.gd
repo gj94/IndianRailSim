@@ -536,7 +536,8 @@ func _build_fixture() -> void:
 	lamp.omni_range=18.0;lamp.shadow_enabled=true;scene.add_child(lamp)
 
 	var ground:=_shader("geographic_ground")
-	for pair in [["grass_albedo","leafy_grass","diff"],["grass_normal","leafy_grass","nor_gl"],
+	preload("res://game/verge_growth.gd").dress(ground)
+	for pair in [
 		["soil_albedo","red_laterite_soil_stones","diff"],["soil_normal","red_laterite_soil_stones","nor_gl"]]:
 		ground.set_shader_parameter(pair[0],_ph(pair[1],pair[2]))
 	# Synchronous source-equivalent macro noise avoids NoiseTexture2D worker timing.
@@ -688,7 +689,7 @@ func _shader(name: String) -> ShaderMaterial:
 	material.shader=load("res://game/shaders/"+name+".gdshader")
 	if material.shader==null:asset_error="Missing source shader: "+name
 	else:
-		var required: String={"geographic_ground":"grass_albedo","scenery_road":"surface_albedo",
+		var required: String={"geographic_ground":"carpet_leaf","scenery_road":"surface_albedo",
 			"station_surface":"surface_kind","geographic_water":"route_origin"}[name]
 		if not material.shader.get_shader_uniform_list().any(func(uniform):return str(uniform.name)==required):
 			asset_error="Source shader failed to expose its required uniform: "+name

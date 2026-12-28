@@ -1,0 +1,67 @@
+{
+ "code": "IJK",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 246.9,
+ "yard_half_R": 685.1,
+ "fans": {
+  "U": {
+   "L": 246.9,
+   "R": 685.1
+  },
+  "D": {
+   "L": 246.9,
+   "R": 685.1
+  }
+ },
+ "station_heart": 45.6,
+ "roads": [
+  {
+   "offset": 0.0,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 381168050,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -156.9,
+    443.1
+   ],
+   "evidence": "OSM way 381168050, mapped +0.0 m from the axis; platform as mapped"
+  },
+  {
+   "offset": 5.57,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 381168053,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 381168053, mapped +5.6 m from the axis; no platform"
+  },
+  {
+   "offset": 10.35,
+   "road": 3,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 640201784,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -134.4,
+    465.6
+   ],
+   "evidence": "OSM way 640201784, mapped +10.3 m from the axis; turnouts -247 and 685 m from the station point; platform as mapped"
+  }
+ ],
+ "register_platforms": 2
+}

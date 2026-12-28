@@ -70,7 +70,7 @@ static func out_direction(t: Train, st: Dictionary, direction: int) -> int:
 static func serves(w, t: Train, road: String, dir: int, following: Dictionary) -> bool:
 	if not w.graph.allows(road, -dir): return false
 	var marker: float = preload("res://sim/berth_clearance.gd").marker(w, t, road, dir)
-	return w._reaches(road, -dir, marker - dir * t.length, following)
+	return w._leads(t, road, -dir, marker - dir * t.length, following)
 
 ## The dispatcher moved a reversing call to another road (or another marker):
 ## where the train will stand and leave from move with it.
@@ -87,6 +87,7 @@ static func change_ends(w, t: Train) -> bool:
 	if not pending(tt) or t.speed > .01: return false
 	var stop: Dictionary = tt.stops[tt.index]
 	if t.path[0].edge != stop.block or t.path[0].dir != int(stop.direction): return false
+	if not preload("res://sim/fouling.gd").may_turn(w, t): return false
 	# In a headshunt the rake is propelled back (`propel`, sim/shunt.gd): the consist
 	# stays as it stands, no locomotive runs round.
 	if not t.turn_back(w.graph, t.can_change_ends or bool(stop.get("propel", false))): return false

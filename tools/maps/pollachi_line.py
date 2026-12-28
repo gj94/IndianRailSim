@@ -39,6 +39,7 @@ LOCAL = {'PDGM': 'പുതുനഗരം', 'VDK': 'വടകന്നികാ
 # Pollachi Jn laid whole from the map (a single-line station plan), the Podanur line its branch.
 POY_PLAN = (1000.0, 1000.0, [('P', 'L', 'CNV')])
 LOOP_WAYS_WIDE = 40.0
+PLATFORM_ROOM = 6.1     # the least from track to track with a platform between (as palakkad_line.station_roads)
 # Platforms by the research (docs/palakkad-nagercoil-extension.md 2.1-2.2) where it gives them.
 PLATFORMS = {'PGTN': 4, 'POY': 3, 'UDT': 3, 'PLNI': 3, 'CNV': 2}
 
@@ -203,7 +204,9 @@ def loop_extent(C, R, route_set, way_id, s_at):
 
 def single_roads(C, R, T, route_set, code, s_at, s_line):
     """A single-line station's roads from the mapped cross-section: the running track road 1
-    (Down main), each parallel mapped loop a road on the Up lane; platform faces where
+    (Down main), each parallel mapped loop a road: on the Up lane those on the hand of the loop nearest
+    the main, on the main's own (Down) lane those on the other hand, or their leads would cross the
+    main without points (tools/check_track_spacing.gd); platform faces where
     mapped, else one on the running track (and one on the first loop of a crossing station,
     so trains crossing there both call). Loop lengths between their turnouts, measured."""
     tracks, plats = T(s_line, LOOP_WAYS_WIDE)
@@ -235,17 +238,25 @@ def single_roads(C, R, T, route_set, code, s_at, s_line):
             ext = loop_extent(C, R, route_set, t['way'], s_at)
             if not ext: continue   # a siding (it does not rejoin the running track at both ends): not a road
             road['loop_m'] = round(ext[1]-ext[0], 1); road['loop_from_to'] = [round(ext[0]-s_at, 1), round(ext[1]-s_at, 1)]
+            if len(roads) > 1 and off*roads[1]['offset'] < 0: road['lane'] = 'D'
         road['road'] = len(roads)+1
         roads.append(road)
     # Faces the map does not show, up to the research's platform count (else one on the running
     # track and one on the first loop, so trains crossing there both call): on the roads without
-    # one, nearest the running track first, on their side away from it.
+    # one, nearest the running track first, on their side away from it. No platform goes between
+    # two tracks closer than PLATFORM_ROOM: it stands on the outer side of the next road instead,
+    # as at a crossing station with the running track in the middle and a loop on either hand.
     want = PLATFORMS.get(code, 2 if len(roads) > 1 else 1)
     have = sum(len(r.get('platform_sides', [r['platform_side']] if r['platform_width'] > 0 else [])) for r in roads)
     for r in sorted(roads, key=lambda r: abs(r['offset'])):
         if have >= want: break
         if r['platform_width'] > 0: continue
         side = (-side_loop if r['road'] == 1 else (1 if r['offset'] > 0 else -1))
+        while True:
+            near = [o for o in roads if 0 < (o['offset']-r['offset'])*side < PLATFORM_ROOM]
+            if not near: break
+            r = min(near, key=lambda o: abs(o['offset']-r['offset']))
+        if r['platform_width'] > 0: continue
         r['platform_side'] = side; r['platform_width'] = 3.43; r['evidence'] += '; platform face reconstructed (not mapped; research platform count)'
         have += 1
     info = dict(mapped_faces=sum(len(v) for v in faces.values()), transect=[dict(offset=round(t['offset']-u0, 2), way=t['way'], service=t['service']) for t in tracks])

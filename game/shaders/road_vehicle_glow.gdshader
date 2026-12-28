@@ -22,6 +22,7 @@ uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 colour;
 varying float facing;
+varying vec2 on_card; // the pool: metres across, metres ahead
 
 void vertex() {
 	colour = INSTANCE_CUSTOM.rgb;
@@ -54,6 +55,7 @@ void vertex() {
 		MODELVIEW_MATRIX[3].z += .35;
 	} else {
 		// The pool lies along the instance's own -Z (only its width is scaled).
+		on_card = vec2(VERTEX.x, -VERTEX.z);
 		VERTEX.z -= INSTANCE_CUSTOM.a * run_age;
 		facing = 1.;
 	}
@@ -73,10 +75,12 @@ void fragment() {
 		float d = length(p);
 		a = pow(max(0., 1. - d), 3.) * mix(.12, 1., facing * facing);
 	} else {
-		// Brightest just ahead of the vehicle (UV.y 1 at the vehicle, 0 far ahead), wide at the far end.
-		float along = clamp(UV.y, 0., 1.);
-		float spread = mix(.45, 1., 1. - along);
-		a = (1. - smoothstep(.2, 1., abs(p.x) / spread)) * smoothstep(0., .55, 1. - along) * (1. - smoothstep(.82, 1., along)) * .55;
+		// Brightest just ahead of the vehicle, wide at the far end, without an edge at the sides.
+		// The light thins out with the distance and ends in nothing before the card does.
+		float ahead = clamp((on_card.y - .5) / 12.5, 0., 1.);
+		float side = on_card.x / mix(1.6, 3.6, ahead);
+		float across = exp(-4.5 * side * side) * max(0., 1. - side * side);
+		a = across * smoothstep(0., .14, ahead) * exp(-2.6 * ahead) * (1. - smoothstep(.3, 1., ahead)) * .22;
 		// (A wet road mirrors the beam away: the pool on it nearly goes.)
 		a *= 1. - .95 * wet;
 	}

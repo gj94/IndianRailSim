@@ -8,6 +8,15 @@ import {spawnSync} from 'node:child_process';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const normalized = (bytes, path) => path.endsWith('.bin') ? bytes : bytes.toString('utf8').replaceAll('\r\n', '\n');
+// Places where a road jumps: more than 0.3 m, and steeper than 13 in 100 (a ramp has 11 at most, a street on a
+// slope of the land can have a little more), from one point to the next.
+export function roadSteps(segments) {
+  return segments.filter(([, ax, az, ay, bx, bz, by]) => Math.abs(by-ay) > .3 && Math.abs(by-ay) > .13*Math.hypot(bx-ax, bz-az));
+}
+const MOST_STEPS = 88;    // there were 90 on 27 December 2026; never more than this
+// Higher than 2 m: the side of a cutting or an underpass in the terrain itself.
+export const MOST_HIGH_STEPS = 7;
+
 export async function verifyRoadSurfaces(root, data, contextPath) {
   assert.equal(data.revision, 1);
   assert(data.inputs && Object.keys(data.inputs).length, 'Missing road-profile input hashes. Regenerate road surfaces.');
@@ -19,14 +28,14 @@ export async function verifyRoadSurfaces(root, data, contextPath) {
   // Line north of Ernakulam (R73).
   const northNames = (await readdir(join(root, 'data/routes/kerala_north/tiles'))).filter(n => n.endsWith('.json')).sort();
   assert.equal(sha(northNames.join('\n')), data.north_tile_names_sha256, 'Northern scenery tile inventory changed. Regenerate road surfaces.');
-  // The Dindigul and Pollachi lines' tiles (their own profile file, same rule).
+  // The further lines' tiles (their own profile file, same rule).
   const held = new Set([...tileNames, ...inlandNames, ...northNames]);
   const extension = new Set();
-  for (const line of ['dindigul', 'pollachi'])
+  for (const line of ['palakkad', 'nilambur', 'guruvayur', 'dindigul', 'pollachi'])
     for (const n of await readdir(join(root, `data/routes/kerala_${line}/tiles`)).catch(() => []))
       if (n.endsWith('.json') && !held.has(n)) extension.add(n);
   if (data.extension_tile_names_sha256 !== undefined || extension.size)
-    assert.equal(sha([...extension].sort().join('\n')), data.extension_tile_names_sha256, 'Dindigul and Pollachi scenery tile inventory changed. Regenerate road surfaces.');
+    assert.equal(sha([...extension].sort().join('\n')), data.extension_tile_names_sha256, 'The further lines\' scenery tile inventory changed. Regenerate road surfaces.');
   const context = await readFile(contextPath);
   assert.equal(sha(normalized(context, contextPath)), data.context_sha256, 'Rendered railway/precinct geometry changed. Regenerate road surfaces.');
   for (const [path, hash] of Object.entries(data.inputs)) {
@@ -53,8 +62,21 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const result = spawnSync(engine, ['--headless','--path',root,'--script','res://tools/export_scenery_context.gd'], {encoding:'utf8',windowsHide:true});
   assert.equal(result.status, 0, result.error?.message || result.stderr || result.stdout);
   assert(!/^(SCRIPT ERROR:|ERROR:)/m.test(result.stdout + result.stderr), 'Cannot build rendering context: ' + result.stderr);
+  const steps = [], ends = [];
   for (const name of ['road-surfaces.json', 'road-surfaces-extension.json']) {
     const data = JSON.parse(await readFile(join(root, 'assets/models/scenery', name), 'utf8'));
     console.log(name, 'current:', await verifyRoadSurfaces(root, data, join(root, '.local/scenery-context.json')));
+    steps.push(...roadSteps(data.segments));
+    // (A way without rows is not drawn up there: the end is only a joint with a road that is.)
+    const drawn = new Set(data.segments.map(r => r[0]));
+    assert(data.raised_ends_near_a_track, 'No list of raised ends. Regenerate road surfaces.');
+    ends.push(...data.raised_ends_near_a_track.filter(e => drawn.has(e[0])));
   }
+  console.log('steps of more than 0.3 m in a road:', steps.length);
+  assert(steps.length <= MOST_STEPS, `Roads jump at ${steps.length} places (${MOST_STEPS} at most), the worst at ` +
+    steps.sort((a, b) => Math.abs(b[6]-b[3])-Math.abs(a[6]-a[3])).slice(0, 5).map(r => `${r[0]} (${r[1]}, ${r[2]}) ${Math.abs(r[6]-r[3]).toFixed(1)} m`).join('; '));
+  const high = steps.filter(r => Math.abs(r[6]-r[3]) > 2);
+  console.log('of them higher than 2 m:', high.length);
+  assert(high.length <= MOST_HIGH_STEPS, `${high.length} steps in a road are higher than 2 m (${MOST_HIGH_STEPS} at most).`);
+  assert.deepEqual(ends, [], 'A bridge or ramp ends in the air within 60 m of a track (way, x, z, metres up).');
 }

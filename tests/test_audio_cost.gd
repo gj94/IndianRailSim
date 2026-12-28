@@ -172,13 +172,19 @@ func test_a_standing_train_beside_the_listener_leaves_nothing_playing():
 	var playing_standing := []
 	for child in sound.get_children():
 		if child is AudioStreamPlayer and child.playing: playing_standing.append(child.bus)
+	# Changing ends while it stands: the voices rest, and there is none to stop (a script error, 28 December 2026).
+	sound.set_axles(preload("res://sim/stock/ported_stock.gd").sound_axles("memu3"))
+	var changed: bool = sound._bogies.size() > 0 and sound._bogies.all(func(b): return b.get("ids", [0]).is_empty())
 	train.speed = 8.0
 	for frame in 30:
 		world.step(1.0 / 60.0); train.speed = 8.0
 		sound._process(1.0 / 60.0)
+	var voices: bool = sound._bogies.all(func(b): return b.get("ids", []).size() == 2)
 	var moving := [sound._rolling_idle, sound._rolling.playing, sound._roll_gain > 0.0]
 	var shared: bool = sound._rolling_waves == preload("res://game/body_v2_audio.gd").shared_waves().rolling and sound._squeal_waves == Sound.shared_squeal_waves()
 	sound.free(); ear.free()
+	if not changed: return "Changing ends at a stand did not go through"
+	if not voices: return "A bogie has no rolling voice after changing ends and moving off"
 	if standing[2]: return "The train beside the listener went dormant: the test is not exercising rolling"
 	if standing[0] != true or standing[1] != false: return "A standing train still plays its rolling voices (idle %s, playing %s)" % [standing[0], standing[1]]
 	if not playing_standing.is_empty(): return "A standing train beside the listener still has players running (silent, they keep their buses' effects running in the mixer): %s" % [playing_standing]

@@ -18,7 +18,6 @@ extends RefCounted
 const PoolJob := preload("res://game/pool_job.gd")
 
 const Frames := preload("res://sim/line_frames.gd")
-const CROSSINGS_PATH := "res://data/terrain/level_crossings.json"
 const TUNNELS_PATH := "res://data/terrain/tunnels.json"
 
 const HORIZON := 1400.0        # metres of the way ahead followed in one walk
@@ -75,8 +74,9 @@ class State:
 ## Reads both maps. Pure file and JSON work: safe on a worker thread, done once.
 static func read_maps() -> Dictionary:
 	var out := {crossings = [], tunnels = []}
-	if FileAccess.file_exists(CROSSINGS_PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(CROSSINGS_PATH))
+	var sites: String = preload("res://game/level_crossing_view.gd").sites_path()
+	if FileAccess.file_exists(sites):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(sites))
 		if data is Dictionary:
 			var number := 0
 			for row: Dictionary in data.get("crossings", []):

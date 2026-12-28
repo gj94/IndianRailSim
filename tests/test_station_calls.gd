@@ -50,7 +50,8 @@ func test_the_timetable_says_who_is_quiet():
 		if Calls.quiet(_plain.graph, _plain.stations[0]): return "a railway with no timetable has quiet stations"
 	for road in roads:
 		if not owned.has(road) and "_PORTAL" not in road: return "a call at %s, which is no station's platform road" % road
-	return true if quiet > 10 and busy > 100 else "%d quiet, %d with calls" % [quiet, busy]
+	# (How many are quiet is the day's business: 6 of 199 since the whole-map day. One is needed for the tests below.)
+	return true if quiet > 0 and busy > 100 else "%d quiet, %d with calls" % [quiet, busy]
 
 func test_a_quiet_station_has_its_staff_and_no_crowd():
 	var bad := _worlds()

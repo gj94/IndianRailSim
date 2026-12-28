@@ -31,7 +31,7 @@ calendar dates, seasonal variation, weather or real lunar phases.
   shutters retain their daytime PBR inputs. Geometry-derived eight-view masks
   keep distant impostor windows lit too; mapped buildings carry per-window
   occupancy seeds. Shop glassware is excluded from emission.
-- Porch fixtures are instanced (up to 96 nearby), with eight persistent,
+- Porch fixtures are instanced (up to 224 nearby), with eight persistent,
   shadow-free local lights. Slots fade before retirement and retain their house
   identity as distance ordering changes. Scenery streaming/origin shifts update
   the fixtures; hidden chunks cannot leave orphan lights. Remote buildings use

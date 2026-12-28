@@ -312,6 +312,9 @@ generate mipmaps for stable distance rendering.
 | WDM3A and WDM3D working cab: desk, room, seats | `assets/models/cabs/wdm3a_desk.glb`, `assets/models/cabs/wdm3d_desk.glb` (lettering and scales inside) | built by `tools/blender/build_cab_desk_wdm3.py`; photographs, videos and texts looked at only (`docs/cabs/wdm3.md`), no pixels, drawings or makers' names incorporated. Lettering drawn with Inter (SIL Open Font Licence 1.1), the font in Blender's own data; the font itself is not shipped | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
 | WAP4 working cab: desk, instruments, handles, walls, ceiling, seats | `assets/models/cabs/wap4_desk.glb`, `assets/models/cabs/wap4_desk_wap4_sheet.png` (its lettering and scales) | built by `tools/blender/build_cab_desk_wap4.py`; photographs looked at only (`docs/cabs/wap4.md`), no pixels, drawings or makers' names incorporated. Lettering drawn with Inter (SIL Open Font Licence 1.1), the font in Blender's own data; the font itself is not shipped | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
 | WAP5 driver's cab: the whole room and the working desk | `assets/models/cabs/wap5_desk.glb`, `assets/models/cabs/wap5_desk_sheet.png` (its lettering and scales), `assets/models/cabs/wap5_desk_cloth.png` (the check of the seats); parts taken from gj94's model: `tools/blender/parts/cab_fittings.blend` | built by `tools/blender/build_cab_desk_wap5.py`, desk as the WAP7's (`tools/blender/cab_desk_clw.py`); seat, fan, lights, blind, rear door, pedals and other small parts cut out of gj94's own `WAP7_detail_v02` with `tools/blender/pick_cab_parts.py` and made light by `tools/blender/cab_slim.py`; photographs looked at only (`docs/cabs/wap5.md`), no pixels or makers' names incorporated. Lettering drawn with Inter (OFL 1.1), as above | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
+| WAG-9 driver's cab: the whole room and the working desk | `assets/models/cabs/wag9_desk.glb`, `assets/models/cabs/wag9_desk_sheet.png` (its lettering and scales), `assets/models/cabs/wag9_desk_cloth.png` (the check of the seats); parts taken from gj94's model: `tools/blender/parts/cab_fittings.blend` | built by `tools/blender/build_cab_desk_wag9.py`, desk as the WAP7's (`tools/blender/cab_desk_clw.py`); seat, fan, lights, blind, rear door, pedals and other small parts cut out of gj94's own `WAP7_detail_v02` with `tools/blender/pick_cab_parts.py` and made light by `tools/blender/cab_slim.py`; photographs looked at only (`docs/cabs/wag9.md`), no pixels or makers' names incorporated. Lettering drawn with Inter (OFL 1.1), as above | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-28 |
+| The Amrit Bharat's WAP5: the working desk and the room of its streamlined cab | `assets/models/cabs/ab2_wap5_desk.glb`, `assets/models/cabs/ab2_wap5_desk_sheet.png` (its lettering and scales), `assets/models/cabs/ab2_wap5_desk_cloth.png` (the check of the seats); parts taken from gj94's model: `tools/blender/parts/cab_fittings.blend` | built by `tools/blender/build_cab_desk_ab2_wap5.py`, desk as the WAP7's and WAP5's (`tools/blender/cab_desk_clw.py`); seat, lights, rear door, pedals and other small parts cut out of gj94's own `WAP7_detail_v02`; no photographs at hand (`docs/cabs/ab2_wap5.md`), no pixels or makers' names incorporated. Lettering drawn with Inter (OFL 1.1), as above | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-28 |
+| WAG-12B driver's cab, both sections: the whole room and the working desk | `assets/models/cabs/wag12b_desk.glb`, `assets/models/cabs/wag12b_desk_sheet.png` (its lettering and scales), `assets/models/cabs/wag12b_desk_cloth.png` (the check of the seats); parts taken from gj94's model: `tools/blender/parts/cab_fittings.blend` | built by `tools/blender/build_cab_desk_wag12b.py`, desk gj94's own design after the notes of the author's `wag12_v01` model; seat, fan, lights, blind, rear door, pedals and other small parts cut out of gj94's own `WAP7_detail_v02` with `tools/blender/pick_cab_parts.py` and made light by `tools/blender/cab_slim.py`; no photographs at hand (`docs/cabs/wag12b.md`), no pixels or makers' names incorporated. Lettering drawn with Inter (OFL 1.1), as above | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-28 |
 | WDP4, WDP4B and WDP4D working cabs: desks, instruments, handles, screens' housings, walls, ceiling, seats | `assets/models/cabs/wdp4_desk.glb`, `wdp4b_desk.glb`, `wdp4d_desk.glb` and each one's `*_sheet.png` (lettering and scales) | built by `tools/blender/build_cab_desk_wdp4.py`, `build_cab_desk_wdp4d.py` and `cab_gm.py`; photographs and videos looked at only (`docs/cabs/wdp4.md`), no pixels, drawings or makers' names incorporated. Lettering drawn with Inter (SIL Open Font Licence 1.1), the font in Blender's own data; the font itself is not shipped | gj94 (Claude) | own work; Inter: OFL 1.1 | 2026-12-27 |
 | LHB AC three-tier / two-tier coaches with complete interiors, native masters and full WAP-7 rake | `assets/models/lhb_3a.glb`, `assets/models/lhb_2a.glb`, `art/lhb/` | built by `tools/blender/build_lhb.py` and `assemble_lhb_rake.py`; Chrome reference credits/limits in `docs/lhb.md`; no third-party pixels or train meshes incorporated | this project (Codex) | own work | 2026-09-30 |
 | Eurostar car (interior loop) → rolling sound | `assets/sounds/interior_eurostar_car.ogg` | https://bigsoundbank.com/eurostar-car-s0635.html | Joseph Sardin (BigSoundBank) | CC0 | 2026-09-27 |
@@ -377,6 +380,11 @@ notices in `data/routes/kerala_coast/README.md`. Reproduce the derived data with
 The profile is an artistic reconstruction for rendering, not a civil survey.
 New road decks, piers, retaining faces and overhead fittings are procedural
 geometry; no new third-party texture or model was introduced for this pass.
+
+`assets/models/scenery/road-shifts.json` holds the drawn lines of those roads near the railway (curves for corners, straight
+crossings, rounded junctions), made by `tools/maps/road_course.py` (`docs/road-shifts.md`), and
+`assets/models/scenery/level-crossings.json` the level crossings turned with their roads (`tools/maps/build_level_crossings.gd
+--fit-only`). Derived from the same OpenStreetMap data, © OpenStreetMap contributors, ODbL 1.0.
 
 ## R44 menu backdrop
 
@@ -657,8 +665,9 @@ No imagery, map tiles or third-party artwork were added. See `docs/rest-of-map.m
     **CC BY 4.0**.
   - What was dropped or moved was decided with the project's OpenStreetMap data (© OpenStreetMap
     contributors, ODbL 1.0); that part of the result is offered under ODbL 1.0.
-- The drawn houses, sheds and halls (`game/open_trackside_houses.gd`) are original geometry in code with the
-  materials already registered.
+- The drawn houses, shops, flats, sheds, halls and boundary walls (`game/house_styles.gd`, `game/shop_styles.gd`,
+  `game/railway_walls.gd`, placed by `game/open_trackside_houses.gd`) are original geometry in code with the materials already
+  registered and patterns made in the shaders. Shop and company names on them are invented.
 - `assets/models/scenery/middle/`: the middle detail level of `rain_tree`, `mango_tree` and `tree_small_02` and the
   lighter far levels and shadow meshes of these, the three coconut palms and the jackfruit, derived by `tools/build_tree_middle.gd` from the models already registered
   here (same licences and sources, nothing new). The trunk normals of eleven tree models were corrected in place by
@@ -705,3 +714,40 @@ No downloads. Nothing bought. All of it is made by scripts in the repository.
   Licence), drawn into the picture. Films and gallery pages were looked at for layout and wording only; no picture or drawing of
   theirs is used, and no maker's name.
 - `game/cab/demu_screen.gd`, `game/cab/demu_table.gd`: the driver's two displays, drawn in code, with the font of the game's menus.
+
+2026-12-27: the closed verge and the ground beside the line (docs/ground-as-it-is.md), credit gj94, CC0:
+
+- `assets/textures/carpet/` (`leaf`, `grass`, `litter`, `sprigs`, each a colour picture and a normal map): made here with
+  `tools/blender/scenery_carpet.py` (background Blender) from plants modelled in code. No photographs, no downloads. The
+  frames of the user's own video were looked at for colour and height only.
+- The soil's grain is the registered **Red Laterite Soil Stones** (Poly Haven, CC0).
+- `assets/textures/verge/verge_atlas.png` is no longer read by the game.
+
+## Real houses and trees beside every line (agent data, 2026-12-27)
+- `assets/open_trackside/` (rendering data), made by `tools/maps/open_trackside.py` from the downloads below and the map already in
+  the repository. The raw downloads stay outside it. All changed; the folder's `README.md` carries the credits and goes into the package's
+  MAP-DATA-LICENSE.md. In the game the loading screen and F1 name them. All under **CC BY 4.0**, accessed 23 and 27 December 2026.
+  - Building footprints: **Google Open Buildings v3**, polygon tiles `3b01 3b03 3b05 3b07 3b09 3ba7 3ba9 3bab` (3.3 GB compressed). Offered under
+    CC BY 4.0 or ODbL 1.0 at the user's choice; used under CC BY 4.0.
+  - Building heights: **Google Open Buildings 2.5D Temporal**, bucket `open-buildings-temporal-data`, epoch 30 June 2023, bands `building_height`
+    and `building_presence`, the blocks near the lines of 168 files (5.2 GB), read with `tools/maps/open_trackside_heights.py`; accessed 27 December 2026.
+  - Tree cover and heights: **Meta and World Resources Institute (WRI) - 2026, Version 2 High Resolution Canopy Height Maps
+    (CHMv2), source imagery © 2016 Vantor**; the blocks near the lines of 37 tiles (about 1.2 GB with the two tiles kept whole).
+  - Coconut palms: **Descals 2023, high-resolution global map of closed-canopy coconut palm**, Zenodo record 8128183,
+    `GlobalCoconutLayer_2020_v1-2.zip` (45 MB).
+  - What was dropped or moved was decided with the project's OpenStreetMap data (© OpenStreetMap contributors, ODbL 1.0); that part of
+    the result is offered under ODbL 1.0.
+
+## Houses, flats and shops (agent houses, 2026-12-27)
+- `game/house_mesh.gd`, `game/house_styles.gd`, `game/shop_styles.gd`: original geometry in code. No downloads, no pictures. Real
+  photographs were only looked at.
+- `assets/textures/tamil_signs.png`: redrawn here at 2048 x 1152 with `tools/make_tamil_sign_atlas.gd`. It now also holds the names of
+  Kerala's shops in Malayalam and English (`game/tamil_sign_words.gd`), set in Nirmala UI like the Tamil ones. All names are
+  invented; no brand, no logo. No font file is shipped.
+- `assets/textures/village_signs.png`: redrawn here at 1024 x 1536 with `tools/make_village_sign_atlas.gd`, with eight more invented wall
+  adverts (`game/village_signs.gd`). Nirmala UI, no font file shipped.
+
+## Trees made here (agent trees, 2026-12-27)
+- `assets/models/scenery/trees/`: palms, broad-leaved trees, bushes, bananas and bamboo with their leaf, bark and billboard pictures.
+  Original geometry and original pictures from `tools/blender/trees/*.py`, `tools/build_trees.gd` and `tools/bake_tree_cards.gd`. No
+  downloads, no scans and no photographs in them. Films of the line were looked at for shape and colour only. See `docs/trees.md`.

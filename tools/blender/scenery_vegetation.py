@@ -140,17 +140,34 @@ def grass_tuft():
         g.mesh([base-across,base+across,mid-across*.58,mid+across*.58,tip],[(0,1,2),(2,1,3),(2,3,4)],'grass',colour)
     return g
 
+def blade(g,base,turn,length,width,lean,arch,colour,kind='grass'):
+    """A long narrow leaf of a reed: up out of the water, over at the top, three pieces."""
+    out=Vector((math.cos(turn),0,math.sin(turn))); across=Vector((-math.sin(turn),0,math.cos(turn)))
+    points=[]
+    for t,w in ((0,.75),(.42,1.0),(.76,.72),(1.0,0)):
+        bend=lean*t+arch*t**3
+        points.append((Vector(base)+out*(length*bend*.62)+Vector((0,length*(t-.42*bend*t),0)),w*width*.5))
+    vertices=[]
+    for at,half in points[:3]: vertices+= [at-across*half,at+across*half]
+    vertices.append(points[3][0])
+    g.mesh(vertices,[(0,1,3,2),(2,3,5,4),(4,5,6)],kind,colour)
+
 def reeds():
+    # Bulrush in a paddy's drain (Typha): a tuft of blades as tall as a man, grey green, yellow at the foot of the
+    # clump, a few stems with their brown heads among them.
     rng=random.Random(222); g=Geometry('reeds')
-    for i in range(18):
-        base=Vector((rng.uniform(-.35,.35),0,rng.uniform(-.35,.35)))
-        tip=base+Vector((rng.uniform(-.2,.2),rng.uniform(1.0,1.8),rng.uniform(-.2,.2)))
-        g.cylinder(base,tip,.011,'grass',(.30,.32,.13,1),4,.006)
-        for k in range(3):
-            p=base.lerp(tip,.25+k*.20)
-            angle=rng.uniform(0,math.tau)
-            leaf(g,p,p+Vector((math.cos(angle)*.45,.15,math.sin(angle)*.45)),.07,(.24,.33,.085,1),.3,'grass')
-        g.cylinder(tip-Vector((0,.23,0)),tip,.029,'bark',(.31,.22,.10),5)
+    for i in range(58):
+        r=.36*math.sqrt(rng.random()); a=rng.uniform(0,math.tau)
+        base=(math.cos(a)*r,0,math.sin(a)*r)
+        old=i%9==0
+        length=rng.uniform(1.15,1.95)*(.62 if old else 1)
+        green=rng.uniform(.8,1.2)
+        colour=(.33*green,.27*green,.12*green,1) if old else (.115*green,.175*green,.055*green,1)
+        blade(g,base,a+rng.uniform(-.9,.9),length,rng.uniform(.018,.030),rng.uniform(.05,.28),rng.uniform(.05,.75)+(.6 if old else 0),colour)
+    for i in range(5):
+        a=i*2.4+.5; base=Vector((math.cos(a)*.17,0,math.sin(a)*.17)); tip=base+Vector((rng.uniform(-.12,.12),rng.uniform(1.45,1.85),rng.uniform(-.12,.12)))
+        g.cylinder(base,tip,.006,'grass',(.17,.20,.08,1),3,.004)
+        g.cylinder(base.lerp(tip,.86),base.lerp(tip,.96),.013,'bark',(.10,.052,.024),5)
     return g
 
 def verge_patch():

@@ -1,0 +1,27 @@
+{
+ "line": "nagercoil_bypass",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "why": "docs/whole-map/loops.md, Nagercoil: the mains keep their own line beside the bypass, as mapped, until it has turned away; no train waits where its tail would lie over the junction behind it.",
+ "depot_rules": {
+  "NCJ": {
+   "setback": {
+    "LD": 221.0,
+    "LU": 221.0
+   }
+  }
+ },
+ "cabins": {
+  "NBPA": {
+   "no_home": [
+    "NBPA_NCJ_D"
+   ]
+  },
+  "NBPB": {
+   "no_home": [
+    "NCJ_NBPB_D"
+   ]
+  }
+ }
+}

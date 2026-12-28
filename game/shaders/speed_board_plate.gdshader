@@ -13,6 +13,7 @@ render_mode cull_back;
 // Far off at night the plate is held to a few pixels across, so a lit plate does
 // not flicker away between pixels (the signal lens does the same).
 global uniform float train_night_glow;
+global uniform float weather_wetness;
 uniform vec4 plate_color : source_color = vec4(0.918, 0.765, 0.153, 1.0);
 uniform float plate_roughness = 0.68;
 // The plate is about a metre across; at night hold it to at least this many pixels.
@@ -37,8 +38,8 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = plate_color.rgb;
-	ROUGHNESS = plate_roughness;
+	ALBEDO = plate_color.rgb * (1.0 - .14 * weather_wetness);
+	ROUGHNESS = mix(plate_roughness, .16, weather_wetness);
 }
 
 void light() {

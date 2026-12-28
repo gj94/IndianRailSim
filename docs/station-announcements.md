@@ -45,11 +45,28 @@ English; stations whose own name board is in Tamil (eleven: Coimbatore, Podanur,
 Madukkarai, Nagercoil and the stations beyond Parassala) say Tamil, Hindi, English.
 
 A sentence is four whole phrases, so the voice keeps its melody: the attention call, the
-train's number (`id_<ID>`, one clip for each of the day's 458 services), the service's name
-(192 of them) and a tail that carries the platform (arriving, arrived, departing x 12) or
+train's number (`id_<ID>`, one clip for each of the day's services), the service's name
+and a tail that carries the platform (arriving, arrived, departing x 12) or
 the lateness (12 steps). What each says is in `tools/announcements/texts.py`.
 
-To make it again (the day's services changed, another voice):
+**When the day's services change** only what is missing is spoken:
+
+```
+py -3 tools/announcements/build_bank.py --need [--pack=art/timetables/kerala-whole-map.json]   # what the day needs that the bank has not
+py -3 tools/announcements/build_bank.py --jobs --new           # the script of the missing clips only
+C:\TrainGameTTS\venv\Scripts\python.exe tools/announcements/render_indic.py
+py -3 tools/announcements/build_bank.py --suspects [--drop]
+py -3 tools/announcements/build_bank.py --finish --new         # add them, bank.json and texts.json
+```
+
+`--pack=` asks for a day before it is installed. A service's name keeps its clip's number for good
+(a new name gets one never used), `texts.json` keeps what each recording says, and `--need` also names
+the words no list has a Malayalam, Tamil or Hindi form for: put them into `texts.py` first.
+A number or a name without a clip is left out of the sentence ("May I have your attention please.
+Train number L, 2, 3, 2 ... is arriving shortly on platform number 1"), so a day can be tried before
+its clips are spoken. `tools/test_announcement_bank.py` tests the numbering.
+
+To make all of it again (another voice):
 
 ```
 py -3 tools/announcements/build_bank.py --jobs
@@ -73,8 +90,9 @@ out; with an Apache-2.0 voice they may go in once the user has heard and approve
 
 Their stations are announced in Tamil, Hindi and English like the other Tamil stations. The
 Tamil and Hindi forms of 49 station names are in `game/station_board_names.gd`: transliterated
-for this project, not checked by a reader of either script. No train calls there yet, so nothing
-is spoken; the boards and the platform card say "No trains call at this station today".
+for this project, not checked by a reader of either script; so are the 55 places and train names
+the whole-map day adds to `texts.py` (26 December 2026). They want a native ear. A station where no
+train of the day calls says "No trains call at this station today" on its boards and card.
 
 ## Limits
 

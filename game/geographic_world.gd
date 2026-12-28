@@ -156,6 +156,7 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	kinds.append_array(preload("res://game/geographic_building_layout.gd").KINDS+preload("res://game/kerala_scenery.gd").ASSETS+["young_palm","tree_small_02","shrub","reeds"])
 	kinds.append_array(preload("res://game/geographic_life.gd").KINDS+preload("res://game/geographic_landmarks.gd").KINDS)
 	kinds.append_array(["coconut_palm","mango_tree","rain_tree","verge_patch","kerala_tvc_heritage","kerala_ers_entry","kerala_ncj_entry","kerala_coastal_station","passenger_man","passenger_sari","passenger_phone","passenger_sari_blue","tea_kiosk","hatchback","auto_rickshaw","motorcycle","utility_pole","passenger_seated","passenger_seated_sari","passenger_seated_blue","passenger_seated_man","passenger_seated_phone","villager_mundu","villager_checked","villager_umbrella"])
+	kinds=kinds.filter(func(kind):return not Library.Trees.replaces(kind)) # the older trees nothing is planted of any more
 	assets.request(kinds)
 	_noise_tex=NoiseTexture2D.new()
 	_noise_tex.width=256; _noise_tex.height=256; _noise_tex.seamless=true
@@ -194,6 +195,8 @@ func build(w: RailWorld,parent: Node3D) -> void:
 		horizon.update(position,400) # the first view is complete before play
 	residential_lights=preload("res://game/residential_lighting.gd").new(root)
 	preload("res://game/weather_wet.gd").attach(self,root) # wet surfaces, puddles and drips (docs/wet-weather.md)
+	preload("res://game/crown_water.gd").attach(self,root) # how wet and how clouded over the crowns are (docs/trees.md)
+	preload("res://game/crown_drips.gd").attach(self,root) # drops out of the crowns after rain (docs/trees.md)
 	preload("res://game/weather_water.gd").attach(self,root) # rivers, backwaters, roads in the weather (docs/wet-weather.md)
 	preload("res://game/sky_water_life.gd").attach(self,root) # agent skywater: the birds' clock and the egrets put up by the train (docs/sky-water-life.md)
 	preload("res://game/world_motion.gd").attach(root,self) # agent motion: the train's slipstream in the growth (docs/world-motion.md)
@@ -247,6 +250,7 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	# (a kind left out of the preload fails loudly instead of racing; docs/thread-audit.md).
 	Library.build_primitives(assets.impostors.values());Library.build_primitives(assets.meshes.values())
 	Library.build_primitives(preload("res://game/building_impostors.gd").hulls.values())
+	assets.prepare_far()
 	assets.meshes.make_read_only();assets.finishes.make_read_only()
 	for i in performance.workers:
 		# Each builder makes its own copy of the route data on its first job
@@ -361,11 +365,10 @@ func _lane_wires() -> void:
 func _make_materials() -> void:
 	var ground:=ShaderMaterial.new()
 	ground.shader=load("res://game/shaders/geographic_ground.gdshader")
-	ground.set_shader_parameter("grass_albedo",ph_tex("leafy_grass","diff"))
-	ground.set_shader_parameter("grass_normal",ph_tex("leafy_grass","nor_gl"))
 	ground.set_shader_parameter("soil_albedo",ph_tex("red_laterite_soil_stones","diff"))
 	ground.set_shader_parameter("soil_normal",ph_tex("red_laterite_soil_stones","nor_gl"))
 	ground.set_shader_parameter("macro_noise",_noise_tex)
+	preload("res://game/verge_growth.gd").dress(ground,_noise_tex) # creepers, grass, fallen leaves (docs/ground-as-it-is.md)
 	materials.ground=ground
 	# The ground beside the five new lines (game/regional_flora.gd): the same finish
 	# with the region per vertex (dry grass, red and black soil, forest floor).
@@ -376,6 +379,8 @@ func _make_materials() -> void:
 	paddy.shader=load("res://game/shaders/kerala_paddy.gdshader")
 	paddy.set_shader_parameter("grass_albedo",ph_tex("leafy_grass","diff"))
 	paddy.set_shader_parameter("soil_albedo",ph_tex("red_laterite_soil_stones","diff"))
+	paddy.set_shader_parameter("macro_noise",_noise_tex)
+	preload("res://game/verge_growth.gd").dress(paddy) # its bunds and margins
 	materials.paddy=paddy
 	materials.architecture=assets.material("architecture").duplicate()
 	materials.architecture.set_shader_parameter("instanced_palette",false)
@@ -432,10 +437,17 @@ func _make_materials() -> void:
 	materials.bridge_steel_dark.metallic=.4
 	materials.bridge_steel_dark.roughness=.7
 	materials.bridge_masonry=pbr("stone_block_wall",2.4,Color(.92,.88,.82))
+	materials.bridge_concrete=preload("res://game/road_bridge_works.gd").material(ph_tex("brushed_concrete","diff"),ph_tex("brushed_concrete","nor_gl"))
+	materials.bridge_lamp_light=preload("res://game/road_bridge_works.gd").lamp_light()
 	materials.merge(preload("res://game/crossing_dressing_bridges.gd").materials()) # bridge railings' paint, water stains
 	materials.siding_steel=mat(Color(.27,.22,.18))
 	materials.siding_steel.metallic=.55
 	materials.siding_steel.roughness=.72
+	materials.bridge_structure=ShaderMaterial.new() # stone, steel and concrete of the railway's bridges (game/rail_bridge_mass.gd)
+	materials.bridge_structure.shader=load("res://game/shaders/bridge_structure.gdshader")
+	for pair: Array in [["concrete","brushed_concrete"],["stone","stone_block_wall"]]:
+		materials.bridge_structure.set_shader_parameter(pair[0]+"_albedo",ph_tex(pair[1],"diff"))
+		materials.bridge_structure.set_shader_parameter(pair[0]+"_normal",ph_tex(pair[1],"nor_gl"))
 	materials.roof=_station_finish(2,Color(.43,.46,.44),2.0)
 	materials.paint=mat(Color(.84,.79,.60))
 	materials.sign=mat(Color(.91,.72,.20))
@@ -718,7 +730,7 @@ func _activate() -> void:
 			var child: Node=result.node.get_child(0)
 			result.node.remove_child(child)
 			pending.holder.add_child(child)
-			if graphics_options!=null:graphics_options.apply_tree(child)
+			if graphics_options!=null:preload("res://game/near_trees.gd").options=graphics_options;graphics_options.apply_tree(child)
 			children+=1
 			if loading:
 				_curtain.attached(1)
@@ -987,6 +999,8 @@ func update() -> void:
 		camera_absolute=camera.global_position+coordinate_origin
 		if horizon!=null and horizon.visible:horizon.update(camera_absolute)
 		mark=_part("horizon",mark)
+		preload("res://game/near_trees.gd").step(camera.global_position,loading)
+		mark=_part("trees",mark)
 		var cell:=Vector2i(floori(camera_absolute.x/512),floori(camera_absolute.z/512))
 		if _travel_dirty or cell!=_last_cell or Vector2(camera_absolute.x-_last_focus.x,camera_absolute.z-_last_focus.z).length_squared()>220*220:
 			_request(camera_absolute)
@@ -1125,6 +1139,7 @@ func _shutdown() -> void:
 		if not finished.is_empty() and not finished.result.is_empty():finished.result.node.free()
 	for pending in _activating.values():pending.result.node.free()
 	_activating.clear()
+	preload("res://game/near_trees.gd").clear()
 	FadePrograms.tidy(true)
 	loaded.clear()
 	_retiring.clear() # still children of the root, freed with it

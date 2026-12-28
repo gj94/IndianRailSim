@@ -138,6 +138,7 @@ func begin_build(t: Train,g: TrackGraph,parent: Node3D) -> void:
 	_build_parent=parent
 	train = t
 	graph = g
+	preload("res://game/cab/floors.gd").add()
 	choice = t.stock_kind.trim_prefix("ported:")
 	formation = Stock.formation(choice, t.rake_profile)
 	_build_catalog=JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/ported/manifest.json"))
@@ -236,8 +237,11 @@ func build_next_car() -> bool:
 	var _t6:=Time.get_ticks_usec()
 	var NightLights:=preload("res://game/train_night_lights.gd")
 	var sides: Dictionary=lamp_sides(entry.model,car_heads,car) if entry.model.begins_with("vb_") else {}
-	var front: SpotLight3D=NightLights.headlight(car,-entry.pitch*.5+.30,false,sides.get("front",[]))
-	var rear: SpotLight3D=NightLights.headlight(car,entry.pitch*.5-.30,true,sides.get("rear",[]))
+	var Places:=preload("res://game/headlamp_places.gd")
+	var ahead: Array=Places.at(entry.model,false,entry.pitch)
+	var behind: Array=Places.at(entry.model,true,entry.pitch)
+	var front: SpotLight3D=NightLights.headlight(car,ahead[1],false,sides.get("front",[]),ahead[0])
+	var rear: SpotLight3D=NightLights.headlight(car,behind[1],true,sides.get("rear",[]),behind[0])
 	front.visible=false;rear.visible=false
 	lamps.append([front, rear])
 	tail_lamps.append([null,null])
@@ -445,6 +449,10 @@ func _interior_setup(parent: Node3D) -> void:
 		_interior_light.add_child(desk)
 		_instrument_lamps.append(desk)
 
+## Lit as a locomotive: a cab at an end and a machine room, no saloon. (The WAGs are not in the simulation's list of
+## locomotives yet; until they are, they were lit as a coach is, without the daylight of the windscreens.)
+static func _cab_only(key: String) -> bool:return key in Stock.LOCOMOTIVES or key.begins_with("wag")
+
 func update_interior_lighting() -> void:
 	if _interior_light==null:return
 	var active:=walk_car if walk_car>=0 else (camera_car if camera_car>=0 else (passenger_coach if passenger_on else (cars.size()-1 if train.cab_end==2 else 0)))
@@ -455,7 +463,7 @@ func update_interior_lighting() -> void:
 	var key: String=formation[active].model
 	for i in _interior_fixtures.size():
 		var fixture:=_interior_fixtures[i]
-		if key in Stock.LOCOMOTIVES:
+		if _cab_only(key):
 			# Cab lamps just below their diffusers (cab ceiling 3.6 m); the two
 			# machine-room fittings never cast shadows.
 			fixture.position=Vector3(0,3.28 if i in [0,3] else 3.55,[-8.3,-5.0,5.0,8.3][i])
@@ -470,18 +478,18 @@ func update_interior_lighting() -> void:
 		fixture.set_meta("base_energy",fixture.light_energy)
 	for i in _window_fills.size():
 		var fill:=_window_fills[i]
-		fill.visible=key in Stock.LOCOMOTIVES
+		fill.visible=_cab_only(key)
 		# Just inside each windscreen, shining back into the cab and slightly down.
 		var end:=-1.0 if i==0 else 1.0
 		fill.position=Vector3(0,2.85,end*9.2)
 		fill.rotation=Vector3(deg_to_rad(-18),0.0 if end>0 else PI,0)
 		# Bounce source just above the desk, lighting ceiling and upper walls.
-		_cab_bounce[i].visible=key in Stock.LOCOMOTIVES
+		_cab_bounce[i].visible=_cab_only(key)
 		_cab_bounce[i].position=Vector3(0,2.35,end*8.55)
 		# (`desk_lamp` of a working cab's description puts it where that desk wants it: docs/cabs/system.md.)
 		var own: Dictionary=CabClasses.desk(key).get("desk_lamp",{})
 		var at: Vector3=own.get("at",Vector3(0,2.55,-8.75))
-		_instrument_lamps[i].visible=key in Stock.LOCOMOTIVES or (not own.is_empty() and (end<0.0 or specs[active].eyes.size()>1))
+		_instrument_lamps[i].visible=_cab_only(key) or (not own.is_empty() and (end<0.0 or specs[active].eyes.size()>1))
 		_instrument_lamps[i].position=at if end<0.0 else Vector3(-at.x,at.y,-at.z)
 		_instrument_lamps[i].omni_range=own.get("range",1.15)
 		_instrument_lamps[i].set_meta("night_energy",own.get("energy",.7))
@@ -538,7 +546,7 @@ func _light_neighbours(active: int, on: bool) -> void:
 		if rig.get_parent()!=cars[index]:
 			rig.reparent(cars[index],false);rig.transform=Transform3D.IDENTITY
 		var key: String=formation[index].model if index<formation.size() else ""
-		var loco:=key in Stock.LOCOMOTIVES
+		var loco:=_cab_only(key)
 		rig.set_meta("cab",loco)
 		for i in rig.get_child_count():
 			var lamp:=rig.get_child(i) as OmniLight3D

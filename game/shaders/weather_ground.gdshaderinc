@@ -190,10 +190,12 @@ float ground_wetness(vec2 xz, float gather) {
 float weather_sunlit(vec3 face_normal) { return weather_sun.w*max(dot(face_normal,weather_sun.xyz),0.0); }
 // ground_wetness drying sun-side first: once the rain has stopped there, a face in full sun is
 // drier by up to half its film (shaded and north faces keep theirs); soaked soil keeps its share.
+// (As a power of the film: a full film stays full as the last drops fall and a thin one goes sooner. As a
+// plain share, half the film vanished in the sun within the last seconds of the rain; `data` saw it.)
 float ground_wetness_lit(vec2 xz, float gather, vec3 face_normal) {
  vec4 g=weather_ground(xz);
  float dry=.5*weather_sunlit(face_normal)*(1.0-smoothstep(0.0,.05,g.a));
- return weather_ground_patchy(xz,max(g.r*(1.0-dry),g.g*.6*(1.0-.5*dry)),gather+land_gather(xz)-dry*.6);
+ return weather_ground_patchy(xz,max(pow(g.r,1.0+2.0*dry),g.g*.6*(1.0-.5*dry)),gather+land_gather(xz)-dry*.6);
 }
 // THE STAGES (23 Dec 2026, docs/wet-weather.md "Stages"): what a player tells apart as rain goes on
 // is how much of the ground is under water, so the amount to stand (.b) maps to coverage here, once,
@@ -211,13 +213,22 @@ float puddle_line(float amount) { return mix(1.02,.36,pow(clamp(amount,0.0,1.0),
 // How far the film has become a sheet of water, 0 (the first minutes: soaked, dark, dull) .. 1
 // (a quarter of an hour of heavy rain on: glossy all over).
 float film_sheet(vec4 g) { return smoothstep(.03,.34,g.b)*smoothstep(.1,.6,g.r); }
+// Tar and stone take in next to nothing: a steady light rain closes to a film on them, and lies in their
+// hollows, long before the ground beside them stops drinking. Both go with the film, within the quarter hour;
+// a drizzle's film never closes. For hard floors, in place of film_sheet(g) and g.b.
+float hard_film(vec4 g) { return max(film_sheet(g),.60*smoothstep(.55,.85,g.r)*smoothstep(.02,.20,g.g)); }
+float hard_water(vec4 g) { return max(g.b,.16*smoothstep(.60,.85,g.r)*smoothstep(.05,.35,g.g)); }
+// The runs on a wall that long rain has soaked: they outlast the film by an hour or two (0..1, the darkening).
+float wall_held(vec4 g, float runs) { return runs*smoothstep(.15,.75,g.g)*.85; }
 // The mark long rain leaves while its water goes down, at a puddle pattern's `level`: x the silt
 // where water stood and stands no more, y the tide lines (the highest, and the fainter ones each
 // pause left inside it). The soaked soil (.g, which outlasts the water by hours) remembers how high
 // it stood. Nothing while it rains: rain rinses it.
 vec2 tide_mark(float level, vec4 g) {
  float peak=min(g.g*1.05,1.0);
- float gone=smoothstep(.04,.22,peak-g.b)*(1.0-smoothstep(0.0,.06,g.a));
+ // (Light rain soaks the soil and leaves no water to speak of, so no mark either: only while some of
+ // the water is still about, two to three hours after an hour of heavy rain.)
+ float gone=smoothstep(.04,.22,peak-g.b)*(1.0-smoothstep(0.0,.06,g.a))*smoothstep(.02,.08,g.b);
  if(gone<=0.0) return vec2(0.0);
  float was=puddle_line(peak),now=puddle_line(g.b);
  float silt=smoothstep(was-.004,was+.03,level)*(1.0-smoothstep(now-.05,now,level));

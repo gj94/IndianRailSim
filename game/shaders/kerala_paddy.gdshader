@@ -4,6 +4,9 @@ uniform sampler2D grass_albedo : source_color,filter_linear_mipmap_anisotropic,r
 uniform sampler2D soil_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 #include "res://game/shaders/weather_wet.gdshaderinc"
 #include "res://game/shaders/land_wet.gdshaderinc"
+#include "res://game/shaders/paddy_crop.gdshaderinc"
+uniform sampler2D macro_noise : filter_linear,repeat_enable;
+#include "res://game/shaders/carpet.gdshaderinc"
 varying vec3 world_pos;
 // Integer lattice hash: bit-identical for shared cell corners at any
 // coordinate size (sin-based hashes lose precision far from the origin).
@@ -51,6 +54,7 @@ void fragment(){
  // Absolute route UVs survive rebasing and cross 512 m streaming boundaries.
  vec2 p=UV*3.5;
  float footprint=length(fwidth(world_pos.xz));
+ vec2 dx_xz=dFdx(world_pos.xz),dy_xz=dFdy(world_pos.xz);
  vec4 plot=parcel(p);
  float edge=plot.x;float seed=plot.y;float stage=plot.w;
  float dist=distance(world_pos,CAMERA_POSITION_WORLD);
@@ -75,16 +79,8 @@ void fragment(){
   crop=mix(water,vec3(.07,.12,.03),shoots*.7+.18);
   rough=mix(.30,.70,shoots);spec=.18;
   flood=1.0-shoots;
- } else if(stage<.42){
-  crop=mix(vec3(.038,.090,.018),vec3(.080,.150,.032),patch*.6+texture_grass*.4);
- } else if(stage<.70){
-  crop=mix(vec3(.030,.072,.016),vec3(.064,.120,.026),patch*.6+texture_grass*.4);
  } else if(stage<.90){
-  // Ripening: green-gold, never a flat yellow.
-  float ripe=smoothstep(.70,.88,stage);
-  vec3 green=mix(vec3(.060,.095,.022),vec3(.10,.13,.035),patch);
-  vec3 gold=mix(vec3(.15,.135,.045),vec3(.21,.17,.065),patch*.6+texture_grass*.4);
-  crop=mix(green,gold,ripe*mix(.6,1.0,patch));
+  crop=paddy_crop(stage,patch,texture_grass);
  } else {
   // Harvested: straw stubble over cracked grey-brown soil, a little regrowth.
   vec3 stubble=mix(vec3(.17,.14,.075),vec3(.24,.20,.11),texture_grass);
@@ -113,18 +109,25 @@ void fragment(){
  float width=mix(.55,1.6,plot.z)+(noise(p*.31)-.5)*.35;
  float crown=1.0-smoothstep(width*.45,width*.8,edge);
  float flank=(1.0-smoothstep(width*.8,width*1.35,edge))*(1.0-crown);
- vec3 bund_grass=texture(grass_albedo,p/1.6).rgb*vec3(.30,.40,.20)*mix(.8,1.15,noise(p*.9));
  vec3 bund_soil=mix(soil*vec3(.30,.26,.20),vec3(soil_grain*.22),.5);
- vec3 bund=mix(bund_grass,bund_soil,smoothstep(.62,.85,noise(p*.23+vec2(3.0)))*mix(.55,.85,plot.z));
  // Farm edge: the land-cover tint (COLOR.rgb, blurred over 8 m cells) moves
  // away from the farmland tint near other land, and the plot gives way to a
  // grass verge along an uneven line, not a staircase of 8 m cells.
  float margin=smoothstep(.030,.046,distance(COLOR.rgb,vec3(.36,.58,.20))+(noise(p*.09)-.5)*.060+(noise(p*.41)-.5)*.018);
- vec3 verge=texture(grass_albedo,p).rgb*COLOR.rgb*.72;
- verge=mix(verge,vec3(dot(verge,vec3(.299,.587,.114))),.24);
+ // What grows on the bunds and round the field is what grows everywhere (carpet.gdshaderinc): grass, with
+ // creepers in it.
+ vec3 grown=vec3(0.0);
+ if(crown+margin>0.0){
+  vec2 xz=world_pos.xz;vec2 unused;
+  float broad=carpet_broad(macro_noise,xz),patches=carpet_patches(macro_noise,xz);
+  float detail=textureLod(macro_noise,xz/9.481481,0.0).r,fine=textureLod(macro_noise,xz/3.2+vec2(.61,.07),0.0).r;
+  vec4 g=carpet_growth(xz,dx_xz,dy_xz,mix(.18,.52,smoothstep(.35,.6,patches)),unused);
+  grown=g.rgb*carpet_tone(broad,patches,carpet_age(macro_noise,xz))*carpet_clump(fine,detail)*mix(.80,1.06,smoothstep(0.0,.8,g.a));
+ }
+ vec3 bund=mix(grown,bund_soil,smoothstep(.62,.85,noise(p*.23+vec2(3.0)))*mix(.55,.85,plot.z));
  vec3 albedo=mix(crop,mix(crop,mud,.6),flank);
  albedo=mix(albedo,bund,crown);
- albedo=mix(albedo,verge,margin);
+ albedo=mix(albedo,grown,margin);
  ALBEDO=albedo;
  ROUGHNESS=mix(mix(rough,.95,max(crown,flank)),.94,margin);
  SPECULAR=mix(mix(spec,.15,max(crown,flank)),.15,margin);

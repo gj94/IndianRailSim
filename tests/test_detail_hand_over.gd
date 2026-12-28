@@ -41,7 +41,7 @@ func test_each_billboard_carries_its_batch_and_no_node_uses_an_instance_uniform(
 	ok=ok and is_equal_approx(node.visibility_range_begin,Lod.bands(190,30,1.0).x-30) and node.visibility_range_end==2700
 	# Godot allows instance uniforms on about 4,000 objects; the map has more billboard batches.
 	ok=ok and node.get_instance_shader_parameter("hand_over")==null
-	ok=ok and not FileAccess.get_file_as_string("res://game/shaders/scenery_impostor.gdshader").contains("instance uniform")
+	ok=ok and not FileAccess.get_file_as_string("res://game/shaders/scenery_impostor.gdshaderinc").contains("instance uniform")
 	node.free();return ok
 
 func test_kinds_follow_the_distance_setting_that_moves_their_models():
@@ -87,11 +87,11 @@ func test_a_temporal_anti_aliasing_gets_a_moving_pattern_it_can_blend():
 	ok=ok and not Lod.temporal(viewport)
 	viewport.free()
 	# The band's sign says which pattern; its size is the band either way.
-	var text:=FileAccess.get_file_as_string("res://game/shaders/scenery_impostor.gdshader")
+	var text:=FileAccess.get_file_as_string("res://game/shaders/scenery_impostor.gdshaderinc")
 	return ok and text.contains("detail_hand_over.w<0.0") and text.contains("abs(detail_hand_over.w)")
 
 func test_billboards_and_broadleaf_leaves_take_no_shadow_streaks():
-	for path in ["res://game/shaders/scenery_impostor.gdshader","res://game/shaders/scenery_scanned_leaf.gdshader"]:
+	for path in ["res://game/shaders/scenery_impostor.gdshader","res://game/shaders/tree_card.gdshader","res://game/shaders/scenery_scanned_leaf.gdshader"]:
 		if not FileAccess.get_file_as_string(path).contains("shadows_disabled"):return path+" receives shadows"
 	return true
 

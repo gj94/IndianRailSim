@@ -36,12 +36,12 @@ func test_porch_pool_stays_bounded_rebases_and_excludes_hidden_chunks():
 	var root:=Node3D.new();var pool:=preload("res://game/residential_lighting.gd").new(root)
 	var chunk:=Node3D.new();root.add_child(chunk)
 	var sites:=[]
-	for i in 120:sites.append({position=Vector3((i%15)*4,2.6,floori(i/15.0)*4),seed=.2})
+	for i in 260:sites.append({position=Vector3((i%15)*4,2.6,floori(i/15.0)*4),seed=.2})
 	var chunks:={tile={node=chunk,origin=Vector3.ZERO,night_sites=sites}}
 	pool.update(chunks,Vector3.ZERO,Vector3.ZERO,1,22,true)
 	var position: Vector3=pool.slots[0].light.position
 	var identity: String=pool.slots[0].id
-	var ok: bool=pool.active_lights==8 and pool.visible_fixtures==96
+	var ok: bool=pool.active_lights==8 and pool.visible_fixtures==pool.MAX_FIXTURES
 	pool.update(chunks,Vector3(2,0,2),Vector3(1024,0,2048),1,22,true)
 	ok=ok and pool.slots[0].id==identity and pool.slots[0].light.position==position-Vector3(1024,0,2048)
 	ok=ok and pool.slots.all(func(slot):return not slot.light.shadow_enabled)

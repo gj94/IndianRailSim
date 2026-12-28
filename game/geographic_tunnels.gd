@@ -16,7 +16,7 @@ static func width(t: Dictionary) -> float:
 
 static func crown(t: Dictionary) -> float:
 	return SPRING + width(t) * .95
-const SLAB := 12.0        # portal roof slab hides the terrain opening behind the headwall
+const SLAB := 12.0        # the portal's roof hides the terrain opening behind the headwall
 static var _cache: Array = []
 static var _loaded := false
 static var _boxes: Array[Rect2] = [] # absolute xz bounds of each bore, set by build()
@@ -98,6 +98,9 @@ static func build(world, parent: Node3D, coordinate_origin: Vector3, geo = null)
 		# Coursed laterite-block headwall; dressed grey stone arch ring and pilasters.
 		var masonry := _masonry(Color(.80, .50, .36), Vector2(.6, .3), .24)
 		var dressing := _masonry(Color(.62, .60, .56), Vector2(.9, .45), .12)
+		var overgrown := StandardMaterial3D.new(); overgrown.albedo_color = Color(.33, .36, .20); overgrown.roughness = 1.0
+		overgrown.albedo_texture = lining.albedo_texture; overgrown.uv1_triplanar = true; overgrown.uv1_scale = Vector3.ONE * .2
+		preload("res://game/weather_soak.gd").add(overgrown, .8)
 		var tube := MeshInstance3D.new(); tube.name = "Bore"
 		tube.mesh = _bore(samples, anchor, width(t)); tube.material_override = lining
 		tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
@@ -115,9 +118,10 @@ static func build(world, parent: Node3D, coordinate_origin: Vector3, geo = null)
 			var cut := natural - (p.y - .15)
 			var wide := width(t) + 3.0
 			if cut > 1.5: wide = maxf(wide, 14.0 + Earthworks.reach(natural, p.y - .15) + 3.0)
-			portal.mesh = _portal(p - anchor, samples[end].r, outward, wide, depth, width(t))
+			portal.mesh = _portal(p - anchor, samples[end].r, outward, wide, depth, width(t), natural - p.y)
 			portal.set_surface_override_material(0, masonry)
 			if portal.mesh.get_surface_count() > 1: portal.set_surface_override_material(1, dressing)
+			if portal.mesh.get_surface_count() > 2: portal.set_surface_override_material(2, overgrown)
 			node.add_child(portal)
 		var hangers := MeshInstance3D.new(); hangers.name = "Hangers"
 		hangers.mesh = _hangers(samples, anchor, t)
@@ -225,7 +229,7 @@ static func _bore(samples: Array, anchor: Vector3, hw: float = HALF_WIDTH) -> Ar
 
 ## Laterite-masonry headwall with the bore opening, plus a coping course.
 ## The opening meets the bottom edge, so the wall is one U-shaped polygon.
-static func _portal(at: Vector3, right: Vector3, outward: Vector3, wide: float = 11.0, depth: float = COVER, hw: float = HALF_WIDTH) -> ArrayMesh:
+static func _portal(at: Vector3, right: Vector3, outward: Vector3, wide: float = 11.0, depth: float = COVER, hw: float = HALF_WIDTH, land: float = COVER) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var profile := _profile(hw)
 	var top := depth + 1.0
@@ -238,19 +242,16 @@ static func _portal(at: Vector3, right: Vector3, outward: Vector3, wide: float =
 		for i in range(0, tris.size(), 3):
 			var tri := [outline[tris[i]], outline[tris[i + 1]], outline[tris[i + 2]]]
 			_tri(st, place.call(tri[0], face), place.call(tri[1], face), place.call(tri[2], face), normal, [tri[0] / 2.0, tri[1] / 2.0, tri[2] / 2.0])
-	# Coping and a roof slab running back over the bore: it hides the opening
-	# left in the terrain where the hill rises to full cover behind the wall.
+	# Coping.
 	var l: Vector3 = place.call(Vector2(-(wide + .4), top), -.35)
 	var r: Vector3 = place.call(Vector2(wide + .4, top), -.35)
 	var up := Vector3.UP * .6
 	_quad(st, l, r, r + up, l + up, outward)
-	var sl: Vector3 = place.call(Vector2(-(hw + 4.0), top + .6), -.35)
-	var sr: Vector3 = place.call(Vector2(hw + 4.0, top + .6), -.35)
 	var back := -outward * SLAB
 	_quad(st, l + up, r + up, r + up + back * .16, l + up + back * .16, Vector3.UP)
-	_quad(st, sl, sr, sr + back, sl + back, Vector3.UP)
-	for side in [sl, sr]:
-		_quad(st, side, side + back, side + back - Vector3.UP * 2.5, side - Vector3.UP * 2.5, (side - (sl + sr) * .5).normalized())
+	# (Its underside and its back: from the track the sky showed in a slit between it and the wall.)
+	_quad(st, l, r, r + back * .16, l + back * .16, Vector3.DOWN)
+	_quad(st, l + back * .16, r + back * .16, r + up + back * .16, l + up + back * .16, -outward)
 	var mesh := st.commit()
 	# Dressed-stone arch ring and pilasters framing the opening (second surface).
 	var ring := SurfaceTool.new(); ring.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -266,7 +267,17 @@ static func _portal(at: Vector3, right: Vector3, outward: Vector3, wide: float =
 		var lo := -.7; var hi := top
 		_quad(ring, place.call(Vector2(x0, lo), -proud), place.call(Vector2(x1, lo), -proud), place.call(Vector2(x1, hi), -proud), place.call(Vector2(x0, hi), -proud), outward)
 		_quad(ring, place.call(Vector2(x0, lo), 0.0), place.call(Vector2(x0, lo), -proud), place.call(Vector2(x0, hi), -proud), place.call(Vector2(x0, hi), 0.0), right * -side)
-	return ring.commit(mesh)
+	ring.commit(mesh)
+	# A roof running back from the wall over the whole cutting, a little under the land: it hides the opening left
+	# in the terrain where the hill rises to full cover, and a road over the mouth lies on top of it.
+	var roof := SurfaceTool.new(); roof.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var high := maxf(land - .35, SPRING + hw * .95 + .6)
+	var sl: Vector3 = place.call(Vector2(-(wide - .3), high), 1.2); var sr: Vector3 = place.call(Vector2(wide - .3, high), 1.2)
+	back = -outward * (SLAB + 4.0)
+	_quad(roof, sl, sr, sr + back, sl + back, Vector3.UP)
+	for side in [sl, sr]:
+		_quad(roof, side, side + back, side + back - Vector3.UP * 2.5, side - Vector3.UP * 2.5, (side - (sl + sr) * .5).normalized())
+	return roof.commit(mesh)
 
 
 ## Drop hangers from the crown to the contact wire, replacing masts.

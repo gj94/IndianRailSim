@@ -567,20 +567,20 @@ static func _clumps(c,plan: Dictionary) -> void:
 			var local:=base+Vector2(Verge._byte(hk,1),Verge._byte(hk,2))*CELL
 			var p:=local+o
 			var hv:=Verge._byte(hk,3)
-			var variant:=Verge.RANK if hv<.45 else (Verge.RANK_YELLOW if hv<.7 else (Verge.WEED if hv<.82 else (Verge.LOW if hv<.94 else Verge.CREEPER)))
-			var size: Vector3=Verge.SIZE[variant]
+			var variant:=Verge.RANK if hv<.45 else (Verge.SHORT if hv<.7 else (Verge.WEED if hv<.86 else Verge.CREEPER))
+			var size: Vector2=Verge.SIZE[variant]
 			var hb:=Verge.hash_int(key.x*3+k,key.y,978)
-			var width:=lerpf(size.x,size.y,Verge._byte(hb,0))*.8
+			var width:=lerpf(size.x,size.y,Verge._byte(hb,0))*.9
 			var radius:=width*.42
 			if not Details._track_clear(c.geo,Vector3(p.x,0,p.y),radius):continue
 			if not c.occupancy.clear(local,radius*.95):continue
 			var g: float=_height(c,local)
 			if not is_finite(g):continue
 			var fld:=Verge.fields(p.x,p.y)
-			var tall:=size.z*lerpf(.6,1.25,Verge._byte(hb,1))
+			var tall:=lerpf(.7,1.15,Verge._byte(hb,1))
 			tall=minf(tall,2.2/(width*.5))
 			var basis:=Basis(Vector3.UP,Verge._byte(hb,2)*TAU).scaled(Vector3(width,width*tall,width))
-			plan.clumps.append([Transform3D(basis,Vector3(local.x,g-.12,local.y)),Color((variant+.5)/8.0,Verge._byte(hb,3),fld.x,clampf(fld.y,0,1))])
+			plan.clumps.append([Transform3D(basis,Vector3(local.x,g-.12,local.y)),Color(variant.x,Verge._byte(hb,3),Verge.kind_at(p.x,p.y,fld,0.0),variant.y)])
 
 # --- drawing --------------------------------------------------------------------------------
 
@@ -606,16 +606,21 @@ static func _draw_ground(c,cells: Dictionary) -> void:
 				if not is_finite(g):g=c._ground(local.x,local.y)
 				verts.append(Vector3(local.x,g+.03,local.y))
 				# The four cells round the vertex: drawn ones give the weights; drawn and solid
-				# count as covered (the skin runs up to walls and kerbs), lawn as not.
+				# count as covered (tar and concrete run up to walls and kerbs), lawn as not.
 				var sum:=Color(0,0,0,0);var drawn_n:=0;var covered:=0
 				for e in [Vector2i(-1,-1),Vector2i(0,-1),Vector2i(-1,0),Vector2i(0,0)]:
 					var k: Vector2i=v+e
 					if cells.has(k):
 						covered+=1
 						if cells[k]!=null:sum+=cells[k];drawn_n+=1
-				colours.append(sum/float(maxi(drawn_n,1)))
+				var weight:=sum/float(maxi(drawn_n,1))
+				var cover:=float(covered)/4.0
+				# Earth frays out before a solid cell: many hold only a tree, a pole or a track's margin,
+				# and the ground showed beside them in squares with ruled edges.
+				if covered>drawn_n and maxf(weight.r,weight.a)<.5:cover=drawn_n*.15
+				colours.append(weight)
 				uvs.append(uv_base+local)
-				uv2s.append(Vector2(float(covered)/4.0,fposmod(float(hash(key))*.0001,1.0)))
+				uv2s.append(Vector2(cover,fposmod(float(hash(key))*.0001,1.0)))
 				normals.append(Vector3.UP)
 				tangents.append_array([1.0,0.0,0.0,1.0])
 			corner.append(index[v])

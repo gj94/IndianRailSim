@@ -27,6 +27,15 @@ static func station(w: RailWorld,edge: String) -> Dictionary:
 	# The first station with this code, from the index (perf; same answer).
 	return Frames.by_code(w,edge.get_slice("_P",0))
 
+## The station whose roads these routes end at: of the first that ends at one, for a starter from
+## which others lead to a depot or out on the line (no home signal between: Nagercoil Jn to
+## Nagercoil Town). The first route alone said "none", and the road there went by its length.
+static func station_ahead(w: RailWorld,options: Array) -> Dictionary:
+	for option in options:
+		var st:=station(w,option.edges[-1].edge)
+		if not st.is_empty():return st
+	return {}
+
 ## w.stations.filter(func(s):return s.code==code)[0]: the first station with
 ## this code, from the index (perf; same answer, and the same error if none).
 static func _coded(w: RailWorld,code: String) -> Dictionary:
@@ -128,6 +137,9 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 	# one station: passengers are sidelined far longer than a superfast.
 	# Physical authority and an overtake already alongside stay protected.
 	var budget:=Precedence.hold_budget(t.dispatch_priority)
+	# Rule hold_bound (below): the same for every train let by but a Vande Bharat.
+	var bound:=hold_bound(w,t,st)
+	if bound<budget and t.path[0].edge in st.get("platform_tracks",[]):waited=maxf(waited,w.dispatcher().waited_seconds(w,t))
 	# Perf (exact): a train whose turn below can only end in `continue`, whatever
 	# its estimates, is passed over before they are made. Every test moved ahead of
 	# the estimates is one the full check makes too, and none of them changes
@@ -272,7 +284,7 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 				if _loss_at(w,t,other,catch_next,catch_slow)>VB_FOLLOW_LOSS:
 					over=true;forecast=-1
 			if forecast==0:continue
-			if waited>=budget:continue
+			if waited>=(budget if other.dispatch_priority>=90 else bound):continue
 			if (other.dispatch_priority<=t.dispatch_priority and not here) or (at-other_at)*direction<0:continue
 			# Rule overtake_departs (Job C, 1 Dec 2026): a held train waits until the
 			# overtaker LEAVES, so an overtaker with a booked stop here is judged by
@@ -280,7 +292,7 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 			# minutes on the main for M062, parked beside it for a 13-minute call).
 			var other_leaves: float=other_eta
 			if w.dispatcher().rules.get("overtake_departs",false):other_leaves+=_dwell_left_in(w,other,st,table)
-			if waited+maxf(0,other_leaves-own_eta)>budget:continue
+			if waited+maxf(0,other_leaves-own_eta)>(budget if other.dispatch_priority>=90 else bound):continue
 			# Sideline here when the faster train would otherwise catch this one
 			# before it can reach the next passing loop, not only when it is close.
 			# Rule overtake_worth (9 Dec 2026): the stand is weighed against what it is
@@ -321,6 +333,8 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 		# Rule ends_here (24 Dec 2026): nor, where t leaves over a single line, by one that ends
 		# its run here: it goes no further, and t loses its turn on the line for it.
 		if not opposing and _ends_here(w,t,other,st):continue
+		# Nor by one, nor a crossing with one, whose way does not lead here at all.
+		if not _comes(w,other,st):continue
 		best={other=other.id,station=st.code,chainage=st.s,kind="crossing" if opposing else "overtake",direction=direction,created=w.time,window=window}
 		if not opposing and over:best.over_follow=true
 		best_eta=other_eta
@@ -357,7 +371,7 @@ static func _refuge_wanted(w: RailWorld,t: Train,st: Dictionary,st_s: float,leav
 	var other_lane: String="U" if direction==1 else "D"
 	var calls: bool=false
 	for i in range(t.timetable.index,t.timetable.stops.size()):
-		var code: String=str(t.timetable.stops[i].block).get_slice("_P",0)
+		var code: String=Frames.call_code(t.timetable.stops[i])
 		if code==st.code:calls=true;break
 		if i>t.timetable.index+1:break
 	const Berth:=preload("res://sim/berth_clearance.gd")
@@ -398,8 +412,15 @@ static func _refuge_wanted(w: RailWorld,t: Train,st: Dictionary,st_s: float,leav
 		var o_at: float=Frames.seen(frames,chainage(w,o),at)
 		if (Frames.seen(frames,st_s,at)-o_at)*(-direction)<-500.0:continue # past the station
 		var o_eta:=eta(w,o,st_s)
-		if is_finite(o_eta) and o_eta<until:return true
+		if is_finite(o_eta) and o_eta<until and _comes(w,o,st):return true
 	return false
+
+## Several lines only: o's own booked way leads to or through st (sim/booked_way.gd). A
+## place on the station's axis and the direction are not enough: every line has them.
+static func _comes(w: RailWorld,o: Train,st: Dictionary) -> bool:
+	var frames: Array=w.scenery.get("frames",[])
+	if frames.is_empty() or not frames[0].has("net"):return true
+	return w.dispatcher()._planner.booked_way.comes_to(w,o,st.code)
 
 ## Two trains the same way at st that leave it by different ways: one over a
 ## single line that begins there, the other not, or by another one (several
@@ -488,7 +509,8 @@ static func through_due(w: RailWorld,t: Train,st: Dictionary,stop: Dictionary) -
 		if not (eta(w,other,st.s)<leaves):continue
 		if dwell_left(w,other,st)>0.0:continue # it calls here too
 		var tt=other.timetable
-		if tt!=null and range(tt.index,tt.stops.size()).any(func(i):return str(tt.stops[i].block).get_slice("_P",0)==st.code):continue
+		if tt!=null and range(tt.index,tt.stops.size()).any(func(i):return Frames.call_code(tt.stops[i])==st.code):continue
+		if not _comes(w,other,st):continue
 		return true
 	return false
 
@@ -575,6 +597,25 @@ const BOOKED_PATIENCE := 300.0
 const VB_HOLD_AHEAD := 900.0
 const HOLD_CHAIN_AFTER := 600.0
 const VB_FOLLOW_LOSS := 120.0
+## Rule hold_bound (24 Dec 2026, taken up again on the 26th for the whole-map day): all the
+## trains a train lets by at one station together cost it no longer than it may stand there at
+## all, whatever its class: HOLD_MAJOR at a station of MAJOR_ROADS or more, HOLD_MINOR at a smaller
+## one. A class's own budget (precedence.gd, 40 min for a mail, an hour for a local) counted the
+## holds alone, and the wait for a single line came on top: M060 stood 41 min at Thiruvananthapuram,
+## 20 for two trains to pass and then, the line taken against it, 21 more. So no more than
+## HOLD_BEFORE_LINE of it where the train goes on over a single line, for which it has yet to
+## wait. A Vande Bharat is let by within the class's budget as before. It only ends the giving
+## way, never a crossing: the train then asks for its route as any other, and every check of the
+## way ahead holds.
+const HOLD_MAJOR := 1800.0
+const HOLD_MINOR := 1200.0
+const MAJOR_ROADS := 5
+const HOLD_BEFORE_LINE := .5
+static func hold_bound(w: RailWorld,t: Train,st: Dictionary) -> float:
+	var budget:=Precedence.hold_budget(t.dispatch_priority)
+	if not w.dispatcher().rules.get("hold_bound",false) or st.is_empty():return budget
+	var most:=HOLD_MAJOR if st.get("platform_tracks",[]).size()>=MAJOR_ROADS else HOLD_MINOR
+	return minf(budget,most if w.dispatcher()._planner.onward_section(w,t,st).is_empty() else most*HOLD_BEFORE_LINE)
 static func _pass_cost(w: RailWorld,t: Train,other: Train,st: Dictionary) -> float:
 	if t.timetable==null or other.path.is_empty():return 0.0
 	var mine:=""
@@ -755,7 +796,7 @@ static func overtaker_has_road(w: RailWorld,other: Train,st: Dictionary,held_edg
 	# that can hold them are looked at (perf, exact; see _locked_roads).
 	locked=_locked_roads(w,other,st,approached)
 	var free: Array=st.platform_tracks.filter(func(r):return r!=held_edge and not locked.has(r) and occ.get(r,other.id)==other.id and future.owner(r) in ["",other.id] and (both or str(st.platform_details[r].get("lane",own_lane))==own_lane))
-	return not preload("res://sim/receiving_berths.gd").roads(w,other,st,other.path[0].edge,direction,free).is_empty()
+	return not preload("res://sim/receiving_berths.gd").roads(w,other,st,other.path[0].edge,direction,free,0,true).is_empty()
 
 ## overtaker_has_road's locked roads of st: those in a locked route that is not
 ## passed over, as the walk over routed_signals() finds them, looking only at the
@@ -798,7 +839,7 @@ static func _passing_road_available(w: RailWorld,other: Train,st: Dictionary,hel
 	var own_lane: String="D" if direction==1 else "U"
 	var both: bool=_single_both(w,st)
 	var free: Array=st.platform_tracks.filter(func(r):return r!=held_edge and not occ.has(r) and future.owner(r) in ["",other.id] and (both or str(st.platform_details[r].get("lane",own_lane))==own_lane))
-	var compatible:=preload("res://sim/receiving_berths.gd").roads(w,other,st,other.path[0].edge,direction,free)
+	var compatible:=preload("res://sim/receiving_berths.gd").roads(w,other,st,other.path[0].edge,direction,free,0,true)
 	for road: String in compatible:
 		var goal:={block=road,direction=direction,s=w.graph.edges[road].length*.5}
 		var distance:=w._stop_distance(other.path[0].edge,direction,other.head_s,goal,[])
@@ -860,6 +901,12 @@ const OTHER_SIDE_COST := 60.0
 ## Extra cost for a road that is not one of the platforms a call books
 ## (`platforms`, the real train's): taken when they are busy, never first.
 const OFF_PLATFORM_COST := 150.0
+## Rule own_road (27 Dec 2026): what the road a call is booked on is better by than any other. More
+## than a main kept clear for a train due through (`keep_main`); nothing for the main while another
+## train is to pass here (`decision`). Never a hold: refused, or taken, another will do.
+## The booked road counted for nothing before, and the train whose road was then taken waited. The
+## same for a train that ends its journey, and for the rake of one that starts.
+const OWN_ROAD_GAIN := 150.0
 
 ## A road of `st` facing one of the platform numbers in `platforms`.
 static func real_platform(st: Dictionary,road: String,platforms: Array) -> bool:
@@ -898,6 +945,9 @@ static func _highest_platform(w: RailWorld,t: Train,options: Array,stop: Diction
 	var own_only: bool=starting and w.scenery.has("shunt_yards") and preload("res://sim/shunt.gd").keep_side(w,t,st)
 	var ranked:=[]
 	var kept_cache:={}
+	var own_road: bool=w.dispatcher().rules.get("own_road",false)
+	var starts: Dictionary={} if starting else DepotStarts.start_roads(w,st)
+	var shut_out=null # the booked road has no way into the yard (asked once, of a rake for one)
 	for option in options:
 		var last: Dictionary=option.edges[-1]
 		if last.edge not in st.platform_tracks or targeted.has(last.edge):continue
@@ -915,9 +965,20 @@ static func _highest_platform(w: RailWorld,t: Train,options: Array,stop: Diction
 		# lets it have no other while one of those is free (dispatch_planner._booked_platform_ahead),
 		# so a rake that preferred another road, its own side's or a higher number, stood in the
 		# depot for good: Ernakulam Jn's yard at D reaches platform 1 since the mapped north throat.)
+		if own_road and last.edge==(str(t.depot.get("booked","")) if starting else str(stop.block)):booked=true
 		if starting and not booked and stop.has("platforms") and real_platform(st,last.edge,stop.platforms):booked=true
-		ranked.append({option=option,last=last,rank=(1000 if own else 0)+(2000 if yard_side else 0)+(4000 if booked else 0)+int(last.edge.get_slice("_P",1))})
+		# (Booked on a road without a way into the yard, it takes one that has it first: rule own_road
+		# sent rakes from Shoranur empty to Thrissur, 33 km, past the yard they had ended at.)
+		if yard_side and own_road and not booked and shut_out==null:shut_out=not options.any(func(o):return o.edges[-1].edge==str(stop.block) and preload("res://sim/shunt.gd").leads_in(w,t,st,o.edges[-1].edge,o.edges[-1].dir))
+		ranked.append({option=option,last=last,rank=(1000 if own else 0)+((5000 if shut_out==true else 2000) if yard_side else 0)+(4000 if booked else 0)-(5000 if starts.has(last.edge) and last.edge!=str(stop.block) else 0)+int(last.edge.get_slice("_P",1))})
 	ranked.sort_custom(func(a,b):return a.rank>b.rank)
+	# Rule rake_admitted (27 Dec 2026): the first of them that the dispatcher's checks let it
+	# have too. It may take no other road than the one chosen here, so choosing one that they keep
+	# from it shut it in the depot: at Shoranur road 1 was "kept, take another" for a train off the
+	# Nilambur line and road 5, free as well, was "not the one chosen", from 07:40 on; the
+	# train was still there 20 min after its time. With none admitted, the first, whose refusal is told.
+	var admitted: bool=starting and signal_id==w.next_signal(t).get("id","") and w.dispatcher().rules.get("rake_admitted",false)
+	var first:={}
 	for entry in ranked:
 		var last: Dictionary=entry.last
 		if w.route_reason(signal_id,entry.option.destination)!="":continue
@@ -929,9 +990,11 @@ static func _highest_platform(w: RailWorld,t: Train,options: Array,stop: Diction
 			var following: Dictionary=t.depot.service.stops[1] if t.depot.has("service") else t.timetable.stops[1]
 			# (One that leaves towards the neck turns round at its platform first, sim/shunt.gd.)
 			var leaving: int=-int(last.dir) if t.depot.get("turn",false) else int(last.dir)
-			if is_inf(w._stop_distance(last.edge,leaving,w.graph.entry_s(last.edge,leaving),following,[])):continue
-		return {option=entry.option,stop=goal,hold={}}
-	return {}
+			if not w._reaches(last.edge,leaving,w.graph.entry_s(last.edge,leaving),following):continue
+		var choice:={option=entry.option,stop=goal,hold={}}
+		if not admitted or w.dispatcher()._planner.admission_reason(w,t,entry.option).is_empty():return choice
+		if first.is_empty():first=choice
+	return first
 
 ## Whether choose_platform's walk over the options would pass over every one before
 ## its score: none at this station, with a platform face when stopping, that the
@@ -956,13 +1019,34 @@ static func _no_road(w: RailWorld,t: Train,options: Array,st: Dictionary,stoppin
 		if w.route_reason(signal_id,option.destination)=="":return false
 	return true
 
+## Rule loop_for_hold (27 Dec 2026): `conflict` for a train that does not call at st, less an
+## overtake it would not be held for there. The loop was taken on the bare word of `conflict`,
+## minutes before the train came, and the hold then refused (no road free for the overtaker at
+## that moment) or taken back a second later (`maintain`: the forecast has the pass further on):
+## a mail and an express went through Ollur's loop at 34 km/h, the main empty, and were not
+## overtaken. Without such a decision the train keeps to its main, or waits for it while it is
+## far enough off (dispatch_engine._main_clearing), and is asked again as it comes nearer.
+static func giving_way(w: RailWorld,t: Train,st: Dictionary) -> Dictionary:
+	var decision:=conflict(w,t,st)
+	if decision.get("kind","")!="overtake" or not w.dispatcher().rules.get("loop_for_hold",false):return decision
+	var predictive=w.dispatcher().predictive
+	if predictive.enabled and not decision.get("over_follow",false) and predictive.can_defer(w,t,decision):return {}
+	var other: Train=w.trains[decision.other]
+	# The loops it might stand in (as in choose_platform): its own side's, where there are any.
+	var both:=_single_both(w,st)
+	var loops: Array=st.platform_tracks.filter(func(r):return r.get_slice("_P",1).to_int()>(1 if both else 2))
+	var own_side: Array=loops.filter(func(r):return str(st.platform_details[r].get("lane",""))==("D" if t.path[0].dir==1 else "U"))
+	if not both and not own_side.is_empty():loops=own_side
+	if loops.any(func(r):return _passing_road_available(w,other,st,r)):return decision
+	return {}
+
 static func choose_platform(w: RailWorld,t: Train,options: Array,stop: Dictionary,signal_id: String="") -> Dictionary:
 	if not w.scenery.get("geographic",false) or options.is_empty():return {}
 	# Advance preparation can be several automatic signals beyond next_signal.
 	# Check these alternatives from their own home, otherwise every platform is
 	# rejected and the planner falls back to geometric route length.
 	if signal_id.is_empty():signal_id=w.next_signal(t).get("id","")
-	var st:=station(w,options[0].edges[-1].edge)
+	var st:=station_ahead(w,options)
 	if st.is_empty() or st.through_halt:return {}
 	var stopping: bool=station(w,stop.block).get("code","")==st.code
 	# An empty rake out of a depot: the highest-numbered platform it can have
@@ -974,7 +1058,7 @@ static func choose_platform(w: RailWorld,t: Train,options: Array,stop: Dictionar
 	# option is chosen, whatever the questions below would answer (_no_road).
 	if w._memo_on and _no_road(w,t,options,st,stopping,signal_id):
 		return {}
-	var decision:=conflict(w,t,st)
+	var decision:=conflict(w,t,st) if stopping else giving_way(w,t,st)
 	var keep_main: bool=stopping and decision.is_empty() and through_due(w,t,st,stop)
 	var forecast_road: String=w.dispatcher().predictive.road(w,t,st.code) if w.dispatcher().predictive.enabled else ""
 	# Several lines only: the train's side of the station is judged by its direction
@@ -988,6 +1072,9 @@ static func choose_platform(w: RailWorld,t: Train,options: Array,stop: Dictionar
 	var primary:=1 if _single_both(w,st) or t.path[0].dir==1 else 2
 	# (A station with a yard behind a headshunt: the platforms rakes coming out are running to, sim/shunt.gd.)
 	var rake_targets: Dictionary=preload("res://sim/shunt.gd").targets(w,str(st.code)) if stopping and w.scenery.has("shunt_yards") else {}
+	var between: bool=w.dispatcher().rules.get("loop_between",false)
+	var starts: Dictionary=preload("res://sim/depot_starts.gd").start_roads(w,st)
+	var own_road: bool=w.dispatcher().rules.get("own_road",false)
 	var best:={}
 	var cost:=INF
 	for option in options:
@@ -1002,20 +1089,24 @@ static func choose_platform(w: RailWorld,t: Train,options: Array,stop: Dictionar
 		if several:primary=1 if _single_both(w,st) or facing==1 else 2
 		var own_lane: String="D" if facing==1 else "U"
 		var other_side: bool=not _single_both(w,st) and str(st.platform_details[last.edge].get("lane",own_lane))!=own_lane
+		if other_side and road>2 and between and between_mains(w,st,option):other_side=false
 		var is_loop: bool=other_side or (road!=primary and (road>2 or _single_both(w,st)))
 		if w.route_reason(signal_id,option.destination)!="":continue
 		var goal:=stop.duplicate()
 		if stopping:
 			goal.block=last.edge;goal.s=preload("res://sim/berth_clearance.gd").marker(w,t,last.edge,last.dir)
 			if not preload("res://sim/berth_clearance.gd").fits(w,t,last.edge,goal.s,last.dir):continue
-		var onward:=w._stop_distance(last.edge,last.dir,w.graph.entry_s(last.edge,last.dir),goal,[])
-		if is_inf(onward):continue
+		if not w._leads(t,last.edge,last.dir,w.graph.entry_s(last.edge,last.dir),goal):continue
 		var score: float=option.cost*.001+(0 if road==primary else 20)+(OTHER_SIDE_COST if other_side else 0.0)
 		if not decision.is_empty():score+=-100 if is_loop else 100
 		elif keep_main:score+=-60 if is_loop else 60
 		if last.edge==forecast_road:score-=400
+		# (Not a main it is booked on while another train is to pass it here: it has to get off it. Nor
+		# ever the main of the other direction: a service made by hand is booked on the first road. tests/test_loop_between.gd holds both.)
+		if own_road and stopping and last.edge==str(stop.block) and not (other_side and road<=2) and (decision.is_empty() or is_loop):score-=OWN_ROAD_GAIN
 		# Not the platform a rake coming out of the yard is running to while another will do
 		# (Shunt.TARGET_COST): the rake has only the roads that hold it and reach the neck.
+		if starts.has(last.edge) and last.edge!=str(stop.block):score+=preload("res://sim/depot_starts.gd").START_COST
 		if rake_targets.has(last.edge):score+=preload("res://sim/shunt.gd").TARGET_COST
 		if stopping and stop.has("platforms") and not real_platform(st,last.edge,stop.platforms):score+=OFF_PLATFORM_COST
 		# A reversing call needs a road worked both ways that leads back to the
@@ -1028,5 +1119,36 @@ static func choose_platform(w: RailWorld,t: Train,options: Array,stop: Dictionar
 			var hold: Dictionary=decision if is_loop else {}
 			if not hold.is_empty() and not _passing_road_available(w,w.trains[hold.other],st,last.edge):hold={}
 			best={option=option,stop=goal if stopping else {},hold=hold}
+	# Called on the mains only by its booking, and to be passed here: it need not wait for them.
+	if between and stopping and not best.is_empty() and not best.hold.is_empty() and stop.has("platforms"):
+		best.off_main=st.platform_tracks.all(func(r):return int(r.get_slice("_P",1))<=2 or not real_platform(st,r,stop.platforms))
 	return best
+
+## Rule loop_between (27 Dec 2026): is the road this option ends on a loop its train comes to and
+## leaves without the opposite main, although it is filed on that side? Tanur and Tirur have one
+## loop, between the mains, which leads into both. As a road across the other main it cost an Up
+## train about to be passed more than that main itself, so it stood there, on the Down line; or,
+## booked on its own main, it stayed on it and the express had to go round by the Down main at
+## 29 km/h. Layout only, kept: neither the way in nor the way out touches the track that
+## joins either end of the opposite main's road.
+static var _between:={}
+static func between_mains(w: RailWorld,st: Dictionary,option: Dictionary) -> bool:
+	var last: Dictionary=option.edges[-1]
+	var key: String="%s|%d|%s|%d" % [last.edge,last.dir,option.edges[0].edge,w.graph.edges.size()]
+	if _between.has(key):return _between[key]
+	var other: String="%s_P%d" % [st.code,2 if last.dir==1 else 1]
+	var result:=false
+	if other in st.platform_tracks:
+		var way: Array=option.edges.map(func(e):return e.edge)
+		var leaves:=false
+		for id: String in w._signals_on.get(w._key(last.edge,last.dir),[]):
+			if w.is_automatic(id):continue
+			for out: Dictionary in w.route_options(id):
+				way.append_array(out.edges.map(func(e):return e.edge));leaves=true
+		var ends:={}
+		for node: String in [w.graph.edges[other].a,w.graph.edges[other].b]:
+			for e: String in w.graph.nodes[node].edges:ends[e]=true
+		result=leaves and not way.any(func(e):return ends.has(e))
+	_between[key]=result
+	return result
 

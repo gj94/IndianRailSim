@@ -36,6 +36,57 @@ static func groups(placements: Array,parts: Array,cell_size: float=64.0) -> Arra
 		result.append(group)
 	return result
 
+## A batch of places packed already (near_trees.gd).
+static func batch(mesh: Mesh,places: PackedFloat32Array,bounds: AABB) -> MultiMeshInstance3D:
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true
+	mm.mesh=mesh;mm.instance_count=places.size()/InstanceBuffer.WIDTH
+	if not places.is_empty():mm.buffer=places
+	mm.custom_aabb=bounds
+	var node:=MultiMeshInstance3D.new()
+	node.multimesh=mm;node.custom_aabb=bounds
+	return node
+static func packed(group: Dictionary,part: Dictionary) -> PackedFloat32Array:return _packed(group,part)
+
+## The billboards of many small batches as one of `cell` metres: each carries the end and reach of its own model batch,
+## so they need not be cut as the models are. `groups` are the models' batches, `part` the billboard's. The order is
+## that of the player's vegetation density: at each setting the same trees stand as models and as billboards.
+const DENSITIES := [.5,.75,1.0]
+static func billboards(groups: Array,part: Dictionary,nominal: float,far: float,kind: String,cell: float) -> Array:
+	var cells:={}
+	for group: Dictionary in groups:
+		var key:=Vector2i(floori((group.origin.x+1.0)/cell),floori((group.origin.z+1.0)/cell))
+		if not cells.has(key):cells[key]=[]
+		cells[key].append(group)
+	var out:=[];var scaled_by:=distance_class(kind)
+	for key: Vector2i in cells:
+		var origin:=Vector3(key.x*cell,0,key.y*cell)
+		var ranks:=[[],[],[]];var bounds:=AABB();var first:=true
+		for group: Dictionary in cells[key]:
+			var ends:=model_end(group,nominal);var own:=float(group.get("reach",45.0))
+			var off: Vector3=group.origin-origin
+			var box:=AABB(group.bounds.position+off,group.bounds.size)
+			bounds=box if first else bounds.merge(box);first=false
+			var n: int=group.transforms.size()
+			for i in n:
+				var pose: Transform3D=group.transforms[i];var custom:=carried(_seed(group,pose),ends,own,scaled_by)
+				pose.origin+=off
+				for r in DENSITIES.size():
+					if i<maxi(1,floori(n*DENSITIES[r])):ranks[r].append([pose*part.transform,custom]);break
+		var poses:=[];var customs:=PackedColorArray();var counts:={}
+		for r in DENSITIES.size():
+			for one in ranks[r]:poses.append(one[0]);customs.append(one[1])
+			counts[DENSITIES[r]]=poses.size()
+		var node:=batch(part.mesh,InstanceBuffer.pack(poses,customs),bounds)
+		preload("res://game/draw_pace.gd").mesh(part.mesh)
+		node.position=origin
+		node.set_meta("density_counts",counts)
+		node.visibility_range_end=far;node.visibility_range_end_margin=0.0;node.visibility_range_begin_margin=0.0
+		node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		# Drawn at every distance: the shader leaves out each one whose model stands, and none while that is still being made.
+		out.append(node)
+	return out
+
 static func instance(group: Dictionary,part: Dictionary) -> MultiMeshInstance3D:
 	var packed:=_packed(group,part)
 	var mm:=MultiMesh.new()
@@ -95,6 +146,17 @@ static func level(node: GeometryInstance3D,begin: float,end: float) -> void:
 	node.visibility_range_begin_margin=HYSTERESIS if begin>0.0 else 0.0
 	node.visibility_range_end_margin=HYSTERESIS
 	node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+## Several levels of one model, one after another: `last` ends at a billboard or at nothing. A margin alone leaves
+## a gap: the engine shows a node only once it is a margin INSIDE its range, so a batch that first comes into being
+## within 2 m of a joint (a journey begun at a halt, a change of view along the train) had neither level drawn,
+## and its trees were missing until the train moved. The ranges overlap by the margin instead.
+const JOINT := .5
+static func joined(node: GeometryInstance3D,begin: float,end: float,last: bool) -> void:
+	level(node,begin,end)
+	if begin>0.0:node.visibility_range_begin=begin-JOINT;node.visibility_range_begin_margin=JOINT
+	if not last:node.visibility_range_end=end+JOINT;node.visibility_range_end_margin=JOINT
+	if node.has_meta("shadow_band"):node.set_meta("shadow_band",Vector2(node.visibility_range_begin,node.visibility_range_end))
 
 ## Which distance setting moves a kind's ranges (graphics_options.gd): 1 the
 ## vegetation distance, 2 the building distance, 3 neither.
@@ -161,6 +223,7 @@ static func hand_over(node: GeometryInstance3D,factor: float) -> void:
 ## anti-aliasing blends it into a smooth cross-fade (scenery_impostor.gdshader).
 ## Whether one runs is read once the settings have been applied (deferred).
 static var _distances:=Vector2.ONE
+static func distances() -> Vector2:return _distances
 static func set_distance(vegetation: float,building: float) -> void:
 	_distances=Vector2(vegetation,building)
 	_publish(false)

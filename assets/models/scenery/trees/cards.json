@@ -1,0 +1,354 @@
+{
+ "tree_Coconut_Garden_E": {
+  "width": 10.76,
+  "centre": [
+   0.4637,
+   4.4725,
+   -0.0467
+  ],
+  "views": 64,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tf3_KL_LS_Coconut_Juvenile_C": {
+  "width": 7.6474,
+  "centre": [
+   -0.0221,
+   1.9551,
+   0.1929
+  ],
+  "views": 64,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tf3_KL_LS_Coconut_Leaning_B": {
+  "width": 12.9037,
+  "centre": [
+   2.9442,
+   6.2639,
+   -0.161
+  ],
+  "views": 64,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Coconut_Old_D": {
+  "width": 20.4975,
+  "centre": [
+   1.9186,
+   9.9503,
+   -0.038
+  ],
+  "views": 64,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tf3_KL_LS_Coconut_Tall_A": {
+  "width": 15.6575,
+  "centre": [
+   0.9232,
+   7.6007,
+   -0.2986
+  ],
+  "views": 64,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Bamboo_A": {
+  "width": 13.9522,
+  "centre": [
+   0.0095,
+   5.1736,
+   0.1443
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Banana_A": {
+  "width": 5.2844,
+  "centre": [
+   0.1591,
+   2.3238,
+   0.1219
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Banana_B": {
+  "width": 4.9076,
+  "centre": [
+   -0.3069,
+   2.3009,
+   0.2176
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Banyan_A": {
+  "width": 20.6259,
+  "centre": [
+   0.3487,
+   7.2813,
+   -0.626
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Bush_A": {
+  "width": 3.0905,
+  "centre": [
+   -0.1101,
+   1.1224,
+   -0.0447
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Bush_B": {
+  "width": 2.8393,
+  "centre": [
+   -0.0162,
+   1.0591,
+   0.063
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Bush_C": {
+  "width": 3.585,
+  "centre": [
+   -0.0832,
+   1.0852,
+   -0.1898
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Cashew_A": {
+  "width": 9.8272,
+  "centre": [
+   0.6714,
+   2.957,
+   0.2024
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Casuarina_A": {
+  "width": 16.3289,
+  "centre": [
+   0.0013,
+   7.9267,
+   0.0167
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Forest_A": {
+  "width": 17.8336,
+  "centre": [
+   -0.0566,
+   8.6571,
+   -0.0448
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Garden_A": {
+  "width": 5.4125,
+  "centre": [
+   -0.2393,
+   2.598,
+   -0.0791
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Garden_B": {
+  "width": 5.8622,
+  "centre": [
+   -0.1069,
+   2.8457,
+   -0.1006
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Jackfruit_A": {
+  "width": 12.7161,
+  "centre": [
+   -0.4096,
+   6.1729,
+   0.1982
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Mango_A": {
+  "width": 12.6963,
+  "centre": [
+   -0.2345,
+   5.2244,
+   -0.1652
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Mango_B": {
+  "width": 14.5997,
+  "centre": [
+   0.2839,
+   7.0872,
+   -0.2923
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Neem_A": {
+  "width": 11.4293,
+  "centre": [
+   -0.1919,
+   5.2796,
+   0.0902
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Neem_B": {
+  "width": 13.3357,
+  "centre": [
+   -0.0053,
+   6.4736,
+   -0.1775
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Palmyra_A": {
+  "width": 18.5907,
+  "centre": [
+   0.3846,
+   9.0246,
+   -0.1572
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Rain_A": {
+  "width": 21.8221,
+  "centre": [
+   -0.1657,
+   6.6951,
+   -0.3649
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Rubber_A": {
+  "width": 15.1922,
+  "centre": [
+   -0.4441,
+   7.3749,
+   -0.1583
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Rubber_B": {
+  "width": 13.4099,
+  "centre": [
+   -0.0724,
+   6.5097,
+   0.0014
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Tamarind_A": {
+  "width": 14.922,
+  "centre": [
+   0.1058,
+   6.1212,
+   -0.0163
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Teak_A": {
+  "width": 15.7843,
+  "centre": [
+   -0.2971,
+   7.6623,
+   0.0103
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Thorn_A": {
+  "width": 7.9334,
+  "centre": [
+   -0.2186,
+   2.5877,
+   -0.0744
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Thorn_B": {
+  "width": 7.584,
+  "centre": [
+   0.1879,
+   3.4875,
+   -0.1121
+  ],
+  "views": 32,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Areca_A": {
+  "width": 14.478,
+  "centre": [
+   0.5056,
+   7.0281,
+   -0.0827
+  ],
+  "views": 64,
+  "columns": 8,
+  "tile_pixels": 256
+ },
+ "tree_Pepper_A": {
+  "width": 8.5542,
+  "centre": [
+   0.1207,
+   4.1525,
+   0.0722
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ }
+}

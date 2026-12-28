@@ -1,0 +1,103 @@
+{
+ "code": "TIR",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count. DOUBT: no platform is mapped; the island stands where the Down main and the loop lie 13 m apart",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 246.4,
+ "yard_half_R": 790.0,
+ "fans": {
+  "D": {
+   "L": 246.4,
+   "R": 779.9
+  },
+  "U": {
+   "L": 236.8,
+   "R": 790.0
+  }
+ },
+ "station_heart": 157.0,
+ "roads": [
+  {
+   "offset": -17.96,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 753323835,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -120.0,
+    480.0
+   ],
+   "evidence": "OSM way 753323835, mapped -18.0 m from the axis; no platform mapped; an island fits only where the tracks stand 10 m and more apart, which they do here"
+  },
+  {
+   "offset": -0.0,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 753323831,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -146.8,
+    453.2
+   ],
+   "evidence": "OSM way 753323831, mapped -0.0 m from the axis; as before"
+  },
+  {
+   "offset": -5.14,
+   "road": 3,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 635860986,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -23.0,
+    577.0
+   ],
+   "evidence": "OSM way 635860986, mapped -5.1 m from the axis; turnouts -246 and 780 m from the station point; no platform mapped; an island fits only where the tracks stand 10 m and more apart, which they do here"
+  }
+ ],
+ "fan_lateral": {
+  "D": {
+   "R": -13.33
+  }
+ },
+ "ease": {
+  "D": {
+   "R": 593.6
+  }
+ },
+ "road_ends_L": {
+  "3": {
+   "node": "TIR_M3L",
+   "s": -62,
+   "link": "TIR_LADDER_LD3",
+   "other_link": "TIR_LADDER_LU3",
+   "other_lane": "U",
+   "clearance": 29,
+   "signal": 39
+  }
+ },
+ "road_ends_R": {
+  "3": {
+   "node": "TIR_M3R",
+   "s": 632,
+   "link": "TIR_LADDER_RD3",
+   "other_link": "TIR_LADDER_RU3",
+   "other_lane": "U",
+   "clearance": 29,
+   "signal": 39
+  }
+ },
+ "register_platforms": 3
+}

@@ -1,0 +1,67 @@
+{
+ "code": "KLMR",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count. DOUBT: No platform is mapped. A yard road is mapped 5 m west of the Up main, where the game keeps the Up platform.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 405.1,
+ "yard_half_R": 490.9,
+ "fans": {
+  "D": {
+   "L": 405.1,
+   "R": 490.9
+  },
+  "U": {
+   "L": 405.1,
+   "R": 490.9
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": -6.13,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 1486463078,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 1486463078, mapped -6.1 m from the axis; no platform"
+  },
+  {
+   "offset": -0.31,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 1486463076,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -300.0,
+    300.0
+   ],
+   "evidence": "OSM way 1486463076, mapped -0.3 m from the axis; as before: DOUBTFUL"
+  },
+  {
+   "offset": -11.49,
+   "road": 3,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 640297489,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -286.0,
+    314.0
+   ],
+   "evidence": "OSM way 640297489, mapped -11.5 m from the axis; turnouts -405 and 491 m from the station point; the platform of the Down side, as before; now outside the loop: DOUBTFUL"
+  }
+ ],
+ "register_platforms": 2
+}

@@ -56,7 +56,9 @@ func _held(minute: int, priority: int, action: String) -> Dictionary:
 	return out
 
 func test_a_local_waits_for_a_vande_bharat_the_forecast_would_let_follow():
-	var r := _held(14, 95, "follow")
+	# (12:13, not 12:14 as below: since rule own_road the local has Thiruvananthapuram's road 1, its booked
+	# one, and the fast train comes off road 5, 24 s later at Murukkampuzha.)
+	var r := _held(13, 95, "follow")
 	if r.has("error"): return r.error
 	if is_inf(r.behind): return "the fast train is past already: rework this test (%s)" % [r]
 	if r.loss <= Policy.VB_FOLLOW_LOSS: return "the fast train loses only %.0f s here: rework this test (%s)" % [r.loss, r]

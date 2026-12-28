@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true,rake_gap=true,vb_close=true,vb_path=true,vb_not_behind=true,hold_from_home=true,road_given_ahead=true,crossing_vb_wait=true,vb_beside=true,way_out=true,turn_kept=true,crossing_booked=true,room_kept=true,ends_here=true}
+var rules := {own_road=true,start_road=true,start_way_out=true,precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true,rake_gap=true,vb_close=true,vb_path=true,vb_not_behind=true,hold_from_home=true,road_given_ahead=true,crossing_vb_wait=true,vb_beside=true,way_out=true,turn_kept=true,crossing_booked=true,room_kept=true,ends_here=true,hold_bound=true,short_main=true,loop_for_hold=true,keep_if_coming=true,another_open=true,open_ring=true,roads_agree=true,loop_between=true,rake_admitted=true,plan_platform=true,plan_stalled=true}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false
@@ -37,6 +37,8 @@ var _next_tick := 0.0
 var _wait_since := {}
 var _last_state := {}
 var _advisory_release_until := {}
+## The trains that start at each station before long (DepotStarts.start_roads); made again, not saved.
+var starting_soon := {}
 var _seq := 0
 var _running := false
 ## The per-train part of a decision cycle is spread over this many simulation
@@ -99,6 +101,7 @@ func _cycle_slice(w, whole: bool) -> void:
 	_running = true
 	var route_trains: bool = _cycle.route
 	var stamp: int=Time.get_ticks_usec() if w.profile_enabled else 0
+	Planner.one_road = w._fouls.get("as_one", {})
 	if _cycle.stage == 0:
 		future_clearances.update(w,self,route_trains)
 		if w.profile_enabled:stamp=w._profile_phase("d.future_clearances",stamp)
@@ -128,7 +131,9 @@ func _cycle_slice(w, whole: bool) -> void:
 			# An arrived express still finishes its committed pass with full tail
 			# clearance. Never use lateness accumulated before this booked call.
 			var waited: float=Policy.ready_wait(w,w.trains[id],hold.get("station",""))
-			var budget: float=Precedence.hold_budget(w.trains[id].dispatch_priority)
+			# (Rule hold_bound: less for any but a Vande Bharat, priority_dispatch.gd.)
+			var passer: Train=w.trains.get(str(hold.get("other","")))
+			var budget: float=Precedence.hold_budget(w.trains[id].dispatch_priority) if passer!=null and passer.dispatch_priority>=90 else Policy.hold_bound(w,w.trains[id],Policy.Frames.by_code(w,str(hold.get("station",""))))
 			var aged: bool=hold.get("kind","")=="overtake" and (waited>=budget or w.time-hold.get("created",w.time)>budget)
 			if route_trains and aged and not Policy.overtake_in_progress(w,hold) and not _advisory_release_until.has(id):
 				_advisory_release_until[id]=w.time+120
@@ -461,7 +466,7 @@ func _main_clearing(w, t: Train, ns: Dictionary, options: Array, best: Dictionar
 			break
 	if leader.is_empty():return ""
 	# The train is to give way here after all (an overtake or crossing about to be planned).
-	if not Policy.conflict(w,t,st).is_empty():return ""
+	if not Policy.giving_way(w,t,st).is_empty():return ""
 	return leader
 
 ## A train in front of `t` that will be gone: running the same way, on the move, not
@@ -561,7 +566,7 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 	var future_hold: String=future_clearances.hold(w,t)
 	if w.profile_enabled:es=w._profile_phase("e.future_hold",es)
 	if not future_hold.is_empty():
-		state.status="held"; state.reason=future_hold; return state
+		state.status="held"; state.reason=future_hold; state.blockers=future_clearances.partners(t); return state
 	if ns.is_empty():
 		if preload("res://sim/boundary_services.gd").on_exit_road(w,t):
 			state.reason="Continuing beyond the map to "+str(t.journey.get("destination",t.destination));return state
@@ -652,11 +657,13 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			if first.is_empty() and rules.get("room_kept",false):first=_room_of(w,t,ns.id,best)
 			if not first.is_empty():
 				state.status="held"; state.reason="Route left for %s (%s), which has waited %d min for it" % [w.trains[first].service_name,first,roundi(waited_seconds(w,w.trains[first])/60.0)]
+				state.blockers=[{train=first,kind="turn",resource=best.destination}]
 				return state
 		if rules.get("rake_gap",false) and preload("res://sim/depot_starts.gd").positioning(t):
 			var first: String=_rake_waits(w,t,ns.id,best)
 			if not first.is_empty():
 				state.status="held"; state.reason="Depot move waits for "+first+" to pass"
+				state.blockers=[{train=first,kind="rake_gap",resource=best.destination}]
 				return state
 		# Rule vb_path (13 Dec 2026): the same for any slower train against a Vande Bharat
 		# that can take its road now. A mail arriving at Kollam to end its run had its route
@@ -676,9 +683,11 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 			elif w.clock_seconds()-float(since.since) > VB_YIELD_MAX:vb=""
 			if not vb.is_empty():
 				state.status="held"; state.reason="Route held for %s (%s) to pass" % [w.trains[vb].service_name,vb]
+				state.blockers=[{train=vb,kind="vb_path",resource=best.destination}]
 				return state
 		if rules.get("leg_keep_clear",false) and _leg_blocked(w,t,ns.id,best):
 			state.status="held"; state.reason="Junction leg kept clear: no road on from "+best.destination+" ("+_leg_reason+")"
+			state.blockers=_leg_blockers.filter(func(b):return b.train!=t.id)
 			return state
 		state.destination=best.destination
 		state.status="ready"; state.reason="Route available to " + best.destination
@@ -733,7 +742,7 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 ## that room. Its id, or "".
 const WAIT_MAJOR := 1800.0
 const WAIT_MINOR := 900.0
-const MAJOR_ROADS := 5
+const MAJOR_ROADS := Policy.MAJOR_ROADS
 const TURN_EMPTIES := .07
 const TURN_EQUAL := .33
 const TURN_ALL := .67
@@ -957,15 +966,17 @@ func _leg_blocked(w, t: Train, source: String, best: Dictionary) -> bool:
 	# running up to red, the ring formed again (trial FIN, 12 Dec 2026, 10:40: the train in
 	# the way was still moving when this one asked). So two moves over the Shoranur legs that
 	# would have fitted now go one after the other (tests/test_shoranur_ends.gd).
-	_leg_reason=""
+	_leg_reason=""; _leg_blockers=[]
 	var blocked:=false
 	for onward in _planner.candidates(w,t,destination):
 		if not onward.get("eligible",false):continue
 		if onward.available:return false
 		blocked=true
+		_leg_blockers.append_array(onward.get("blockers",[]))
 		if _leg_reason.is_empty():_leg_reason=str(onward.get("reason",""))
 	return blocked
 var _leg_reason := ""
+var _leg_blockers: Array = []
 
 ## `limit`: only the first this many published states are looked at (the
 ## cycle's own; see _cycle_slice); -1, every state.
@@ -1039,7 +1050,7 @@ func assign_platform(id: String, block: String) -> Dictionary:
 	if st.is_empty() or block not in st.get("platform_tracks",[]): return {ok=false,reason="Choose a road at the next scheduled station"}
 	if st.get("platform_details",{}).get(block,{}).get("platform_width",1)<=0 or preload("res://sim/berth_clearance.gd").capacity(w,block)<t.length: return {ok=false,reason="Road cannot accommodate the full train clear of signals, points and platform ends"}
 	var goal := {block=block,direction=stop.direction,s=preload("res://sim/berth_clearance.gd").marker(w,t,block,stop.direction)}
-	if is_inf(w._stop_distance(t.path[0].edge,t.path[0].dir,t.head_s,goal,[])): return {ok=false,reason="Platform is not reachable in this direction"}
+	if not w._reaches(t.path[0].edge,t.path[0].dir,t.head_s,goal): return {ok=false,reason="Platform is not reachable in this direction"}
 	var ns: Dictionary=w.next_signal(t)
 	if not ns.is_empty() and w.signals[ns.id].route.any(func(r):return r.edge in st.platform_tracks): return {ok=false,reason="Station entry route already committed; platform cannot change until safe release"}
 	goal.call_index=t.timetable.index+(1 if t.timetable.at_stop else 0)

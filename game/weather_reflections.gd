@@ -39,11 +39,18 @@ var _train_lamps := {}      # car instance id -> [glare nodes, tail nodes]
 
 ## Rows of `weather_lights` past the lamps' three: other weather data that wants floats and one
 ## shared sampler instead of a global texture of its own (each global sampler is bound in every
-## material that includes it): rows 3 and 4 for WATER's culverts (mouths, ways), MAX texels each.
-const ROWS := 5
+## material that includes it): rows 3 and 4 for WATER's culverts (mouths, ways), 5 to 8 for what
+## stands beside a wet floor (game/weather_standing.gd), MAX texels each.
+const ROWS := 9
 static var _extra := {}
 static var _extra_dirty := false
-## Puts `colours` (up to MAX) in row `row` (3 or 4) of weather_lights; uploaded on the next frame.
+## Puts `colours` (up to MAX) in row `row` (3 to 8) of weather_lights; uploaded on the next frame.
+## Road vehicles near the camera for game/weather_standing.gd: road_traffic_sim.gd's `mirrors`, the place they are given
+## from, and the seconds they have run on since.
+static var vehicles: Array = []
+static var vehicles_from := Vector3.ZERO
+static var vehicles_age := 0.0
+
 static func set_row(row: int, colours: PackedColorArray) -> void:
 	_extra[row] = colours
 	_extra_dirty = true

@@ -470,7 +470,7 @@ static func _extras(world, station: Dictionary, navs: Dictionary, main: String, 
 			var side: float = face.platform_side
 			var width: float = face.platform_width
 			var lateral: float = EDGE + (width if face.island else width * .5)
-			var mid_s: float = graph.edges[road].length * .5
+			var mid_s: float = preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 			for run: Array in runs:
 				for s: float in run:
 					if absf(s - mid_s) >= 6.0: continue
@@ -519,7 +519,7 @@ static func _extras(world, station: Dictionary, navs: Dictionary, main: String, 
 		for face: Dictionary in Bands.faces(station):
 			if not Bands.usable(face): continue
 			var road: String = face.edge
-			var mid: float = graph.edges[road].length * .5
+			var mid: float = preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 			var span: Vector2 = preload("res://sim/berth_clearance.gd").platform_span(world, road)
 			var half_platform: float = (span.y - span.x) * .5
 			var board_mid: float = (span.x + span.y) * .5

@@ -199,7 +199,7 @@ static func _ernakulam_scenario(short: bool = false) -> RailWorld:
 	var w := _fresh(["ernakulam_chord"])
 	w.clock_start = 8.0 * 3600.0
 	var specs := [["E1", "lhb", [["AWY", 1], ["ERN", 1], ["ERS", 1]], "08:00", false], ["E2", "icf", [["AWY", 1], ["ERN", 1], ["ERS", 1]], "08:12", true],
-		["E3", "lhb", [["ERS", -1], ["ERN", -1], ["AWY", -1]], "09:10", true],
+		["E3", "lhb", [["ERS", -1], ["ERN", -1], ["AWY", -1]], "09:25", true],
 		["A1", "memu3", [["TUVR", -1], ["KUMM", -1], ["ERS", -1, "", [4]]], "08:05", true],
 		["A2", "memu3", [["ERS", 1, "", [3]], ["KUMM", 1], ["TUVR", 1]], "08:59", true]]
 	if short: specs = [["E1", "lhb", [["ERN", 1], ["ERS", 1]], "08:00", false], ["E3", "lhb", [["ERS", -1], ["ERN", -1]], "08:42", true],
@@ -222,6 +222,9 @@ func test_rakes_shunt_in_and_out_at_ernakulam():
 		for e: String in r.edges[id]:
 			if e in ["ERS_RLEAD_U", "ERS_RSTEM"] or w.single_line_sections.has(e): return "%s ran over %s" % [id, e]
 	if w.trains.E1.depot.road == w.trains.E2.depot.road: return "Both rakes on one road"
+	# E3 may come out from 08:55, when the headshunt is done with E1 and E2. (Leaving at 09:10 it
+	# found the headshunt free only for seconds, or not at all, by how the other trains ran, and
+	# then rightly came out of the depot on the other side.)
 	var e3: Dictionary = r.edges.E3
 	if not e3.keys().any(func(e): return str(e).begins_with("ERS_DEPOT_CY_ROAD_")) or not e3.has("ERS_DEPOT_CY_NECK"): return "E3 did not come out of the yard by the headshunt"
 	var tt = w.trains.E3.completed_timetable if w.trains.E3.completed_timetable != null else w.trains.E3.timetable

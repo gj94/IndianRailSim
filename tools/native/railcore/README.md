@@ -24,7 +24,7 @@ Added on `native/phase2`:
 |---|---|---|
 | Train geometry: head position, length, path directions | copied | with the occupancy, and after each train moves |
 | `cancel_pending` of each signal | copied | with the rest of the signal state; part of the fingerprint |
-| Order of `RailWorld._route_signals` | copied | at its three change sites (start of step, `set_route`, `_release_routes`) |
+| Order of `RailWorld._route_signals` | copied | at its three change sites (start of step, `set_route`, `_release_routes`); at the start of a step the mirror lists them itself (`list_from_mirror`, 27 Dec 2026) unless signals were changed without it |
 | Route index: edge, point and single-line section claims, section directions | rebuilt natively in that order, when the script would rebuild | written back into the script's dictionaries at the end of every `step()` |
 
 With these the mirror also answers `_train_near_switch` (and the all-trains scans in

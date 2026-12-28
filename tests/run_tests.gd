@@ -19,6 +19,10 @@ func run_tests() -> void:
 	var files_arg := ""
 	# --method=part runs only the test methods whose names contain it.
 	var method := ""
+	# --whole-map starts every test on the railway the game ships, further lines and
+	# all, instead of R101's: the station, platform and signal rules asked of every
+	# station there is. Tests about R101's own figures fail on it, rightly.
+	var whole := "--whole-map" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--filter="): filter=arg.trim_prefix("--filter=")
 		if arg.begins_with("--shard="):
@@ -53,7 +57,7 @@ func run_tests() -> void:
 			# The new day's railway (five further lines) is the default since M5; the
 			# tests pin today's (R101) railway, so each starts on it. Tests of the new
 			# lines switch them on themselves.
-			preload("res://sim/layouts/kerala_coast.gd").todays_railway()
+			preload("res://sim/layouts/kerala_coast.gd").todays_railway(not whole)
 			var result = suite.call(name)
 			timings.append({test=file+"::"+name,seconds=(Time.get_ticks_usec()-start)/1000000.0})
 			if timings[-1].seconds>2: print("SLOW %s %.2fs" % [timings[-1].test,timings[-1].seconds])

@@ -9,6 +9,7 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat
 // At night, the yard's high-mast floodlights on the stock: a share of its own colour
 // as emission (game/yard_scenery.gd sets it with the night; no light source).
 uniform float flood = 0.0;
+global uniform float weather_wetness;
 
 void fragment() {
 	vec4 t = texture(atlas, UV);
@@ -17,6 +18,9 @@ void fragment() {
 		ALBEDO = t.rgb;
 		ROUGHNESS = mix(.6, .07, glass);
 		SPECULAR = mix(.4, .65, glass);
+		// Rain: the dusty paint darker and glossy, the roof most.
+		ALBEDO *= 1.0 - .24 * weather_wetness * (1.0 - glass);
+		ROUGHNESS = mix(ROUGHNESS, .14, weather_wetness * (1.0 - glass));
 		EMISSION = t.rgb * vec3(1.0, .93, .8) * flood * (1.0 - glass * .8);
 		ALPHA = t.a;
 	} else {

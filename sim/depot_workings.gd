@@ -140,7 +140,7 @@ static func _platform_wanted(w, t: Train, here: Dictionary, choice: Dictionary) 
 		var dir: int = int(origin.direction)
 		if not w.graph.allows(road, dir) or float(here.platform_details.get(road, {}).get("platform_width", 0.0)) <= 0.0: continue
 		if not Berth.fits(w, other, road, Berth.marker(w, other, road, dir), dir): continue
-		if is_inf(w._stop_distance(road, dir, w.graph.entry_s(road, dir), other.timetable.stops[1], [])): continue
+		if not w._reaches(road, dir, w.graph.entry_s(road, dir), other.timetable.stops[1]): continue
 		return true
 	return false
 
@@ -163,7 +163,8 @@ static func choose(w, t: Train) -> Dictionary:
 			if Berth.capacity(w,road,false)<t.length:continue
 			var stop:={block=road,direction=entry.direction,s=Berth.marker(w,t,road,entry.direction,false)}
 			var distance: float=w._stop_distance(t.path[0].edge,t.path[0].dir,t.head_s,stop,[])
-			if distance<shortest:
+			# (Never a depot behind it, reached round the map.)
+			if distance<shortest and not w._only_round(t.path[0].edge,t.path[0].dir,stop):
 				shortest=distance;selected={road=road,name=entry.name,direction=entry.direction,s=stop.s,distance=distance}
 		if not selected.is_empty():break
 	return selected

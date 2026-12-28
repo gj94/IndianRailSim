@@ -79,6 +79,62 @@ COL = {"ml": 0, "hi": 1, "ta": 2}
 # Word by word, for the places and train names the tables above do not hold whole (the
 # long-haul day, 12 Dec 2026: trains to and from the rest of India).
 WORDS = {
+    # The day of the whole map, 26 December 2026: the Madurai and Pollachi lines' trains.
+    "Aaba": ("ആബ", "आबा", "ஆபா"),
+    "Alappuzha": ("ആലപ്പുഴ", "आलप्पुझा", "ஆலப்புழா"),
+    "Ananthapuri": ("അനന്തപുരി", "अनंतपुरी", "அனந்தபுரி"),
+    "Antyodaya": ("അന്ത്യോദയ", "अंत्योदय", "அந்தியோதயா"),
+    "Banaras": ("ബനാറസ്", "बनारस", "பனாரஸ்"),
+    "Bodinayakanur": ("ബോഡിനായ്ക്കനൂർ", "बोडिनायकनूर", "போடிநாயக்கனூர்"),
+    "CSMT": ("സി എസ് എം ടി", "सी एस एम टी", "சி எஸ் எம் டி"),
+    "Cape": ("കേപ്പ്", "केप", "கேப்"),
+    "Chalukya": ("ചാലൂക്യ", "चालुक्य", "சாளுக்கியா"),
+    "Chendur": ("ചെന്തൂർ", "चेंदूर", "செந்தூர்"),
+    "City": ("സിറ്റി", "सिटी", "சிட்டி"),
+    "Dadar": ("ദാദർ", "दादर", "தாதர்"),
+    "Dharti": ("ധർതി", "धरती", "தர்தி"),
+    "Dindigul": ("ദിണ്ടിഗൽ", "दिंडुक्कल", "திண்டுக்கல்"),
+    "Erode": ("ഈറോഡ്", "ईरोड", "ஈரோடு"),
+    "Hazrat": ("ഹസ്രത്ത്", "हज़रत", "ஹஸ்ரத்"),
+    "Hisar": ("ഹിസാർ", "हिसार", "ஹிசார்"),
+    "Humsafar": ("ഹംസഫർ", "हमसफ़र", "ஹம்சஃபர்"),
+    "Jalpaiguri": ("ജൽപായ്ഗുരി", "जलपाईगुड़ी", "ஜல்பைகுரி"),
+    "Junction": ("ജംഗ്ഷൻ", "जंक्शन", "சந்திப்பு"),
+    "Kanniyakumari": ("കന്യാകുമാരി", "कन्याकुमारी", "கன்னியாகுமரி"),
+    "Karur": ("കരൂർ", "करूर", "கரூர்"),
+    "Kashi": ("കാശി", "काशी", "காசி"),
+    "Kerala": ("കേരള", "केरल", "கேரளா"),
+    "Kollam": ("കൊല്ലം", "कोल्लम", "கொல்லம்"),
+    "Kottayam": ("കോട്ടയം", "कोट्टयम", "கோட்டயம்"),
+    "LTT": ("എൽ ടി ടി", "एल टी टी", "எல் டி டி"),
+    "MEMU": ("മെമു", "मेमू", "மெமு"),
+    "Mettupalayam": ("മേട്ടുപ്പാളയം", "मेट्टुपालयम", "மேட்டுப்பாளையம்"),
+    "Murdeshwar": ("മുരുഡേശ്വർ", "मुरुडेश्वर", "முருடேஷ்வர்"),
+    "Nadu": ("നാട്", "नाडु", "நாடு"),
+    "Navyug": ("നവ്യുഗ്", "नवयुग", "நவ்யுக்"),
+    "Nellai": ("നെല്ലൈ", "नेल्लै", "நெல்லை"),
+    "New": ("ന്യൂ", "न्यू", "நியூ"),
+    "Palakkad": ("പാലക്കാട്", "पालक्काड", "பாலக்காடு"),
+    "Palani": ("പഴനി", "पलनि", "பழனி"),
+    "Pandian": ("പാണ്ഡ്യൻ", "पांडियन", "பாண்டியன்"),
+    "Pearl": ("പേൾ", "पर्ल", "பேர்ல்"),
+    "Pollachi": ("പൊള്ളാച്ചി", "पोल्लाच्चि", "பொள்ளாச்சி"),
+    "Pothigai": ("പൊതിഗൈ", "पोदिगै", "பொதிகை"),
+    "Purulia": ("പുരുലിയ", "पुरुलिया", "புருலியா"),
+    "Rameswaram": ("രാമേശ്വരം", "रामेश्वरम", "ராமேஸ்வரம்"),
+    "SMVD": ("എസ് എം വി ഡി", "एस एम वी डी", "எஸ் எம் வி டி"),
+    "Sabari": ("ശബരി", "शबरी", "சபரி"),
+    "Sabarimala": ("ശബരിമല", "शबरीमला", "சபரிமலை"),
+    "Sangamam": ("സംഗമം", "संगमम", "சங்கமம்"),
+    "Sengottai": ("ചെങ്കോട്ട", "सेंगोट्टै", "செங்கோட்டை"),
+    "Special": ("സ്പെഷ്യൽ", "स्पेशल", "சிறப்பு"),
+    "Tamil": ("തമിഴ്", "तमिल", "தமிழ்"),
+    "Thirukkural": ("തിരുക്കുറൾ", "तिरुक्कुरल", "திருக்குறள்"),
+    "Tiruchendur": ("തിരുച്ചെന്തൂർ", "तिरुचेंदूर", "திருச்செந்தூர்"),
+    "Tuticorin": ("തൂത്തുക്കുടി", "तूतीकोरिन", "தூத்துக்குடி"),
+    "Vaigai": ("വൈഗൈ", "वैगै", "வைகை"),
+    "Velankanni": ("വേളാങ്കണ്ണി", "वेलंकन्नि", "வேளாங்கண்ணி"),
+    "Weekly": ("വീക്കിലി", "साप्ताहिक", "வாராந்திர"),
     "AC": ("എ സി", "ए सी", "ஏ சி"),
     "Ahilyanagari": ("അഹല്യാനഗരി", "अहिल्यानगरी", "அகில்யாநகரி"),
     "Ajmer": ("അജ്മീർ", "अजमेर", "அஜ்மீர்"),
@@ -238,9 +294,14 @@ def number(lang, service_id):
     body = " ".join(said)
     return {"en": "Train number %s.", "ml": "ട്രെയിൻ നമ്പർ %s,", "hi": "गाड़ी संख्या %s,", "ta": "வண்டி எண் %s,"}[lang] % body
 
+def spelled(place):
+    """Station names with letters in them, letter by letter for the English voice."""
+    return " ".join(" ".join(w) if w in ("SMVD", "LTT", "CSMT") else w for w in place.split(" "))
+
 def name(lang, origin, destination, kind, via):
     """'the Express, from A to B,' None when a place or type has no translation."""
     if lang == "en":
+        origin, destination = [spelled(x) for x in (origin, destination)]
         k = kind.replace("Mail / Express", "Mail Express").replace("MEMU", "Memu").replace("DEMU", "Demu")
         k = k.replace("AC Express", "A C Express").replace("SMVT", "S M V T")
         origin, destination = [x.replace("H. ", "Hazrat ").replace("SMVT", "S M V T") for x in (origin, destination)]

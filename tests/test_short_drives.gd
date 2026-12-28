@@ -237,7 +237,10 @@ func test_the_day_ships_a_list_that_fits_it():
 		kinds[d.kind] = true; stock[d.stock] = true; hours[int(fposmod(d.clock, 86400.0) / 14400.0)] = true; lines[d.line] = true; ids[d.id] = true
 		if d.arrives - d.leaves < Finder.SHORTEST or d.arrives - d.leaves > Finder.LONGEST: return "%s is %.0f s" % [d.id, d.arrives - d.leaves]
 	if ids.size() != read.drives.size(): return "an id twice"
-	return true if kinds.size() >= 9 and stock.size() >= 10 and hours.size() == 6 and lines.size() >= 4 else "kinds %d, stock %d, hours %d, lines %d" % [kinds.size(), stock.size(), hours.size(), lines.size()]
+	# Four in five of the kinds of train the day has (10 on the whole-map day, 14 on the one before it).
+	var has := {}
+	for service: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://art/timetables/kerala-round-the-clock.json")).services: has[service.stock] = true
+	return true if kinds.size() >= 9 and stock.size() >= ceili(has.size() * .8) and hours.size() == 6 and lines.size() >= 4 else "kinds %d, stock %d, hours %d, lines %d" % [kinds.size(), stock.size(), hours.size(), lines.size()]
 
 func test_a_list_of_another_day_is_not_used():
 	var text := Drives.encode([], "one", true)

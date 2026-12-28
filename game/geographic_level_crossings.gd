@@ -79,6 +79,15 @@ static func site_cells() -> Dictionary:
 	_sites_lock.unlock()
 	return _sites
 
+## Whether a gate stands within `reach` of this place (absolute), whatever road is meant.
+static func site_within(at: Vector2,reach: float) -> bool:
+	var cells:=site_cells()
+	for x in range(floori((at.x-reach)/SITE_CELL),floori((at.x+reach)/SITE_CELL)+1):
+		for z in range(floori((at.y-reach)/SITE_CELL),floori((at.y+reach)/SITE_CELL)+1):
+			for site: Dictionary in cells.get(Vector2i(x,z),[]):
+				if at.distance_to(site.point)<=reach:return true
+	return false
+
 ## A gate site whose road runs through `centre` (absolute) along `axis`: within `reach`
 ## of the site along the road, on its centre line (half the road plus `slack` across it),
 ## and within 25° of its direction (`min_dot`: the cosine). Roads that end at the railway

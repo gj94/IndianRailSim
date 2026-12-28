@@ -3,6 +3,8 @@ extends CanvasLayer
 signal closed
 signal play_requested(pack: Dictionary, service_id: String)
 const Pack := preload("res://sim/service_pack.gd")
+## As the pack reader takes them (ServicePack.MAX_STOPS; 64 before it had a name).
+static var MAX_STOPS: int = (load("res://sim/service_pack.gd") as GDScript).get_script_constant_map().get("MAX_STOPS",64)
 const Trial := preload("res://sim/service_trial.gd")
 const Stock := preload("res://sim/stock/ported_stock.gd")
 const Clock := preload("res://sim/world_clock.gd")
@@ -372,7 +374,8 @@ func _remove_service() -> void:
 	_changed(); _load_service()
 
 func _add_stop() -> void:
-	if _service().stops.size()>=64: return
+	if _service().stops.size()>=MAX_STOPS:
+		_status("Maximum %d stops for a service." % MAX_STOPS,true); return
 	var stop: Dictionary = _service().stops[-1].duplicate(true)
 	stop.minutes_from_origin+=15
 	stop.dwell_minutes=0

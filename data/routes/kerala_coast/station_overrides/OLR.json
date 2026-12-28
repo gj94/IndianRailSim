@@ -1,0 +1,77 @@
+{
+ "code": "OLR",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count. DOUBT: The Up loop is mapped 240 m shorter than the Down one.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 374.7,
+ "yard_half_R": 518.8,
+ "fans": {
+  "U": {
+   "L": 373.5,
+   "R": 281.7
+  },
+  "D": {
+   "L": 374.7,
+   "R": 518.8
+  }
+ },
+ "station_heart": -10.1,
+ "roads": [
+  {
+   "offset": 0.65,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 502555591,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 502555591, mapped +0.7 m from the axis; no platform"
+  },
+  {
+   "offset": 5.38,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 502555593,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 502555593, mapped +5.3 m from the axis; no platform"
+  },
+  {
+   "offset": 10.1,
+   "road": 3,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 640191748,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -261.7,
+    169.9
+   ],
+   "evidence": "OSM way 640191748, mapped +9.5 m from the axis; turnouts -374 and 282 m from the station point; no platform mapped; the tracks lie a track spacing apart, so the only room for one is outside the loop"
+  },
+  {
+   "offset": -4.68,
+   "road": 4,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 640191747,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -255.9,
+    344.1
+   ],
+   "evidence": "OSM way 640191747, mapped -4.7 m from the axis; turnouts -375 and 519 m from the station point; no platform mapped; the tracks lie a track spacing apart, so the only room for one is outside the loop"
+  }
+ ],
+ "register_platforms": 2
+}

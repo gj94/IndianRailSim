@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared, spatially instanced original assets with consistent PBR materials.
 const ROOT := "res://assets/models/scenery/"
 const Cells := preload("res://game/spatial_batches.gd")
+const Trees := preload("res://game/tree_models.gd") # the trees made for this game (docs/trees.md)
 var _view_ref: WeakRef
 var view: Variant:
 	get: return _view_ref.get_ref() if _view_ref!=null else null
@@ -33,7 +34,14 @@ var _requested:={}
 func _init(world_view=null) -> void:
 	_view_ref=weakref(world_view) if world_view!=null else null
 func place(kind: String,position: Vector3,angle: float=0.0,scale: Vector3=Vector3.ONE) -> void:
-	if catalog.has("tf3_BLD_Home_Verandah_01"):kind=preload("res://game/trackside_assets.gd").resolve(kind)
+	if meshes.has("tree_Mango_A"): # (a station's own library has no catalogue, but these)
+		var chosen: Array=Trees.choose(kind,position,scale)
+		if Trees.vine(kind,chosen[0],position):_put("tree_Pepper_A",position,angle,chosen[1])
+		kind=chosen[0];scale=chosen[1]
+	if catalog.has("tf3_BLD_Home_Verandah_01"):
+		kind=preload("res://game/trackside_assets.gd").resolve(kind)
+	_put(kind,position,angle,scale)
+func _put(kind: String,position: Vector3,angle: float,scale: Vector3) -> void:
 	if not placements.has(kind): placements[kind]=[]
 	placements[kind].append(Transform3D(Basis(Vector3.UP,angle).scaled_local(scale),position))
 	counts[kind]=counts.get(kind,0)+1
@@ -44,7 +52,9 @@ func place(kind: String,position: Vector3,angle: float=0.0,scale: Vector3=Vector
 ## Scale may be non-uniform: y lifts palms to 18-25 m, a narrow x/z makes
 ## an areca-like palm from the coconut atlas.
 func place_far(kind: String,position: Vector3,angle: float=0.0,scale: Vector3=Vector3.ONE) -> void:
-	kind=far_kind(kind)
+	var chosen: Array=Trees.choose(kind,position,scale,true)
+	if Trees.has(chosen[0]) and impostors.has(chosen[0]):kind=chosen[0];scale=chosen[1]
+	else:kind=far_kind(kind)
 	if kind.is_empty():return
 	if not far_placements.has(kind):far_placements[kind]=[]
 	far_placements[kind].append(Transform3D(Basis(Vector3.UP,angle).scaled_local(scale),position))
@@ -70,7 +80,7 @@ func _flush_far() -> void:
 	tune_foliage(impostors)
 	for kind in far_placements:
 		var offset:=Vector3.ZERO
-		if kind.begins_with("tf3_"):
+		if kind.begins_with("tf3_") or Trees.has(kind):
 			var atlas: Dictionary=preload("res://game/trackside_assets.gd").atlases.get(kind,{})
 			if atlas.has("centre"):offset=Vector3(float(atlas.centre[0]),0,float(atlas.centre[2]))
 		var part:={mesh=_far_mesh(kind) if single_view_canopy else (impostors[kind] if impostors.has(kind) else _impostor_mesh(kind)),transform=Transform3D(Basis.IDENTITY,offset),impostor=true}
@@ -91,6 +101,11 @@ func _flush_far() -> void:
 ## normal fetch the dearest part of the canopy in the cab view; at their size
 ## the 5.6 degree view step of the 64-view atlases does not show.
 static var _far_meshes:={}
+## All of them during the set-up, on the main thread: made by a builder they ask the renderer something with the lock
+## held, and the renderer answers only when the main thread comes round. Had that one wanted the lock then, both waited for good.
+func prepare_far() -> void:
+	for kind: String in impostors:
+		if impostors[kind] is QuadMesh and (Trees.has(kind) or TREES.has(kind) or kind.begins_with("tf3_KL_")):_far_mesh(kind)
 func _far_mesh(kind: String) -> Mesh:
 	if not impostors.has(kind):return _impostor_mesh(kind)
 	_tune_lock.lock()
@@ -101,6 +116,7 @@ func _far_mesh(kind: String) -> Mesh:
 			var mat: ShaderMaterial=source.duplicate()
 			mat.set_shader_parameter("blend_views",false)
 			mesh.material=mat
+		mesh.get_aabb() # built here, in the lock: two threads building it at once left it with no surface (build_primitives)
 		_far_meshes[kind]=mesh
 	var result: Mesh=_far_meshes[kind]
 	_tune_lock.unlock()
@@ -217,7 +233,7 @@ static func _sway_palette(source: ShaderMaterial,banana: bool) -> ShaderMaterial
 static func tune_foliage(atlas_meshes: Dictionary) -> void:
 	_tune_lock.lock()
 	for kind in atlas_meshes:
-		if _tuned_impostors.has(kind):continue
+		if _tuned_impostors.has(kind) or Trees.has(kind):continue
 		var tint:=Color.WHITE
 		if kind.contains("KL_LS_Coconut"):tint=FROND_TINT
 		elif kind.contains("KL_LS_Jackfruit"):tint=LEAF_TINT
@@ -406,7 +422,7 @@ func _flush_geometry() -> void:
 		if kind=="dry_grass":
 			if meshes.has("dry_grass_medium"):preload("res://game/coastal_groundcover.gd").flush(self,kind)
 			continue
-		if kind.begins_with("tf3_"):
+		if kind.begins_with("tf3_") or Trees.has(kind):
 			preload("res://game/trackside_assets.gd").flush(self,kind)
 			continue
 		for part in asset(kind):
@@ -446,7 +462,8 @@ func _range(kind: String) -> float:
 	if kind in ["utility_pole","transformer","bus_shelter"]: return 850
 	return 1800
 func prepare_impostors() -> void:
-	for kind in TREES:impostors[kind]=_impostor_mesh(kind)
+	for kind in TREES:
+		if not Trees.replaces(kind):impostors[kind]=_impostor_mesh(kind)
 	_prepare_middle()
 	# The dry country's grass (game/coastal_vegetation.gd): the rank grass in straw tones.
 	if meshes.has("coastal_grass") and not meshes.has("dry_grass"):
@@ -517,6 +534,7 @@ func middle_level(kind: String) -> Array:
 func _prepare_middle() -> void:
 	if OS.get_environment("TRAIN_GAME_NO_TREE_MIDDLE")=="1":return # for comparing
 	for kind: String in MIDDLE:
+		if Trees.replaces(kind):continue
 		var whole: Array=asset(kind)
 		if whole.size()!=1:continue
 		var mesh: ArrayMesh=load(ROOT+"middle/"+kind+".res").duplicate()
@@ -541,8 +559,7 @@ func _flush_levelled(kind: String,near: Array,middle: Array,card: Mesh) -> void:
 			node.name=["District_","Middle_"][role]+kind
 			node.set_meta("scenery_kind",kind);node.set_meta("impostor",false)
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if role==0:Lod.level(node,0,MIDDLE_FROM)
-			else:Lod.level(node,MIDDLE_FROM,end)
+			Lod.joined(node,[0.0,MIDDLE_FROM][role],[MIDDLE_FROM,end][role],role==1)
 			view.root.add_child(node)
 	# One shadow and one billboard batch for the ground of many small ones. A billboard's own
 	# numbers must describe the model batch it takes over from, so a small batch's end is counted
@@ -553,7 +570,7 @@ func _flush_levelled(kind: String,near: Array,middle: Array,card: Mesh) -> void:
 			TracksideAssets.dress_caster(shadow,kind,step,step.end==TracksideAssets.SHADOW_END)
 			shadow.set_meta("scenery_kind",kind);shadow.set_meta("impostor",false)
 			shadow.set_meta("gi_out",true) # these trees were never in the bounced light
-			Lod.level(shadow,step.begin,step.end)
+			Lod.joined(shadow,step.begin,step.end,step.end==TracksideAssets.SHADOW_END)
 			view.root.add_child(shadow)
 		var silhouette:=Lod.instance(group,parts[-1])
 		silhouette.name="Canopy_"+kind;silhouette.set_meta("scenery_kind",kind);silhouette.set_meta("impostor",true)

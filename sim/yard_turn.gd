@@ -34,7 +34,7 @@ static func offer(w, t: Train, choice: Dictionary) -> Dictionary:
 		if Berth.capacity(w, road, false) < t.length: continue
 		var stop := {block = road, direction = entry.direction, s = Berth.marker(w, t, road, entry.direction, false)}
 		var distance: float = w._stop_distance(tail.edge, -int(tail.dir), float(tail.s), stop, [])
-		if distance < shortest:
+		if distance < shortest and not w._only_round(tail.edge, -int(tail.dir), stop):
 			shortest = distance
 			best = {road = road, name = entry.name, direction = entry.direction, s = stop.s, distance = distance}
 	return best
@@ -42,7 +42,7 @@ static func offer(w, t: Train, choice: Dictionary) -> Dictionary:
 ## Changes ends where the rake stands; the empty working starts after the change
 ## (depot_workings.update looks again once `release` has passed).
 static func start(w, t: Train, turn: Dictionary) -> void:
-	if not t.turn_back(w.graph, t.can_change_ends): return
+	if not preload("res://sim/fouling.gd").may_turn(w, t) or not t.turn_back(w.graph, t.can_change_ends): return
 	w.reversed_train(t)
 	t.lookahead_cache = {}
 	t.station_approach = {}

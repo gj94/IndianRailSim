@@ -99,7 +99,8 @@ func test_reach_is_a_finite_distance() -> Variant:
 			var stop := {block = to, direction = 1 if random.randf() < .5 else -1, s = random.randf() * float(w.graph.edges[to].length)}
 			var at := random.randf() * float(w.graph.edges[from].length)
 			var reach: bool = one.reaches(from, dir, at, stop)
-			if reach != is_finite(other.distance(from, dir, at, stop)): return "%s to %s" % [from, stop]
+			# (A way round the map is finite and no way: route_distances.gd, WAY_ROUND.)
+			if reach != (is_finite(other.distance(from, dir, at, stop)) and not other.only_round(from, dir, stop)): return "%s to %s" % [from, stop]
 			if one.cache.keys() != other.cache.keys(): return "the cache holds other stops"
 			# Asked only for the reach first, then for the distance: as if it had been asked for that at once.
 			if i % 5 == 0 and one.distance(from, dir, at, stop) != other.distance(from, dir, at, stop): return "distance after reach: %s to %s" % [from, stop]

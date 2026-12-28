@@ -126,8 +126,11 @@ func test_separated_coaches_cannot_be_crossed_as_a_gangway():
 
 func test_every_passenger_model_has_a_continuous_supported_main_passage():
 	var catalog: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/ported/manifest.json"))
+	# The new cabs add their own floors to the list, whoever comes first; they are no coaches.
+	var Floors:=preload("res://game/cab/floors.gd");Floors.add()
+	var cabs: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Floors.FILE))
 	for model in Link.load_profiles():
-		if model in Stock.LOCOMOTIVES:continue
+		if model in Stock.LOCOMOTIVES or cabs.has(model):continue
 		var profile: Dictionary=Link.load_profiles()[model]
 		var nav:=preload("res://game/interior_navigation.gd").new(profile)
 		# The double-decker's saloon is the lower deck, down stairs that need ducking.

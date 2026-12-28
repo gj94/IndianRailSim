@@ -276,6 +276,14 @@ static func step_region(level: Level, r: Rect2i, rain: PackedFloat32Array, befor
 	# times a second, and a thousand times over for a replay.)
 	var f := level.f; var s := level.s; var w := level.w; var a := level.a
 	var n := level.n
+	# What depends on the rain alone, worked out once for the step (in 128ths of the rain) and not at
+	# every place: how much of the film's way is left, the rain that fills, its square in mm an hour.
+	var film_left := PackedFloat64Array(); var fills := PackedFloat64Array(); var mm2 := PackedFloat64Array()
+	if any_rain:
+		film_left.resize(130); fills.resize(130); mm2.resize(130)
+		for q in 130:
+			var x := q / 128.0
+			film_left[q] = exp(-dt / film_wet_time(x)); fills[q] = x * sqrt(x) / WATER_FILL; mm2[q] = pow(rain_mm(x), 2.0)
 	for row in r.size.y:
 		var base := (r.position.y + row) * n + r.position.x
 		var rbase := row * cols
@@ -289,7 +297,7 @@ static func step_region(level: Level, r: Rect2i, rain: PackedFloat32Array, befor
 				continue
 			if R > 0.0:
 				var goal := maxf(lerpf(.15, .85, clampf(R / .25, 0.0, 1.0)), .6 + .4 * R) * smoothstep(0.0, .1, R)
-				if goal > F: F = lerpf(F, goal, 1.0 - exp(-dt / film_wet_time(R)))
+				if goal > F: F = goal + (F - goal) * film_left[int(minf(R, 1.0) * 128.0 + .5)]
 				else: F = lerpf(F, goal, 1.0 - exp(-dt / (tf * (1.0 + .5 * S + W))))
 			elif F > 0.0:
 				F *= dry_film if S <= 0.0 and W <= 0.0 else exp(-dt / (tf * (1.0 + .5 * S + W)))
@@ -298,7 +306,10 @@ static func step_region(level: Level, r: Rect2i, rain: PackedFloat32Array, befor
 			elif S > 0.0:
 				S *= dry_soil
 				if S < .002: S = 0.0
-			var fill := R * sqrt(R) * lerpf(RUNOFF_DRY, 1.0, S * S) / WATER_FILL if R > .02 else 0.0
+			var fill := 0.0
+			if R > .02: # (as step_point: runoff_share written out)
+				var q := int(minf(R, 1.0) * 128.0 + .5); var soak := SOAK_DRY + (SOAK_WET - SOAK_DRY) * S
+				fill = fills[q] * (RUNOFF_DRY + (1.0 - RUNOFF_DRY) * S * S) * mm2[q] / (mm2[q] + soak * soak)
 			var k2 := fill + 1.0 / lerpf(WATER_DRAIN_DRY, WATER_DRAIN_WET, S)
 			var goal_w := fill / k2
 			W = goal_w + (W - goal_w) * exp(-k2 * dt)
@@ -316,14 +327,28 @@ const SOIL_SOAK := 1500.0
 static func sky(field, place: Vector2, clock: float) -> Vector2:
 	return Vector2(WeatherField._night(clock), 1.0 - field.background_cover(place, clock))
 
-## How long the film takes to wet (e-folding, s) under rain `rain` (9 Dec 2026, REVIEW's films of
-## fronts: real ground darkens within seconds of heavy drops): a drizzle (.05) about 50 s, the edge
-## of a shower (.2-.25) 20-25 s, a downpour 12 s; so a front moving at 5-9 m/s leaves a wet line
-## 100 m wide on the ground, and a player standing in the first minute of a shower sees its drops
-## darken the dust, join and close (23 Dec 2026; at 2-3 s it was soaked at once and nothing built up).
+## The rain in mm an hour (docs/weather-sounds.md's scale): drizzle (.08) .4, light (.25) 1.8,
+## medium (.5) 7.7, heavy (.75) 27, severe (1) 89.
+static func rain_mm(rain: float) -> float:
+	return .8 * (exp(4.72 * rain) - 1.0)
+
+## How long the film takes to wet (e-folding, s): the time a tenth of a millimetre takes to fall, the
+## drops it takes to darken a surface. A drizzle spots the ground for many minutes, light rain needs
+## three to five to close it, a shower's heavy drops well under one (28 Dec 2026; before, light rain had
+## it three quarters wet in a minute and a drizzle a third). Never under 12 s: the front of a heavy
+## shower, moving at 5-9 m/s, leaves a wet line about 100 m wide on the ground.
 static func film_wet_time(rain: float) -> float:
-	if rain <= .25: return exp(lerpf(log(90.0), log(25.0), clampf((rain - .03) / .22, 0.0, 1.0)))
-	return exp(lerpf(log(25.0), log(12.0), clampf((rain - .25) / .45, 0.0, 1.0)))
+	return clampf(360.0 / maxf(rain_mm(rain), .01), 12.0, 480.0)
+
+## How much of the rain the ground cannot take in, by its rate against what soaks in (mm an hour:
+## SOAK_DRY into dry ground, SOAK_WET into soaked; FAO's irrigation manual calls under 15 low). Nearly
+## all of a heavy shower stands or runs, a third to four fifths of moderate rain, little of light rain
+## even on soaked ground, nothing of a drizzle: so each strength of rain settles at its own end.
+const SOAK_DRY := 8.0
+const SOAK_WET := 3.5
+static func runoff_share(rain: float, soil: float) -> float:
+	var mm := rain_mm(rain); var soak := lerpf(SOAK_DRY, SOAK_WET, soil)
+	return mm * mm / (mm * mm + soak * soak)
 
 ## How long the film takes to dry (e-folding, s) on dry soil: a quarter of an hour under an
 ## overcast day (as R119), under seven minutes in sunshine, twenty-five at night.
@@ -365,7 +390,7 @@ static func step_point(state: Vector3, rain: float, dt: float, night: float, cle
 		S *= dry_soil if dry_soil >= 0.0 else exp(-dt / soil_dry_time(night, clear))
 		if S < .002: S = 0.0
 	# Standing water: dW/dt = fill (1 - W) - W / drain, solved exactly over the step.
-	var fill := pow(rain, 1.5) * lerpf(RUNOFF_DRY, 1.0, S * S) / WATER_FILL if rain > .02 else 0.0
+	var fill := pow(rain, 1.5) * lerpf(RUNOFF_DRY, 1.0, S * S) * runoff_share(rain, S) / WATER_FILL if rain > .02 else 0.0
 	var drain := 1.0 / lerpf(WATER_DRAIN_DRY, WATER_DRAIN_WET, S)
 	var k2 := fill + drain
 	var goal_w := fill / k2

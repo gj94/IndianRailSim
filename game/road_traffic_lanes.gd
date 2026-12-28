@@ -27,6 +27,7 @@ const CLASSES := {"motorway":0,"trunk":0,"trunk_link":0,"primary":1,"primary_lin
 const STEP := 4.0
 const FINE := 1.0            # point spacing near a level crossing (its deck and ramps)
 const DITCH := 12.0          # a gap in the drawn road this short (water, a culvert's banks) is driven across
+const GAP_RISE := 1.5        # but not where its two ends lie further apart in height
 const LATERAL_ACCEL := 2.2   # m/s^2 a vehicle takes round a bend
 const BRAKE := 2.0           # m/s^2 for slowing before a bend
 
@@ -125,6 +126,9 @@ static func build(geo,key: Vector2i,explain: bool=false) -> Dictionary:
 				if not made.is_empty():result.pieces.append(made)
 	return result
 
+static func _level(c: Context,p: Vector3,profiled: bool) -> float:
+	return p.y if profiled else c._ground(p.x,p.z)
+
 ## Cuts one mapped line into drawn pieces: [{points: Array[Vector3], profiled: Array[bool],
 ## start_junction, end_junction}] (tile-local, heights absolute).
 static func _pieces(c: Context,f: Dictionary,source: Array,degree: Dictionary,water,level,cuts=null) -> Array:
@@ -186,7 +190,8 @@ static func _pieces(c: Context,f: Dictionary,source: Array,degree: Dictionary,wa
 		var all_wet:=true;var length:=0.0
 		while i1<n-1 and not ok[i1]:
 			all_wet=all_wet and wet[i1];length+=pts[i1].distance_to(pts[i1+1]);i1+=1
-		if all_wet and length<=DITCH and i0>0 and i1<n-1:
+		# (not up or down an upright face: there the road ends, before a wall or above one)
+		if all_wet and length<=DITCH and i0>0 and i1<n-1 and absf(_level(c,pts[i1],profiled[i1])-_level(c,pts[i0],profiled[i0]))<=GAP_RISE:
 			for k in range(i0,i1):ok[k]=true
 		i0=i1
 	# Runs of drawn segments, split where another way joins.

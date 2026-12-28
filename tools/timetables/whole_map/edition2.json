@@ -1,0 +1,124 @@
+{
+ "what": "Second edition of the whole-map day of 27 December 2026: what the first whole day with the dispatcher showed (docs/whole-map/planner.md).",
+ "changes": [
+  {
+   "key": "Z26B",
+   "at": "08:18",
+   "within": 1,
+   "roads": {
+    "SRR": [
+     "SRR_P5"
+    ]
+   },
+   "why": "the yard does not lead to platform road 8 this way: its rake stood on 5 from 07:44, and 12081 was kept outside for 18 min"
+  },
+  {
+   "key": "22627",
+   "later": {
+    "VLY": 2
+   },
+   "why": "came to the junction at Nagercoil early, just as 16525 was to leave, which was 20 min late from there"
+  },
+  {
+   "key": "56311",
+   "roads": {
+    "KTYM": [
+     "KTYM_P4",
+     "KTYM_P6"
+    ]
+   },
+   "why": "left 16 min late: 16381 comes early to the same road before the rake is there"
+  },
+  {
+   "key": "22837",
+   "roads": {
+    "PGT": [
+     "PGT_P3"
+    ]
+   },
+   "why": "came early, found its road taken and was given that of 16731, which left 16 min late"
+  },
+  {
+   "key": "56315",
+   "at": "07:20",
+   "within": 5,
+   "why": "a stopping train out of Guruvayur in the morning"
+  },
+  {
+   "key": "56116",
+   "at": "20:55",
+   "within": 5,
+   "why": "a stopping train out of Guruvayur in the evening, after 56115 has come in"
+  },
+  {
+   "key": "Z27B",
+   "roads": {
+    "SRR": [
+     "SRR_P5",
+     "SRR_P2"
+    ]
+   },
+   "why": "the yard does not lead to the road it was booked on; the dispatcher gave it another"
+  },
+  {
+   "key": "Z28B",
+   "roads": {
+    "SRR": [
+     "SRR_P5",
+     "SRR_P2"
+    ]
+   },
+   "why": "the yard does not lead to the road it was booked on; the dispatcher gave it another"
+  },
+  {
+   "key": "X-SRRQLN",
+   "roads": {
+    "SRR": [
+     "SRR_P6",
+     "SRR_P5"
+    ]
+   },
+   "why": "the yard does not lead to the road it was booked on; the dispatcher gave it another"
+  },
+  {
+   "key": "Z34A",
+   "roads": {
+    "SRR": [
+     "SRR_P6",
+     "SRR_P5"
+    ]
+   },
+   "why": "the yard does not lead to the road it was booked on; the dispatcher gave it another"
+  },
+  {
+   "key": "Z36A",
+   "roads": {
+    "SRR": [
+     "SRR_P6",
+     "SRR_P5"
+    ]
+   },
+   "why": "the yard does not lead to the road it was booked on; the dispatcher gave it another"
+  }
+ ],
+ "ends": {
+  "ERS": {
+   "dir": 1,
+   "not": [
+    "ERS_P1",
+    "ERS_P3"
+   ],
+   "why": "no way from this road into the yard"
+  },
+  "SRR": {
+   "dir": 1,
+   "not": [
+    "SRR_P1",
+    "SRR_P4",
+    "SRR_P6",
+    "SRR_P8"
+   ],
+   "why": "no way from this road into the yard"
+  }
+ }
+}

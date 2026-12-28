@@ -16,9 +16,6 @@ Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is r
 
 ## Pictures
 
-The pictures and the figures on this page are of build R135 (28 December 2026). The source in this repository is
-build R133 for now: it has the timetable of 458 services, and the bridges, roads and land look plainer.
-
 Many more, with a caption each: **[the showcase](showcase/README.md)**.
 
 | | |

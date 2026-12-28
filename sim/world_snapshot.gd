@@ -250,7 +250,7 @@ static func valid_path(w: RailWorld, path) -> bool:
 
 static func valid_timetable(w: RailWorld, data, tt) -> bool:
 	if not data is Dictionary or not matches(tt,data,TIMETABLE):return false
-	if data.stops.size()<2 or data.stops.size()>64 or data.index<0 or data.index>=data.stops.size():return false
+	if data.stops.size()<2 or data.stops.size()>Pack.MAX_STOPS or data.index<0 or data.index>=data.stops.size():return false
 	if data.actual_arrivals.size()!=data.stops.size() or data.actual_departures.size()!=data.stops.size():return false
 	for stop in data.stops:
 		if not stop is Dictionary or not w.graph.edges.has(stop.get("block","")) or stop.get("direction",0) not in [-1,1]:return false

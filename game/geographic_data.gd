@@ -1,5 +1,8 @@
 extends RefCounted
 ## Read-only geographic data adapter. Each scenery worker owns its DEM cache.
+const CrossingBanks := preload("res://game/crossing_banks.gd")
+const Flyover := preload("res://game/flyover_works.gd")
+const BridgeEnds := preload("res://game/bridge_end_banks.gd")
 const ROOT := "res://data/routes/kerala_coast/"
 const BRIDGE_TYPES := "res://data/terrain/bridge_types.json"
 ## Scenery for the second line (terrain and 512 m tiles). A tile here replaces
@@ -128,6 +131,10 @@ func _init(data: Dictionary = {},from=null) -> void:
 		for key in range(floori((s-850)/500),ceili((s+850)/500)+1):
 			station_bins[key]=maxf(station_bins.get(key,32),width)
 	bridges=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"structures.json")).bridges+extra_bridges
+	# No bridge guessed from a mapped stream inside a tunnel: that stream runs over the hill, and
+	# the room dug under the bridge left a trench across the tunnel's mouth (28 December 2026).
+	bridges=bridges.filter(func(span: Dictionary) -> bool:return span.get("mapped_bridge",true) or not Earthworks.Tunnels.all().any(func(t: Dictionary) -> bool:return span.start<t.end and span.end>t.start))
+	bridges=bridges.filter(func(span: Dictionary) -> bool:return not preload("res://game/rail_bridge_works.gd").dropped(span))
 	# Researched types of the real bridges (bridge_types.json), keyed by OSM way id.
 	# Rendering data: kept out of data/routes/kerala_coast, whose every file seals the prepared day.
 	if FileAccess.file_exists(BRIDGE_TYPES):
@@ -180,11 +187,14 @@ func _init(data: Dictionary = {},from=null) -> void:
 ## Ground outer platform roads and longer station ladders beyond the ordinary
 ## 32 m formation. Keep the inexpensive main-line/depot index, and share the
 ## additions with workers rather than rebuilding their immutable geometry.
+const OTHER_LINE := 20000.0 # m of chainage apart: another line's axis (each line has its own 400 km)
+const BESIDE := 4.0         # m of level ground a road needs beside its middle
 func install_railway(world: RailWorld) -> void:
 	formation_support=preload("res://game/geographic_formation_support.gd").new()
 	formation_support.build(world,self)
 	Earthworks.include_running_roads(formation_regions,world.graph.edges,world.graph.nodes)
 	formation_bins=Earthworks.index(formation_regions)
+	var asked:=[]
 	for id: String in world.graph.edges:
 		var edge: Dictionary=world.graph.edges[id]
 		if "_DEPOT_" in id:continue # already installed from route.depot_alignment
@@ -212,15 +222,29 @@ func install_railway(world: RailWorld) -> void:
 			# Near an abutment the decimated reference alignment can project an
 			# outer road several metres back into the bridge. Index the actual
 			# road there so its dry approach keeps the correct ground height.
-			if not include_all and not _near_bridge_end(sa,sb):continue
 			var a:=world.graph.position(id,start);var b:=world.graph.position(id,end)
-			var index:=segments.size()
-			segments.append({a=a,b=b,s=sa,end_s=sb,bridge=false,depot=false,yard=include_all})
-			for x in range(floori(minf(a.x,b.x)/CELL)-1,floori(maxf(a.x,b.x)/CELL)+2):
-				for z in range(floori(minf(a.z,b.z)/CELL)-1,floori(maxf(a.z,b.z)/CELL)+2):
-					var key:=Vector2i(x,z)
-					if not rail_bins.has(key):rail_bins[key]=[]
-					rail_bins[key].append(index)
+			if not include_all and not _near_bridge_end(sa,sb):
+				if lateral>6:asked.append([a,b,sa,sb])
+				continue
+			_index_segment(a,b,sa,sb,include_all)
+	# Where the nearest track in the index belongs to another line (its axis begins or ends in this
+	# station), that line's formation may stop short of this road and leave a ridge across it.
+	var short:=asked.filter(func(row):return _outside_other_line(row[0],row[2]) or _outside_other_line(row[1],row[3]) or _outside_other_line((row[0]+row[1])*.5,(row[2]+row[3])*.5))
+	for row: Array in short:_index_segment(row[0],row[1],row[2],row[3],false)
+
+func _outside_other_line(p: Vector3,s: float) -> bool:
+	var rail:=nearest_rail(p.x,p.z)
+	if rail.is_empty() or not rail.has("s") or absf(rail.s-s)<OTHER_LINE or rail.get("depot",false) or rail.get("yard",false):return false
+	return rail.distance+BESIDE>Earthworks.half_width(formation_bins,rail.s)
+
+func _index_segment(a: Vector3,b: Vector3,sa: float,sb: float,yard: bool) -> void:
+	var index:=segments.size()
+	segments.append({a=a,b=b,s=sa,end_s=sb,bridge=false,depot=false,yard=yard})
+	for x in range(floori(minf(a.x,b.x)/CELL)-1,floori(maxf(a.x,b.x)/CELL)+2):
+		for z in range(floori(minf(a.z,b.z)/CELL)-1,floori(maxf(a.z,b.z)/CELL)+2):
+			var key:=Vector2i(x,z)
+			if not rail_bins.has(key):rail_bins[key]=[]
+			rail_bins[key].append(index)
 
 func _near_bridge_end(a: float,b: float) -> bool:
 	var lo:=minf(a,b)-28;var hi:=maxf(a,b)+28
@@ -238,7 +262,7 @@ func share_railway(source) -> void:
 func tile(key: Vector2i) -> Dictionary:
 	if not tile_keys.has(key): return {}
 	var file: String = str(inland_keys.get(key,ROOT))+"tiles/%d_%d.json" % [key.x,key.y]
-	return JSON.parse_string(FileAccess.get_file_as_string(file))
+	return preload("res://game/road_shifts.gd").apply(key,JSON.parse_string(FileAccess.get_file_as_string(file)))
 
 func height_at(x: float, z: float) -> float:
 	var native:=_native_ground()
@@ -377,9 +401,18 @@ func ground_at(x: float,z: float) -> float:
 			_tile_at(x,z)
 			h=native.ground_at(x,z)
 		if is_finite(h):
-			if not station_sites.has(Vector2i(floori(x/512),floori(z/512))):return h
-			return preload("res://game/coastal_station_sites.gd").ground(station_sites,x,z,h)
+			return _made_ground(x,z,h)
 	return _script_ground(x,z)
+
+## The graded ground with what was built on it: a flyover's bank and walls, the banks at bridge ends, roads' banks up to raised crossings, station precincts.
+func _made_ground(x: float,z: float,height: float) -> float:
+	var key:=Vector2i(floori(x/512),floori(z/512))
+	height=Flyover.ground(self,x,z,height)
+	height=BridgeEnds.ground(self,x,z,height)
+	var banks: Dictionary=CrossingBanks.bins()
+	if banks.has(key):height=CrossingBanks.raise(banks[key],x,z,height)
+	if not station_sites.has(key):return height
+	return preload("res://game/coastal_station_sites.gd").ground(station_sites,x,z,height)
 
 func _script_ground(x: float,z: float) -> float:
 	var height := height_at(x,z)
@@ -388,4 +421,4 @@ func _script_ground(x: float,z: float) -> float:
 	var width: float=12.0 if plain else Earthworks.half_width(formation_bins,rail.s)
 	height=Earthworks.grade(height,rail,width,-1.0 if plain else Earthworks.cut_half_width(formation_bins,rail.s))
 	height=Earthworks.underpass(self,x,z,rail,height)
-	return preload("res://game/coastal_station_sites.gd").ground(station_sites,x,z,height)
+	return _made_ground(x,z,height)

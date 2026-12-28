@@ -325,6 +325,7 @@ static func _roadside(c, out: Array, counts: Dictionary) -> void:
 						var fits:=true
 						for q: Vector2 in [fa,fb]:
 							if q.x<1 or q.y<1 or q.x>511 or q.y>511 or not c.occupancy.clear(q,.25) or c.geo.nearest_rail(q.x+origin.x,q.y+origin.y).distance<MIN_RAIL:fits=false
+							elif c.geo.vegetation_clearance!=null and not c.geo.vegetation_clearance.clear(q+origin,1.0):fits=false
 						if fits:
 							out.append({kind="festoon",a=fa,b=fb,seed=_h(abs_at.x,abs_at.y,777)})
 							c.occupancy.add_road(fa,fa,.3);c.occupancy.add_road(fb,fb,.3)

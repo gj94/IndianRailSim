@@ -14,7 +14,7 @@
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {ROUND_THE_CLOCK_PACK as PACK} from './install_overtake_day.mjs';
+import {ROUND_THE_CLOCK_PACK as PACK} from './install-day.mjs';
 import {readProof,isSim} from './lib/day-seal.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 // A file just written is sometimes refused for a moment on this workspace's drive

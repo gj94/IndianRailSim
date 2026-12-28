@@ -343,16 +343,28 @@ func _draw() -> void:
 		var caption: String=st.get("display_code",st.code) if span>18000 else st.name
 		var width: float=ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 		var x:=clampf(p.x-width*.5,8,maxf(8,size.x-width-8))
-		if span>18000 and index!=focus_index and captioned.any(func(o):return x<o.y+4.0 and x+width>o.x-4.0):continue
-		captioned.append(Vector2(x,x+width))
+		# At the scales with many, a second row under the first for those with no room in it, then a little to a side.
+		var row:=0
+		if span>18000:
+			var free:=func(at: float,r: int)->bool:return not captioned.any(func(o):return o.z==r and at<o.y+4.0 and at+width>o.x-4.0)
+			var found:=false
+			for aside: float in [0.0,-10.0,10.0,-20.0,20.0,-30.0,30.0]:
+				var at: float=clampf(x+aside,8,maxf(8,size.x-width-8))
+				for r in 2:
+					if not free.call(at,r):continue
+					x=at;row=r;found=true
+					break
+				if found:break
+			if not found and index!=focus_index:continue
+		captioned.append(Vector3(x,x+width,row))
 		draw_line(Vector2(p.x,56),Vector2(p.x,size.y*.30),Color("#243949"))
-		_text(Vector2(x,30),caption,AMBER if index==focus_index else TEXT,16)
+		_text(Vector2(x,30+row*18),caption,AMBER if index==focus_index else TEXT,16)
 		if span<18000:
 			var faces:=preload("res://sim/platform_faces.gd").entries(st).size()
 			var inventory: String="%s · %d platform%s · %d tracks" % [st.get("display_code",st.code),faces,"" if faces==1 else "s",st.get("platform_tracks",[]).size()]
 			if not st.get("passenger_open",true):inventory+=" · closed"
 			_text(Vector2(x,48),inventory,RAIL,11)
-		_hits.append({key="station:"+str(index),kind="station",id=str(index),rect=Rect2(Vector2(x,7),Vector2(maxf(width,40),46)),p=Vector2(p.x,29)})
+		_hits.append({key="station:"+str(index),kind="station",id=str(index),rect=Rect2(Vector2(x,7+row*24),Vector2(maxf(width,40),46 if span<18000 else 22)),p=Vector2(p.x,29+row*18)})
 	if span<10000:
 		for id in world.graph.switches:
 			var node: Dictionary=world.graph.nodes[id]

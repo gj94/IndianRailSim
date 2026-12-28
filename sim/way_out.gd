@@ -51,6 +51,77 @@ func reason(w, planner, t: Train, option: Dictionary) -> Dictionary:
 	stats.slowest = maxi(stats.slowest, spent)
 	return refused
 
+## Rule start_way_out (27 Dec 2026): may a train that begins its run at a platform be put
+## there? No route is asked for that, so the question above never was: X5 for Nilambur Road was
+## stood on road 1 at Shoranur, the only one that takes trains off that branch, with ten trains
+## on it and an order for them that began there (tools/loops_lockup.gd, seed 540: all stood for
+## good). It is not on the railway yet and in nobody's way: it takes another road, or waits, and
+## the others come off. The same for the platform a rake comes out of a depot or yard for.
+## On `road` (or where it is booked to stand): the trains it would shut in, [] when none.
+func shut_in(w, planner, t: Train, road: String = "") -> Array:
+	var rules: Dictionary = w.dispatcher().rules
+	if not rules.get("start_way_out", false) or not rules.get("way_out", false) or not w.scenery.get("geographic", false): return []
+	var here := _place(w, planner, t.path) if road.is_empty() else {station = road.get_slice("_P", 0), road = road}
+	if here.is_empty(): return []
+	var part := _part(w, planner, str(here.station))
+	if part.is_empty(): return []
+	var others := _trains(w, planner, part, null, {}).filter(func(row): return row[0] != t.id)
+	var row := _row(w, planner, part, t, here)
+	if row.is_empty() or _order(part, others + [row]): return []
+	var stuck: Array = _stuck.filter(func(id): return id != t.id)
+	# Not for a line that has no order without it either.
+	if not _order(part, others): return []
+	stats.refused += 1
+	return stuck
+
+## Rule open_ring (27 Dec 2026): may t go although a check refuses it, because the refusals
+## themselves have locked the line? The checks before this one count more narrowly than the
+## railway is: road 3 at Muthalamada has no platform, so no train was sent there while two
+## stood on the others (station_full), not even one that does not call. The question above
+## knew that road, found an order and let two trains into Muthalamada against two at
+## Minatchipuram; the order began with the very move the check forbade, and all stood for good
+## (tools/loops_lockup.gd, Palakkad Town to Pollachi, seed 6).
+## So where trains have stood RING_WAIT each refused for another of them, in a ring, one may go
+## when an order for all remains after its move, found and not only given up looking for. Each
+## such move is a step of an order, and leaves one: they come out of it. The interlocking and
+## the points are asked for the route as always.
+const RING_WAIT := 120.0
+## Each move let through so: "train station" -> [first clock, the check that had
+## refused it, the ring as {train: [where it stood, what it was told]}].
+var openings := {}
+func opens(w, planner, t: Train, option: Dictionary, refused: String = "") -> bool:
+	var ring := _ring(w, t)
+	if ring.is_empty(): return false
+	var here := _place(w, planner, option.edges)
+	if here.is_empty(): return false
+	var part := _part(w, planner, str(here.station))
+	if part.is_empty(): return false
+	var given_up: int = stats.given_up
+	if not _order(part, _trains(w, planner, part, t, here)) or stats.given_up != given_up: return false
+	var note := "%s %s" % [t.id, here.station]
+	if not openings.has(note): openings[note] = [w.clock_seconds(), refused, ring]
+	return true
+
+## Every train t waits for, and every one those wait for, stands refused too, and t is one of
+## those waited for: {train: [where, why]}, or {}. (By what the dispatcher last said of each.)
+func _ring(w, t: Train) -> Dictionary:
+	var states: Dictionary = w.dispatcher().states
+	var open := [t.id]
+	var seen := {}
+	var back := false
+	while not open.is_empty():
+		var id: String = open.pop_back()
+		if seen.has(id): continue
+		var x: Train = w.trains.get(id)
+		if x == null or x.lifecycle != "active" or absf(x.speed) > .1 or w.dispatcher().waited_seconds(w, x) < RING_WAIT: return {}
+		var blockers: Array = states.get(id, {}).get("blockers", [])
+		if blockers.is_empty() or x.path.is_empty(): return {}
+		seen[id] = [x.path[0].edge, states[id].reason]
+		for b: Dictionary in blockers:
+			if b.train == t.id: back = true
+			open.append(b.train)
+	return seen if back else {}
+
 ## Trains no order could get out, of the last question answered no.
 var _stuck: Array = []
 
@@ -104,31 +175,45 @@ func _trains(w, planner, part: Dictionary, t: Train, here: Dictionary) -> Array:
 	for x: Train in planner.trains_on_part(w, part.key, part.stations.keys(), part.sections.keys(), t):
 		if x.path.is_empty() or x.timetable == null: continue
 		if x.service_complete and x.depot.get("phase", "") != "working": continue
-		var place: Dictionary = here if x == t else _place(w, planner, _way(w, planner, x))
-		if place.is_empty() or not part.stations.has(place.station): continue
-		var steps := _way_on(w, planner, part, x, place)
-		if steps.is_empty(): continue
-		if place.has("road"): result.append([x.id, part.stations[place.station], _bits(w, place.station, [place.road]), -1, 0, steps, 0])
-		else: result.append([x.id, -1, 0, part.sections[place.section], 1 if place.dir > 0 else 2, steps, 0])
+		var row := _row(w, planner, part, x, here if x == t else _place(w, planner, _way(w, planner, x)))
+		if not row.is_empty(): result.append(row)
 	return result
+
+func _row(w, planner, part: Dictionary, x: Train, place: Dictionary) -> Array:
+	if place.is_empty() or not part.stations.has(place.station): return []
+	var steps := _way_on(w, planner, part, x, place)
+	if steps.is_empty(): return []
+	if place.has("road"): return [x.id, part.stations[place.station], _bits(w, place.station, [place.road]), -1, 0, steps, 0]
+	return [x.id, -1, 0, part.sections[place.section], 1 if place.dir > 0 else 2, steps, 0]
 
 static func _bits(w, code: String, roads: Array) -> int:
 	var bits := 0
 	var all: Array = Frames.by_code(w, code).platform_tracks
-	for road: String in roads: bits |= 1 << all.find(road)
+	# (Roads that hold one train between them are one: sim/fouling.gd.)
+	var one: Dictionary = w._fouls.get("as_one", {})
+	for road: String in roads: bits |= 1 << all.find(one.get(road, road))
 	return bits
 
 ## The stations x still has to come through from `place` on, each [section, the way that would
 ## be against it there, station, roads it can use]; the one it is running into first (section
 ## -1: it is on it already), not the one it stands at. [] when it needs none.
 func _way_on(w, planner, part: Dictionary, x: Train, place: Dictionary) -> Array:
-	var tt = x.timetable
+	var working = x.timetable
+	var tt = working
+	# A train that turns round on the way is followed to the call after the turn; once round, all the way.
+	var turn := _turn(tt)
 	var last := str(tt.stops[-1].block)
-	# A train that turns round on the way is not followed past the turn.
-	var turns: bool = tt.has_method("reverses") and tt.reverses()
-	var key := "%s|%d|%s|%s|%s|%s" % [x.id, tt.get_instance_id(), last, turns, place.get("road", place.get("section", "")), place.station]
+	var key := "%s|%d|%s|%s|%s|%s" % [x.id, tt.get_instance_id(), last, turn, place.get("road", place.get("section", "")), place.station]
 	if _steps.has(key): return _steps[key]
 	if _steps.size() > 1024: _steps.clear()
+	# A rake coming out of a yard through its headshunt runs a working of its own that ends at
+	# the platform; it stands there for the service it brings, and is followed as that.
+	if preload("res://sim/shunt.gd").coming_out(x):
+		tt = _service(x)
+		x.timetable = tt
+		turn = _turn(tt)
+		last = str(tt.stops[-1].block)
+	if turn >= 0: last = str(tt.stops[turn + 1].block)
 	var steps := []
 	# Empty stock bound for a depot needs no road at the depot's station (some depots leave the
 	# line before it), and none at all where the depot is not further on (it lies on the lead
@@ -138,7 +223,7 @@ func _way_on(w, planner, part: Dictionary, x: Train, place: Dictionary) -> Array
 	var at: String = place.station
 	if not place.has("road"): steps.append([-1, 0, part.stations[at], _roads(w, planner, x, at)])
 	var seen := {at: true}
-	while at != last and not turns:
+	while at != last:
 		var on := _onward(w, planner, x, at)
 		if on.is_empty() or seen.has(on[2]): break
 		seen[on[2]] = true
@@ -147,8 +232,23 @@ func _way_on(w, planner, part: Dictionary, x: Train, place: Dictionary) -> Array
 	if to_depot:
 		if at == last: steps.pop_back()
 		else: steps = []
+	x.timetable = working
 	_steps[key] = steps
 	return steps
+
+## The next call at which the train still has to turn round, -1 for none.
+static func _turn(tt) -> int:
+	if tt.has_method("reverses") and tt.reverses():
+		for i in range(tt.index, tt.stops.size() - 1):
+			if preload("res://sim/reversal.gd").is_reversal(tt.stops[i]): return i
+	return -1
+
+## The service a rake is coming out of a yard for: only what the ways are read from.
+static func _service(x: Train) -> RefCounted:
+	var service := preload("res://sim/timetable.gd").new()
+	service.departure = x.depot.service.departure
+	service.stops = x.depot.service.stops
+	return service
 
 ## The single section x takes out of station `code`, the way it runs on it and the station at
 ## its far end; [] when it leaves the single line there. Where a train goes and which roads

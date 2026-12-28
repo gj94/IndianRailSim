@@ -15,7 +15,6 @@ const Stock := preload("res://sim/stock/ported_stock.gd")
 const Reversal := preload("res://sim/reversal.gd")
 const Clock := preload("res://sim/world_clock.gd")
 const DepotWorkings := preload("res://sim/depot_workings.gd")
-const DepotStarts := preload("res://sim/depot_starts.gd")
 const Lifecycle := preload("res://sim/service_lifecycle.gd")
 const AutoControl := preload("res://sim/automatic_control.gd")
 const Export := preload("res://tools/tt_builder/core/export_game.gd")
@@ -41,6 +40,11 @@ const SLOW_SECONDS := 600.0
 ## Under this between one train leaving a platform road and the next arriving,
 ## the next one's route cannot be set in time.
 const PLATFORM_GAP := 120.0
+## A rake made ready at its platform is there only Lifecycle.PREPARATION before it leaves. Another train that
+## can be there less than this long after the departure has the road set for it first, and the start waits it out.
+const START_BEFORE := 330.0
+## A rake out of the depot is on its way to the platform for about this long (measured in a day run).
+const DEPOT_RUN := 300.0
 ## The same between opposing trains on a single line.
 const SINGLE_GAP := 60.0
 ## Suggested times are whole minutes.
@@ -389,13 +393,17 @@ static func _running_checks(m: Dictionary, v: Dictionary, out: Array) -> void:
 static func _fastest_between(m: Dictionary, v: Dictionary, k: int) -> float:
 	for run: Dictionary in v.runs:
 		if k < run.a or k >= run.b:continue
-		# Once for each run (kept with it).
-		if not run.memo.has("fastest"):
-			var made := Routing.fastest(m, v.spec.slice(run.a, run.b + 1), v.train, true, true, v.t_out[run.a])
-			run.memo.fastest = made.r.marks if made.ok else []
-		var marks: Array = run.memo.fastest
-		if marks.is_empty():return INF
-		return float(marks[k + 1 - run.a]) - float(marks[k - run.a]) + (run.start if k == run.a else 0.0)
+		# Under the limits of the hour in which it starts and, where a limit by the clock changes on
+		# the way, of the hour in which it arrives. Once for each run and hour (kept with it).
+		var least := INF
+		for clock: float in [v.t_out[run.a], v.t_in[run.b]]:
+			var name := "fastest " + _timed_state(m, clock)
+			if not run.memo.has(name):
+				var made := Routing.fastest(m, v.spec.slice(run.a, run.b + 1), v.train, true, true, clock)
+				run.memo[name] = made.r.marks if made.ok else []
+			var marks: Array = run.memo[name]
+			if not marks.is_empty():least = minf(least, float(marks[k + 1 - run.a]) - float(marks[k - run.a]) + (run.start if k == run.a else 0.0))
+		return least
 	return INF
 
 ## Times for call k so that it is due at `at`, keeping its dwell.
@@ -461,11 +469,22 @@ static func _holding(m: Dictionary, v: Dictionary, k: int) -> Vector2:
 		var entry := _road_entry(run, x)
 		return Vector2(v.t_in[k] - (_t_at(run, x) - _t_at(run, entry)), v.t_out[k] + (_t_at(run, minf(run.pc.end_x, entry + float(m.roads[v.plan.calls[k].road].length) + t.length)) - _t_at(run, x)))
 	if not arriving.is_empty():from = v.t_in[k] - (float(arriving.r.seconds) - _t_at(arriving, arriving.pc.road_from))
-	if k == 0:from = v.t_out[k] - (DepotStarts.LEAD if m.stations[code].depot else Lifecycle.PREPARATION)
+	if k == 0:
+		var in_at := float(v.calls[0].get("edge_arr", -1))
+		if in_at >= 0.0:
+			# Come in from beyond the map: on the road from when it runs in, with no rake to make ready.
+			from = in_at - float(m.roads[v.plan.calls[k].road].length) / maxf(1.0, minf(t.max_speed, Network.edge_limit(m, v.plan.calls[k].road)))
+		else:
+			var lead := float(m.stations[code].depot_lead[str(v.plan.calls[k].dir_out)])
+			from = v.t_out[k] - (maxf(Lifecycle.PREPARATION, lead - DEPOT_RUN) if lead > 0.0 else Lifecycle.PREPARATION)
 	if not leaving.is_empty():
 		var first: Array = leaving.pc.pieces[1]
 		to = v.t_out[k] + leaving.start + _t_at(leaving, minf(leaving.pc.end_x, float(first[1]) + t.length))
-	if k == n - 1:to = v.t_in[k] + DepotWorkings.UNLOAD_SECONDS + PLATFORM_GAP
+	if k == n - 1:
+		var out_at := float(v.calls[k].get("edge_dep", -1))
+		# On beyond the map: gone when its tail is off the road, with no rake to unload.
+		if out_at >= 0.0:to = out_at + (float(m.roads[v.plan.calls[k].road].length) * .5 + t.length) / maxf(1.0, minf(t.max_speed, Network.edge_limit(m, v.plan.calls[k].road)))
+		else:to = v.t_in[k] + DepotWorkings.UNLOAD_SECONDS + PLATFORM_GAP
 	return Vector2(from, to)
 
 static func _run_ending(v: Dictionary, k: int) -> Dictionary:
@@ -522,6 +541,7 @@ static func _platform_checks(m: Dictionary, views: Array, out: Array) -> void:
 					out.append(finding(b.v.id, b.k, "error", "platform_clash", "%s: %s at %s is still held by %s from %s to %s when %s needs it from %s." % [b.v.id, _road_label(m, road), _name(m, code), a.v.id, _clock(a.from), _clock(a.to), b.v.id, _clock(b.from)], suggestion, {other = a.v.id}))
 				else:
 					out.append(finding(b.v.id, b.k, "warn", "platform_tight", "%s: %s at %s is free only %s before %s needs it (after %s); allow at least %s for the route to be set." % [b.v.id, _road_label(m, road), _name(m, code), _duration(b.from - a.to), b.v.id, a.v.id, _duration(PLATFORM_GAP)], suggestion, {other = a.v.id}))
+	_starts_wanted(m, by_road, out)
 	# More trains standing at a station at once than it has platforms.
 	for code: String in by_station:
 		var faces: int = m.stations[code].roads.filter(func(r): return m.roads[r].face).size()
@@ -535,6 +555,22 @@ static func _platform_checks(m: Dictionary, views: Array, out: Array) -> void:
 			if at_once.size() > faces and not reported.has(list[i].v.id):
 				reported[list[i].v.id] = true
 				out.append(finding(list[i].v.id, list[i].k, "warn", "station_full", "%s: at %s %d trains would stand at %s, which has %d platforms: %s." % [list[i].v.id, _clock(now), at_once.size(), _name(m, code), faces, ", ".join(at_once.map(func(e): return e.v.id))]))
+
+## A start without a depot, and the next train on its road early: one with time in hand before the call comes
+## when it can, and takes the road before the rake is on it (Kottayam, 27 Dec 2026: 16 min late).
+static func _starts_wanted(m: Dictionary, by_road: Dictionary, out: Array) -> void:
+	for road: String in by_road:
+		var list: Array = by_road[road]
+		for a: Dictionary in list:
+			var code: String = a.v.spec[a.k].station
+			if a.k != 0 or float(a.v.calls[0].get("edge_arr", -1)) >= 0.0 or float(m.stations[code].depot_lead[str(a.v.plan.calls[0].dir_out)]) > 0.0:continue
+			for b: Dictionary in list:
+				if b.v == a.v or b.k == 0 or b.v.t_in[b.k] <= a.v.t_out[0]:continue
+				var soonest: float = minf(b.v.t_in[b.k], b.v.t_out[b.k - 1] + minimum_between(b.v, b.k - 1))
+				var after: float = soonest - a.v.t_out[0]
+				if after >= START_BEFORE:continue
+				out.append(finding(a.v.id, 0, "warn", "start_road_wanted", "%s starts from %s at %s at %s, and %s, which has time in hand, can be on the same road %s: then it takes the road before the train for %s is made ready there. Start it from another platform, or allow %s." % [a.v.id, _road_label(m, road), _name(m, code), _clock(a.v.t_out[0]), b.v.id, ("only %s later" % _duration(after)) if after > 0.0 else "even sooner", a.v.id, _duration(START_BEFORE)], {}, {other = b.v.id, after_s = after}))
+				break
 
 static func _free_road(m: Dictionary, code: String, length: float, stopping: bool, taken: Array, by_road: Dictionary, from: float, to: float) -> String:
 	for r: String in m.stations[code].roads:

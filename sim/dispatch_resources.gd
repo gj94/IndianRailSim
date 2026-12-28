@@ -15,6 +15,10 @@ static func blockers(w, signal_id: String, option: Dictionary) -> Array:
 	var seen := {}
 	var lines := {}
 	var ahead: Array = []
+	# The route of the signal itself, kept until the train that ran over it is clear.
+	if w.signals.has(signal_id) and not w.signals[signal_id].route.is_empty() and not str(w.signals[signal_id].owner).is_empty():
+		_add(result, seen, w.signals[signal_id].owner, "reserved", signal_id)
+	if not w._fouls.is_empty(): _fouling(w, signal_id, option, result, seen)
 	for entry in option.edges:
 		if occupancy.has(entry.edge):
 			_add(result, seen, occupancy[entry.edge], "occupied", entry.edge)
@@ -68,6 +72,26 @@ static func blockers(w, signal_id: String, option: Dictionary) -> Array:
 						owner = trains[k].id; distance = ns.distance
 			_add(result, seen, owner, "reserved", sig.id)
 	return result
+
+## The trains on or bound over a track too close beside the route (sim/fouling.gd).
+static func _fouling(w, signal_id: String, option: Dictionary, result: Array, seen: Dictionary) -> void:
+	var sig: Dictionary = w.signals[signal_id]
+	var places: Array = w.Fouling.places(w, sig, option.edges)
+	if places.is_empty(): return
+	var me: String = w.Fouling.asker(w, sig)
+	for place in places:
+		var by: Dictionary = w.Fouling.taken(w, place, signal_id, me)
+		if by.has("train"): _add(result, seen, by.train, "fouling", place[2])
+		elif by.has("route"):
+			var owner: String = w.signals[by.route].owner
+			if owner.is_empty():
+				# The train that will take it: the nearest with that signal next.
+				var distance := INF
+				for t: Train in w.active_trains():
+					var ns: Dictionary = w.next_signal(t)
+					if not ns.is_empty() and ns.id == by.route and ns.distance < distance:
+						owner = t.id; distance = ns.distance
+			_add(result, seen, owner, "reserved", by.route)
 
 static func _add(rows: Array, seen: Dictionary, train: String, kind: String, resource: String) -> void:
 	var key := train + ":" + kind + ":" + resource

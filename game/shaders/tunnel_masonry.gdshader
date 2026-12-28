@@ -11,6 +11,8 @@ uniform float mortar = .022;            // joint half-width (m)
 uniform float variation = .22;
 uniform vec3 mortar_colour : source_color = vec3(.55, .52, .48);
 
+#include "res://game/shaders/weather_ground.gdshaderinc"
+
 varying vec3 wpos;
 varying vec3 wnormal;
 
@@ -45,6 +47,16 @@ void fragment() {
 	stone *= mix(.85, 1.0, smoothstep(0.0, mortar * 5.0, edge)); // weathered arrises
 	ALBEDO = mix(stone, mortar_colour * (.7 + .4 * d), joint);
 	ROUGHNESS = mix(.9, .97, joint);
+	if (weather_ground_any() > 0.0) {
+		vec4 gw = weather_ground(wpos.xz);
+		float held = smoothstep(.40, .95, gw.g) * .8; // what long rain has put into the bricks outlasts the film
+		float film = max(smoothstep(0.0, .6, gw.r), held);
+		// Rain runs down the blocks from the coping: they soak dark in runs, a film shines on the wettest.
+		float runs = texture(detail_albedo, vec2(p.x * .11, p.y * .012)).r;
+		float soaked = film * (flat_face ? 1.0 : smoothstep(.10, .55, runs + film * .3)) * (FRONT_FACING ? 1.0 : .0);
+		ALBEDO *= mix(1.0, .5, soaked);
+		ROUGHNESS = mix(ROUGHNESS, .42, soaked * (1.0 - joint) * smoothstep(0.0, .5, gw.r));
+	}
 	// Joint grooves: bend the normal toward the nearest block edge.
 	vec2 to_edge = vec2(inside.x < block.x * .5 ? -1.0 : 1.0, inside.y < block.y * .5 ? -1.0 : 1.0);
 	vec2 tilt = vec2(abs(inside.x - block.x * .5) > abs(inside.y - block.y * .5) ? to_edge.x : 0.0,

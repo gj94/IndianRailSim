@@ -99,6 +99,32 @@ func test_a_driver_with_leave_passes_a_failed_signal_neither_warned_nor_braked()
 		if not d.until(func(): return d.t.speed > 40.0 / 3.6, 300): return "%s: the caution never ended" % level
 	return true
 
+## The computer's driver too, in the script and in the native library: past the failed signal with
+## leave, slowly, and when the caution is over at the line's speed again, though its platform is near.
+func test_a_computer_driver_runs_up_again_after_the_caution():
+	var script = load("res://sim/rail_world.gd"); var was: bool = script.native_driver
+	var said = true; var took := []
+	for native in [false, true]:
+		script.native_driver = native
+		var w := Trial.small_line(); w.native_core = native
+		var t: Train = w.trains.T1
+		_state(w, {signals = {SIGNAL: "test"}}, 40)
+		var slow := -1.0; var fast := -1.0; var over := -1.0
+		for i in 20000:
+			w.step(.1)
+			var on: bool = w.disruptions.caution.has("T1")
+			if on and slow < 0.0: slow = w.time
+			if on and t.speed > 15.0 / 3.6 + .3: said = "ran at %.0f km/h" % (t.speed * 3.6)
+			if slow > 0.0 and not on and over < 0.0: over = w.time
+			if over > 0.0 and t.speed > 30.0 / 3.6: fast = w.time - over; break
+			if over > 0.0 and w.time > over + 60.0: break
+		took.append(fast)
+		if slow < 0.0: said = "it never passed the signal"
+		elif fast < 0.0: said = "library %s: still at %.0f km/h a minute after the caution" % [native, t.speed * 3.6]
+	script.native_driver = was
+	if said is bool and absf(took[0] - took[1]) > .11: return "Script and library differ: %s" % [took]
+	return said
+
 func test_a_driver_without_leave_is_stopped_sent_back_and_then_asks_like_any_other():
 	var d := ByHand.new("strict")
 	_state(d.w, {signals = {SIGNAL: "test"}}, 60)

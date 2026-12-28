@@ -5,14 +5,12 @@ extends RefCounted
 ## platform spans of the stations rebuilt on 6 Dec 2026 (the other PC's hand-over).
 const Furniture := preload("res://game/station_furniture.gd")
 const Berths := preload("res://sim/berth_clearance.gd")
-const Times := preload("res://persistence/railway_times.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 
 func test_furniture_and_the_railway_agree_on_every_platform():
 	Kerala.todays_railway(false)
-	var catalogue := Times.catalogue()
-	if not catalogue.ok: return "no catalogue: " + str(catalogue.reason)
-	var w: RailWorld = Times.load_state(catalogue.data.states[0]).world
+	var w := Kerala.build(true)
+	Kerala.todays_railway()
 	var checked := 0
 	var mapped := 0
 	for station: Dictionary in w.stations:

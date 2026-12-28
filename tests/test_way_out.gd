@@ -108,3 +108,94 @@ func test_all_six_get_through():
 	if _run(false).is_empty(): return "they get through without the rule too: rework this test"
 	var on := _run(true)
 	return true if on.is_empty() else on
+
+## Rule open_ring: two trains at Muthalamada and two at Minatchipuram the other way, on the four
+## roads with a platform. X does not call at Muthalamada and can pass by its road 3.
+func test_a_ring_of_refusals_is_opened_where_an_order_remains():
+	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
+	const Services := preload("res://sim/trial_services.gd")
+	for rule in ["", "open_ring", "roads_agree"]:
+		Kerala.todays_railway(false)
+		var built := Kerala.build(true)
+		Kerala.todays_railway(true)
+		var numbers := func(road: String) -> Array: return preload("res://sim/line_frames.gd").platform_station(built, road).platform_details[road].get("platform_numbers", [int(road.get_slice("_P", 1))])
+		for row: Array in [["A", 1, "MMDA_P1", ["MMDA", "MXM", "POY"]], ["B", 1, "MMDA_P2", ["MMDA", "MXM", "POY"]], ["X", -1, "MXM_P3", ["MXM", "KLGD", "PGTN"]], ["C", -1, "MXM_P2", ["MXM", "MMDA", "PGTN"]]]:
+			var calls: Array = row[3].map(func(c): return [c, row[1], "", numbers.call(row[2]) if c == row[2].get_slice("_P", 0) else [1, 2, 3]])
+			var t := Services.service(built, row[0], "lhb", calls, "09:46", 90.0, true)
+			if t == null or t.path[0].edge != row[2]: return "%s does not stand at %s: rework this test" % [row[0], row[2]]
+			t.lifecycle = "active" # (Not only once its origin is clear: all four have come here.)
+		built.clock_start = 9.75 * 3600.0
+		built.dispatcher().enabled = true
+		for each in ["open_ring", "roads_agree"]: built.dispatcher().rules[each] = each == rule
+		var gone := []
+		for i in 24000 if rule != "" else 9000:
+			built.step(.1)
+			if i % 100 != 0: continue
+			gone = built.trains.values().filter(func(t): return t.path.is_empty() or t.path[0].edge.get_slice("_P", 0) not in ["MMDA", "MXM"] or t.odometer > 100.0).map(func(t): return t.id)
+			if gone.size() == 4: break
+		if rule == "" and not gone.is_empty(): return "%s got away without the rule: rework this test" % [gone]
+		if rule != "" and gone.size() < 4: return "%s: only %s got away: %s" % [rule, gone, built.trains.values().map(func(t): return "%s %s" % [t.id, built.dispatcher().states.get(t.id, {}).get("reason", "")])]
+	return true
+
+## Rule start_way_out: a train that begins its run at a platform asks for no route, so it was put
+## on the last road of WA the two at KA could come in by. Z stands on WA's other road.
+func test_a_starter_is_not_put_on_the_last_way_out():
+	const Life := preload("res://sim/service_lifecycle.gd")
+	for rule in [false, true]:
+		var w := _map()
+		w.clock_start = 8.0 * 3600.0
+		Line._train(w, "A", ["KA_P1", "WA_P1"], -1)
+		Line._train(w, "B", ["KA_P2", "WA_P2"], -1)
+		Line._train(w, "Z", ["WA_P2", "NA_P2"], 1)
+		var s := Line._train(w, "S", ["WA_P1", "NA_P2"], 1)
+		s.lifecycle = "scheduled"
+		s.timetable.departure = w.clock_seconds() + 60.0
+		w.dispatcher().rules.start_way_out = rule
+		Life.update(w)
+		if not rule:
+			if s.lifecycle != "active": return "it is not put there without the rule either: rework this test"
+			continue
+		if s.lifecycle != "scheduled": return "S was put on WA_P1, by which A and B have to come in"
+		for id in ["A", "B"]:
+			if not id in s.status.get_slice("way out for ", 1): return "it does not say for whom it waits: " + s.status
+		w.trains.A.lifecycle = "stored"; w.trains.A.path = []
+		Life.update(w)
+		if s.lifecycle != "active": return "it still waits when A has gone: " + s.status
+	return true
+
+## The same at Shoranur (tools/loops_lockup.gd, seed 540), where another road is free: it starts there.
+func test_a_starter_takes_another_road_at_once():
+	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
+	const Services := preload("res://sim/trial_services.gd")
+	Kerala.todays_railway(false)
+	var w := Kerala.build(true)
+	Kerala.todays_railway(true)
+	w.clock_start = 9.75 * 3600.0
+	for row: Array in [["A", [["AAM", -1, "", [1]], ["SRR", 1, "", [5]]]], ["B", [["AAM", -1, "", [2]], ["SRR", 1, "", [5]]]], ["S", [["SRR", -1, "", [5]], ["AAM", 1, "", [1, 2]], ["NIL", 1]]]]:
+		var t := Services.service(w, row[0], "memu3" if row[0] == "S" else "lhb", row[1], "09:46", 90.0, true)
+		if t == null: return "no service %s: rework this test" % row[0]
+		if row[0] != "S": t.lifecycle = "active"
+	var s: Train = w.trains.S
+	if s.path[0].edge != "SRR_P1": return "S is booked on %s: rework this test" % s.path[0].edge
+	s.lifecycle = "scheduled"
+	preload("res://sim/service_lifecycle.gd").update(w)
+	if s.lifecycle != "active": return "S waits though other roads are free: " + s.status
+	if s.path[0].edge == "SRR_P1": return "S stands on the only road that takes A and B"
+	return true if s.timetable.stops[0].block == s.path[0].edge else "its booked start is still %s, it stands on %s" % [s.timetable.stops[0].block, s.path[0].edge]
+
+## A rake that has come out of a yard for V's service, and one that has turned round or is about
+## to, stand in PA for what they do next: counted as V is, not left out.
+func test_a_yard_rake_and_a_turning_train_are_counted():
+	for kind in ["yard", "turned", "turning"]:
+		var w := _railway()
+		var v: Train = w.trains.V
+		if kind == "yard":
+			var working := preload("res://sim/timetable.gd").new()
+			working.stops = [v.timetable.stops[0].duplicate()]
+			v.depot = {phase = "positioning", service = {departure = v.timetable.departure, stops = v.timetable.stops}}
+			v.timetable = working
+		else:
+			v.timetable.stops[0].reverse = true
+			v.timetable.stops[0].reversed = kind == "turned"
+		if _asked(w).is_empty(): return "%s: T may take EA's last road, V's only way out of PA" % kind
+	return true

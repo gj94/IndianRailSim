@@ -1,4 +1,5 @@
 extends RefCounted
+const Frames := preload("res://sim/line_frames.gd")
 ## A stopped train must fit between signals, fouling limits and platform ends.
 ## Shared by timetable validation, route admission, platform changes and walking.
 const POINT_MARGIN := 5.0
@@ -22,6 +23,13 @@ static func platform_span(w, road: String) -> Vector2:
 	var half:=maxf(0,minf(320,midpoint-200))
 	return Vector2(midpoint-half,midpoint+half)
 
+## The middle of a station's life on one of its roads, in metres along it: where the
+## building stands and most people wait. The middle of the road, but for a station laid
+## from its mapped turnouts (kerala_coast.gd _real_road), whose roads are not laid about
+## the station point.
+static func heart(edge: Dictionary) -> float:
+	return float(edge.get("station_heart",edge.length*.5))
+
 static func limits(w, road: String, passenger: bool=true) -> Vector2:
 	# Perf (exact): inside a dispatcher slice (RailWorld.dispatch_memo) each road's
 	# answer is worked out once; it reads only the fixed layout.
@@ -36,8 +44,8 @@ static func limits(w, road: String, passenger: bool=true) -> Vector2:
 static func _limits(w, road: String, passenger: bool) -> Vector2:
 	var edge: Dictionary=w.graph.edges[road]
 	var bounds:=Vector2(0,edge.length)
-	if w.graph.switches.has(edge.a):bounds.x=w.graph.switches[edge.a].clearance+POINT_MARGIN
-	if w.graph.switches.has(edge.b):bounds.y=edge.length-w.graph.switches[edge.b].clearance-POINT_MARGIN
+	if w.graph.switches.has(edge.a):bounds.x=short_of(w.graph.switches[edge.a],road)+POINT_MARGIN
+	if w.graph.switches.has(edge.b):bounds.y=edge.length-short_of(w.graph.switches[edge.b],road)-POINT_MARGIN
 	for direction in [-1,1]:
 		for id in w._signals_on.get(w._key(road,direction),[]):
 			var sig: Dictionary=w.signals[id]
@@ -55,6 +63,12 @@ static func _limits(w, road: String, passenger: bool) -> Vector2:
 			bounds.y=minf(bounds.y,span.y-PLATFORM_MARGIN)
 	return bounds
 
+## How far from points a train on `road` keeps when it stands: their fouling distance, or
+## `standing` on the track they are entered from, where the layout gives one (a loop that leads
+## to both mains: its two leads part slowly, but no train passes one that stands on the loop).
+static func short_of(points: Dictionary, road: String) -> float:
+	return float(points.standing) if points.has("standing") and points.trunk==road else float(points.clearance)
+
 ## The room a train running `direction` has on a road without a platform (a
 ## cabin's running road, docs/new-day.md): between the points at either end and
 ## its own stop signal; the other way's starter behind it does not bound it, as
@@ -64,13 +78,58 @@ static func _limits(w, road: String, passenger: bool) -> Vector2:
 static func room_toward(w, road: String, direction: int) -> float:
 	var edge: Dictionary=w.graph.edges[road]
 	var bounds:=Vector2(0,edge.length)
-	if w.graph.switches.has(edge.a):bounds.x=w.graph.switches[edge.a].clearance+POINT_MARGIN
-	if w.graph.switches.has(edge.b):bounds.y=edge.length-w.graph.switches[edge.b].clearance-POINT_MARGIN
+	if w.graph.switches.has(edge.a):bounds.x=short_of(w.graph.switches[edge.a],road)+POINT_MARGIN
+	if w.graph.switches.has(edge.b):bounds.y=edge.length-short_of(w.graph.switches[edge.b],road)-POINT_MARGIN
 	for id in w._signals_on.get(w._key(road,direction),[]):
 		var sig: Dictionary=w.signals[id]
 		if direction==1:bounds.y=minf(bounds.y,sig.s-SIGNAL_MARGIN)
 		else:bounds.x=maxf(bounds.x,sig.s+SIGNAL_MARGIN)
 	return maxf(0,bounds.y-bounds.x)
+
+## Rule short_main (dispatch_engine.gd): a train that does not call here may take its own
+## running line though it is longer than the line's clear part between the loop's points,
+## as long as its tail, with the head at the starter, is short of the next points behind
+## (the crossover): it runs through, and held at the starter it covers only the points of
+## its own approach, which nobody else can use while it stands there. Ollur's Up loop is
+## 655 m between its turnouts, so its main had no room for a 548 m express and the express
+## was sent round over the Down main at 30 km/h.
+static func passes(w, st: Dictionary, road: String, direction: int, length: float) -> bool:
+	if not w.dispatcher().rules.get("short_main",false):return false
+	if float(st.get("platform_details",{}).get(road,{}).get("platform_width",1.0))>0.0:return false # only a line without a platform
+	var own:="D" if direction==1 else "U"
+	var number: int=int(st.get("platform_details",{}).get(road,{}).get("road",99))
+	if str(st.get("platform_details",{}).get(road,{}).get("lane",""))!=own:return false
+	for r: String in st.platform_tracks:
+		var other: Dictionary=st.platform_details.get(r,{})
+		if str(other.get("lane",""))==own and int(other.get("road",99))<number:return false
+	# Off a single line the points of its approach are also the way out for a train the other
+	# way, which would stand beside it and shut it in.
+	if Frames.tracks_beyond(w,st,-direction)<2:return false
+	var g: TrackGraph=w.graph
+	var edge: Dictionary=g.edges[road]
+	var room: float=edge.length
+	if g.switches.has(edge.b if direction==1 else edge.a):room-=float(g.switches[edge.b if direction==1 else edge.a].clearance)+POINT_MARGIN
+	for id in w._signals_on.get(w._key(road,direction),[]):
+		var s: float=w.signals[id].s
+		room=minf(room,(s if direction==1 else edge.length-s)-SIGNAL_MARGIN)
+	# Back over its own points and on to the next set.
+	var node: String=edge.a if direction==1 else edge.b
+	var at:=road
+	while room<length:
+		var behind:=""
+		if g.switches.has(node):
+			if at==g.switches[node].trunk or at!=road:return false
+			behind=g.switches[node].trunk
+		else:
+			for e: String in g.nodes[node].edges:
+				if e!=at:behind=e
+		if behind.is_empty():return false
+		at=behind
+		var next: Dictionary=g.edges[at]
+		node=next.b if next.a==node else next.a
+		room+=float(next.length)
+		if g.switches.has(node):room-=POINT_MARGIN+(0.0 if at==g.switches[node].trunk else float(g.switches[node].clearance))
+	return true
 
 static func capacity(w, road: String, passenger: bool=true) -> float:
 	var bounds:=limits(w,road,passenger)

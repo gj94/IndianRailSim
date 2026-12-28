@@ -21,6 +21,7 @@ var values := Values.new()
 var _car: Node3D = null        # where it is in
 var _back := false
 var _rest: MeshInstance3D = null
+var _blinds: MeshInstance3D = null  # what of the body stands before its side windows, seen from inside (tools/cab_desk_split.py)
 var _room := []                # the interior meshes of that vehicle (the view's own list)
 var _made := {}                # key -> its desk, kept
 var _asked := {}               # key -> false: its model waits to be read; true: a loader thread is reading it
@@ -88,7 +89,7 @@ func _keep_warm() -> void:
 	_warm_frames += 1
 	if _warm_frames <= WARM_FRAMES: return
 	for made: Desk in _made.values():
-		if is_instance_valid(made) and made.get_parent() == _warm: _warm.remove_child(made)
+		if is_instance_valid(made) and made.get_parent() == _warm: made.bind_again(); _warm.remove_child(made)
 	_warm.queue_free(); _warm = null
 
 func _process(delta: float) -> void:
@@ -127,7 +128,8 @@ func where() -> Dictionary:
 		if absf(z) < edge: return _place
 	elif not (tv.cab_on or (game.cam.mode == HEAD_OUT and not tv.passenger_head_out)): return _place
 	var key: String = tv.formation[index].model
-	if Classes.desk(key).is_empty(): return _place
+	var described: Dictionary = Classes.desk(key)
+	if described.is_empty() or (back and described.get("front_only", false)): return _place
 	_place.index = index; _place.back = back; _place.key = key
 	_place.in_use = index == lead and back == lead_back
 	return _place
@@ -160,6 +162,7 @@ func _ready_desk(key: String) -> Desk:
 func _put_in(made: Desk, car: Node3D, model: Node3D, back: bool, index: int) -> void:
 	if made.get_parent() != null: made.get_parent().remove_child(made)
 	desk = made; _car = car; _back = back
+	desk.bind_again()
 	desk.transform = Transform3D(Basis(Vector3.UP, PI) if back else Basis.IDENTITY, Vector3.ZERO)
 	car.add_child(desk)
 	# Hidden, and out of the list by which train_visibility.gd shows and hides the interiors. (Not by its
@@ -167,12 +170,15 @@ func _put_in(made: Desk, car: Node3D, model: Node3D, back: bool, index: int) -> 
 	_rest = rest_of(model, back)
 	_room = game.tv.interior_meshes[index]
 	if _rest != null: _room.erase(_rest); _rest.visible = false
+	_blinds = null if back else model.find_child("Visual_CAB_A_DESK_REST_BLINDS", true, false) as MeshInstance3D
+	if _blinds != null: _room.erase(_blinds); _blinds.visible = false
 
 func take_out() -> void:
 	if _rest != null and is_instance_valid(_rest):
 		_rest.visible = _room.is_empty() or _room[0].visible
 		_room.append(_rest)
-	_rest = null; _room = []
+		if _blinds != null and is_instance_valid(_blinds): _blinds.visible = _rest.visible; _room.append(_blinds)
+	_rest = null; _blinds = null; _room = []
 	if desk != null and is_instance_valid(desk) and desk.get_parent() != null: desk.get_parent().remove_child(desk)
 	desk = null; _car = null
 

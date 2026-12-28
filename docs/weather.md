@@ -18,6 +18,12 @@ Surfaces, puddles and drips are in `docs/wet-weather.md`, windscreens and wipers
 | Medium rain | .50 | steady rain; puddles form over a few minutes; the view closes to 4 km |
 | Heavy rain | .75 | big drops, rain curtain in sheets, dark deck with low scud, spray off trains; clear close by, a pale wall by 1.8 km; lightning now and then (one strike in three minutes) |
 | Stormy | 1.0 | downpour on a 5.5 m/s wind gusting to about 9, dark as dusk by day, a white-grey wall by 900 m, lightning about once in 45 s |
+
+**Sun under rain cloud (28 December 2026).** Rain cloud lets next to no direct sun through. Heavy
+rain used to keep 8 % of it, enough for sharp shadows of people and roofs. Now light rain keeps 12 %
+(a weak shadow while the sun finds a gap), medium 6 %, heavy 2.5 % and stormy 1 %. The light of the
+grey sky is raised in turn, so a lit floor is about as bright as before and what stood in the shadow
+is a little brighter. Both move with the weather like every other value of a level, never in a step.
 | Monsoon (changing) | 0-1 | showers that build, hold and pass over 5-20 minutes, with dry lulls under the cloud and now and then a storm (see below) |
 
 The old **monsoon** value (one heavy downpour, until 8 Dec 2026) loads as Heavy rain, in saved
@@ -239,7 +245,8 @@ frame of the journey shows the wait.
 `cells_near` 0.2 ms, all on the worker; a new field's first sample 25-80 ms (cells generated
 once, then cached), always on the worker. The writer's main thread with the field: about 0.03 ms
 a frame on average against 0.013 with a fixed level, the one frame over 2 ms the journey's first
-(the rain view is made then, while loading). On the worker, 120 x 200 `grid` over the whole map / `ground` / `recent_rain` / `sample`
+(the rain view is made then, while loading; since 28 Dec 2026 also on a fixed dry level, where
+choosing rain in mid-journey used to build it in one frame of 69 ms at 4K). On the worker, 120 x 200 `grid` over the whole map / `ground` / `recent_rain` / `sample`
 (9:00, seed 7, after the speed-up of 8 Dec 2026, before it in brackets): break 0.4 / 0.02 /
 0.01 / 0.016 ms (0.6 / 0.02), scattered 1.9 / 0.32 / 0.13 / 0.16 (4.9 / 0.65), active monsoon
 4.3 / 0.48 / 0.19 / 0.23 (15.3 / 1.21), coast 7.9 / 0.61 / 0.28 / 0.32 (31.8 / 1.79), storms

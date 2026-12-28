@@ -91,7 +91,7 @@ static func _look(w: RailWorld) -> void:
 	Facts.desk(w); Facts.requests(w); Facts.platform(w, ids); Overhead.dead_now(w)
 	for t: Train in w.active_trains():
 		if t.path.is_empty(): continue
-		Account.touching(w, t); Account._free(w, w.disruptions, t); Facts.aboard(w, t.id, 0)
+		Account._free(w, w.disruptions, t, Account.touching(w, t)); Facts.aboard(w, t.id, 0)
 		var cards := Facts.driver(w, t.id)
 		var set_of := " + ".join(cards.map(func(c): return "%s %s" % [c.title, c.state]))
 		if cards.size() < 2 or _shown.has(set_of): continue

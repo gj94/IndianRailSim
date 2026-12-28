@@ -21,10 +21,13 @@ Vehicles whose author's objects are not at hand (the gj94 locomotives and units:
 both cabs and the machine room) are divided by place instead. The class's description says
 	room = {mesh = "Visual_CAB_MACHINERY_INTERIOR", from = Vector3(-1.5, 1.2, -9.6), to = Vector3(1.5, 3.9, -7.0)}
 the front cab's box in the vehicle's frame; where the vehicle has two driver's eyes the rear cab is
-that box turned about. Every connected piece whose middle (of its bounding box) lies inside goes to
+that box turned about (not with `front_only = true`: only the front cab has a desk). Every connected piece whose middle (of its bounding box) lies inside goes to
 Visual_CAB_A_DESK_REST (_B_), whole, so a box may hold a desk or the whole room. What only reaches
 into the box stays, and is listed (--list lists without writing, and what is taken too):
   blender ... --python tools/cab_desk_split.py -- <key> [--list]
+A body may have faces outside the glass that are turned inwards: nobody sees them from outside, but they stand before the
+driver's side windows. `blinds = {mesh = "Visual_BODY_PIVOT", material = "LocoPanel", beyond = 1.565}` takes such faces of that
+material, no nearer to the middle than `beyond`, along the room's length, to Visual_CAB_A_DESK_REST_BLINDS, hidden with the desk.
 """
 import fnmatch
 import hashlib
@@ -42,7 +45,14 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/models/ported'
-CABS = {'wap7': ['CAB_A_INTERIOR', 'CAB_B_INTERIOR'], 'vb_dtc': ['CAB_INTERIOR']}
+CABS = {'wap7': ['CAB_A_INTERIOR', 'CAB_B_INTERIOR'], 'vb_dtc': ['CAB_INTERIOR'], 'wag9': ['CAB_A', 'CAB_B'], 'wag12b_a': ['CAB_INTERIOR'], 'wag12b_b': ['CAB_INTERIOR']}
+
+
+def rest_of(group):
+    """The resting desk's name. The WAG-9's cab is one node with its shell: CAB_A, no INTERIOR in it."""
+    return group.replace('INTERIOR', 'DESK_REST') if 'INTERIOR' in group else group + '_DESK_REST'
+
+
 DTYPES = {5121: '<u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}
 WIDTHS = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 NEAR = 2e-5   # m
@@ -263,9 +273,9 @@ def split(key, blend, patterns, listing=False):
         taken = sum(seen[name] for (name, _, _), wanted in zip(members, chosen) if wanted)
         assert all(seen[name] == sum(counts.values()) for name, counts, _ in members)
         mesh['primitives'] = stay
-        doc['meshes'].append({'name': key + '_' + group.replace('INTERIOR', 'DESK_REST'), 'primitives': rest})
+        doc['meshes'].append({'name': key + '_' + rest_of(group), 'primitives': rest})
         node = {k: v for k, v in doc['nodes'][index].items() if k != 'children'}
-        doc['nodes'].append(dict(node, name='Visual_' + group.replace('INTERIOR', 'DESK_REST'), mesh=len(doc['meshes']) - 1))
+        doc['nodes'].append(dict(node, name='Visual_' + rest_of(group), mesh=len(doc['meshes']) - 1))
         parent = next(n for n in doc['nodes'] if index in n.get('children', []))
         parent['children'].append(len(doc['nodes']) - 1)
         record.setdefault('rests', {})['Visual_' + group] = [doc['nodes'][-1]['name']]
@@ -311,7 +321,7 @@ def split_room(key, room, listing=False):
     mesh, matrix = doc['meshes'][doc['nodes'][index]['mesh']], world_of(doc, index)
     low, high = np.minimum(low, high), np.maximum(low, high)
     boxes = {'A': (low, high)}
-    if len(json.loads((ASSETS / 'manifest.json').read_text())[key]['eyes']) > 1:
+    if len(json.loads((ASSETS / 'manifest.json').read_text())[key]['eyes']) > 1 and not re.search(r'\bfront_only\s*=\s*true', script_of(key)):
         turn = np.array([-1, 1, -1])
         boxes['B'] = (np.minimum(low * turn, high * turn), np.maximum(low * turn, high * turn))
     record = {'version': 1, 'room': [name, low.tolist(), high.tolist()], 'counts': {k: len(doc[k]) for k in ('nodes', 'meshes', 'accessors', 'bufferViews', 'buffers')},
@@ -359,7 +369,43 @@ def split_room(key, room, listing=False):
         doc['nodes'].append(dict(node, name=label, mesh=len(doc['meshes']) - 1))
         parent['children'].append(len(doc['nodes']) - 1)
         record['rests'][name].append(label)
+    blinds = blinds_of(key)
+    if blinds:
+        split_blinds(key, doc, buffers, lists, record, blinds, low, high)
     install(key, doc, record, lists)
+
+
+def split_blinds(key, doc, buffers, lists, record, blinds, low, high):
+    name, material, beyond = blinds
+    index = node_named(doc, name)
+    mesh, matrix = doc['meshes'][doc['nodes'][index]['mesh']], world_of(doc, index)
+    record['interiors'][name] = mesh['primitives']
+    stay, rest, taken = [], [], 0
+    for primitive in mesh['primitives']:
+        if not doc['materials'][primitive['material']]['name'].endswith(material):
+            stay.append(primitive)
+            continue
+        triangles = accessor(doc, buffers, primitive['indices']).reshape(-1, 3).astype(np.int64)
+        position = accessor(doc, buffers, primitive['attributes']['POSITION']).astype(np.float64)
+        corner = (position @ matrix[:3, :3].T + matrix[:3, 3])[triangles]
+        normal = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+        across, along = corner[:, :, 0], corner[:, :, 2]
+        length = np.maximum(np.linalg.norm(normal, axis=1), 1e-12)
+        take = (np.abs(across).min(1) >= beyond) & (normal[:, 0] * across.mean(1) < -.9 * length * np.abs(across.mean(1)))
+        take &= (along.min(1) < high[2]) & (along.max(1) > low[2])
+        taken += int(take.sum())
+        if take.any():
+            rest.append(primitive if take.all() else part_of(doc, buffers, lists, primitive, triangles[take]))
+        if not take.all():
+            stay.append(part_of(doc, buffers, lists, primitive, triangles[~take]) if take.any() else primitive)
+    assert taken and stay, 'No blinds'
+    mesh['primitives'] = stay
+    label = 'Visual_CAB_A_DESK_REST_BLINDS'
+    doc['meshes'].append({'name': key + label[6:], 'primitives': rest})
+    doc['nodes'].append(dict({k: v for k, v in doc['nodes'][index].items() if k != 'children'}, name=label, mesh=len(doc['meshes']) - 1))
+    next(n for n in doc['nodes'] if index in n.get('children', []))['children'].append(len(doc['nodes']) - 1)
+    record['rests'][name] = [label]
+    print('BLINDS', key, taken, 'triangles', flush=True)
 
 
 def undo(key):
@@ -441,6 +487,12 @@ def room_of(key):
     found = re.search(r'\broom\s*=\s*\{\s*mesh\s*=\s*"([^"]+)"\s*,\s*from\s*=\s*' + vector + r'\s*,\s*to\s*=\s*' + vector, script_of(key))
     assert found, 'No `room = {mesh = "...", from = Vector3(...), to = Vector3(...)}` for ' + key
     return found.group(1), *(np.array([float(v) for v in found.group(i).split(',')]) for i in (2, 3))
+
+
+def blinds_of(key):
+    """`blinds` of the class's description, or None: (mesh node, material, distance from the middle)."""
+    found = re.search(r'\bblinds\s*=\s*\{\s*mesh\s*=\s*"([^"]+)"\s*,\s*material\s*=\s*"([^"]+)"\s*,\s*beyond\s*=\s*([\d.]+)', script_of(key))
+    return (found.group(1), found.group(2), float(found.group(3))) if found else None
 
 
 def described(key):

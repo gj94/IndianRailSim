@@ -18,10 +18,19 @@ func test_every_land_surface_reads_the_map_behind_the_dry_early_out():
 		if "if(weather_wetness>0.0)" in text or "if (weather_wetness > 0.0)" in text: return name + " still gates on the camera's wetness"
 	return true
 
+func test_the_carpet_and_the_ground_flood_together():
+	# A pool goes on under the plants only while both ask the same function for the low places.
+	var carpet := _text("verge_carpet.gdshader")
+	if not "if (land_weather_on()" in carpet: return "the carpet's water has no dry early-out"
+	for name in ["verge_carpet.gdshader", "geographic_ground.gdshaderinc"]:
+		if not "land_verge_gather(" in _text(name): return name + " does not take the verge's low places from land_verge_gather"
+		if not "carpet_drain(" in _text(name): return name + " does not take the side drain from carpet_drain"
+	return true
+
 func test_plants_get_wet_from_the_map_without_weather_wet():
 	# Plant shaders have uniforms called albedo / roughness: they include only land_plant.
 	for name in ["scenery_foliage.gdshader", "scenery_scanned_leaf.gdshader", "scenery_frond.gdshader",
-			"scenery_banana.gdshader", "scenery_sway.gdshader", "scenery_palette.gdshader", "scenery_impostor.gdshader"]:
+			"scenery_banana.gdshader", "scenery_sway.gdshader", "scenery_palette.gdshader", "scenery_impostor.gdshaderinc"]:
 		var text := _text(name)
 		if not "land_plant.gdshaderinc" in text: return name + " does not include land_plant.gdshaderinc"
 		if "shaders/land_wet.gdshaderinc\"" in text: return name + " includes land_wet (its parameter names clash with plant uniforms)"

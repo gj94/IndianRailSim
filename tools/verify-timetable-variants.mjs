@@ -2,7 +2,7 @@ import {assertInstalledRelease,RELEASE_POLICY,RELEASE_OBSERVERS} from './lib/net
 import {loadNetworkPopulation,assertSelectedNetworkReport,NETWORK_OBSERVERS} from './lib/network-population.mjs';
 import {assertWaitQuality} from './lib/wait-quality.mjs';
 import {ceilFiveMinute} from './lib/time-grid.mjs';
-import {assertCompleteDay,OBSERVERS as OVERTAKE_OBSERVERS,PACK as OVERTAKE_PACK,ROUND_THE_CLOCK_PACK,MIN_OVERTAKES} from './install_overtake_day.mjs';
+import {assertCompleteDay,OBSERVERS as DAY_OBSERVERS,OBSERVERS_BEFORE,ROUND_THE_CLOCK_PACK,MIN_OVERTAKES} from './install-day.mjs';
 import {readFile} from 'node:fs/promises';
 import {assertSealed} from './lib/day-seal.mjs';
 import {inventory} from './lib/day-pack.mjs';
@@ -12,16 +12,14 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const variants=[
   // Only the latest day ships (Nov 2026, station crossovers): lively overtake-led
   // day, complete and safe, waits recorded not gated. Older days are retired.
-  {id:'round_the_clock',folder:'data/timetables/round_the_clock',count:458,mode:'predictive',pack:ROUND_THE_CLOCK_PACK,lively:true},
-  // Candidate days (Job C, 1 Dec 2026): installed locally for checking only, never
-  // listed in persistence/operating_days.gd. Checked when asked for by --day=.
-  {id:'job_c_stage1',folder:'data/timetables/candidates/job_c_stage1',count:256,mode:'predictive',pack:OVERTAKE_PACK,lively:true,candidate:true},
+  // As many services as its pack has.
+  {id:'round_the_clock',folder:'data/timetables/round_the_clock',mode:'predictive',pack:ROUND_THE_CLOCK_PACK,lively:true},
 ];
 const requested=process.argv.find(a=>a.startsWith('--day='))?.slice(6);
 if(requested)assert.ok(variants.some(v=>v.id===requested),'Unknown alternate operating day');
 for(const variant of variants.filter(v=>v.id!=='network'&&(requested?v.id===requested:!v.candidate))){
 const {folder,mode,pack}=variant;
-let count=variant.count;
+let count=variant.count??JSON.parse(await readFile(pack)).services.length;
 const network=variant.id==='network_v2',lively=!!variant.lively,boundary=network||lively;
 const population=network?await loadNetworkPopulation():null;
 if(network)count=population.count;
@@ -47,7 +45,7 @@ assert.deepEqual(times.audit.events,[]);
 // The day's seal (docs/day-seal.md): railway data exactly as made; the simulation
 // and native sources as made or as last resealed by replay (tools/reseal-day.mjs).
 try{await assertSealed(folder,pack);}catch(error){assert.fail(variant.id+': '+error.message);}
-const observers=lively?OVERTAKE_OBSERVERS:['tools/prepare_timetable_variant.gd','tools/wait_quality.gd','tools/lib/wait-quality.mjs','tools/record_service_traffic.gd','tools/lib/traffic-encounters.mjs','tools/finalize_timetable_variant.mjs',...(network?NETWORK_OBSERVERS:[]),...(released?RELEASE_OBSERVERS:[])];
+const observers=lively?('tools/install-day.mjs' in traffic.observer_sources?DAY_OBSERVERS:OBSERVERS_BEFORE):['tools/prepare_timetable_variant.gd','tools/wait_quality.gd','tools/lib/wait-quality.mjs','tools/record_service_traffic.gd','tools/lib/traffic-encounters.mjs','tools/finalize_timetable_variant.mjs',...(network?NETWORK_OBSERVERS:[]),...(released?RELEASE_OBSERVERS:[])];
 assert.deepEqual(Object.keys(traffic.observer_sources).sort(),observers.sort());
 for(const [path,digest]of Object.entries(traffic.observer_sources)){
   assert.equal(sha((await readFile(path,'utf8')).replaceAll('\r\n','\n')),digest,'Stale alternate preview: '+path);

@@ -3,6 +3,7 @@ extends RefCounted
 ## has waited long for a single line has the next turn, and the next road at its far end. docs/new-day.md, "Long waits for a single line".
 const Line := preload("res://tests/test_crossing_plan_way_out.gd")
 const Ends := preload("res://tests/test_way_out.gd")
+const Departs := preload("res://tests/test_overtake_departs.gd")
 const Policy := preload("res://sim/priority_dispatch.gd")
 const Frames := preload("res://sim/line_frames.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
@@ -102,3 +103,27 @@ func test_no_train_waits_to_be_passed_by_one_that_goes_no_further():
 	if _held_for(true, false) != "S": return "not held without the rule: rework this test"
 	if _held_for(true, true) != "": return "held for a train that ends its run beside it"
 	return true if _held_for(false, true) == "S" else "not held for one that goes on"
+
+## Rule hold_bound: at a station of this size a train is not held past half an hour in all, and
+## not past a quarter where it goes on over a single line.
+func _held_after(minutes: float, priority: int, rule: bool, over_line := false) -> String:
+	var f: Dictionary = Departs.new().fixture(150.0)
+	var w: RailWorld = f.w
+	w.dispatch_holds.clear()
+	f.held.timetable.departure = w.clock_seconds() - minutes * 60.0
+	f.overtaker.dispatch_priority = priority
+	w.dispatcher().rules.hold_bound = rule
+	var st := Frames.by_code(w, "TVCN")
+	if over_line:
+		var planner = w.dispatcher()._planner
+		planner.onward_section(w, f.held, st)
+		for key: String in planner._onward_cache: planner._onward_cache[key] = "a single line"
+	return Policy.conflict(w, f.held, st).get("other", "")
+
+func test_the_holds_for_one_train_after_another_have_an_end():
+	if _held_after(29.0, 55, false) != "M062": return "not held without the rule: rework this test"
+	if _held_after(29.0, 55, true) != "": return "held past half an hour for a mail"
+	if _held_after(5.0, 55, true) != "M062": return "not held after five minutes"
+	if _held_after(14.5, 55, true) != "M062": return "not held after a quarter of an hour on double line"
+	if _held_after(14.5, 55, true, true) != "": return "held past a quarter of an hour before a single line"
+	return true if _held_after(29.0, 95, true) == "M062" else "let out in front of a Vande Bharat"

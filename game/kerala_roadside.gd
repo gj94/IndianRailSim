@@ -45,6 +45,8 @@ static func _open(c, q: Vector2, absolute: Vector2) -> bool:
 	if StationSites.contains(c.geo.station_sites,absolute.x,absolute.y,6):return false
 	if c.geo.nearest_rail(absolute.x,absolute.y).distance<16:return false
 	if c._near_mapped_rail(q,8):return false
+	# Every real track and platform: the index above leaves out loops within 24 m of the line.
+	if c.geo.vegetation_clearance!=null and not c.geo.vegetation_clearance.clear(absolute,1.2):return false
 	return c.mapped_road_clearance.clear(q,.35)
 
 static func _walls_and_bikes(c, counts: Dictionary) -> void:

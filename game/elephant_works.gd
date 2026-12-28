@@ -387,9 +387,13 @@ static func _underpass(w: Dictionary,piece: Dictionary,under: Dictionary) -> voi
 		var stone:=W.col(.72,.68,.62,W.MASONRY)
 		for e in [-1.0,1.0]:
 			var root: Vector3=f.p+f.right*side*4.5+f.along*e*half
+			# A long wall across the bank's end stands here instead (bridge_end_banks.gd).
+			const Ends:=preload("res://game/bridge_end_banks.gd")
+			var face: Vector3=f.p+f.along*e*half
+			if Ends.walled(Ends.at(Vector2(face.x,face.z),g0 if e<0 else g1),f.right)[0 if side<0 else 1]:continue
 			var tip: Vector3=root+f.right*side*6.0+f.along*e*3.5
 			var top_root:=rail_y-.4
-			var tip_y: float=W.ground(c,tip.x,tip.z)+.5
+			var tip_y: float=minf(W.ground(c,tip.x,tip.z)+.5,top_root)   # (never out of the bank's flat top)
 			var a:=W.local(c,Vector3(root.x,floor_y-.3,root.z));var b:=W.local(c,Vector3(tip.x,floor_y-.3,tip.z))
 			var bt:=W.local(c,Vector3(tip.x,tip_y,tip.z));var at:=W.local(c,Vector3(root.x,top_root,root.z))
 			var inward: Vector3=f.along*-e

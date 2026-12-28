@@ -441,6 +441,26 @@ func test_two_talking_at_a_door_face_each_other_and_share_a_turn():
 	if pairs < 20: return "hardly anybody talking at 240 coaches: %d pairs" % pairs
 	return true
 
+## Somebody at a door is drawn from wherever the coach is first seen: no gap between two levels of detail, before
+## and after the finer figures are made. (The engine shows a hidden node only a margin inside its range.)
+func test_no_gap_between_the_figures_levels() -> Variant:
+	for style in [0,1,2]:
+		var parent:=Node3D.new()
+		var set_: Dictionary=Life.batch(parent,"pax_elder_mundu",[{pose=Transform3D.IDENTITY,seed=.3,rank=.1}],90.0,style)
+		for round in 2:
+			for step in range(1,880):
+				var d:=step*.1;var drawn:=0
+				for node: GeometryInstance3D in set_.nodes:
+					var near_enough: bool=node.visibility_range_begin==0.0 or d>node.visibility_range_begin+node.visibility_range_begin_margin-.001
+					var end_margin: float=node.visibility_range_end_margin if node.visibility_range_end<90.0 else 0.0
+					if near_enough and d<node.visibility_range_end-end_margin+.001:drawn+=1
+				if drawn==0:
+					parent.free()
+					return "style %d: nobody drawn at %.1f m" % [style,d]
+			Life.finer(set_)
+		parent.free()
+	return true
+
 func test_off_switch_is_read_once():
 	# The switch is a static read at load: the variable exists and is a bool either way.
 	if typeof(Life.enabled) != TYPE_BOOL: return "no off switch"

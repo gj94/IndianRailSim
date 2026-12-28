@@ -20,6 +20,7 @@ var wv
 var drips
 var ground
 var reflections
+var standing := preload("res://game/weather_standing.gd").new()   # people and trains beside a wet floor
 var train_water
 var body_water
 var override := Vector3(-1, -1, -1)
@@ -27,6 +28,7 @@ var _wet := -1.0
 var _water := Vector4(-1, -1, -1, -1)
 var _written := false
 var _materials_wet := 0.0
+var _materials_held := 0.0
 var _ab_start := -1.0
 var _ab_frames := 0
 var _ab := {off = [], on = []}
@@ -40,6 +42,9 @@ var _ab_off := false
 const STANDARD := {concrete = .65, bridge_masonry = .6, road_shoulder = .75, ballast = .5, station_drain = .5,
 	station_white = .35, paint = .3, sign = .1, station_fence = .1, metal = .1, siding_steel = .15,
 	bridge_steel = .1, bridge_steel_blue = .1, bridge_steel_dark = .1, ohe_steel = .55, wire = .05}
+
+const WeatherGround := preload("res://game/weather_ground.gd")
+const Soak := preload("res://game/weather_soak.gd")
 
 static func attach(world_view, parent: Node) -> Node:
 	var node: Node = load("res://game/weather_wet.gd").new()
@@ -109,30 +114,29 @@ func _step(delta: float) -> void:
 	if drips.game != null: ground.game = drips.game
 	drips.update(delta, s.z, s.x, WeatherState.wind)
 	reflections.update(delta, s.x)
+	standing.wv = wv; standing.game = drips.game
+	standing.update(delta, s.x, get_viewport().get_camera_3d())
 	train_water.game = drips.game
 	# (The body water first: in dry weather it takes its mark off the cars before the air is reset.)
 	body_water.game = drips.game
 	body_water.update(delta, s.z, s.x)
 	train_water.update(delta, s.x)
-	if absf(s.x - _materials_wet) > .02 or (s.x == 0.0 and _materials_wet > 0.0):
+	# (What the soil holds under the camera stands for what brick, concrete and laterite hold.)
+	var held := smoothstep(.40, .95, WeatherGround.here.g) if s.x > 0.0 or _materials_held > 0.0 else 0.0
+	if absf(s.x - _materials_wet) > .02 or absf(held - _materials_held) > .02 or (s.x == 0.0 and held == 0.0 and _materials_wet + _materials_held > 0.0):
+		_materials_held = held
 		_materials_wet = s.x
-		wet_standard_materials(wv.get("materials") if wv != null else null, s.x)
+		wet_standard_materials(wv.get("materials") if wv != null else null, s.x, held)
+		Soak.update(s.x, held)
 
 ## Wets (or dries back, at 0) the plain scenery materials: darker by their porosity, glossier.
 ## Their dry values are kept on each material the first time.
-static func wet_standard_materials(materials, wet: float) -> void:
+static func wet_standard_materials(materials, wet: float, held := 0.0) -> void:
 	if not (materials is Dictionary): return
 	for key: String in STANDARD:
 		var m = materials.get(key)
 		if not (m is StandardMaterial3D): continue
-		var mat := m as StandardMaterial3D
-		if not mat.has_meta("dry_finish"): mat.set_meta("dry_finish", [mat.albedo_color, mat.roughness])
-		var dry: Array = mat.get_meta("dry_finish")
-		var porosity: float = STANDARD[key]
-		var c: Color = dry[0]
-		var dark := lerpf(1.0, lerpf(.86, .5, porosity), wet)
-		mat.albedo_color = Color(c.r * dark, c.g * dark, c.b * dark, c.a)
-		mat.roughness = lerpf(float(dry[1]), minf(float(dry[1]), lerpf(.12, .38, porosity)), wet)
+		Soak.apply(m, STANDARD[key], wet, held)
 
 ## The A/B measurement (TRAIN_GAME_WET_AB): returns the state to show this frame.
 func _measure(s: Vector3) -> Vector3:
@@ -154,8 +158,8 @@ func _measure(s: Vector3) -> Vector3:
 		if not _cpu_on.is_empty():
 			print("WETAB main thread, wet frames only: median %.3f ms, p99 %.3f ms, max %.3f ms" % [_cpu_on[_cpu_on.size() / 2] * .001, _cpu_on[int(_cpu_on.size() * .99)] * .001, _cpu_on[-1] * .001])
 		if not _cpu_usec.is_empty():
-			print("WETAB main thread: median %.3f ms, p99 %.3f ms, max %.3f ms a frame; worst parts: drips pick %.2f write %.2f coaches %.2f, reflections pick %.2f write %.2f, body water update %.2f build %.2f (%s)" % [_cpu_usec[_cpu_usec.size() / 2] * .001, _cpu_usec[int(_cpu_usec.size() * .99)] * .001, _cpu_usec[-1] * .001,
-				drips.timing.pick, drips.timing.write, drips.timing.coaches, reflections.timing.pick, reflections.timing.write, body_water.timing.update, body_water.timing.build, body_water.report()])
+			print("WETAB main thread: median %.3f ms, p99 %.3f ms, max %.3f ms a frame; worst parts: drips pick %.2f write %.2f coaches %.2f, reflections pick %.2f write %.2f standing %.2f, body water update %.2f build %.2f (%s)" % [_cpu_usec[_cpu_usec.size() / 2] * .001, _cpu_usec[int(_cpu_usec.size() * .99)] * .001, _cpu_usec[-1] * .001,
+				drips.timing.pick, drips.timing.write, drips.timing.coaches, reflections.timing.pick, reflections.timing.write, standing.timing, body_water.timing.update, body_water.timing.build, body_water.report()])
 		if not a.is_empty() and not b.is_empty():
 			print("WETAB gpu off %.2f ms (p90 %.2f)  on %.2f ms (p90 %.2f)  +%.2f ms  draws %d  primitives %d  drips %d+%d  reflections %d" % [
 				a[a.size() / 2], a[int(a.size() * .9)], b[b.size() / 2], b[int(b.size() * .9)], float(b[b.size() / 2]) - float(a[a.size() / 2]),

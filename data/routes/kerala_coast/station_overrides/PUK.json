@@ -1,0 +1,77 @@
+{
+ "code": "PUK",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 487.6,
+ "yard_half_R": 433.9,
+ "fans": {
+  "U": {
+   "L": 435.3,
+   "R": 433.9
+  },
+  "D": {
+   "L": 487.6,
+   "R": 433.9
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": -0.38,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 135104137,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 135104137, mapped -0.4 m from the axis; no platform"
+  },
+  {
+   "offset": 4.66,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 381031226,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 381031226, mapped +4.7 m from the axis; no platform"
+  },
+  {
+   "offset": 9.38,
+   "road": 3,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 640191750,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -299.0,
+    301.0
+   ],
+   "evidence": "OSM way 640191750, mapped +9.1 m from the axis; turnouts -435 and 434 m from the station point; platform as mapped"
+  },
+  {
+   "offset": -5.1,
+   "road": 4,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 640191751,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -299.0,
+    301.0
+   ],
+   "evidence": "OSM way 640191751, mapped -4.9 m from the axis; turnouts -488 and 434 m from the station point; platform as mapped"
+  }
+ ],
+ "register_platforms": 2
+}

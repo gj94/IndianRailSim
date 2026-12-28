@@ -1,3 +1,46 @@
+## 28 December 2026, morning - R135: real bridges, smoother roads, rain that comes and goes
+
+- **R135**: `docs/r135-release-notes.md`, `docs/builds.md`. Saves from R134 load. `sim/`, the route data and the native library are untouched.
+- **Merged for it:** the railway's own bridges (`docs/rail-bridges.md`), road bridges and footbridges (`docs/road-bridges.md`), course and level of every road near the line (`docs/road-shifts.md`), cabs of the Amrit Bharat, WAG-9 and WAG-12B (`docs/cabs/`), rain that wets, stands and dries (`docs/wet-weather.md`), light under rain cloud (`docs/weather.md`), trees in rain and against the sun.
+- **The user should playtest:** bridges, roads and crossings between Shoranur and Ernakulam; dry, then heavy rain, then clear; Ernakulam in the rain; M096's cab at night; a lit road bridge at night. If the Amrit Bharat's lit dials are ever blank, say so.
+- **Under way for the build after it** (branches, not merged): `real/roads2` the 25 level crossings on or beside a railway bridge, then the 193 wide roads with neither gate nor bridge; `real/plants` ferns, taro and screwpine; `real/night` ground that is not black on a cloudy night (cause: with SDFGI on, the environment's ambient light does nothing within some 130 m of the camera).
+- **For the timetable PC:** WAG-9 and WAG-12B stand in neither `CHOICES` nor `LOCOMOTIVES` of `sim/stock/ported_stock.gd`: their cabs are ready; the first simulation step after a start at a time can take 222 ms (L217 at 21:10); bridge 237171 is left out of the drawing (guessed from a stream above the rails).
+- **For later:** dark bands on red cuttings (`streak` in `geographic_ground.gdshaderinc`), the strip beside the line as in the real frames, ground mist, flyovers in towns, Uppidamood's bridge on its hill, the seven steps over 2 m in roads.
+- **Open to the user:** standing water between the tracks after long rain (off); the showcase photographs; `C:/.local/tex`, eight stray test pictures.
+
+## 28 December 2026 - R134: the whole-map day and scenery from real data; roads, bridges, rain and two more cabs under way
+
+- **Asked** (the user, in the night): go on until 10:00 without waiting for decisions: how the world gets wet across the levels of rain and how it drains and dries; every road and bridge (sharp bends, odd crossings, poor bridges near the line);
+  "Ensure that flyovers and bridges look like those in real life in India. Not those skinny things"; R134 to be committed and pushed when ready; the WAG-9 and WAG-12B cabs are made here (the other PC dropped them).
+- **R134**: `docs/r134-release-notes.md`, `docs/builds.md`. The timetable is new: saved games from before it do not load.
+- **Library lock:** `sim/native_core.gd` loads the native library once, whoever asks first (12 threads asking together: 11 were told there was none). The timetable PC has the same change with a test; the day is resealed (64 of 64 the same).
+- **Rain:** light rain wets over minutes and leaves no flood (`docs/wet-weather.md`, table of rates and sources). Things that stayed dry in a storm get wet. Under way: pools in low places, crowns that keep the earth dry and drip, drying of roads and platforms.
+- **Roads and bridges**, three pieces of work, in no build yet: course and level of roads (`real/houses`), road bridges and footbridges (`real/bridges`), the railway's own bridges and underpasses (`real/rail`). Rules: `D:/ClaudeWS/tg-work/ROADS-RULES.md`.
+- **Closed until the timetable PC's next version is in** (its own words, 28 December): `sim/`, `data/routes/kerala_coast/`, `tools/native/railcore/src/`, `art/timetables/`, and in `game/`: coach_directory, gangway_connection, journey_library,
+  platform_life_manager, station_board, station_calls, train_walk. A bigger timetable (about 730 trains) comes as its own branch; a small patch for `game/main.gd` and `game/launch.gd` must go in when it comes.
+- **For the timetable PC:** overtakes that are not in `passers`; the older diesels, DEMU and Vistadome; five guessed bridges in cuttings (chainages 217287, 230428, 232771, 237171, 258246, `docs/flyover-works.md`) and two in tunnels in the route data;
+  `tools/whole_map/test_checks.py`: 3 of 18 fail.
+- **Open:** pictures of Dindigul, Pollachi and the smaller new stations; standing water between the tracks after long rain (the user's choice, off); 261 posts still in roads.
+
+## 27 December 2026, evening - scenery as it really is (under way, branch `next/real-scenery`)
+
+- **Asked** (the user): "as true to life scenery as possible. It's okay if game size goes up"; "Do it fully using multiple agents as usual". Downloads agreed: Google Open Buildings, the Meta/WRI canopy map and the coconut map for all lines, about 7 GB,
+  into `E:/ClaudeWS/tg-data/open-map` (never in the repository). Building heights (Open Buildings 2.5D Temporal, 2023, strips near the lines, up to 8 GB) agreed the same evening.
+- **Four agents**, rules in `D:/ClaudeWS/tg-work/SCENERY-RULES.md`: data (`scenery`, `real/data`), trees (`people`, `real/trees`), houses (`smooth`, `real/houses`), ground (`sound`, `real/ground`). They fetch from `scenery-main.bundle`. Ernakulam first.
+- **Engine error, known and harmless** (traced for R105, see "p_image is null" below): `texture_storage.cpp:1617`, 10 to 40 times a run at 4K while the loading screen changes its words. The engine's text server hands the live glyph picture to the render thread and goes on drawing into it; the picture on screen is the same. `game/font_warmup.gd` covers the labels in the world, not the loading screen's text.
+- **Overhead posts in roads beside the line**: 590 of 32,938 stand in a carriageway (`tools/maps/posts_in_roads.py`, 28 December), 19 of them along Ramachandra Nagar (xz:63424,154012), some at Kallai. The layout only keeps out of raised roads; the map's centrelines run too near the track. To do: move those stretches of road aside for the drawing, one place read by the road tool and the game.
+- **`next/whole-map-day` is handed over** (the user, 27 December, about 21:50; 4863a065): to go into the next release once the scenery is done, by `docs/whole-map/main-pc.md`: native library, `node tools/day-release.mjs fetch`, 1,796 announcements,
+  checks on screen (frame rate at Madurai and Dindigul first). Ask before deleting the old draft timetable or its test; tell the user before a build that old saves do not load; README: 582 trains, trains run to Madurai, Dindigul and Pollachi.
+  **Merged here on 27 December, 22:07**; native library built, 966 saved states in place and sealed, README patched (582), ids of the scripts in. The user: this timetable ships as it is (no older diesels, DEMU or Vistadome), the other PC makes a bigger one.
+  Being made: the announcements (`.local/voices.sh`, turns on the graphics card). The old draft timetable and its test are deleted (the user, 27 December). Open: checks on screen, full tests, old saves (tell the user). Its new loops ask for new road surfaces (`tools/export_scenery_context.gd`, `road_surfaces.py`) and new scenery packs.
+- **Off limits until `next/whole-map-day` is handed over** (the second PC, by the user): `sim/`, `data/`, `disruptions/`, `persistence/`, `art/timetables`, `tools/timetables`, `tools/native` and 28 files of `game/`; `.local/forbidden.sh` names them and checks.
+  So new scenery data goes in `assets/open_trackside/`; the fronts of the big stations, footbridges and coach boards wait.
+- **Footbridges running along the line** (the user, from a picture near Kottayam; in R133 too): paths mapped on top of a track were lifted as overbridges. `tools/maps/road_surfaces.py` keeps them on the ground or leaves them out (`docs/station-surroundings.md`);
+  both `road-surfaces*.json` made again. The second PC's branch may make the same two files: take its map, then run the tool again.
+- **Headlights** (the user, 28 December: do the lights stand where the lamps are; brightness, reach and angles as in real life): they stood at one place on every train. Now at the lamps of each model,
+  with a beam from RDSO's own figure, 3.2 lux at 305 m (`docs/headlights.md`, `game/headlamp_places.gd`). Playtest: a night run in a WAP-7, a MEMU and a Vande Bharat; dim and bright; an oncoming train.
+- **Public IndianRailSim** is at R133 (4b8c18d3), tried from a copy first. **Ideas** for later: `docs/ideas-after-r133.md` (a trip with a ticket is the first pick; not begun).
+
 ## 27 December 2026 - R133: working cabs for every train, lighter trains far away
 
 - **Asked** (the user): `docs/cabs-brief.md`; then the other locomotives and units too; "Download the docs needed. Other two, you go by your decisions"; "confirm that AI trains don't unnecessarily render in high quality"; build, commit and push.

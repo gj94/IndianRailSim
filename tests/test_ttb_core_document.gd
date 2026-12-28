@@ -64,6 +64,9 @@ func _doc(calls: Array, id := "S1", stock := "memu3") -> Dictionary:
 func test_validate_reports_each_structural_fault():
 	var good := [Document.new_call("ERS", -1, 21600), Document.new_call("AWY", 22500, 22560), Document.new_call("TCR", 24000, -1)]
 	if not Document.errors(Document.validate(_doc(good), cat())).is_empty():return "A good service has errors: %s" % [Document.validate(_doc(good), cat())]
+	# (Whatever is a halt on this map: Ernakulam Town was, until its loops were laid.)
+	var halts: Array = cat().stations().filter(func(st): return st.get("halt", false) and st.code not in ["ERS", "TCR"])
+	if halts.is_empty():return "No halt on this map"
 	var cases := [
 		["unknown_station", [Document.new_call("XXX", -1, 21600), Document.new_call("TCR", 24000, -1)]],
 		["unknown_platform", [Document.new_call("ERS", -1, 21600, "TCR_P1"), Document.new_call("TCR", 24000, -1)]],
@@ -74,7 +77,7 @@ func test_validate_reports_each_structural_fault():
 		["too_few_calls", [Document.new_call("ERS", -1, 21600)]],
 		["same_station", [Document.new_call("ERS", -1, 21600), Document.new_call("ERS", 22000, -1)]],
 		["pass_at_end", [Document.new_call("ERS", -1, 21600), Document.new_call("TCR", 24000, -1, "", true)]],
-		["start_at_halt", [Document.new_call("ERN", -1, 21600), Document.new_call("TCR", 24000, -1)]],
+		["start_at_halt", [Document.new_call(halts[0].code, -1, 21600), Document.new_call("TCR", 24000, -1)]],
 		["no_passengers", [Document.new_call("ERS", -1, 21600), Document.new_call("SRRB", 23000, 23060), Document.new_call("SRR", 24000, -1)]],
 		["no_platform", [Document.new_call("ERS", -1, 21600, "ERS_P3"), Document.new_call("TCR", 24000, -1)]],
 		["time_range", [Document.new_call("ERS", -1, 90000), Document.new_call("TCR", 94000, -1)]],

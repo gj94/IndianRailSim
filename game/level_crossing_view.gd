@@ -16,7 +16,9 @@ extends RefCounted
 ## The barriers come down while a train is near and go up once it has passed; road traffic
 ## (game/geographic_road_traffic.gd) stops for them from the warning (crossing_state()).
 ## Render only: nothing here changes how trains run.
-const PATH := "res://data/terrain/level_crossings.json"
+## (data/terrain/level_crossings.json with the roads as they are drawn: build_level_crossings.gd --course)
+const PATH := "res://assets/models/scenery/level-crossings.json"
+const WITHOUT_LOOPS := "res://data/terrain/level_crossings_without_loops.json"
 const Batch := preload("res://game/geographic_mesh.gd")
 const Dressing := preload("res://game/crossing_dressing.gd")
 const CLEAR := 4.2           # barrier this far beyond the outermost track centre (map span only)
@@ -53,9 +55,12 @@ const SIGN_AT := 27.0
 
 ## The sites file; TRAIN_GAME_LEVEL_CROSSINGS (a res:// path) stands in for it, for
 ## before/after pictures with tools/look.gd without touching the shared file.
+## The railway without the mapped loops has a file of its own: its gates, decks and heights are
+## fitted to other tracks (as they were up to R130).
 static func sites_path() -> String:
 	var other:=OS.get_environment("TRAIN_GAME_LEVEL_CROSSINGS")
-	return other if other!="" else PATH
+	if other!="":return other
+	return PATH if preload("res://sim/layouts/kerala_coast.gd").mapped_loops else WITHOUT_LOOPS
 
 ## Gate sites as lineside jobs. Called on the main thread before the builders start
 ## (lineside_furniture_view.gd), so it also makes the materials the builders share.

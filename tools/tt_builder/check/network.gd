@@ -16,7 +16,7 @@ extends RefCounted
 ## a test or tool switched. Cache: user://tt_builder/check/network-<key>.bin
 ## (TTB_CHECK_CACHE overrides the folder), keyed on a hash of the sim's sources
 ## and the railway's data. It is never written in the project.
-const VERSION := 3
+const VERSION := 4
 const Berth := preload("res://sim/berth_clearance.gd")
 ## The fastest route between two roads: by time at the limits, at most this fast.
 const ROUTE_SPEED := 130.0 / 3.6
@@ -41,7 +41,7 @@ static func sources() -> PackedStringArray:
 	var root := "res://data/routes/kerala_coast"
 	for name in DirAccess.get_files_at(root):
 		if name.get_extension() == "json":files.append(root.path_join(name))
-	for sub in ["lines", "station_overrides", "yards"]:
+	for sub in ["lines", "station_overrides", "line_overrides", "yards"]:
 		if DirAccess.dir_exists_absolute(root.path_join(sub)):_walk(root.path_join(sub), ["json"], files)
 	files.append("res://tools/tt_builder/check/network.gd")
 	files.append("res://tools/tt_builder/core/catalogue_build.gd")
@@ -161,6 +161,16 @@ static func _write(path: String, data: Dictionary) -> void:
 
 # --- building ---------------------------------------------------------------
 
+## Seconds before departure a rake leaves the depot for a train that sets out each way
+## ("1", "-1"); 0 where no depot road leads out that way (the train is made ready at its platform).
+static func _depot_leads(w: RailWorld, code: String) -> Dictionary:
+	var Starts := preload("res://sim/depot_starts.gd")
+	var out := {}
+	for d in [1, -1]:
+		var exits: Array = Starts.exits(w, code, d)
+		out[str(d)] = 0.0 if exits.is_empty() else float(Starts.leads(w, exits)[0])
+	return out
+
 static func from_world(w: RailWorld) -> Dictionary:
 	var g: TrackGraph = w.graph
 	var stations := {}
@@ -172,7 +182,7 @@ static func from_world(w: RailWorld) -> Dictionary:
 		order.append(code)
 		stations[code] = {code = code, name = str(st.name), s = float(st.s), line = str(st.get("line", "")), major = bool(st.get("major", false)),
 			halt = bool(st.get("through_halt", false)), open = bool(st.get("passenger_open", true)), cabin = bool(st.get("cabin", false)),
-			depot = preload("res://sim/depot_starts.gd").depot_station(w, code), roads = Array(st.platform_tracks).map(func(r): return str(r))}
+			depot = preload("res://sim/depot_starts.gd").depot_station(w, code), depot_lead = _depot_leads(w, code), roads = Array(st.platform_tracks).map(func(r): return str(r))}
 		for r: String in st.platform_tracks:
 			if road_station.has(r):continue
 			road_station[r] = code

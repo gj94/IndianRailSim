@@ -85,11 +85,11 @@ static func _read_railway(paths: PackedStringArray, made: Array) -> void:
 	var files: Array = []
 	for path in paths:
 		if not FileAccess.file_exists(path): continue
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var parsed: Variant = Kerala.line_file(path)
 		if not parsed is Dictionary: continue
 		files.append(parsed)
 		for companion in parsed.get("companions", []):
-			var extra: Variant = JSON.parse_string(FileAccess.get_file_as_string(Kerala.LINE_ROOT + str(companion) + ".json"))
+			var extra: Variant = Kerala.line_file(Kerala.LINE_ROOT + str(companion) + ".json")
 			if extra is Dictionary: files.append(extra)
 	for data: Dictionary in files:
 		var alignments: Array = [data.get("alignment", [])]

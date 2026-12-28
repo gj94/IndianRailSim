@@ -1,16 +1,22 @@
 // The ground of the scenery tiles (geographic_ground.gdshader); with REGIONAL defined
 // also the new lines' regions (geographic_ground_regional.gdshader).
 global uniform float extreme_detail;
-uniform sampler2D grass_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
-uniform sampler2D grass_normal : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D carpet_litter : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D carpet_litter_n : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D soil_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D soil_normal : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D macro_noise : filter_linear,repeat_enable;
+// The swept yards (r) and the paths to them (g) of this tile, distances: .5 at the edge, 1/8 a metre
+// (game/yard_ground.gd). A tile without any has none of its own.
+uniform sampler2D tile_yards : filter_linear_mipmap,repeat_disable,hint_default_black;
+uniform vec2 tile_origin;
 #include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
 #include "res://game/shaders/land_wet.gdshaderinc"
+#include "res://game/shaders/crown_shelter.gdshaderinc"
 #include "res://game/shaders/weather_culverts.gdshaderinc"
 #include "res://game/shaders/verge_ground.gdshaderinc"
+#include "res://game/shaders/carpet.gdshaderinc"
 varying vec3 world_normal;
 varying vec2 local_xz; // rebased world metres: puddles and ripples (weather_wet.gdshaderinc)
 varying float world_y;
@@ -41,135 +47,159 @@ void fragment(){
  float jac=dx_xz.x*dy_xz.y-dx_xz.y*dy_xz.x;
  vec2 strip_grad=abs(jac)>1e-12 ? vec2(du_x*dy_xz.y-dx_xz.y*du_y,dx_xz.x*du_y-du_x*dy_xz.x)/jac : vec2(1.0,0.0);
  vec2 strip_along=normalize(vec2(-strip_grad.y,strip_grad.x)+vec2(1e-6,0.0));
- // UV is absolute route metres / 3.5: no seams or swimming on origin rebases.
- float broad=texture(macro_noise,uv/82.0).r;
- float patches=texture(macro_noise,uv/13.0+vec2(.31,.72)).r;
- float detail=texture(macro_noise,uv/2.7).r;
- vec3 grass=mix(texture(grass_albedo,uv).rgb,texture(grass_albedo,uv*.237+vec2(.43,.18)).rgb,.32);
- vec3 soil=texture(soil_albedo,uv*.7).rgb;
+ // UV is absolute route metres / 3.5. What is read every pixel uses the rebased metres (the
+ // origin moves by 1024 m and every period here divides it): 140 km from the map's middle an
+ // absolute coordinate has steps of more than a centimetre.
+ vec2 abs_xz=uv*3.5;
+ vec2 xz=local_xz;
+ float broad=texture(macro_noise,xz/256.0).r;
+ float patches=texture(macro_noise,xz/46.545455+vec2(.31,.72)).r;
+ float detail=texture(macro_noise,xz/9.481481).r;
+ float fine=texture(macro_noise,xz/3.2+vec2(.61,.07)).r;
+ vec2 soil_uv0=xz/5.12;
+ vec3 soil=texture(soil_albedo,soil_uv0).rgb;
  // Earthwork corners (alpha >= 235/255, geographic_scenery_chunk.gd
- // EARTH_ALPHA; land cover stays <= .90) carry e, linear in the slope: grass
+ // EARTH_ALPHA; land cover stays <= .90) carry e, linear in the slope: grown over
  // on the flat (.08 bare), bare 1:2 banks (.45), laterite face from e .35.
  const float EARTH_ALPHA=235.0/255.0;
  float earth=step(EARTH_ALPHA-.006,COLOR.a);
  float e=clamp((COLOR.a-EARTH_ALPHA)/(1.0-EARTH_ALPHA),0.0,1.0);
- float base_bare=mix(COLOR.a,mix(.08,.45,smoothstep(.0,.3,e)),earth);
- float bare=clamp(base_bare+smoothstep(.54,.76,patches*.78+detail*.22)*.52,0.0,1.0);
- vec3 vegetation=grass*COLOR.rgb*mix(.66,1.19,broad);
- vegetation*=mix(vec3(.69,.93,.69),vec3(1.10,.97,.69),smoothstep(.28,.76,patches));
- // Less lawn, more tropical ground: muted, darker greens with leaf litter and
- // dry blades breaking up the colour (26 Nov 2026: "too cartoony").
- float litter=smoothstep(.45,.75,detail*.55+patches*.45);
- vegetation=mix(vegetation,vec3(dot(vegetation,vec3(.299,.587,.114))),.24)*.86;
- vegetation=mix(vegetation,vegetation*vec3(1.18,.96,.66),litter*.45);
- // Home-garden floor (dark green tint from geographic_scenery_chunk.gd
- // GARDEN_FLOOR): shaded understorey and litter under the canopy, not sunlit
- // lawn or straw. Open land, the railway strip and earthworks keep the above.
+ float base_bare=mix(COLOR.a,mix(.06,.38,smoothstep(.0,.3,e)),earth);
+ // Home-garden floor (dark green tint from geographic_scenery_chunk.gd GARDEN_FLOOR): fallen
+ // leaves and shade-loving weeds under the canopy, not sunlit grass.
  float floor_shade=clamp(dot(COLOR.rgb,vec3(.299,.587,.114))/.40,.58,1.0);
  float under_canopy=(1.0-floor_shade)/.42*(1.0-earth);
- vec3 understorey=grass*COLOR.rgb*vec3(.9,1.0,.72)*mix(.72,1.08,broad)*mix(.85,1.05,detail);
- vegetation=mix(vegetation,understorey,under_canopy*.85);
- // Kerala coastal lowland soil is grey-beige sand under the home gardens; red
- // laterite shows only in occasional broad patches (and on cut faces below).
- // Using the laterite texture's luminance keeps its grain without red blotches.
- float soil_grain=dot(soil,vec3(.299,.587,.114));
- vec3 sand=vec3(.155,.140,.110)*mix(.8,1.15,clamp(soil_grain*2.2,0.0,1.0));
- float laterite_patch=smoothstep(.62,.80,broad);
- vec3 ground_soil=mix(sand,soil*vec3(.39,.35,.27)*1.15,laterite_patch);
- // Bare garden ground is shaded leaf litter, not sunlit sand.
- ground_soil*=mix(vec3(1.0),floor_shade*vec3(.78,.74,.6),under_canopy);
- // Fewer sunlit bald patches in the shade: litter and moss instead.
- bare=mix(bare,base_bare+smoothstep(.54,.76,patches*.78+detail*.22)*.22,under_canopy);
- // Shaded garden floor: dark leaf litter and moss in irregular clumps.
- float garden=smoothstep(.42,.70,texture(macro_noise,uv/21.0+vec2(.57,.13)).r);
- vegetation=mix(vegetation,mix(vec3(.050,.046,.028),vec3(.085,.070,.042),detail),garden*mix(.45,.7,under_canopy));
+ float dryness=0.0;
 #ifdef REGIONAL
- // Dry country: pale, yellowing grass in drifts, more bare ground between;
- // red soil, with black-cotton soil in broad patches (Tamil Nadu side).
- float lum_v=dot(vegetation,vec3(.299,.587,.114));
- vec3 straw=vec3(lum_v)*vec3(1.62,1.30,.66)*1.3;
- float drift=smoothstep(.30,.72,patches*.7+detail*.3);
- vegetation=mix(vegetation,mix(mix(vegetation,straw,.55),straw,drift),region.r*.9);
- bare=clamp(bare+region.r*.22*smoothstep(.40,.75,patches*.8+detail*.2)+region.a*(.75+.25*detail),0.0,1.0);
- vec3 red_soil=soil*vec3(.48,.35,.26)*1.25;
- vec3 black_soil=vec3(.060,.054,.047)*mix(.75,1.25,clamp(soil_grain*2.2,0.0,1.0));
- ground_soil=mix(ground_soil,mix(red_soil,black_soil,region.g),clamp(max(region.r,region.a)*1.4,0.0,1.0));
- // Forest floor: leaf litter and shade between the stems.
- vec3 leaf_litter=mix(vec3(.085,.062,.036),vec3(.15,.11,.062),detail)*mix(.8,1.1,broad);
- vegetation=mix(vegetation,leaf_litter,region.b*mix(.35,.75,garden));
+ dryness=clamp(region.r,0.0,1.0);
 #endif
  // The railway's own land (docs/lineside-growth.md). UV2 from geographic_scenery_chunk.gd
  // _strip_at: x = signed metres from the middle of the formation, y = half its width
- // + 1000 (no data below: far tiles). Real Kerala lineside is rank grass and weeds to
- // the ballast toe, never lawn: darker, uneven, yellowing in places, with dark clumps;
- // and a worn red-earth path beside the ballast, wide where people walk, ragged
- // elsewhere (track_shoulder.gdshader draws the first metre of it).
+ // + 1000 (no data below: far tiles).
  float strip_data=clamp((UV2.y-900.0)/100.0,0.0,1.0);
  float strip_gather=0.0;
  float strip_path=0.0;  // the trodden cess path (murram): mud and water tracks in the wet
  float strip_drain=0.0; // the side drain's bed, 0 its banks .. 1 its middle
- if(strip_data>0.0){
-  float r=abs(UV2.x)-max(UV2.y-1000.0,0.0); // metres beyond the outer track centre
-  float side=step(0.0,UV2.x);
-  // Each side its own walked width, from the 45 m and 290 m noise already sampled.
-  float walk=mix(patches,1.0-patches*.55-broad*.45,side)+(detail-.5)*.25;
-  float tuft=texture(macro_noise,uv*1.3+vec2(.27,.51)).r;
-  // The verge's fields at this place (verge_ground.gdshaderinc, the same as the growth's
-  // own in game/verge_growth.gd): the path's width, wet hollows, dry and cleared ground.
-  vec2 abs_xz=uv*3.5;
+ float rank=0.0;        // the closed growth of the railway's land
+ float r_out=99.0;
+ float cleared=0.0,gap=0.0,edge_dirt=0.0;
+ // What grows (0 creepers .. .5 grass .. 1 straw): from the verge's own fields near the line
+ // (verge_ground.gdshaderinc, the same functions as game/verge_growth.gd), broader away from it.
+ float kind=mix(smoothstep(.34,.60,patches*.7+detail*.3)*.5,1.0,smoothstep(.10,.62,dryness)*.98);
+ if(strip_data>0.0)r_out=abs(UV2.x)-max(UV2.y-1000.0,0.0); // metres beyond the outer track centre
+ // (Everything below comes to nothing beyond 50 m, and its noises are the dearest thing here.)
+ if(strip_data>0.0&&r_out<50.0){
+  float tuft=texture(macro_noise,xz/2.694737+vec2(.27,.51)).r;
   float width=verge_path_width(abs_xz);
   vec4 vf=verge_ground_fields(abs_xz);
-  // The verge's own touches (shade under the growth, cleared red earth) only where its
-  // growth stands: not in the new lines' dry country, which keeps its look.
-  float verge_k=1.0;
-#ifdef REGIONAL
-  verge_k=1.0-clamp(max(region.r,region.a)*1.4,0.0,1.0);
-#endif
+  rank=(1.0-smoothstep(20.0,34.0,r_out))*strip_data*(1.0-under_canopy);
+  kind=mix(kind,verge_kind(abs_xz,vf,dryness),rank);
   float edge=3.25+width+(detail-.5)*.8+(tuft-.5)*.5;
-  float path=(1.0-smoothstep(edge-.2,edge+.3,r))*strip_data;
-  float rank=(1.0-smoothstep(28.0,46.0,r))*strip_data*(1.0-under_canopy);
-  // Rank growth: deep shade inside the clumps, yellowing and straw in drifts.
-  // (verge: the dry stretches and wet hollows of the growth itself, and a finer break-up
-  // at the scale of the clumps' feet and the gaps between them, so no lawn grain shows.)
-  float dry=max(smoothstep(.52,.78,patches*.6+detail*.4)*.55,smoothstep(.56,.80,vf.y));
-  float clump=smoothstep(.34,.66,tuft*.7+detail*.3);
-  float fine=texture(macro_noise,uv*4.3+vec2(.61,.07)).r;
-  float wet_hollow=smoothstep(.56,.78,vf.x);
-  float lum=dot(vegetation,vec3(.299,.587,.114));
-  vec3 rank_green=mix(vegetation,vec3(lum),.12)*vec3(.66,.84,.48);
-  rank_green=mix(rank_green,rank_green*vec3(.74,.96,.84),wet_hollow);
-  rank_green=mix(rank_green,vec3(lum)*vec3(1.25,1.02,.55),dry*.5);
-  // Under and between the growth's clumps (to the boundary) the ground is in their shade.
-  rank_green*=mix(1.0-.4*verge_k,1.0,smoothstep(9.0,16.0,r));
-  rank_green*=mix(1.08,.55,clump)*mix(.78,1.12,fine);
-  vegetation=mix(vegetation,rank_green,rank);
-  bare=mix(bare,bare*.3,rank);
-  // Trodden murram: as the cess shoulder, browned laterite.
-  float g=dot(soil,vec3(.3,.59,.11));
-  vec3 murram=mix(vec3(g),soil,.30)*vec3(.62,.53,.44)*(.85+detail*.3);
-  ground_soil=mix(ground_soil,murram,path);
-  bare=max(bare,path);
+  strip_path=(1.0-smoothstep(edge-.2,edge+.3,r_out))*strip_data*mix(.3,1.0,smoothstep(.12,.6,width));
   // Cleared ground (the growth's own cleared patches: by houses, lanes, where it is cut
-  // or grazed): trodden red earth and leaf litter between short weeds.
-  float cleared=smoothstep(.60,.80,vf.z+(detail-.5)*.22)*strip_data*(1.0-smoothstep(36.0,50.0,r))*verge_k;
-  ground_soil=mix(ground_soil,mix(murram,murram*vec3(.80,.72,.60),fine),cleared*.8);
-  bare=max(bare,cleared*mix(.25,.90,smoothstep(.3,.7,fine*.6+detail*.4))*(1.0-under_canopy*.5));
-  // The growth's own gaps (to the boundary): dark damp soil and leaf litter between clumps.
-  float gap=verge_gap(abs_xz)*(1.0-smoothstep(11.0,16.0,r))*strip_data*verge_k*(1.0-path);
-  ground_soil=mix(ground_soil,mix(vec3(.055,.045,.032),vec3(.11,.085,.055),fine),gap);
-  bare=max(bare,gap*mix(.45,.85,fine));
-  // The cess path and the side drain a few metres out hold water in the monsoon, and so
-  // do the verge's wet hollows.
-  strip_gather=path*.45+(smoothstep(4.5,6.0,r)-smoothstep(8.0,10.5,r))*.55*strip_data+wet_hollow*.12*rank;
-  strip_path=path;
+  // or grazed): trodden red earth between short weeds.
+  cleared=smoothstep(.66,.82,vf.z+(detail-.5)*.22)*strip_data*(1.0-smoothstep(36.0,50.0,r_out));
+  gap=verge_gap(abs_xz)*(1.0-smoothstep(14.0,20.0,r_out))*strip_data*(1.0-strip_path);
+  strip_gather=strip_path*.45+land_verge_gather(.5,vf.x,r_out,0.0)*rank;
   // The side drain: an earth ditch about 7 m out, 0.6-1.6 m wide, wandering a little, and
-  // not everywhere (silted up and grassed over in stretches).
-  float ditch_w=mix(.18,.55,tuft*.6+detail*.4);
-  float ditch_c=7.0+(broad-.5)*1.6+(patches-.5)*1.3;
-  strip_drain=(1.0-smoothstep(ditch_w*.45,ditch_w,abs(r-ditch_c)))*smoothstep(.30,.42,walk*.6+patches*.4)*strip_data*(1.0-under_canopy);
+  // not everywhere (silted up and grown over in stretches).
+  strip_drain=carpet_drain(r_out,broad,patches,detail,tuft,step(0.0,UV2.x))*strip_data*(1.0-under_canopy);
  }
- ALBEDO=mix(vegetation,ground_soil,bare);
- NORMAL_MAP=mix(texture(grass_normal,uv).rgb,texture(soil_normal,uv*.7).rgb,bare);
+ vec2 use=textureLod(tile_yards,(abs_xz-tile_origin)/512.0,clamp(log2(max(min(length(dx_xz),length(dy_xz))*2.0,.001)),0.0,6.0)).rg;
+ float yard=0.0,trod=0.0;
+ if(use.r+use.g>.02){
+  float rough=(fine-.5)*.07+(detail-.5)*.13;
+  yard=smoothstep(.47,.53,use.r+rough);
+  trod=smoothstep(.46,.52,use.g+rough*.5)*(1.0-yard);
+ }
+ // --- the plants ---
+ vec2 plant_n;
+ // (On a steep face from the side.)
+ vec3 lie=normalize(world_normal);
+ float dy_x=dFdx(world_y),dy_y=dFdy(world_y);
+ float wobble=(patches-.5)*.15;
+ bool steep=lie.y<=.74+wobble,east=abs(lie.x)>abs(lie.z);
+ vec4 growth=carpet_growth(steep?(east?vec2(xz.y,world_y):vec2(xz.x,world_y)):xz,
+  steep?vec2(east?dx_xz.y:dx_xz.x,dy_x):dx_xz,steep?vec2(east?dy_xz.y:dy_xz.x,dy_y):dy_xz,kind,plant_n);
+ float clump=mix(carpet_clump(fine,detail),.92,smoothstep(35.0,80.0,eye_distance)*.7*dryness);
+ vec3 vegetation=growth.rgb*carpet_tone(broad,patches,texture(macro_noise,xz/78.769231+vec2(.17,.43)).r)*clump;
+ // The land cover's own tint (woods darker, open land paler), gently.
+ vec3 land=COLOR.rgb/vec3(.30,.49,.23);
+ vegetation*=mix(mix(vec3(1.0),clamp(land,vec3(.55),vec3(1.4)),.55),vec3(1.0),max(max(rank,earth),dryness));
+ // Under the garden trees: fallen leaves, weeds where the light comes through.
+ float litter_w=under_canopy;
+#ifdef REGIONAL
+ litter_w=max(litter_w,region.b);
+#endif
+ if(litter_w>.01){
+  vec4 fallen=textureGrad(carpet_litter,xz/2.56,dx_xz/2.56,dy_xz/2.56);
+  vec2 fn=textureGrad(carpet_litter_n,xz/2.56,dx_xz/2.56,dy_xz/2.56).xy*2.0-1.0;
+  float open_sky=smoothstep(.44,.66,detail*.5+patches*.3+fine*.2);
+  float t=smoothstep(-.18,.18,litter_w*1.25-open_sky*.75-growth.a*.35);
+  vegetation=mix(vegetation*mix(1.0,.66,litter_w),fallen.rgb*mix(.62,.98,broad)*mix(.8,1.1,fine),t);
+  plant_n=mix(plant_n,fn,t);
+ }
+ // --- the soil ---
+ // Kerala coastal lowland soil is grey-beige sand under the home gardens; red
+ // laterite shows in broad patches, on the railway's land and on cut faces.
+ float soil_grain=dot(soil,vec3(.299,.587,.114));
+ vec3 sand=vec3(.170,.145,.105)*mix(.75,1.2,clamp(soil_grain*2.2,0.0,1.0));
+ float laterite_patch=smoothstep(.50,.72,broad);
+ // The picture's own grain on the colours of Kerala's laterite: orange where it is fresh or trodden,
+ // browner where rain and moss have been at it. (soil_mean: the picture's mean, linear.)
+ const vec3 soil_mean=vec3(.130,.049,.027);
+ vec3 grit=mix(vec3(soil_grain/.071),soil/soil_mean,.35);
+ vec3 laterite_soil=min(grit,vec3(2.0))*mix(vec3(.160,.085,.046),vec3(.235,.112,.050),smoothstep(.35,.65,detail*.5+patches*.5));
+ vec3 ground_soil=mix(sand,laterite_soil,max(laterite_patch,rank*.85));
+ ground_soil*=mix(vec3(1.0),floor_shade*vec3(.78,.74,.6),under_canopy);
+#ifdef REGIONAL
+ vec3 red_soil=min(grit,vec3(2.0))*mix(vec3(.145,.080,.042),vec3(.205,.104,.046),smoothstep(.35,.65,detail*.5+patches*.5));
+ vec3 black_soil=vec3(.060,.054,.047)*mix(.75,1.25,clamp(soil_grain*2.2,0.0,1.0));
+ ground_soil=mix(ground_soil,mix(red_soil,black_soil,region.g),clamp(max(region.r,region.a)*1.4,0.0,1.0));
+#endif
+ // --- where it shows: the plants' own height decides, so an edge is leaves, not a blur ---
+ float show=base_bare*mix(.9,.35,rank)+smoothstep(.54,.76,patches*.72+detail*.28)*mix(.34,.10,max(under_canopy,rank));
+ show=max(show,cleared*mix(.35,.95,smoothstep(.3,.7,fine*.6+detail*.4))*(1.0-under_canopy*.5));
+ show=max(show,gap*mix(.25,.62,fine));
+#ifdef REGIONAL
+ show=clamp(show+region.r*.55*smoothstep(.36,.66,patches*.34+detail*.30+fine*.36)+region.a*(.75+.25*detail),0.0,1.0);
+#endif
+ // Trodden murram: as the cess shoulder, browned laterite.
+ vec3 murram=min(grit,vec3(2.0))*vec3(.165,.100,.058)*(.8+detail*.4);
+ ground_soil=mix(ground_soil,murram,max(strip_path,cleared*.55));
+ show=max(show,strip_path);
+ // The side drain in dry weather: a shallow dip in the bare earth, in soft shade, broken by what has
+ // fallen into it. (Among plants the carpet draws the ditch, verge_carpet.gdshader.)
+ float ditch=strip_drain>0.0 ? strip_drain*strip_drain*(3.0-2.0*strip_drain)*smoothstep(.15,.65,fine*.5+detail*.5) : 0.0;
+ // Weeds come up here and there even on trodden ground.
+ float sprout=smoothstep(.60,.70,texture(macro_noise,xz/2.0+vec2(.43,.19)).r)*smoothstep(.40,.60,detail);
+ show*=1.0-sprout*(1.0-strip_path*.8)*.75;
+ if(yard+trod>0.0){
+  // Swept every morning: even and pale, hardly a stone, a little sand drifted over the red.
+  vec3 swept=mix(vec3(.185,.150,.106),vec3(.225,.128,.072),max(laterite_patch,.35))*mix(.86,1.10,detail)*mix(.92,1.06,clamp(soil_grain*7.0,0.0,1.0));
+#ifdef REGIONAL
+  swept=mix(swept,mix(red_soil,black_soil*1.5,region.g)*1.12,clamp(max(region.r,region.a)*1.4,0.0,.8));
+#endif
+  swept*=mix(1.0,.80,under_canopy);
+  ground_soil=mix(ground_soil,swept,max(yard,trod*.8));
+  show=max(show,max(yard,trod*mix(.72,1.0,fine)));
+ }
+ // In dry country the growth thins and yellows before the earth is bare, over a metre or two.
+ float open_edge=dryness*(1.0-max(yard,trod));
+ float soft=mix(.16,.46,open_edge);
+ float bare=smoothstep(-soft,soft,show*1.32-.16-growth.a*.62*(1.0-show)-(fine-.5)*.3);
+ vegetation=mix(vegetation,carpet_dry(vegetation,1.0)*1.12,open_edge*smoothstep(.10,.55,show)*.8);
+ // Far off the leaves are too small to decide; in the dry every hollow between them showed as a dark net.
+ float even=max(smoothstep(.05,.6,footprint),smoothstep(35.0,80.0,eye_distance)*.85*dryness);
+ bare=mix(bare,show,even);
+#ifdef REGIONAL
+ float garden=smoothstep(.42,.70,texture(macro_noise,xz/73.142857+vec2(.57,.13)).r);
+ // Forest floor: leaf litter and shade between the stems.
+ vegetation*=mix(1.0,mix(1.0,.72,garden),region.b);
+#endif
+ ALBEDO=mix(vegetation*mix(.80,1.06,smoothstep(.0,.8,growth.a)),ground_soil,bare);
+ ALBEDO*=1.0-ditch*.34;
+ NORMAL_MAP=mix(vec3(plant_n*.5+.5,1.0),texture(soil_normal,soil_uv0).rgb,bare);
  // Laterite cut faces (vertex alpha >= .98): project the soil texture side-on
  // and add the horizontal banding of weathered laterite.
  float face=earth*smoothstep(.33,.37,e);
@@ -178,23 +208,28 @@ void fragment(){
   vec3 ground_albedo=ALBEDO;vec3 ground_normal=NORMAL_MAP;
   // Triplanar on the two vertical planes: no swirl where the face curves.
   vec2 w=abs(world_normal.xz)+vec2(.001);w/=w.x+w.y;
-  vec2 uv_x=vec2(uv.y*3.5,world_y)/2.6;
-  vec2 uv_z=vec2(uv.x*3.5,world_y)/2.6;
+  vec2 uv_x=vec2(xz.y,world_y)/2.56;
+  vec2 uv_z=vec2(xz.x,world_y)/2.56;
   vec2 face_uv=w.x>w.y?uv_x:uv_z;
   vec3 rock=texture(soil_albedo,uv_x).rgb*w.x+texture(soil_albedo,uv_z).rgb*w.y;
   float band=texture(macro_noise,vec2(face_uv.x*.04,world_y*.21)).r;
   // Dark vertical water staining and paler weathered patches.
   float streak=texture(macro_noise,vec2(face_uv.x*.55,world_y*.012)).r;
-  vec3 laterite=rock*COLOR.rgb*mix(.7,1.12,band)*mix(.62,1.0,smoothstep(.3,.6,streak))*1.15;
-  laterite=mix(laterite,vec3(dot(laterite,vec3(.33))),.18);
+  float rock_grain=dot(rock,vec3(.299,.587,.114));
+  vec3 laterite=min(mix(vec3(rock_grain/.071),rock/soil_mean,.4),vec3(2.0))*mix(vec3(.125,.066,.038),vec3(.235,.108,.050),smoothstep(.3,.7,band))*mix(.60,1.08,smoothstep(.3,.6,streak));
   // Grass and creepers hang over the crest and gather at the foot.
-  float growth=smoothstep(.5,.78,texture(macro_noise,face_uv*.31+vec2(.13,.57)).r);
+  float grows=smoothstep(.5,.78,texture(macro_noise,face_uv*.31+vec2(.13,.57)).r);
   // Weight 0 at the rock line (rough grassed slope) to 1 on a steep face.
   float rock_weight=smoothstep(.35,.75,e);
   face_rock=rock_weight*face;
-  float cover=mix(.85,growth*.55,rock_weight);
-  ALBEDO=mix(laterite,vegetation*.8,cover);
-  NORMAL_MAP=mix(texture(soil_normal,face_uv).rgb,texture(grass_normal,face_uv).rgb,cover);
+  // Steeper than about 45 degrees it is laterite with a little moss; what grows there are plants
+  // (game/verge_growth.gd _face).
+  float cover=mix(.85,grows*.30,rock_weight);
+  // Its edge is leaves, as on the flat.
+  cover=mix(smoothstep(.36,.62,cover+(growth.a-.45)*.40+(fine-.5)*.35),cover,smoothstep(.05,.6,footprint));
+  vec3 moss=mix(vegetation*.92,mix(laterite,vec3(.050,.066,.028)*(.6+.8*fine),.75),rock_weight);
+  ALBEDO=mix(laterite,moss,cover);
+  NORMAL_MAP=mix(texture(soil_normal,face_uv).rgb,vec3(plant_n*.5+.5,1.0),cover);
   // A narrow (per-pixel) blend at the rock line, not a hard cut.
   ALBEDO=mix(ground_albedo,ALBEDO,face);
   NORMAL_MAP=mix(ground_normal,NORMAL_MAP,face);
@@ -224,24 +259,22 @@ void fragment(){
  SPECULAR=.15;
  // Where water would stand (the railway's cess and side drains, trodden paths, open low
  // ground), for the wet block at the end.
- float gather=(broad-.5)*.7-under_canopy*.45+bare*.18+strip_gather;
+ float gather=(broad-.5)*mix(.7,.5,rank)-under_canopy*.45+bare*.18*(1.0-rank)+strip_gather+trod*.35+yard*.10;
  if(extreme_detail>0.0) {
   float strength=clamp(extreme_detail,0.0,1.0);
   // Reuse the licensed mipmapped finishes at a second, close-range scale.
   // All coordinates still derive from absolute route UV, never world origin.
-  float resolved=extreme_detail_filter(uv*3.5*8.0);
-  vec2 grass_uv=uv*3.73+vec2(.37,.61);
-  vec2 soil_uv=uv*2.91+vec2(.79,.23);
-  vec3 close_albedo=mix(texture(grass_albedo,grass_uv).rgb,
-   texture(soil_albedo,soil_uv).rgb,bare);
-  float grain=dot(close_albedo,vec3(.299,.587,.114));
-  float breakup=texture(macro_noise,uv*.83+vec2(.11,.59)).r;
-  ALBEDO*=1.0+(grain-.5)*.15*strength*resolved;
-  vec3 base_bump=NORMAL_MAP*2.0-1.0;
-  vec3 fine_bump=mix(texture(grass_normal,grass_uv).rgb,
-   texture(soil_normal,soil_uv).rgb,bare)*2.0-1.0;
-  base_bump.xy+=fine_bump.xy*.24*strength*resolved;
-  NORMAL_MAP=normalize(base_bump)*.5+.5;
+  float resolved=extreme_detail_filter(xz*8.0);
+  // The leaves are drawn at their own size already: only the bare soil takes a second, closer scale.
+  if(bare>.05){
+   vec2 soil_uv=xz*.8333984375+vec2(.79,.23);
+   float soil_close=dot(texture(soil_albedo,soil_uv).rgb,vec3(.299,.587,.114));
+   ALBEDO*=1.0+(soil_close-.35)*.35*strength*resolved*bare;
+   vec3 base_bump=NORMAL_MAP*2.0-1.0;
+   base_bump.xy+=(texture(soil_normal,soil_uv).rg*2.0-1.0)*.3*strength*resolved*bare;
+   NORMAL_MAP=normalize(base_bump)*.5+.5;
+  }
+  float breakup=fine;float grain=.5;
   NORMAL_MAP_DEPTH+=.16*strength*resolved;
   // Dry laterite remains rough; this is aggregate/leaf variation, not wetness.
   float dry_rough=clamp(mix(.95,.87,bare)+(breakup-.5)*.08
@@ -256,12 +289,13 @@ void fragment(){
   // little, grass takes a sheen; bare earth and paths go to glossy mud; water stands in
   // hollows, the cess and the side drains, which fill and run brown; sheets and threads run
   // down banks and cut faces in heavy rain; afterwards it dries in patches, crowns first.
-  vec4 gw=land_water(local_xz);
+  float crown=crown_shelter(local_xz,CAMERA_POSITION_WORLD.xz);
+  vec4 gw=land_under_crown(land_water(local_xz),crown);
   // The shape of the land (GROUND's topology): hollows, flats, a cutting's side drains and
   // an embankment's toe gather water; crowns, slopes and the formation shed it; `flow` is how
   // much land drains through a place (rills and gullies run fuller there).
   vec4 shape=weather_land_raw(local_xz);
-  gather+=shape.x;
+  gather+=shape.x<0.0?shape.x*mix(1.0,.4,rank):shape.x; // (beside the line as the carpet: land_verge_gather)
   vec3 wn=normalize(world_normal);
   float level=smoothstep(.975,.995,wn.y);
   float near_eye=1.0-smoothstep(260.0,420.0,eye_distance);
@@ -273,9 +307,12 @@ void fragment(){
 #ifdef REGIONAL
   red=max(red,clamp(max(region.r,region.a)*1.4,0.0,1.0));
 #endif
+  // Earth that is drawn red soaks as red earth, whatever made it red.
+  red=max(red,smoothstep(.30,.60,1.0-ALBEDO.b/max(ALBEDO.r,.01))*bare);
   vec3 soil_soak=mix(vec3(.80,.79,.78),vec3(.50,.44,.40),red);
   vec3 soaked=ALBEDO*mix(vec3(.74,.78,.74),soil_soak,bare)*mix(1.0,.86,gw.y*bare);
-  ALBEDO=mix(ALBEDO,soaked,wet);
+  // Soaked through, bare earth stays deep and dark for hours after its film has gone.
+  ALBEDO=mix(ALBEDO,soaked,max(wet,bare*mix(.85,.92,red)*smoothstep(.10,mix(.6,.42,red),gw.y)));
   // Not too glossy: rougher than it looks in a close-up, or every wet field turns to sky;
   // a bank or cut face seen at a grazing angle rougher still (a film on a slope is a sheen,
   // never a mirror of the sky).
@@ -284,7 +321,7 @@ void fragment(){
   SPECULAR=mix(SPECULAR,mix(mix(.36,.30,bare),.22,steep_wet),wet);
   // Mud: bare earth and the trodden path in saturated ground, soft and glossy, with water
   // lying in the foot and wheel marks along the path.
-  float mud=clamp(bare*.6+strip_path,0.0,1.0)*smoothstep(.30,.80,gw.y)*wet*level;
+  float mud=clamp(bare*.75+strip_path+trod*.5,0.0,1.0)*smoothstep(.22,.75,gw.y)*wet*level;
   // Where water stood and has gone: a skin of silt over the bare ground and the flattened grass,
   // its edge a pale tide line.
   vec2 tide=tide_mark(land_puddle_level(local_xz,gather+mud*.35)-.03,gw)*level*(1.0-face)*near_eye;
@@ -293,8 +330,11 @@ void fragment(){
    ALBEDO=mix(ALBEDO,vec3(.215,.160,.105)*(1.0-.45*wet),clamp(tide.x*mix(.22,.45,bareish)+tide.y*mix(.18,.40,bareish),0.0,1.0));
   }
   ALBEDO*=mix(1.0,.82,mud);
-  ROUGHNESS=mix(ROUGHNESS,.16,mud*.85);
-  SPECULAR=mix(SPECULAR,.5,mud);
+  // Worked soft by the rain, its grain is under a skin of water: a sheen, in patches.
+  float skin=mud*mix(.45,1.0,smoothstep(.35,.65,detail*.5+fine*.5));
+  NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),skin*.65);
+  ROUGHNESS=mix(ROUGHNESS,.15,skin);
+  SPECULAR=mix(SPECULAR,.75,mud);
   float water_now=0.0; // standing or running water here (for the lamps' reflections)
   if((gw.z>.002 || gw.w>.2) && near_eye>0.0){
    float slope_s=length(wn.xz);
@@ -305,21 +345,23 @@ void fragment(){
     vec3 water=land_puddle_depth(local_xz,g,gw.z)*level*(1.0-face);
     // Water among the grass: the blades break the surface, so a meadow floods as a
     // patchwork, not a mirror.
-    water.x*=mix(smoothstep(.25,.65,detail),1.0,max(bare,strip_path));
+    water.x*=mix(1.0-smoothstep(.42,.72,growth.a-water.z*.45),1.0,max(bare,strip_path));
     if(water.x+water.y>0.0){
      // Under the trees the canopy keeps dripping for a while after the rain: rings in the
      // puddles there, fewer as the leaves drain (the film), none in the open.
-     float drip=under_canopy*smoothstep(.25,.8,gw.x)*(1.0-smoothstep(.05,.35,gw.w))*.45;
+     float drip=max(under_canopy*smoothstep(.25,.8,gw.x)*(1.0-smoothstep(.05,.35,gw.w))*.45,max(-crown,0.0)*.5);
      vec2 slope=wet_ripples_at(local_xz,max(gw.w,drip),TIME,footprint)*water.x;
+     if(rank>0.0) slope+=land_pool_air(local_xz,TIME,eye_distance)*water.x*rank;
      // A soaked darker shore fading out round the water; shallow at the waterline (the bed
      // and grass show through, half a mirror), deepening inward (a part-wet rim at mid
      // roughness read as a pale halo, like a decal's edge).
      float whole=water.x*mix(.5,1.0,water.z);
      vec3 bed=ALBEDO*mix(1.0,.52,max(water.y*.75,water.x));
-     ALBEDO=mix(bed,land_muddy_water(0.0)*.8,mix(water.z,1.0,.35)*water.x*smoothstep(.30,.85,gw.z)*.75);
+     // (Beside the line the colour of the carpet's water, which goes on from it.)
+     ALBEDO=mix(bed,land_muddy_water(0.0)*mix(.8,mix(.75,.42,water.z),rank),mix(water.z,1.0,mix(.35,.8,rank))*water.x*smoothstep(mix(.30,.05,rank),mix(.85,.30,rank),gw.z)*mix(.75,.92,rank));
      ROUGHNESS=mix(mix(ROUGHNESS,.28,water.y),.03+.05*gw.w,whole);
      AO=min(AO,wet_puddle_ambient(water.x));
-     SPECULAR=mix(SPECULAR,.5,whole);
+     SPECULAR=mix(SPECULAR,mix(.5,land_pool_mirror(local_xz,(INV_VIEW_MATRIX*vec4(VIEW,0.0)).y,eye_distance),rank),whole);
      NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),whole);
      NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),whole)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
      water_now=water.x;
@@ -337,14 +379,17 @@ void fragment(){
     // and drains away over the hour after (the standing water).
     float fill=drain_fill;
     float edge_n=wet_noise(wet_cells(local_xz,.5))*.25;
-    float bank=strip_drain+edge_n-.12;
+    // Its edge is leaves and lumps of earth, not a line: what grows on the lip leans over the water.
+    float bank=strip_drain+edge_n-.16+(fine-.5)*.45-growth.a*.36;
     float soaked=smoothstep(.0,.35,bank)*max(wet,smoothstep(.0,.3,gw.z));
     ALBEDO*=mix(1.0,.6,soaked);
     ROUGHNESS=mix(ROUGHNESS,.30,soaked);
     // The bank's lip shades the water (it lies lower), and grass and weeds hang over it.
     float lip=smoothstep(.0,.25,bank)*(1.0-smoothstep(.25,.6,bank));
     float overhang=smoothstep(.45,.75,detail*.6+wet_noise(wet_cells(local_xz,4.0))*.4)*(1.0-smoothstep(.2,.7,bank));
-    float in_drain=smoothstep(1.0-fill,1.0-fill+.12,bank)*smoothstep(.12,.25,fill);
+    // (Never up to the growth's own edge: a muddy margin is left on both sides.)
+    float low=1.0-fill*.84;
+    float in_drain=smoothstep(low,low+.16,bank)*smoothstep(.12,.25,fill);
     if(in_drain>0.0){
      float downhill=dot(wn.xz,strip_along)+(wet_noise(wet_cells(local_xz,.00390625))-.5)*.02;
      vec2 run=strip_along*(downhill<0.0?-1.0:1.0);
@@ -354,12 +399,12 @@ void fragment(){
      vec2 rings=wet_ripples_at(local_xz,gw.w,TIME,footprint);
      float foam=smoothstep(.35,.9,flow.y)*middle*smoothstep(.45,.9,fill);
      in_drain*=1.0-overhang;
-     vec3 water_col=land_muddy_water(0.0)*mix(.40,.8,smoothstep(.0,.6,bank-(1.0-fill)));
+     vec3 water_col=land_muddy_water(0.0)*mix(.40,.8,smoothstep(.0,.5,bank-low));
      ALBEDO=mix(ALBEDO,mix(water_col,land_muddy_water(1.0),foam*.8),in_drain)*(1.0-lip*.45);
      // Glossy but broken, and darker than the ground beside it, never a pale path: the
      // moving ripples split the sky into streaks over dark brown water.
      ROUGHNESS=mix(ROUGHNESS,mix(.05+.04*gw.w,.5,foam),in_drain);
-     SPECULAR=mix(SPECULAR,.26,in_drain);
+     SPECULAR=mix(SPECULAR,.8,in_drain);
      AO=min(min(AO,wet_puddle_ambient(in_drain)),1.0-lip*.5);
      NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),in_drain);
      vec2 tilt=(flow.zw*(1.4+1.2*middle)+rings)*in_drain;

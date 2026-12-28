@@ -18,7 +18,7 @@ const BORDER := Color("e9e8e2")         # white border round the face
 const BACK := Color("2b2f30")           # the plain painted back of the plate
 
 static func material(colour: Color, metallic: float=0.0) -> StandardMaterial3D:
-	var m:=StandardMaterial3D.new();m.albedo_color=colour;m.roughness=.68;m.metallic=metallic;return m
+	var m:=StandardMaterial3D.new();m.albedo_color=colour;m.roughness=.68;m.metallic=metallic;return preload("res://game/weather_soak.gd").add(m,.3)
 ## A primitive into a batch with one vertex colour (BoxMesh etc. carry none of their own).
 static func shape(batch: SurfaceTool, mesh: PrimitiveMesh, xf: Transform3D, colour: Color) -> void:
 	_add(batch,preload("res://game/primitive_arrays.gd").of(mesh),xf,colour)

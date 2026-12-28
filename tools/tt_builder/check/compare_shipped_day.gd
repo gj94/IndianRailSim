@@ -147,6 +147,9 @@ static func as_document(pack: Dictionary, m: Dictionary) -> Dictionary:
 			# The game's dispatcher chooses the platforms of its own day as it goes.
 			calls.append({"station": code, "platform": "", "arr": arr, "dep": arr + roundi(float(stop.dwell_minutes) * 60.0), "pass": false})
 		if calls.size() < 2:continue
+		# A train from or to beyond the map does not begin or end where it first and last calls.
+		if s.stops[0].has("boundary"):calls[0].edge_arr = calls[0].arr
+		if s.stops[-1].has("boundary"):calls[-1].edge_dep = calls[-1].dep
 		calls[0].arr = -1
 		calls[-1].dep = -1
 		var klass: String = {30: "local", 55: "mail", 75: "superfast", 95: "vande_bharat"}.get(int(s.get("priority", 55)), "mail")

@@ -3,6 +3,7 @@ extends RefCounted
 ## topology is immutable after construction and contains no engine resources.
 const Berths:=preload("res://sim/berth_clearance.gd")
 const Reversal:=preload("res://sim/reversal.gd")
+const Frames:=preload("res://sim/line_frames.gd")
 
 static func topology(w: RailWorld) -> Dictionary:
 	var result:={edges={},stations=[],frames=w.scenery.get("frames",[])}
@@ -44,7 +45,7 @@ static func _calls(w: RailWorld,t: Train,frames: Array,here: float) -> Array:
 	var places:=preload("res://sim/dispatch_prediction.gd").call_places(w,t,here,frames,first)
 	for i in range(first,tt.stops.size()):
 		var stop: Dictionary=tt.stops[i]
-		calls.append({code=str(stop.block).get_slice("_P",0),road=stop.block,s=stop.s,chainage=places[i-first],
+		calls.append({code=Frames.call_code(stop),road=stop.block,s=stop.s,chainage=places[i-first],
 			arrival=tt.planned_arrival(i),departure=tt.planned_departure(i),dwell=tt.stand_seconds(i),final=i==tt.stops.size()-1})
 		# A reversal still to be made: the train leaves the call the other way, its
 		# head where its tail stood (sim/reversal.gd, DispatchForecast.arrival).
@@ -89,13 +90,18 @@ static func train_item(w: RailWorld,t: Train,calls: Array,tail: Array,current: D
 	return {id=t.id,edge=t.path[0].edge,head_s=t.head_s,direction=t.path[0].dir,chainage=chainage(w,t),clock=w.clock_seconds(),
 		speed=t.speed,length=t.length,max_speed=t.max_speed,accel=t.max_accel,power=t.max_power,mass=t.mass,decel=t.service_decel,drag=t.drag_factor,
 		calls=calls,tail_limits=tail,priority=t.dispatch_priority,at_stop=tt.at_stop,release=tt.release_time() if tt.at_stop else w.clock_seconds(),
-		current_call={code=str(current.block).get_slice("_P",0),road=current.block,dwell=tt.stand_seconds(tt.index),departure=tt.planned_departure(tt.index),final=tt.index==tt.stops.size()-1},
+		current_call={code=Frames.call_code(current),road=current.block,dwell=tt.stand_seconds(tt.index),departure=tt.planned_departure(tt.index),final=tt.index==tt.stops.size()-1},
 		departure_allowance=maxf(0,t.horn_ready_at-w.clock_seconds()) if t.horn_ready_at>=0 else 5.0,
 		manual=not t.automatic,emergency=t.emergency,call_index=tt.index,missed=tt.missed_stop}
 
 ## `known_claims`: claims(w) already worked out at this instant (fast path), or null.
 static func frame(w: RailWorld,known_claims=null) -> Dictionary:
 	var engine=w.dispatcher();var trains:=[];var occupied:=w.occupancy().duplicate()
+	var one: Dictionary=w._fouls.get("as_one",{})
+	for road: String in one:
+		if occupied.has(road):
+			for other: String in one:
+				if one[other]==one[road] and not occupied.has(other):occupied[other]=occupied[road]
 	for t: Train in w.active_trains():
 		# An empty rake coming out of a depot (depot_starts) is not forecast: its depot road is off the forecast's map.
 		if t.timetable==null or t.service_complete or t.depot.get("phase","")=="positioning" or preload("res://sim/depot_starts.gd").standing_start(w,t):continue

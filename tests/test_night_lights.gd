@@ -9,18 +9,72 @@ func _lamp() -> Array:
 	var lamp: SpotLight3D=NightLights.headlight(car,0.0,false)
 	return [car,lamp,lamp.get_node("HeadlightFlood")]
 
-func test_headlight_beam_is_narrow_and_the_flood_stays_below_the_tree_crowns():
+## The real figure (docs/headlights.md): RDSO asks 3.2 lux on the track 305 m ahead. Godot's lamp
+## gives energy x (1 - (d / range)^4)^2 / d^2, times the projector, on its axis.
+func test_headlight_gives_the_railways_own_light_on_the_track():
+	var was: float=NightLights._night
+	NightLights.set_night(1.0)
 	var made:=_lamp()
 	var lamp: SpotLight3D=made[1];var flood: SpotLight3D=made[2]
-	# The main beam: a narrow pencil, just dipped onto the track.
-	var ok: bool=lamp.spot_angle<=NightLights.BEAM_HALF_ANGLE+.01 and lamp.rotation.x<0.0 and lamp.rotation.x>-.05
-	# The flood's cone tops out about level with the lamp, and it reaches no further than about 75 m.
-	var top: float=deg_to_rad(flood.spot_angle)+lamp.rotation.x+flood.rotation.x
-	ok=ok and top<=.05 and flood.spot_range<=80.0   # within 3 degrees of level; its soft edge leaves that dark
-	# No new shadow-casting light: only the main beam may cast one.
-	ok=ok and not flood.shadow_enabled
+	var d:=NightLights.AIM
+	var fade:=pow(1.0-pow(d/lamp.spot_range,4.0),2.0)
+	var lux:=lamp.light_energy/NightLights.NIGHT_EXPOSURE*fade/(d*d)
+	var ok: bool=absf(lux-3.2)<.1 and lamp.spot_attenuation==2.0 and flood.spot_attenuation==2.0
+	# The axis meets the rails there, whatever the lamp's height.
+	ok=ok and absf(lamp.position.y-tan(-lamp.rotation.x)*d)<.01
+	# Dim is weaker and points lower.
+	var bright: float=lamp.rotation.x
+	NightLights.set_mode(lamp,1)
+	ok=ok and lamp.rotation.x<bright-.02 and lamp.light_energy<NightLights.beam_energy(2)*.5
+	# No second light casts a shadow, and the wide light stays short.
+	ok=ok and not flood.shadow_enabled and flood.spot_range<=80.0
+	# By day it is as nothing beside the sun, even ten metres ahead.
+	NightLights.set_night(0.0)
+	ok=ok and NightLights.beam_energy(2)/100.0<.1
+	NightLights.set_night(was)
 	made[0].free()
-	return ok if ok else "beam %.1f deg, flood top %.3f rad, range %.0f" % [lamp.spot_angle,top,flood.spot_range]
+	return ok if ok else "%.2f lux at %.0f m" % [lux,d]
+
+## Every vehicle that can lead shines from the lamps on its own model, both ends.
+func test_every_headlight_stands_at_the_lamps_of_its_model():
+	var Places:=preload("res://game/headlamp_places.gd")
+	var Stock:=preload("res://sim/stock/ported_stock.gd")
+	var wrong:=[]
+	for choice: String in Stock.CHOICES:
+		var cars:=Stock.formation(choice)
+		for entry: Dictionary in [cars[0],cars[-1]]:
+			if cars.size()>1 and entry==cars[-1] and not Places.PLACES.has(entry.model):continue # (a hauled train's last coach)
+			if not Places.PLACES.has(entry.model):wrong.append("%s: no place"%entry.model)
+	for model: String in Places.PLACES:
+		var lenses:=_lenses(model)
+		for end: String in Places.PLACES[model]:
+			var place: Array=Places.PLACES[model][end]
+			# The lamp's glass lies round the place: as much above as below it.
+			var box:=AABB();var count:=0
+			for p: Vector3 in lenses:
+				if absf(p.y-float(place[0]))>.16 or absf(p.z-float(place[1]))>.2 or (absf(p.x)>.35 and model!="vb_dtc"):continue
+				box=AABB(p,Vector3.ZERO) if count==0 else box.expand(p)
+				count+=1
+			if count<24 or absf(box.get_center().y-float(place[0]))>.06:wrong.append("%s %s: %d points of glass round %s, middle at %.2f"%[model,end,count,str(place),box.get_center().y])
+	return true if wrong.is_empty() else ", ".join(wrong)
+
+## The points of a model's lamp glasses, in the car's frame.
+func _lenses(model: String) -> Array:
+	var root: Node3D=load("res://assets/models/ported/%s.glb"%model).instantiate()
+	var out:=[]
+	for mesh: MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
+		if "INTERIOR" in str(mesh.name) or "PANTO" in str(mesh.name):continue
+		var xf:=Transform3D.IDENTITY;var n: Node=mesh
+		while n!=null and n!=root:
+			if n is Node3D:xf=(n as Node3D).transform*xf
+			n=n.get_parent()
+		for s in mesh.mesh.get_surface_count():
+			var m:=mesh.mesh.surface_get_material(s)
+			var name:=m.resource_name.to_lower() if m!=null else ""
+			if not ("headlamp" in name or "lamp_white" in name or name.ends_with("vb02_emissive") or "moulded_optical_glass" in name):continue
+			for v in (mesh.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):out.append(xf*v)
+	root.free()
+	return out
 
 func test_projector_only_with_the_shadow_that_draws_it():
 	# Godot 4.7 lights nothing through a projector of a lamp that casts no shadow.
@@ -39,13 +93,20 @@ func test_projector_only_with_the_shadow_that_draws_it():
 	made[0].free()
 	return ok
 
-func test_beam_pattern_is_dark_above_the_cut_off_and_off_the_track():
+## The beam is round, as a reflector's: half its strength 2.3 degrees off the axis, about a
+## hundredth at 7.5 with the wide light added, and nothing at the cone's edge.
+func test_beam_pattern_is_a_reflectors():
 	var image: Image=NightLights._beam_pattern().get_image()
 	var n: int=image.get_width()
-	var centre: float=image.get_pixel(n/2,n/2+1).r
-	var above: float=image.get_pixel(n/2,n/4).r          # well above the axis: tree crowns
-	var aside: float=image.get_pixel(n/2+n*3/8,n/2+1).r  # about 9 degrees off the track
-	return centre>.8 and above<.02 and aside<.1
+	var t:=tan(deg_to_rad(NightLights.BEAM_HALF_ANGLE))
+	var at:=func(off: float,up: bool)->float:
+		var k:=int(n*.5+n*.5*tan(deg_to_rad(off))/t)
+		return image.get_pixel(n/2,n-1-k).srgb_to_linear().r if up else image.get_pixel(k,n/2).srgb_to_linear().r
+	var half: float=at.call(2.3,false)
+	var up: float=at.call(2.3,true)
+	var aside: float=at.call(7.5,false)
+	var ok: bool=at.call(0.0,false)>.95 and absf(half-.5)<.08 and absf(up-half)<.05 and aside>.004 and aside<.013 and at.call(11.8,false)<.002
+	return ok if ok else "half %.2f up %.2f at 7.5 %.4f" % [half,up,aside]
 
 func test_far_lamps_pick_the_nearest_trains_without_a_model():
 	var world:=RailWorld.new()

@@ -29,9 +29,10 @@ static func _railway(c, p: Vector3, r: float) -> bool:
 	if occupancy==null:return false
 	return not occupancy.clear(Vector2(p.x+c.origin.x,p.z+c.origin.z),r)
 
-## One deck segment p-q of a raised road (local), `left`/`right` its half-width vectors at
-## p and q, `girder` its depth. Dresses it if it is over or beside the railway.
-static func rob(c, feature: Dictionary, p: Vector3, q: Vector3, left: Vector3, right: Vector3, girder: float) -> void:
+## One deck segment p-q of a raised road (local): from its middle to the deck's edge on the left at p and q (`left_p`,
+## `left_q`), on the right likewise (both point left), `old`: its barrier is posts and rails, `phase` how far along the road p is.
+## Dresses it if it is over or beside the railway.
+static func rob(c, feature: Dictionary, p: Vector3, q: Vector3, left_p: Vector3, left_q: Vector3, right_p: Vector3, right_q: Vector3, old: bool, phase: float) -> void:
 	if not enabled():return
 	var mid:=p.lerp(q,.5)
 	if mid.y-float(c._ground(mid.x,mid.z))<ROB_MIN_AIR:return
@@ -50,12 +51,13 @@ static func rob(c, feature: Dictionary, p: Vector3, q: Vector3, left: Vector3, r
 	var length:=along.length()
 	along=along/length
 	for side: float in [-1.0,1.0]:
-		var a: Vector3=p+left*side;var b: Vector3=q+right*side
-		var out:=(left*side).normalized();out.y=0;out=out.normalized()
+		var a: Vector3=p+left_p if side>0 else p-right_p
+		var b: Vector3=q+left_q if side>0 else q-right_q
+		var out:=(left_p*side).normalized();out.y=0;out=out.normalized()
 		var face:=Basis.looking_at(-out,Vector3.UP)   # +Z outwards, towards the trains
 		if over>=0.0:
 			# Solid parapet and the protection screen over the wires.
-			c.batch.beam("concrete",a+Vector3.UP*PARAPET*.5-out*.05,b+Vector3.UP*PARAPET*.5-out*.05,.24,Color(.95,.94,.9),PARAPET)
+			if old:c.batch.beam("bridge_concrete",a+Vector3.UP*PARAPET*.5-out*.05,b+Vector3.UP*PARAPET*.5-out*.05,.24,Color(.95,.94,.9),PARAPET)
 			var posts:=maxi(1,ceili(length/2.0))
 			for k in posts+1:
 				var post:=a.lerp(b,float(k)/posts)-out*.05
@@ -70,20 +72,21 @@ static func rob(c, feature: Dictionary, p: Vector3, q: Vector3, left: Vector3, r
 			for k in wires:
 				var w0:=m0.lerp(m1,(k+.5)/wires)
 				c.batch.beam("span_paint",w0,w0+Vector3.UP*(SCREEN-PARAPET-.1),.018,Color(.3,.33,.32))
-			# Plates on the face over the track: danger, and the bridge's number.
-			var plate_at:=a.lerp(b,over)+out*.1
-			_plate(c,plate_at+Vector3.UP*.45,face,Color(.94,.93,.9),Color(.75,.08,.06),[["അപകടം  DANGER
+			# Plates on the face over the track, every 12 m or so: danger, and the bridge's number.
+			var plates:=floori(phase/12.0)!=floori((phase+length)/12.0)
+			var plate_at:=a.lerp(b,over)+out*.03
+			if plates:_plate(c,plate_at+Vector3.UP*.45,face,Color(.94,.93,.9),Color(.75,.08,.06),[["അപകടം  DANGER
 25000 VOLTS",0.0,40,Color("b0150f")]],Vector2(1.1,.5))
-			if side>0:
+			if side>0 and plates and posmod(floori((phase+length)/12.0),2)==0:
 				var number:=1+absi(hash(id))%160
-				_plate(c,a.lerp(b,over)+out*.03-Vector3.UP*girder*.5,face,Color(.95,.78,.12),Color(.05,.05,.05),[["ROB No. %d" % number,0.0,48,Color("111111")]],Vector2(1.2,.4))
+				_plate(c,a.lerp(b,fposmod(over+.4,1.0))+out*.03+Vector3.UP*.42,face,Color(.95,.78,.12),Color(.05,.05,.05),[["ROB No. %d" % number,0.0,48,Color("111111")]],Vector2(1.2,.4))
 			# The soffit over the wires blackened by the engines' exhaust and the arcing.
-			var u0:=p-left+Vector3.DOWN*(girder+.015);var u1:=q-right+Vector3.DOWN*(girder+.015)
-			var u2:=q+right+Vector3.DOWN*(girder+.015);var u3:=p+left+Vector3.DOWN*(girder+.015)
+			var u0:=p-right_p*.9+Vector3.DOWN*.315;var u1:=q-right_q*.9+Vector3.DOWN*.315
+			var u2:=q+left_q*.9+Vector3.DOWN*.315;var u3:=p+left_p*.9+Vector3.DOWN*.315
 			c.batch.quad("span_grime",u0,u1,u2,u3,Vector3.DOWN,Color(.3,.3,.3))
 		elif Dressing.roll(id+str(roundi(mid.x))+str(roundi(mid.z)),91+int(side))<.35:
-			_advert(c,a.lerp(b,.5)+out*.13,face,id,side,length)
-		# Rain streaks down the girder face, whitewash under the coping here and there.
+			_advert(c,a.lerp(b,.5)+out*.02,face,id,side,length)
+		# Rain streaks down the barrier and the edge beam, whitewash under the coping here and there.
 		var x:=.4
 		var n:=0
 		while x<length-.3:
@@ -91,15 +94,15 @@ static func rob(c, feature: Dictionary, p: Vector3, q: Vector3, left: Vector3, r
 			var r:=Dressing.roll(id,n*7+int(side*3)+roundi(p.x))
 			var at:=a.lerp(b,x/length)+out*.012
 			if r<.5:
-				# A streak from the deck's drip down the girder, darkest at the top.
-				var run:=girder*(.6+.4*r)
+				# A streak from under the coping, darkest at the top.
+				var run:=1.35*(.5+r)
 				var w:=.06+.1*fposmod(r*5.3,1.0)
-				c.batch.box("span_grime",at-Vector3.UP*(run*.3+.04),Vector3(w,run*.6,.008),Color(.62,.62,.6),face)
-				c.batch.box("span_grime",at-Vector3.UP*(run*.8+.04),Vector3(w*.7,run*.4,.008),Color(.8,.8,.78),face)
+				c.batch.box("span_grime",at+Vector3.UP*(.98-run*.3),Vector3(w,run*.6,.008),Color(.62,.62,.6),face)
+				c.batch.box("span_grime",at+Vector3.UP*(.98-run*.8),Vector3(w*.7,run*.4,.008),Color(.8,.8,.78),face)
 			elif r>.9:
 				# Pigeons' whitewash run down from the coping.
 				var drop:=.2+.3*fposmod(r*9.1,1.0)
-				c.batch.box("span_paint",at-Vector3.UP*(drop*.5+.02),Vector3(.05+.06*fposmod(r*4.7,1.0),drop,.012),Color(.84,.83,.78),face)
+				c.batch.box("span_paint",at+Vector3.UP*(1.0-drop*.5),Vector3(.05+.06*fposmod(r*4.7,1.0),drop,.012),Color(.84,.83,.78),face)
 			x+=.6+.9*r
 
 ## A plate on a face: a border box, a face box and its lines [text, y, size, colour].

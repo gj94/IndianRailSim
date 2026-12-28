@@ -255,8 +255,8 @@ func build_station(index: int) -> Dictionary:
 		var detail: Dictionary=station.platform_details[eid]
 		if detail.platform_width<=0:continue
 		var side: float=detail.platform_side
-		var at:=graph.position_relative(eid,edge.length*.5-110,origin)
-		var forward:=graph.tangent(eid,edge.length*.5-110,1)
+		var at:=graph.position_relative(eid,preload("res://game/station_furniture.gd").middle_of(edge)-110,origin)
+		var forward:=graph.tangent(eid,preload("res://game/station_furniture.gd").middle_of(edge)-110,1)
 		if detail.platform_width>=4.4:
 			props.place("tea_kiosk",at+forward.cross(Vector3.UP)*side*(2.02+detail.platform_width*.6)+Vector3.UP*1.27,atan2(forward.x,forward.z))
 	preload("res://game/station_precinct_view.gd").draw(batch,geo,world,station,origin,props)
@@ -324,6 +324,11 @@ func build_ohe(eid: String,start: float,end: float,ohe_layout) -> Dictionary:
 		preload("res://game/sky_water_life.gd").wire(self,span) # agent skywater: drongos on the catenary (docs/sky-water-life.md)
 
 	for support in ohe_layout.plans(eid,start,end,origin):
+		var over: Dictionary=geo.bridge_at(support.chainage)
+		support.on_bridge=not over.is_empty()
+		if support.on_bridge and over.get("water_height")==null:
+			support.feet={}
+			for post: Vector3 in support.posts:support.feet[post]=geo.ground_at(post.x+origin.x,post.z+origin.z)-origin.y
 		ohe_layout.draw(batch,support)
 		_mast_numbers(support,ohe_layout)
 		preload("res://game/sky_water_life.gd").mast(self,support) # agent skywater: crows on mast tops (docs/sky-water-life.md)

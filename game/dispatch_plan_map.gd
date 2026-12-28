@@ -1071,24 +1071,36 @@ func _draw_stations(avoid: Array = []) -> void:
 		var seaward := _shown(Vector2(-1, 0)) * (-1.0 if Frames.on_line(_frames, s) else 1.0)
 		var side_sign := 1.0 if normal.dot(seaward) >= 0 else -1.0
 		var reach: Vector2 = _reach.get(index, Vector2.ZERO)
-		var rim := _view * _world(s, _spread_at(s, (reach.y if side_sign > 0 else reach.x) + side_sign * 4.0))
-		var out := normal * side_sign
-		var anchor := rim + out * (16.0 if wide else 11.0)
-		var extent := Vector2(_width(caption, font_size, weight), 20)
 		var inventory := ""
+		var extent := Vector2(_width(caption, font_size, weight), 20)
 		if span < 18000:
 			var faces := preload("res://sim/platform_faces.gd").entries(st).size()
 			inventory = "%s · %d platform%s · %d tracks" % [st.get("display_code", st.code), faces, "" if faces == 1 else "s", st.get("platform_tracks", []).size()]
 			if not st.get("passenger_open", true): inventory += " · closed"
 			extent = Vector2(maxf(extent.x, _width(inventory, 11)), 36)
-		var corner := Vector2(anchor.x - extent.x if out.x < -.25 else (anchor.x if out.x > .25 else anchor.x - extent.x * .5), anchor.y - (extent.y * .5 if absf(out.x) > .25 else (extent.y if out.y < 0 else 0.0)))
-		corner = corner.clamp(Vector2(8, 8), (size - extent - Vector2(8, 44)).max(Vector2(8, 8)))
-		var rect := Rect2(corner, extent)
 		var spot := _view * here
-		var clear := true
-		for other: Rect2 in taken:
-			if other.intersects(rect.grow(3)):
-				clear = false
+		var rim := Vector2.ZERO
+		var out := Vector2.ZERO
+		var rect := Rect2()
+		var clear := false
+		# On its own side of the line; at map scale on the other where that side is taken.
+		for side: float in ([side_sign] if wide else [side_sign, -side_sign]):
+			rim = _view * _world(s, _spread_at(s, (reach.y if side > 0 else reach.x) + side * 4.0))
+			out = normal * side
+			var anchor := rim + out * (16.0 if wide else 11.0)
+			var corner := Vector2(anchor.x - extent.x if out.x < -.25 else (anchor.x if out.x > .25 else anchor.x - extent.x * .5), anchor.y - (extent.y * .5 if absf(out.x) > .25 else (extent.y if out.y < 0 else 0.0)))
+			corner = corner.clamp(Vector2(8, 8), (size - extent - Vector2(8, 44)).max(Vector2(8, 8)))
+			rect = Rect2(corner, extent)
+			clear = not taken.any(func(other: Rect2): return other.intersects(rect.grow(3)))
+			if clear: break
+		# A principal station between others so close that both sides are taken (Pollachi, Guruvayur): any way it has room.
+		if not clear and not wide and (key_station or index == focus_index):
+			for way: Vector2 in [Vector2(0, -1), Vector2(0, 1), Vector2(.7, -.7), Vector2(-.7, -.7), Vector2(.7, .7), Vector2(-.7, .7)]:
+				var anchor := spot + way * 13.0
+				var corner := Vector2(anchor.x + (way.x * .714 - .5) * extent.x, anchor.y + (way.y * .5 - .5) * extent.y) if way.x != 0.0 else Vector2(anchor.x - extent.x * .5, anchor.y - (extent.y if way.y < 0.0 else 0.0))
+				var other := Rect2(corner, extent)
+				if not Rect2(Vector2(8, 8), size - Vector2(16, 52)).encloses(other) or taken.any(func(o: Rect2): return o.intersects(other.grow(3))): continue
+				rect = other; out = Vector2.ZERO; clear = true
 				break
 		if not wide:
 			# At map scale a station is a ring on the line, a larger one for the principal stations.

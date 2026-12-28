@@ -16,6 +16,8 @@ extends RefCounted
 ## nothing here draws from the chunk's own random sequence.
 const StationSites := preload("res://game/coastal_station_sites.gd")
 const GhatWorks := preload("res://game/ghat_works.gd")
+const Tamil := preload("res://game/tamil_towns.gd")
+const Towns := preload("res://game/kerala_towns.gd")
 const KIND := "architecture_detail"
 const PLAIN := 0.0          # vertex colour with the shader's damp and dirt
 const DISTEMPER := 10.0/15.0 # plastered and painted (scenery_architecture.gdshader category 10)
@@ -44,11 +46,19 @@ static func add(c) -> void:
 		c.root.set_meta("trackside_details",counts);return
 	var streams:=_stream_crossings(c,pieces)
 	var homes:=_homes(c)
+	var taken:={} # the steps where a wall or fence stands
+	var crossings:=_road_crossings(c,pieces)
+	# (Kept on the tile: whoever repeats the walls' rule asks _boundary_ok() the same.)
+	if not c.open.is_empty():
+		c.set_meta("wall_crossings",crossings.map(func(x):return x.s))
+		c.set_meta("wall_homes",homes)
 	for piece in pieces:
 		_culverts(c,piece,streams,counts)
 		_cess(c,piece,counts)
-		for side in [-1.0,1.0]:_boundary(c,piece,side,homes,counts)
-	for crossing in _road_crossings(c,pieces):
+		for side in [-1.0,1.0]:_boundary(c,piece,side,homes,counts,taken)
+	# Where the real houses are mapped, their walls fill what this rule leaves open.
+	if not c.open.is_empty():counts.railway_walls=load("res://game/railway_walls.gd").add(c,pieces,homes,taken,crossings)
+	for crossing in crossings:
 		if _hut(c,crossing):
 			counts.huts+=1
 			_where("hut",crossing.s,crossing.piece)
@@ -185,7 +195,6 @@ static func _culvert(c,piece: Dictionary,s: float) -> bool:
 	var f:=_frame(piece,s)
 	if _near_station(geo,f.p,60):return _no(c,"station")
 	var length:=4.5+3.0*_hash01(s,73)
-	var white:=_hash01(s,74)<.3
 	var sides:=[]
 	for side in [-1.0,1.0]:
 		var d:=_outer(geo,f,side,CULVERT_CLEAR)
@@ -199,8 +208,10 @@ static func _culvert(c,piece: Dictionary,s: float) -> bool:
 			if not c.occupancy.clear(_local(c,f.p+f.right*side*(d+.2)+f.along*e),1.0):return _no(c,"occupied")
 		sides.append([side,d])
 	var rail_y: float=f.p.y
-	var stone:=_c(.86,.85,.80,PLAIN) if white else _c(.50,.50,.47,PLAIN)
-	var coping:=_c(.93,.92,.88,PLAIN) if white else _c(.58,.57,.54,PLAIN)
+	# Old rubble masonry or old concrete, both dark with damp.
+	var masonry:=_hash01(s,74)<.45
+	var tone:=_hash01(s,75)
+	var stone:=_c(.44,.44,.40,PLAIN) if masonry else _c(.47,.46,.42,PLAIN)
 	var mouths:=[]
 	for pair in sides:
 		var side: float=pair[0];var d: float=pair[1]
@@ -210,21 +221,22 @@ static func _culvert(c,piece: Dictionary,s: float) -> bool:
 		var ground: float=_h(c,local.x,local.y)
 		var outer_ground: float=_h(c,local.x+f.right.x*side*2.5,local.y+f.right.z*side*2.5)
 		mouths.append([face+f.right*side*.2,f.right*side,outer_ground])
+		# Between this track and the next one it would stand in the ballast: the water keeps its mouth
+		# there, but nothing is drawn (Kovilpatti, 28 December 2026).
+		var hidden:=track_behind(c,face)
+		if c.root!=null:
+			var walls: Array=c.root.get_meta("culvert_walls",[]);walls.append({at=face,drawn=not hidden});c.root.set_meta("culvert_walls",walls)
+		if hidden:continue
 		var top:=rail_y+.75
 		var bottom:=minf(ground,outer_ground)-.35
 		if top-bottom>6.0:bottom=top-6.0
 		# The headwall (its body runs down the bank to the stream bed) and its coping.
-		var centre:=Vector3(face.x,(top+bottom)*.5,face.z)
-		c.batch.box(KIND,_lv(c,centre),Vector3(.36,top-bottom,length),stone,basis)
-		c.batch.box(KIND,_lv(c,Vector3(face.x,top+.05,face.z)),Vector3(.46,.1,length+.1),coping,basis)
-		# Painted number: black on the whitewash, or a white panel on bare concrete,
-		# on the face towards the track at the end the driver meets first.
+		_headwall(c,face,f.along,f.right*-side,top,ground,bottom,length,masonry,tone,100+posmod(roundi(s)*2+int(side),397))
+		# Its number: black on a patch of whitewash long grown grey, on the face towards the
+		# track at the end the driver meets first.
 		var plate: Vector3=face-f.right*side*.19+f.along*(-length*.5+.75)
-		if white:
-			c.batch.box(KIND,_lv(c,Vector3(plate.x,top-.33,plate.z)),Vector3(.02,.26,.62),_c(.06,.06,.06,PLAIN),basis)
-		else:
-			c.batch.box(KIND,_lv(c,Vector3(plate.x,top-.33,plate.z)),Vector3(.02,.36,.8),_c(.90,.89,.84,PLAIN),basis)
-			c.batch.box(KIND,_lv(c,Vector3(plate.x-f.right.x*side*.012,top-.33,plate.z-f.right.z*side*.012)),Vector3(.02,.18,.5),_c(.06,.06,.06,PLAIN),basis)
+		c.batch.box(KIND,_lv(c,Vector3(plate.x,top-.33,plate.z)),Vector3(.02,.30,.66),_c(.70,.69,.62,PLAIN),basis)
+		c.batch.box(KIND,_lv(c,Vector3(plate.x-f.right.x*side*.012,top-.33,plate.z-f.right.z*side*.012)),Vector3(.02,.18,.46),_c(.09,.09,.09,PLAIN),basis)
 		# A high bank: wing walls splay down it and the culvert mouth shows at the toe.
 		# Not towards another line close by: the wings reach 2.6 m out, and between the
 		# Walayar ghat's two lines they came 1.86 m from the other line's track at
@@ -254,6 +266,30 @@ static func _culvert(c,piece: Dictionary,s: float) -> bool:
 	if mouths.size()==2:preload("res://game/weather_water_culverts.gd").add_pair(mouths,rail_y)
 	return true
 
+## The body of a headwall and its coping, weathered as the walls along the line are (streaks under
+## the coping, moss, a splashed foot): slots from 100 on in scenery_architecture.gdshader.
+static func _headwall(c,face: Vector3,along: Vector3,toward: Vector3,top: float,ground: float,bottom: float,length: float,masonry: bool,tone: float,slot: int) -> void:
+	const Pen:=preload("res://game/house_mesh.gd")
+	var colour:=Color(.105,.110,.088,6.0/15.0) if masonry else Color(.255,.245,.205,13.0/15.0)
+	var k:=lerpf(.70,1.05,tone);colour=Color(colour.r*k,colour.g*k,colour.b*k,colour.a)
+	var cap:=Color(.17*k,.165*k,.14*k,13.0/15.0)
+	var pen:=Pen.new(c.batch,Vector2.ZERO,Vector2(along.x,along.z),Vector2(-along.z,along.x))
+	pen.slot=256.0*slot
+	ground=minf(ground,top-.3)
+	var at:=_lv(c,Vector3(face.x,ground,face.z))
+	var high:=maxf(.3,top-ground);var foot:=maxf(0.0,top-high-bottom)
+	var u:=PackedVector2Array([Vector2(pen.slot+high+foot,-foot),Vector2(pen.slot,high),Vector2(pen.slot,high),Vector2(pen.slot+high+foot,-foot)])
+	var up:=Vector3.UP*high;var down:=Vector3.DOWN*foot
+	for q in [[toward,along,.18,length*.5],[-toward,along,.18,length*.5],[along,toward,length*.5,.18],[-along,toward,length*.5,.18]]:
+		var a: Vector3=at+q[0]*q[2]-q[1]*q[3];var b: Vector3=at+q[0]*q[2]+q[1]*q[3]
+		pen.quad(a+down,a+up,b+up,b+down,q[0],colour,u,true)
+	# The coping: 5 cm over the faces, 10 cm deep.
+	var t:=PackedVector2Array([Vector2(pen.slot,high),Vector2(pen.slot,high),Vector2(pen.slot,high),Vector2(pen.slot,high)])
+	var lid:=Vector3.UP*(high+.1);var l: Vector3=along*(length*.5+.05);var w:=toward*.23
+	pen.quad(at-l+w+lid,at+l+w+lid,at+l-w+lid,at-l-w+lid,Vector3.UP,cap,t,true)
+	for q in [[w,l],[-w,l],[l,w],[-l,w]]:
+		pen.quad(at+q[0]-q[1]+up,at+q[0]-q[1]+lid,at+q[0]+q[1]+lid,at+q[0]+q[1]+up,(q[0] as Vector3).normalized(),cap,t,true)
+
 # --- railway land boundary --------------------------------------------------
 
 ## Houses near the line in this tile (local centres), to back the compound walls onto.
@@ -270,8 +306,35 @@ static func _home_near(homes: Array,local: Vector2,reach: float) -> bool:
 		if h.distance_squared_to(local)<reach*reach:return true
 	return false
 
+## A house within 40 m of the wall at `p`, on the wall's own side of the line and behind it, and
+## another within 80 m: one hut in a field has no wall along the line.
+static func home_behind(c,p: Vector3) -> bool:
+	var local:=_local(c,p)
+	var wall: float=c.geo.nearest_rail(p.x,p.z).distance
+	var beside:=false;var count:=0
+	for h: Vector2 in c.get_meta("wall_homes",[]):
+		var off:=h.distance_squared_to(local)
+		if off>80.0*80.0 or off>40.0*40.0 and count>=1 and not beside:continue
+		var q:=h+Vector2(c.origin.x,c.origin.z)
+		if c.geo.nearest_rail(q.x,q.y).distance<wall+1.0:continue
+		if _over_tracks(c,Vector2(p.x,p.z),q,wall):continue
+		count+=1;beside=beside or off<=40.0*40.0
+		if beside and count>=2:return true
+	return false
+
+## The way from a wall to a house crosses a track, so the wall would stand on the railway's own ground.
+static func _over_tracks(c,from: Vector2,to: Vector2,wall: float) -> bool:
+	var m:=(from+to)*.5
+	if c.geo.nearest_rail(m.x,m.y).distance<=wall*.9:return true
+	# (A track's envelope is 6.3 m wide.)
+	var n:=ceili(from.distance_to(to)/5.0)
+	for i in range(1,n):
+		var q:=from.lerp(to,float(i)/n)
+		if not _track_clear(c.geo,Vector3(q.x,0,q.y),0.0):return true
+	return false
+
 ## Runs of compound wall or post-and-wire fence along one side of a piece.
-static func _boundary(c,piece: Dictionary,side: float,homes: Array,counts: Dictionary) -> void:
+static func _boundary(c,piece: Dictionary,side: float,homes: Array,counts: Dictionary,taken: Dictionary={}) -> void:
 	var salt:=101 if side>0 else 211
 	var run_points:=[]
 	var run_style:=-1
@@ -295,12 +358,56 @@ static func _boundary(c,piece: Dictionary,side: float,homes: Array,counts: Dicti
 		if inside<3.0+12.0*_hash01(run,salt+1) or inside>RUN-3.0-9.0*_hash01(run,salt+2):style=-1
 		if style>=0 and not _boundary_ok(c,point,s):style=-1
 		if style!=run_style or run!=run_id:
+			run_style=_settle(c,run_points,run_style,run_id,side)
 			_emit(c,run_points,run_style,counts,run_id)
+			_take(taken,run_points,run_style,roundi(s/STEP),side)
 			run_points=[]
 		run_style=style;run_id=run
 		if style>=0:run_points.append(point)
 		s+=STEP
+	run_style=_settle(c,run_points,run_style,run_id,side)
 	_emit(c,run_points,run_style,counts,run_id)
+	_take(taken,run_points,run_style,roundi(s/STEP),side)
+
+## What a run becomes where the real houses are mapped: a loose piece goes, and in Tamil Nadu's open
+## country most walls are a fence on posts.
+static func _settle(c,points: Array,style: int,run: int,side: float) -> int:
+	if _loose(c,points,style):return -1
+	if c.open.is_empty() or not style in [0,1] or points.is_empty() or _hash01(run,331+int(side))>FENCED or not dry_country(c,points[points.size()/2]):return style
+	_drop(c,points);return 2
+
+const FENCED := .85
+## Tamil Nadu outside its towns: few houses about.
+static func dry_country(c,p: Vector3) -> bool:
+	var at:=Vector2(p.x,p.z)
+	if not Tamil.tile_in_tn(c) or maxf(Tamil.country(c,at),Tamil.tn(c,at))<.5:return false
+	if Towns.intensity(Towns._towns(c),at)>.25:return false
+	var local:=_local(c,p);var near:=0
+	for h: Vector2 in c.get_meta("wall_homes",[]):
+		if h.distance_squared_to(local)<60.0*60.0:near+=1
+	return near<9
+
+static func _drop(c,points: Array) -> void:
+	var gone: Dictionary=c.get_meta("walls_dropped",{})
+	for p: Vector3 in points:gone[_spot(p)]=true
+	c.set_meta("walls_dropped",gone)
+
+## A wall of two panels is a loose piece in a field: where the real houses are mapped it goes, unless the
+## next tile carries it on. Whoever repeats the rule hears so from _boundary_ok().
+static func _loose(c,points: Array,style: int) -> bool:
+	if c.open.is_empty() or not style in [0,1] or points.size()>3:return false
+	for p: Vector3 in points:
+		var local:=_local(c,p)
+		if minf(minf(local.x,local.y),minf(512-local.x,512-local.y))<STEP:return false
+	_drop(c,points)
+	return true
+
+static func _spot(p: Vector3) -> Vector2i:return Vector2i(roundi(p.x*4),roundi(p.z*4))
+
+## Notes the steps of a run that was drawn: it ended one step before `next`.
+static func _take(taken: Dictionary,points: Array,style: int,next: int,side: float) -> void:
+	if style<0 or points.size()<3:return
+	for i in points.size():taken[Vector2i(next-1-i,int(side))]=true
 
 static func _boundary_ok(c,p: Vector3,s: float) -> bool:
 	var geo=c.geo
@@ -311,17 +418,35 @@ static func _boundary_ok(c,p: Vector3,s: float) -> bool:
 	if GhatWorks.in_rock_cut(s,6.0):return false
 	if not _track_clear(geo,p,3.0):return false
 	var lx:=clampf(local.x,0,511.9);var lz:=clampf(local.y,0,511.9)
-	if c._class_at(lx,lz) in [2,4,5,6,7,8]:return false
+	# "Road" and "building" are cells of 8 m: where the real houses are mapped, the exact outlines decide (below).
+	if c._class_at(lx,lz) in ([2,4,5,8] if not c.open.is_empty() else [2,4,5,6,7,8]):return false
 	if c._near_mapped_rail(local,6):return false
 	if not c.occupancy.clear(local,1.4):return false
+	# Where the real houses are mapped, a wall needs one of them behind it (a fence in open land does not).
+	if not c.open.is_empty() and _home_near(c.get_meta("wall_homes",[]),local,48.0) and not home_behind(c,p):return false
+	if c.get_meta("walls_dropped",{}).has(_spot(p)):return false
+	for at: float in c.get_meta("wall_crossings",[]):
+		if absf(at-s)<20.0:return false # who crosses must see the train
 	# Not down a steep bank or a cutting face.
 	var g: float=_h(c,local.x,local.y)
 	if absf(g-p.y)>3.5:return false
-	return true
+	return c.open.is_empty() or not track_behind(c,p)
+
+## Another track or a platform lies within 14 m on the far side: here is the railway's own ground, no boundary.
+static func track_behind(c,p: Vector3) -> bool:
+	var geo=c.geo
+	var away:=Vector2(geo.nearest_rail(p.x+1,p.z).distance-geo.nearest_rail(p.x-1,p.z).distance,geo.nearest_rail(p.x,p.z+1).distance-geo.nearest_rail(p.x,p.z-1).distance)
+	if away.length_squared()<.01:return true # half way between two tracks
+	away=away.normalized()
+	for t in [1.5,4.5,7.5,10.5,14.0]:
+		if not _track_clear(geo,Vector3(p.x+away.x*t,0,p.z+away.y*t),0.0):return true
+	return false
 
 ## Draws one run of points (absolute) as a wall or fence.
 static func _emit(c,points: Array,style: int,counts: Dictionary,run: int) -> void:
 	if style<0 or points.size()<3:return
+	if not c.open.is_empty(): # for the check in tests/test_railway_walls.gd
+		var drawn: Array=c.root.get_meta("old_boundary",[]);drawn.append(points);c.root.set_meta("old_boundary",drawn)
 	var o:=Vector2(c.origin.x,c.origin.z)
 	if style==2:
 		_fence(c,points)
@@ -336,7 +461,9 @@ static func _wall(c,points: Array,style: int,run: int) -> void:
 	var laterite:=style==0
 	var colour: Color
 	if laterite:colour=[_c(.60,.40,.30,PLAIN),_c(.54,.36,.27,PLAIN),_c(.64,.45,.34,PLAIN)][posmod(run,3)]
-	else:colour=[_c(.82,.76,.62,DISTEMPER),_c(.74,.68,.56,DISTEMPER),_c(.84,.74,.54,DISTEMPER),_c(.68,.64,.56,DISTEMPER)][posmod(run,4)]
+	# (Where the real houses are mapped it is the blocks game/railway_walls.gd builds with.)
+	if laterite and not c.open.is_empty():colour=Color(.175*lerpf(.8,1.2,_hash01(run,317)),.080,.050,6.0/15.0)
+	if not laterite:colour=[_c(.82,.76,.62,DISTEMPER),_c(.74,.68,.56,DISTEMPER),_c(.84,.74,.54,DISTEMPER),_c(.68,.64,.56,DISTEMPER)][posmod(run,4)]
 	var cap:=Color(colour.r*.92,colour.g*.92,colour.b*.92,colour.a) if laterite else _c(.58,.56,.52,DISTEMPER)
 	var plinth:=Color(colour.r*.62,colour.g*.62,colour.b*.55,colour.a)
 	var height:=1.3+.4*_hash01(run,311)

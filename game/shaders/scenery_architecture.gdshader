@@ -37,6 +37,116 @@ float noise(vec2 p) {
 uniform vec4 cloth_line = vec4(0.0); // a washing line in the model: x from, x to, its height at the posts, its dip (m); none by default
 uniform vec2 cloth_line_z = vec2(0.0, .3); // where that line runs: the model's z, and how far either side its cloth can hang
 uniform vec4 cloth_rock = vec4(0.0); // a big umbrella in the model: its pole's x and z, the height its canopy starts, its radius (m); none by default
+// --- the drawn houses (game/house_styles.gd, docs/houses.md) ---------------------------
+// Categories 5 (a wall with its windows), 6 (stone cladding and laterite blocks), 7 (ribbed
+// roofing sheet), 12 (one window), 14 (an open shop front) and 13 (a painted wall that knows its height). 5, 6 and 13
+// carry in UV.x 256 for each building's slot plus a coordinate, as category 11 does.
+// One window: w.x runs 0..panes (whole numbers are its mullions), w.y 0..1 upwards. kind:
+// 0 painted grille over glass, 1 timber shutters, 2 wide modern glass.
+void house_window(vec2 w,float seed,float kind,float mpp,inout vec3 paint,inout float rough,inout float metal,inout vec3 light,float eye) {
+ float pick=fract(seed*17.31+.13);
+ vec3 frame_paint=pick<.34 ? vec3(.62,.61,.56) : (pick<.62 ? vec3(.17,.095,.05) : (pick<.80 ? vec3(.06,.065,.07) : vec3(.13,.27,.27)));
+ if(kind>.5 && kind<1.5) frame_paint=pick<.6 ? vec3(.20,.11,.06) : (pick<.85 ? vec3(.12,.26,.22) : vec3(.42,.40,.34));
+ if(kind>1.5) frame_paint=pick<.6 ? vec3(.05,.052,.055) : vec3(.66,.66,.63);
+ float fx=min(fract(w.x),1.0-fract(w.x)),fy=min(w.y,1.0-w.y);
+ float frame=max(1.0-smoothstep(.06,.09,fx),1.0-smoothstep(.030,.045,fy));
+ float transom=kind<1.5 && pick<.55 ? 1.0-smoothstep(.014,.026,abs(w.y-.74)) : 0.0;
+ frame=max(frame,transom);
+ float cell=hash(vec2(floor(w.x)+3.0,floor(seed*997.0)));
+ // The room: dark, darker below its reveal, a paler band where the sky stands in the glass.
+ vec3 room=mix(vec3(.020,.026,.028),vec3(.085,.105,.115),smoothstep(.15,.95,w.y+cell*.25))*mix(.55,1.0,1.0-smoothstep(.80,1.0,w.y));
+ float curtain=step(fract(seed*7.7),.45)*step(.5-abs(fract(w.x)-.5),mix(.12,.45,cell));
+ vec3 cloth=mix(vec3(.46,.43,.36),mix(vec3(.38,.20,.17),vec3(.22,.32,.36),step(.5,fract(seed*3.9))),step(.6,fract(seed*5.1)));
+ room=mix(room,cloth*(.62+.20*sin(w.x*46.0)*(1.0-smoothstep(.01,.03,mpp))),curtain*.8);
+ float lamp=fract(seed*61.7+.31);
+ float lit=window_night*smoothstep(seed-.055,seed+.055,window_occupancy);
+ if(window_night>0.0) lit*=wm_window_on(window_night,fract(lamp*5.3+seed*3.1))/window_night;
+ lit*=step(.28,lamp)*mix(.8,1.25,fract(lamp*7.31));
+ vec3 warmth=wm_window_light(mix(vec3(1.0,.64,.30),vec3(.86,1.02,1.2),step(.5,fract(seed*5.71+lamp*3.17))),lamp,seed,eye);
+ light=warmth*lit*2.6*mix(1.0,.55,curtain);
+ rough=.16; metal=.12;
+ float leaves=0.0;
+ if(kind>.5 && kind<1.5) {
+  // Timber leaves: about half stand shut, planked and framed.
+  leaves=step(cell,.52);
+  float plank=mix(.90,smoothstep(.0,.10,fract(w.x*5.0))*.25+.75,1.0-smoothstep(.008,.02,mpp));
+  room=mix(room,frame_paint*plank*mix(.85,1.1,cell),leaves);
+  light*=1.0-leaves; rough=mix(rough,.8,leaves);
+ }
+ if(kind<1.5) {
+  float close_by=1.0-smoothstep(.008,.024,mpp);
+  float bars=max(smoothstep(.74,.84,fract(w.x*5.2)),1.0-smoothstep(.010,.020,abs(fract(w.y*3.0+.5)-.5)*.33));
+  bars=mix(.20,bars,close_by)*(1.0-leaves);
+  room=mix(room,frame_paint*.8,bars);
+  light*=1.0-bars*.85;
+ }
+ paint=mix(room,frame_paint,frame);
+ light*=1.0-frame;
+ rough=mix(rough,.6,frame);
+}
+// An open shop front (category 14, game/shop_styles.gd) looked into: a room 2.6 m high and
+// 3 m deep behind the wall, its shelves drawn by trade, a counter in front. w: metres across,
+// metres up; way: the eye's direction along the wall, up and inwards. After closing time (and
+// before opening) its rolling shutter is down.
+vec3 shop_goods(vec2 at,int trade,float seed,float fine) {
+ // Shelf height, width of one thing, how colourful, how full.
+ vec4 kind=vec4(.40,.13,.55,.90);
+ vec3 base=vec3(.34,.26,.16);
+ if(trade==1) { kind=vec4(.36,.22,.25,.70); base=vec3(.40,.26,.13); }
+ else if(trade==2) { kind=vec4(.30,.42,.85,.96); base=vec3(.42,.38,.33); }
+ else if(trade==3) { kind=vec4(.26,.09,.28,.92); base=vec3(.50,.54,.54); }
+ else if(trade==4) { kind=vec4(.46,.20,.40,.70); base=vec3(.44,.50,.56); }
+ else if(trade==5) { kind=vec4(.42,.16,.45,.75); base=vec3(.22,.21,.20); }
+ else if(trade==6) { kind=vec4(.30,.14,.12,.80); base=vec3(.46,.10,.09); }
+ else if(trade==7) { kind=vec4(.80,1.10,.12,.45); base=vec3(.46,.50,.48); }
+ else if(trade==8) { kind=vec4(1.30,.60,.14,.30); base=vec3(.54,.52,.44); }
+ else if(trade==9) { kind=vec4(.34,.40,.65,.80); base=vec3(.28,.28,.20); }
+ float row=floor(at.y/kind.x),up=fract(at.y/kind.x);
+ float item=floor(at.x/kind.y+hash(vec2(row,seed*91.0))*.7);
+ float pick=hash(vec2(item,row+floor(seed*811.0)));
+ vec3 hue=.10+.55*vec3(hash(vec2(item*3.0,row+5.0)),hash(vec2(item*3.0+1.0,row+17.0)),hash(vec2(item*3.0+2.0,row+29.0)));
+ if(trade==6) hue=vec3(.72,.50,.14);
+ vec3 thing=mix(vec3(dot(hue,vec3(.33))),hue,kind.z);
+ float there=step(pick,kind.w)*step(up,mix(.55,.88,fract(pick*7.7)));
+ vec3 shelf=mix(base*.45,thing,there);
+ shelf=mix(shelf,base,step(.93,up));
+ return mix(mix(base*.45,vec3(dot(hue,vec3(.33)))*.8+base*.2,.6),shelf,fine);
+}
+void house_shop(vec2 w,float wide,int trade,float seed,vec3 way,float mpp,inout vec3 paint,inout float rough,inout float metal,inout vec3 light) {
+ float open_=smoothstep(seed*.20+.44,seed*.20+.47,window_occupancy);
+ float fine=1.0-smoothstep(.03,.10,mpp);
+ // Where the look meets the room.
+ float depth=3.0,go=depth/max(way.z,.05);
+ float side=way.x>0.0 ? (wide-w.x)/max(way.x,.0001) : w.x/max(-way.x,.0001);
+ float level=way.y>0.0 ? (2.6-w.y)/max(way.y,.0001) : w.y/max(-way.y,.0001);
+ vec3 inside; float far_=1.0,reach=go;
+ if(level<go && level<side) {
+  reach=level;
+  vec2 q=vec2(w.x+way.x*level,way.z*level); far_=q.y/depth;
+  if(way.y>0.0) inside=vec3(.42)+2.2*step(abs(q.y-1.1),.05)*step(abs(q.x-wide*.5),.65);
+  else inside=fract(seed*5.3)<.5 ? vec3(.24,.17,.13) : vec3(.26,.25,.23);
+ } else if(side<go) { reach=side; vec2 q=vec2(way.z*side,w.y+way.y*side); far_=q.x/depth; inside=shop_goods(q,trade,seed+.37,fine)*.8; }
+ else { vec2 q=w+way.xy*go; inside=shop_goods(q,trade,seed,fine); }
+ float c=.75/max(way.z,.05); vec2 k=w+way.xy*c;
+ if(trade!=8 && k.y<.98 && k.x>.25 && k.x<wide*.70 && k.y>0.0) {
+  far_=.2; reach=c;
+  bool glass=trade==1 || trade==6 || trade==4 || trade==3;
+  inside=k.y>.93 ? vec3(.44,.42,.38) : (glass ? mix(vec3(.10,.12,.13),shop_goods(k+vec2(3.0,.1),trade,seed+.61,fine),.6) : mix(vec3(.26,.15,.08),vec3(.40,.42,.44),step(.5,fract(seed*7.3))));
+ }
+ // One tube under the ceiling, 1.1 m in: the light falls off to the corners, the floor and the back.
+ vec3 to_lamp=vec3(w+way.xy*reach,way.z*reach)-vec3(wide*.5,2.45,1.1); to_lamp.x=max(abs(to_lamp.x)-.6,0.0);
+ float fall=1.0/(.50+.95*dot(to_lamp,to_lamp));
+ vec3 lamp_=mix(vec3(.90,1.0,1.10),vec3(1.0,.74,.44),step(.72,fract(seed*3.7)));
+ paint=inside*mix(.46,.07,far_)*mix(.55,1.0,smoothstep(2.7,1.4,w.y));
+ light=inside*lamp_*fall*(window_night*1.5+.10)*open_;
+ rough=.8; metal=0.0;
+ // The rolling shutter: ribbed steel, painted on most.
+ vec3 steel=fract(seed*9.7)<.45 ? vec3(.40,.42,.43) : (fract(seed*9.7)<.65 ? vec3(.10,.22,.34) : (fract(seed*9.7)<.85 ? vec3(.12,.28,.20) : vec3(.40,.12,.08)));
+ float rib=mix(.92,.72+.36*abs(fract(w.y/.085)-.5)*2.0,1.0-smoothstep(.015,.045,mpp));
+ float down=max(1.0-open_,step(2.42,w.y)); // rolled up under the lintel by day
+ paint=mix(paint,steel*rib,down); light*=1.0-down;
+ rough=mix(rough,.5,down); metal=.25*down;
+}
 vec3 mapped_normal(vec3 n,vec3 p,vec2 uv,vec3 bump) {
  vec3 p2=cross(dFdy(p),n),p1=cross(n,dFdx(p));
  vec2 a=dFdx(uv),b=dFdy(uv);
@@ -77,7 +187,13 @@ void fragment() {
  // The building's own seed and the height above its floor, for the weathering.
  float wear_seed=instanced_palette ? variation.x : hash(floor(world_pos.xz/11.0));
  float wear_height=instanced_palette ? local_pos.y : -100.0;
- if(category==11) { wear_seed=fract(floor(UV.x/256.0)*.6180339); wear_height=UV.y; }
+ if(category==11 || category==5 || category==13 || category==6) { wear_seed=fract(floor(UV.x/256.0)*.6180339); wear_height=UV.y; }
+ int wear_as=category; // what house_wear.gdshaderinc weathers it as
+ // Slots 1-12: painted within a few years; 13-40: some monsoons old; 41 on: flats.
+ float slot_=floor(UV.x/256.0);
+ // A boundary wall along the line (game/railway_walls.gd): UV.x counts down from its coping.
+ bool boundary=slot_>99.5 && (category==13 || category==6);
+ float keep=category==13 || category==5 ? (slot_<12.5 ? .22 : (slot_<40.5 ? .34+.42*fract(slot_*.381966) : .40)) : (category==6 || category==7 ? .75 : 1.0);
  vec3 n=abs(normalize(local_normal));
  vec2 uv=local_pos.xy;
  if(n.y>n.x && n.y>n.z) uv=local_pos.xz;
@@ -193,6 +309,107 @@ void fragment() {
   normal=texture(wall_normal,uv/2.0).rgb;
   normal_depth=.8;
   rough=.88; weather=.45;
+ } else if(category==13 || category==5) {
+  // A drawn house's wall: its own paint over plaster. Category 5 carries its windows too
+  // (houses beyond about 130 m of the line, and the walls of flats): UV.x counts window
+  // columns, UV.y is metres above the floor, storeys of 3 m.
+  wear_as=10;
+  float grain=dot(texture(wall_albedo,uv/2.0).rgb,vec3(.333));
+  paint*=mix(.94,1.04,noise(uv*.35))*mix(.86,1.06,grain);
+  normal=texture(wall_normal,uv/2.0).rgb; normal_depth=.45;
+  rough=.86; weather=.26;
+  if(category==5 && UV.y>=0.0) {
+   float u=mod(UV.x,256.0),slot=floor(UV.x/256.0);
+   float column=floor(u),level=floor(UV.y/3.0),cx=fract(u),cy=fract(UV.y/3.0);
+   float home=hash(vec2(slot,column*7.0+level*131.0));
+   float kind_=hash(vec2(slot*3.0+column,91.0));
+   float mpp=house_mpp(world_pos);
+   vec3 trim=mix(paint*.72,vec3(.70,.69,.64),step(.45,fract(wear_seed*5.0)));
+   vec3 light=vec3(0.0);
+   if(slot>40.0) {
+    // Flats: the same opening all the way up each column: balconies, windows, bathroom vents.
+    if(kind_<.40) {
+     vec2 w=vec2((cx-.08)/.84,(cy-.02)/.80);
+     if(w.x>0.0 && w.x<1.0 && w.y>0.0 && w.y<1.0) {
+      float m=0.0;
+      house_window(vec2(w.x*3.0,w.y),home,2.0,mpp,paint,rough,m,light,length(VERTEX));
+      paint*=.62; light*=.7;
+      float rail=step(w.y,.40);
+      vec3 bars=fract(wear_seed*11.0)<.5 ? trim*1.05 : mix(paint,vec3(.22,.23,.24),.55+.45*step(.5,fract(w.x*22.0))*(1.0-smoothstep(.01,.03,mpp)));
+      float wash=step(.72,home)*step(.44,w.y)*step(w.y,.72)*step(.25,hash(vec2(floor(w.x*6.0),home*97.0)));
+      paint=mix(paint,.55*vec3(hash(vec2(floor(w.x*6.0),slot)),hash(vec2(floor(w.x*6.0),slot+9.0)),hash(vec2(floor(w.x*6.0),slot+5.0)))+.12,wash);
+      paint=mix(paint,bars,rail); light*=1.0-rail*.8;
+      wear_as=8;
+     }
+    } else {
+     bool vent=kind_>.86;
+     vec2 half_=vent ? vec2(.10,.09) : vec2(.25,.215);
+     vec2 w=(vec2(cx,cy)-vec2(.5,vent ? .66 : .53)+half_)/(half_*2.0);
+     if(w.x>0.0 && w.x<1.0 && w.y>0.0 && w.y<1.0) {
+      house_window(vec2(w.x*(vent ? 1.0 : 2.0),w.y),home,2.0,mpp,paint,rough,metal,light,length(VERTEX));
+      wear_as=4;
+     } else if(!vent && abs(cx-.5)<.33 && cy>.77 && cy<.81) paint=trim;
+     else if(!vent && abs(cx-.5)<.33 && cy>.70 && cy<=.77) paint*=.62;
+     // An air conditioner's box beside some windows.
+     if(!vent && home>.78 && cx>.80 && cx<.95 && cy>.36 && cy<.55) { paint=vec3(.55,.55,.52)*(.6+.4*step(.03,abs(cy-.455))); wear_as=8; }
+    }
+    if(cy>.955) paint=mix(paint,trim,.8);
+   } else if(kind_<.86) {
+    vec2 w=(vec2(cx,cy)-vec2(.5,.52)+vec2(.22,.21))/vec2(.44,.42);
+    if(w.x>0.0 && w.x<1.0 && w.y>0.0 && w.y<1.0) {
+     house_window(vec2(w.x*2.0,w.y),home,fract(wear_seed*3.0)<.7 ? 0.0 : 2.0,mpp,paint,rough,metal,light,length(VERTEX));
+     wear_as=4;
+    } else if(abs(cx-.5)<.30 && cy>.75 && cy<.79) paint=trim;
+    else if(abs(cx-.5)<.30 && cy>.69 && cy<=.75) paint*=.60;
+   }
+   EMISSION=light;
+  }
+ } else if(category==12) {
+  wear_as=4;
+  vec3 light=vec3(0.0);
+  house_window(UV,COLOR.r,floor(COLOR.g*2.0+.5),house_mpp(world_pos),paint,rough,metal,light,length(VERTEX));
+  EMISSION=light; weather=.03;
+ } else if(category==14) {
+  // UV: metres across, 0..1 of 2.6 m up; COLOR: seed, trade/16, width/12.
+  wear_as=8; weather=.0; keep=0.0;
+  vec3 look=(INV_VIEW_MATRIX*vec4(normalize(VERTEX),0.0)).xyz;
+  vec3 beside=cross(vec3(0.0,1.0,0.0),world_normal);
+  vec3 light=vec3(0.0);
+  house_shop(vec2(UV.x,UV.y*2.6),COLOR.b*12.0,int(floor(COLOR.g*16.0+.5)),COLOR.r,vec3(dot(look,beside),look.y,-dot(look,world_normal)),house_mpp(world_pos),paint,rough,metal,light);
+  EMISSION=light;
+ } else if(category==6) {
+  // Laterite blocks (reddish paint), rubble in mortar (a greenish grey) or slips of cut stone (grey and brown).
+  bool laterite=COLOR.r>COLOR.b*1.6,rubble=COLOR.g>COLOR.r*1.02;
+  vec2 size=laterite ? vec2(.40,.22) : (rubble ? vec2(.38,.24) : vec2(.34,.095));
+  float along=dot(world_pos.xz,normalize(vec2(-world_normal.z,world_normal.x)+vec2(.0001)));
+  float high=world_pos.y;
+  if(rubble) { vec2 q=vec2(along,high); along+=(noise(q*3.1)-.5)*.34; high+=(noise(q*2.7+31.0)-.5)*.30; }
+  if(laterite) high+=(noise(vec2(along*1.7,floor(high/.22)*3.1))-.5)*.05;
+  float row=high/size.y,course=floor(row);
+  float at=along/size.x+hash(vec2(course,7.0));
+  float near_=1.0-smoothstep(size.y*.22,size.y*.6,house_mpp(world_pos));
+  float one=mix(.5,hash(vec2(floor(at),course)),near_);
+  float joint=max(1.0-smoothstep(.02,.06,min(fract(at),1.0-fract(at))),1.0-smoothstep(.05,.13,min(fract(row),1.0-fract(row))));
+  paint*=mix(.62,1.32,one);
+  if(rubble) paint=mix(paint,vec3(.30,.29,.25),joint*near_*.62)*mix(.80,1.08,noise(vec2(along,world_pos.y)*22.0));
+  else if(laterite) {
+   // Laid nearly dry: thin sunk joints of the stone's own mud. The stone is full of pits, and the monsoons blacken it in patches.
+   paint*=1.0-.42*joint*near_;
+   paint*=mix(1.0,mix(.55,1.15,smoothstep(.28,.55,noise(vec2(along,world_pos.y)*26.0))),near_);
+   float aged=smoothstep(.35,.75,noise(vec2(along*.55,world_pos.y*1.5+3.0))*.6+noise(vec2(along*2.3,world_pos.y*3.1))*.4);
+   paint=mix(paint,vec3(.052,.043,.034),aged*.70);
+  }
+  else paint*=1.0-.55*joint*near_;
+  rough=.93; weather=.40; wear_as=8;
+ } else if(category==7) {
+  // Profiled roofing sheet: UV.x metres along the eave. A rib every 20 cm, a lap every 1.05 m.
+  float mpp=house_mpp(world_pos),near_=1.0-smoothstep(.03,.09,mpp);
+  float rib=fract(UV.x/.20);
+  float shade=smoothstep(.0,.12,rib)*(1.0-smoothstep(.22,.34,rib));
+  paint*=mix(1.0,mix(.80,1.14,shade),near_);
+  paint*=1.0-.22*(1.0-smoothstep(.0,.035,abs(fract(UV.x/1.05)-.5)*1.05))*(1.0-smoothstep(.02,.06,mpp));
+  paint*=mix(.86,1.05,noise(vec2(UV.x*.9,UV.y*.18)));
+  metal=.22; rough=.50; weather=.30; wear_as=3;
  } else if(category==8) {
   rough=.66; weather=.10;
  } else if(category==10) {
@@ -211,15 +428,31 @@ void fragment() {
  if(category==1) dirt+=(1.0-smoothstep(.01,.55,mod(3.28-local_pos.y,3.15)))*noise(world_pos.xz*2.1)*.20;
  // Monsoon wear (house_wear.gdshaderinc); the older dirt above then counts for less.
  if(house_wear>0.0) {
-  house_weather(category,world_pos,world_normal,wear_height,wear_seed,category==11 ? 3.1 : 3.15,house_mpp(world_pos),paint,rough);
+  house_weather_by(keep,wear_as,world_pos,world_normal,wear_height,wear_seed,category==11 ? 3.1 : (category==13 || category==5 ? 3.0 : 3.15),house_mpp(world_pos),paint,rough);
   dirt*=mix(1.0,.6,house_wear);
  }
  ALBEDO=paint*(.93+variation.x*.14)*mix(vec3(1),vec3(.53,.49,.39),clamp(dirt,0.0,.55));
+ if(boundary && UV.y>-1.0) {
+  float along=dot(world_pos.xz,normalize(vec2(-world_normal.z,world_normal.x)+vec2(.0001)));
+  float below=mod(UV.x,256.0);
+  // Mud splashed up by the monsoon, 30 to 50 cm, moss over it.
+  float splash=1.0-smoothstep(.16,.50+.22*noise(vec2(along*1.3,3.0)),UV.y+.12*noise(vec2(along*6.0,UV.y*5.0)));
+  ALBEDO=mix(ALBEDO,vec3(.075,.058,.040),splash*.72);
+  float moss=(1.0-smoothstep(.25,1.05,UV.y+.5*noise(vec2(along*1.9,UV.y*2.3))))*smoothstep(.38,.70,noise(vec2(along*.7,7.0)));
+  ALBEDO=mix(ALBEDO,vec3(.050,.066,.028),moss*.55);
+  // Black runs of algae from under the coping, some long, most short.
+  float run=smoothstep(.42,.80,noise(vec2(along*5.5,below*.35+slot_)))*(1.0-smoothstep(.15,.45+1.1*noise(vec2(along*1.1,11.0)),below));
+  float edge=1.0-smoothstep(.02,.16,below);
+  ALBEDO=mix(ALBEDO,vec3(.040,.040,.034),clamp(run*.62+edge*.38,0.0,.75));
+ }
  vec3 bump=normal*2.0-1.0; bump.xy*=normal_depth;
  NORMAL=mapped_normal(NORMAL,VERTEX,uv,normalize(bump));
  ROUGHNESS=clamp(rough+dirt*.10,.18,1.0);
  METALLIC=metal;
  SPECULAR=.35;
- CLEARCOAT=category==3 ? .18 : (category==4 ? .55 : .0);
+ CLEARCOAT=wear_as==3 ? .18 : (wear_as==4 ? .55 : .0);
  CLEARCOAT_ROUGHNESS=.35;
+ // The bounced light (SDFGI) sees the world in coarse cells, drawn by a camera without perspective: a small
+ // lit window filled a whole cell there and the wall beside it glowed. It counts for its true size now.
+ if(category!=14 && PROJECTION_MATRIX[3][3]>.5) EMISSION*=.25;
 }

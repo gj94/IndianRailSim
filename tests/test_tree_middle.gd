@@ -41,7 +41,9 @@ func test_levels_meet_and_one_casts() -> Variant:
 	if casters!=1 or cards.size()!=1 or near.size()!=2 or middle.size()!=2:answer="two model batches and one shadow and one billboard batch expected: %d %d %d %d" % [near.size(),middle.size(),casters,cards.size()]
 	else:
 		for i in 2:
-			if near[i].visibility_range_end!=middle[i].visibility_range_begin:answer="a gap between the levels"
+			var from: float=middle[i].visibility_range_begin+middle[i].visibility_range_begin_margin # a hidden one shows from here
+			var overlap: float=near[i].visibility_range_end-near[i].visibility_range_end_margin-from
+			if overlap<0.0 or overlap>1.0:answer="the levels meet with %.1f m over" % overlap
 		# Each billboard is whole before the model of its own tree can go, and is drawn by then.
 		var hand: Dictionary=cards[0].get_meta("hand_over")
 		var bands: Vector3=preload("res://game/scenery_lod.gd").bands(hand.model_end,hand.reach,1.0)

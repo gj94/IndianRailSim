@@ -95,10 +95,10 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 		return {node=root,origin=origin,terrain_patches=patches}
 	_stage("")
 	var tile: Dictionary=geo.tile(key)
-	tile_features=tile.get("features",[])
+	tile_features=preload("res://game/bridge_end_banks.gd").clipped(tile.get("features",[]),origin)
 	open=Open.read(key)
 	if detailed and not open.is_empty():
-		if open.full:tile_features=Open.without_replaced(tile_features)
+		if open.full:tile_features=Open.without_replaced(tile_features,open)
 		else:open={}
 	mask=Marshalls.base64_to_raw(tile.get("mask",""))
 	rng.seed=hash(str(key))
@@ -115,6 +115,7 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 		for feature in tile_features:
 			if feature.kind=="water":_water(feature)
 			elif feature.kind=="stream":_stream(feature)
+		if not open.is_empty():root.set_meta("open_far",Open.far_houses(self,open))
 		batch.finish(root,materials,"Landscape")
 		# Kerala's home-garden canopy continues beyond the railway corridor.
 		var far_context:=Context.new()
@@ -125,7 +126,7 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 		library.single_view_canopy=true
 		_register_occupied(tile_features)
 		_outer_canopy(LANDSCAPE_CANOPY_ATTEMPTS,0.0)
-		if not flora.is_empty():Flora.forest_fill(self,flora)
+		if not flora.is_empty() and not _kinds_known():Flora.forest_fill(self,flora)
 		library.flush()
 		library=null
 		return {node=root,origin=origin}
@@ -137,7 +138,9 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 	library.finishes=assets.finishes
 	library.catalog=assets.catalog
 	_register_occupied(tile_features)
-	_register_border_roads(key);_stage("occupied")
+	_register_border_roads(key)
+	preload("res://game/road_bridge_works.gd").reserve(self)
+	preload("res://game/road_bridge_works.gd").footbridges(self);_stage("occupied")
 	# Kerala homestead infill where OSM has no outlines (registers its own plots).
 	var infill: Array=Homesteads.infill(self,tile_features) if open.is_empty() else Open.features(self,open)
 	_register_occupied(infill);_stage("homesteads")
@@ -149,6 +152,7 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 			"building": _building(feature)
 			"rail": _mapped_rail(feature)
 		_stage(feature.kind)
+	if not open.is_empty():root.set_meta("open_far",Open.far_houses(self,open));_stage("far houses")
 	Kerala.dress(self,tile_features);_stage("dress")
 	root.set_meta("roadside",preload("res://game/kerala_roadside.gd").add(self));_stage("roadside")
 	preload("res://game/trackside_dressing.gd").add(self);_stage("trackside dressing")
@@ -170,6 +174,9 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 
 ## Land-cover tint of the 8 m lattice (65 x 65), kept for the 2 m cells.
 var land_tints:=PackedColorArray()
+## The new lines' regions on the same lattice (none on the wet coast): the 2 m cells are drawn as dry as
+## the 8 m ones round them.
+var land_regions:=PackedColorArray()
 var _land_point_tints:={}
 func _land_tint_at(p: Vector2) -> Color:
 	if _land_point_tints.has(p):return _land_point_tints[p]
@@ -446,7 +453,7 @@ func _terrain(size: float,steps: int,far_tile: bool) -> void:
 	if not flora.is_empty():
 		var made: Dictionary=Flora.ground(self,flora,vertices,colors)
 		regions=made.regions;colors=made.tints
-		if land_tints.size()==colors.size() and steps==64:land_tints=colors
+		if land_tints.size()==colors.size() and steps==64:land_tints=colors;land_regions=regions
 	for z in steps:
 		for x in steps:
 			if far_tile and Vector2i(floori((origin.x+(x+.5)*size/steps)/512),floori((origin.z+(z+.5)*size/steps)/512)) in near_tiles: continue
@@ -517,10 +524,19 @@ func _shore_cell(start: Vector2,width: float,corners: Array,terrain_normals=null
 
 ## As batch.quad_colours on the ground, with the railway strip's UV2 (_strip_at).
 func _ground_quad(points: PackedVector3Array,normals: PackedVector3Array,colours: PackedColorArray,uv: Array) -> void:
-	var st: SurfaceTool=batch.surface("ground")
+	var regional:=not land_regions.is_empty()
+	var kind:="ground_dry" if regional else "ground"
+	if regional and not batch.surfaces.has(kind):batch.surface(kind).set_custom_format(0,SurfaceTool.CUSTOM_RGBA8_UNORM)
+	var st: SurfaceTool=batch.surface(kind)
 	for index in [0,1,2,0,2,3]:
 		st.set_normal(normals[index]);st.set_color(colours[index]);st.set_uv(uv[index])
+		if regional:st.set_custom(0,_land_region_at(Vector2(points[index].x,points[index].z)))
 		st.set_uv2(_strip_uv2_at(Vector2(points[index].x,points[index].z)));st.add_vertex(points[index])
+
+func _land_region_at(p: Vector2) -> Color:
+	var x0:=clampi(floori(p.x/8.0),0,63);var z0:=clampi(floori(p.y/8.0),0,63)
+	var fx:=clampf(p.x/8.0-x0,0.0,1.0);var i:=z0*65+x0
+	return land_regions[i].lerp(land_regions[i+1],fx).lerp(land_regions[i+65].lerp(land_regions[i+66],fx),clampf(p.y/8.0-z0,0.0,1.0))
 
 var _tint_normals:={}
 func _tint_normal(p: Vector2) -> Vector3:
@@ -853,13 +869,14 @@ func _outer_canopy(attempts: int,inner: float=IMPOSTOR_RAIL) -> void:
 		p.y=_ground(p.x,p.z)
 		if wet_samples.get(Vector2(p.x,p.z),false) or not is_finite(p.y):continue
 		var pick:=canopy_tree(rng,kind==3 or rail.get("s",0.0)>230000.0,kind==2)
-		if not open.is_empty():Open.fit_height(pick,Open.tall_at(open,p.x,p.z),rng.randf())
+		if _kinds_known():pick=Open.canopy(open,p.x,p.z,absolute)
+		elif not open.is_empty():Open.fit_height(pick,Open.tall_at(open,p.x,p.z),rng.randf())
 		if rail.distance<IMPOSTOR_RAIL:
 			# Inside the full-mesh band only a sparse broadleaf/banana under-
 			# storey is billboarded (palms there are meshes; a billboard palm
 			# this close would look soft).
 			if i%2==0 or pick.kind in ["coconut_palm","young_palm"]:continue
-		if not flora.is_empty():
+		if not flora.is_empty() and not _kinds_known():
 			pick=Flora.swap(flora,rng,p,pick,"canopy",rail.distance,kind,p.y-float(rail.height))
 			if pick.is_empty():continue
 		library.place_far(pick.kind,p,rng.randf()*TAU,pick.scale)
@@ -1092,10 +1109,17 @@ func _boundary_hedges() -> void:
 		if not flora.is_empty():
 			var pick:={kind="tf3_KL_LS_Pandanus_Clump",scale=Vector3.ONE*rng.randf_range(.9,1.4)} if i%4==0 else {kind="shrub",scale=Vector3(rng.randf_range(1.5,2.4),rng.randf_range(.9,1.5),rng.randf_range(1.5,2.4))}
 			pick=Flora.swap(flora,rng,p,pick,"hedge",rail.distance,kind)
-			if not pick.is_empty():library.place(pick.kind,p,rng.randf()*TAU,pick.scale)
+			if not pick.is_empty():library.place(pick.kind,p,rng.randf()*TAU,_bush(pick))
 			continue
 		if i%4==0:library.place("tf3_KL_LS_Pandanus_Clump",p,rng.randf()*TAU,Vector3.ONE*rng.randf_range(.9,1.4))
-		else:library.place("shrub",p,rng.randf()*TAU,Vector3(rng.randf_range(1.5,2.4),rng.randf_range(.9,1.5),rng.randf_range(1.5,2.4)))
+		else:library.place("shrub",p,rng.randf()*TAU,_bush({kind="shrub",scale=Vector3(rng.randf_range(1.5,2.4),rng.randf_range(.9,1.5),rng.randf_range(1.5,2.4))}))
+
+## The bush model is 1.8 m; pulled much wider its leaves are the size of a door (seen from a coach window, 27 Dec 2026).
+static func _bush(pick: Dictionary) -> Vector3:
+	return pick.scale.min(Vector3(1.55,1.5,1.55)) if pick.kind=="shrub" else pick.scale
+
+## The tile's trees carry their kinds (game/open_trackside.gd): nothing is swapped or filled in for a region.
+func _kinds_known() -> bool:return not open.is_empty() and open.kinds
 
 func _planting() -> void:
 	# Full-mesh trees keep their measured density (clumping tripled the count:
@@ -1155,7 +1179,8 @@ func _planting() -> void:
 	if open.is_empty():_corridor_groves()
 	_boundary_hedges()
 	if open.is_empty():_outer_canopy(CORRIDOR_CANOPY_ATTEMPTS,UNDERSTOREY_RAIL)
-	if not flora.is_empty():Flora.forest_fill(self,flora);Flora.avenues(self,flora)
+	# (Woods, plantations and avenues stand in the data as single trees with their kinds.)
+	if not flora.is_empty() and not _kinds_known():Flora.forest_fill(self,flora);Flora.avenues(self,flora)
 	# Undergrowth: the extra attempts (past 2200) fill only the 12-65 m strip
 	# beside the line, which otherwise reads as mown lawn from the cab.
 	for i in UNDERGROWTH_ATTEMPTS:
@@ -1167,7 +1192,7 @@ func _planting() -> void:
 		var rail: Dictionary=geo.nearest_rail(p.x+origin.x,p.z+origin.z)
 		if rail.distance<8 or rail.distance>130:continue
 		if i>=2200 and (rail.distance<12 or rail.distance>65):continue
-		if not open.is_empty() and rail.distance>14 and Open.cover_near(open,p.x,p.z)*1.4+.15<rng.randf():continue
+		if not open.is_empty() and Open.cover_near(open,p.x,p.z)*1.4+(.15 if rail.distance>14 else .3)<rng.randf():continue
 		if geo.vegetation_clearance!=null and not geo.vegetation_clearance.clear(Vector2(p.x+origin.x,p.z+origin.z),2.5):continue
 		if not occupancy.clear(Vector2(p.x,p.z),2.5) or _near_mapped_rail(Vector2(p.x,p.z),5):continue
 		p.y=preload("res://game/geographic_planting_site.gd").height(self,Vector2(p.x,p.z),.35)

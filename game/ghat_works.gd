@@ -193,7 +193,11 @@ static func ground_beside(w: Dictionary,f: Dictionary,s: float,side: float,d: fl
 	var natural: float=geo.height_at(p.x,p.z)
 	var rail:={distance=d,height=f.p.y,s=s,bridge=false}
 	var width: float=Earthworks.half_width(geo.formation_bins,s)
-	return Earthworks.grade(natural,rail,width,Earthworks.cut_half_width(geo.formation_bins,s))
+	var height: float=preload("res://game/bridge_end_banks.gd").ground(geo,p.x,p.z,Earthworks.grade(natural,rail,width,Earthworks.cut_half_width(geo.formation_bins,s)))
+	# (and a road's bank or cutting at a gate, as geographic_data.gd _made_ground)
+	const Banks:=preload("res://game/crossing_banks.gd")
+	var banks=Banks.bins().get(Vector2i(floori(p.x/512),floori(p.z/512)))
+	return height if banks==null else Banks.raise(banks,p.x,p.z,height)
 
 static func track_clear(geo,p: Vector3,radius: float) -> bool:
 	if geo.vegetation_clearance==null:return true

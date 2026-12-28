@@ -1,0 +1,121 @@
+{
+ "code": "AWY",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 547.5,
+ "yard_half_R": 521.7,
+ "fans": {
+  "D": {
+   "L": 547.5,
+   "R": 455.8
+  },
+  "U": {
+   "L": 356.6,
+   "R": 521.7
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": 0.13,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 381188571,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -236.0,
+    364.0
+   ],
+   "evidence": "OSM way 381188571, mapped +0.1 m from the axis; platform as mapped"
+  },
+  {
+   "offset": 18.59,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 49134453,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -251.8,
+    348.2
+   ],
+   "evidence": "OSM way 49134453, mapped +18.6 m from the axis; platform as mapped"
+  },
+  {
+   "offset": 4.85,
+   "road": 3,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 884583803,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -240.0,
+    344.0
+   ],
+   "evidence": "OSM way 884583803, mapped +3.6 m from the axis; turnouts -547 and 456 m from the station point; platform as mapped"
+  },
+  {
+   "offset": 23.85,
+   "road": 4,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 482531252,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 482531252, mapped +23.9 m from the axis; turnouts -357 and 522 m from the station point; no platform"
+  },
+  {
+   "offset": 28.61,
+   "road": 5,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 482531250,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 482531250, mapped +28.6 m from the axis; turnouts -357 and 522 m from the station point; no platform"
+  }
+ ],
+ "fan_lateral": {
+  "U": {
+   "L": 11.11,
+   "R": 2.87
+  },
+  "D": {
+   "R": -2.56
+  }
+ },
+ "ease": {
+  "U": {
+   "L": 177.3,
+   "R": 257.0
+  },
+  "D": {
+   "R": 106.3
+  }
+ },
+ "road_ends_L": {
+  "3": {
+   "node": "AWY_M3L",
+   "s": -262,
+   "link": "AWY_LADDER_LD3",
+   "other_link": "AWY_LADDER_LU3",
+   "other_lane": "U",
+   "clearance": 12.0,
+   "signal": 22.0,
+   "other_at": 391.6
+  }
+ },
+ "register_platforms": 3
+}

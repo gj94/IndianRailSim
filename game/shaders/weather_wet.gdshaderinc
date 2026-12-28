@@ -64,17 +64,35 @@ vec2 wet_puddle(vec2 xz, float gather, vec2 stretch) {
 float wet_puddle_level(vec2 xz, float gather) {
  return wet_noise(wet_cells(xz,.25))*.52+wet_noise(wet_cells(xz,1.0))*.32+wet_noise(wet_cells(xz,4.0))*.16+gather*.42;
 }
+// Drying: `v` part-way between, the high spots pale first and the hollows, joints and edges (`holds` 0..1) last,
+// in patches of a hand to a few metres (weather_ground_patchy's are 4-30 m).
+float wet_drying(vec2 xz, float v, float holds) {
+ if(v<=0.0 || v>=1.0) return v;
+ float n=wet_noise(wet_cells(xz,.5))*.40+wet_noise(wet_cells(xz,2.0))*.35+wet_noise(wet_cells(xz,.125))*.25;
+ return smoothstep(-.10,.10,n*.8+holds*.45-mix(1.18,-.12,v));
+}
 // The first minute of rain on a hard or dusty surface: single drops dark on the dry finish, more of
-// them, blotches joining, the last dry islands, then soaked: `film` 0..1 to wet 0..1 with the same
-// mean. Finer than a pixel it is the film itself.
+// them, blotches joining, the last dry islands, then soaked: `film` 0..1 to wet 0..1 with about
+// the same mean. Finer than a pixel it is cloudy patches that join.
 float wet_first_drops(vec2 xz, float film, float footprint) {
  if(film<=.002 || film>=.8) return smoothstep(0.0,.5,film);
- float shown=smoothstep(0.0,.5,film);
+ // From some metres off, where the drops are finer than a pixel: the darkening gathers in cloudy patches
+ // that join, some places taking the water sooner than others.
+ float broad=wet_noise(wet_cells(xz,.5))*.45+wet_noise(wet_cells(xz,2.0))*.35+wet_noise(wet_cells(xz,.125))*.20;
+ float shown=smoothstep(-.14,.14,broad-mix(.86,.10,smoothstep(0.0,.75,film)));
  float res=1.0-smoothstep(.010,.035,footprint);
  if(res<=0.0) return shown;
  float n=wet_noise(wet_cells(xz,8.0))*.45+wet_noise(wet_cells(xz,32.0))*.40+wet_noise(wet_cells(xz,1.0))*.15;
  float line=mix(.80,.16,smoothstep(0.0,.62,film));
  return mix(shown,smoothstep(line-.03,line+.03,n),res);
+}
+// The two as one, without a step when the rain begins or ends: `falling` the film while it rains, `after` once it stopped.
+float wet_hard_floor(vec2 xz, float falling, float after, float holds, float rain, float footprint) {
+ float raining=smoothstep(.005,.06,rain);
+ float wet=0.0;
+ if(raining>0.0) wet+=wet_first_drops(xz,falling,footprint)*raining;
+ if(raining<1.0) wet+=wet_drying(xz,after,holds)*(1.0-raining);
+ return wet;
 }
 // As wet_puddle with its depth: x the water (as wet_puddle), y the soaked shore, z how deep 0..1
 // (0 a film at the waterline .. 1 a few centimetres: tint and hide the ground by it).
@@ -269,6 +287,50 @@ float wet_night() { return texelFetch(weather_lights,ivec2(0,2),0).r; }
 // Puddles at night: the blurred bounce light (SDFGI) and fog-lit sky a renderer gives a
 // mirror read as a grey film on black water. Damp the ambient they reflect, so they stay
 // dark and the lamps (wet_light_reflections) show in them.
+// What stands beside a wet floor (game/weather_standing.gd: people, the sides of trains), in the way of a mirrored
+// ray from `at` (scene position, metres): 1 nothing, down to the share of the sky's light it sends back itself.
+// `spread`: how fast the image blurs with the distance (metres a metre: .02 still water, .15 wet tar).
+float wet_standing(vec3 at, vec3 ray, float spread) {
+ float flat_=max(length(ray.xz),.001);
+ vec2 h=ray.xz/flat_;
+ float rise=ray.y/flat_;
+ float seen=1.0;
+ for(int i=0;i<WET_LIGHTS;i++) {
+  vec4 p=texelFetch(weather_lights,ivec2(i,5),0);
+  if(p.w<=0.0) break;
+  vec2 d=p.xz-at.xz;
+  float t=dot(d,h);
+  if(t<=0.0 || abs(p.y-at.y)>1.0) continue;
+  float off=abs(d.x*h.y-d.y*h.x);
+  float blur=.03+spread*t;
+  if(off>p.w+blur) continue;
+  vec4 q=texelFetch(weather_lights,ivec2(i,6),0);
+  float y=at.y+rise*t;
+  seen=min(seen,mix(1.0,q.y,(1.0-smoothstep(p.w-blur,p.w+blur,off))*(1.0-smoothstep(q.x-.12-blur,q.x+blur,y))));
+ }
+ for(int i=0;i<WET_LIGHTS;i++) {
+  vec4 q=texelFetch(weather_lights,ivec2(i,8),0);
+  if(q.w<=0.0) break;
+  vec4 e=texelFetch(weather_lights,ivec2(i,7),0);
+  vec2 along=e.zw-e.xy,d=e.xy-at.xz;
+  float turn=h.x*along.y-h.y*along.x;
+  if(abs(turn)<.0001) continue;
+  float t=(d.x*along.y-d.y*along.x)/turn;
+  float s=(d.x*h.y-d.y*h.x)/turn;
+  if(t<=0.0) continue;
+  float blur=.05+spread*t;
+  float inside=min(s,1.0-s)*length(along);
+  if(inside<-blur) continue;
+  float y=at.y+rise*t;
+  seen=min(seen,mix(1.0,q.z,smoothstep(-blur,blur,inside)*smoothstep(q.x-blur,q.x+blur,y)*(1.0-smoothstep(q.y-blur,q.y+blur,y))));
+ }
+ return seen;
+}
+// SPECULAR for a mirror that is to send back only this share of what the renderer would: it takes the sky's
+// reflection down with SPECULAR (under about .35), and hardly with AO by day.
+float wet_mirror_specular(float specular, float share) {
+ return min(specular,mix(.354*sqrt(clamp(share,0.0,1.0)),.5,smoothstep(.8,1.0,share)));
+}
 float wet_puddle_ambient(float water) { return 1.0-water*.65*wet_night(); }
 vec3 wet_light_reflections(vec3 view_pos, vec3 view_normal, mat4 view_matrix, float roughness) {
  vec3 v=normalize(-view_pos);

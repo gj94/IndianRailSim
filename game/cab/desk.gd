@@ -122,6 +122,17 @@ func _add_glow(row: Dictionary) -> void:
 				glows.append([material, _number(row.get("value", "night")), float(row.get("energy", 1.0)), INF])
 	if glows.is_empty() or (glows[-1][0] as Material).resource_name != row.material: _problems.append("no material " + str(row.material))
 
+## Gives the glowing dials their pictures again, so that the renderer binds them anew. A precaution: once (28 December
+## 2026, not seen again in 50 starts) the engine drew a desk's three glowing faces without their textures from the first
+## frame on ("Uniforms were never supplied for set (4)"). They are the only materials with a picture that are also
+## changed as soon as they are read. The cause is not known.
+func bind_again() -> void:
+	for glow: Array in glows:
+		var material := glow[0] as BaseMaterial3D
+		for which: BaseMaterial3D.TextureParam in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_EMISSION]:
+			var picture := material.get_texture(which)
+			if picture != null: material.set_texture(which, picture)
+
 func _add_screen(row: Dictionary) -> void:
 	var node := _node(row) as MeshInstance3D
 	var script = load(row.script) if ResourceLoader.exists(row.script) else null
@@ -135,13 +146,16 @@ func _add_screen(row: Dictionary) -> void:
 	node.material_override = screen.material
 	screens.append(screen)
 
+## Seen on both layers; a cab under its own headlamps (`under_lamp`) on the cabs' alone, which no headlight lights.
+func _layers() -> int: return 2 if description.get("under_lamp", false) else 3
+
 func _finish_meshes() -> void:
 	# The cab's lamps light layer 2 only; the shadow is the resting desk's, always there.
 	var wear: ShaderMaterial = null
 	if description.get("wear", false):
 		wear = ShaderMaterial.new(); wear.shader = preload("res://game/shaders/cab_wear.gdshader")
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		mesh.layers = 3
+		mesh.layers = _layers()
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if wear == null or not _wears(mesh): continue
 		# (Grime sits still on what stands still: the shader wants the place in the vehicle.)
@@ -217,6 +231,6 @@ func follow(v: Values, delta: float, at_once: bool = false) -> void:
 func lit_copies() -> Array:
 	return lamps.map(func(lamp: Array) -> MeshInstance3D:
 		var copy := MeshInstance3D.new()
-		copy.material_override = lamp[1]; copy.layers = 3; copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		copy.material_override = lamp[1]; copy.layers = _layers(); copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		copy.mesh = lamp[0].mesh
 		return copy)

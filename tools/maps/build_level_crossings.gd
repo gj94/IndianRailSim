@@ -12,6 +12,9 @@ extends SceneTree
 const Level := preload("res://game/geographic_level_crossings.gd")
 const WIDTHS := preload("res://game/geographic_road_surface.gd").WIDTHS
 const OUT := "res://data/terrain/level_crossings.json"
+## The same crossings on the roads as they are drawn (tools/maps/road_course.py, docs/road-shifts.md): the file the game
+## reads. Made from OUT by --course=<.local/road-course-report.json>, which says how each road was turned.
+const DRAWN := "res://assets/models/scenery/level-crossings.json"
 const STEP := 4.0
 const BIN := 64.0
 const Boards := preload("res://game/level_crossing_boards.gd")
@@ -86,18 +89,22 @@ func _in_deep_cut(geo, row: Dictionary) -> bool:
 const APPROACH_REACH := 40.0
 const APPROACH_STEP := 2.0
 const APPROACH_BRIDGE := 14.0
-func _approaches(geo, row: Dictionary) -> Array:
+func _approaches(geo, row: Dictionary) -> Array:return _walk(geo,row,APPROACH_REACH)
+
+## Along the road from the crossing's middle, both ways, for `reach` metres; `way`: on this mapped road only.
+func _walk(geo, row: Dictionary, reach: float, way: String="") -> Array:
 	var p:=Vector2(row.point[0],row.point[2]);var road:=Vector2(row.road[0],row.road[1]).normalized()
 	var segments:=[]
-	for x in range(floori((p.x-70)/Level.TILE),floori((p.x+70)/Level.TILE)+1):
-		for z in range(floori((p.y-70)/Level.TILE),floori((p.y+70)/Level.TILE)+1):
+	for x in range(floori((p.x-(reach+30))/Level.TILE),floori((p.x+(reach+30))/Level.TILE)+1):
+		for z in range(floori((p.y-(reach+30))/Level.TILE),floori((p.y+(reach+30))/Level.TILE)+1):
 			var offset:=Vector2(x,z)*Level.TILE
 			for f: Dictionary in _tile(geo,Vector2i(x,z)):
 				if f.kind!="road" or not Level.road_at_grade(f.tags) or f.tags.get("highway","") in ["footway","path","pedestrian","cycleway"]:continue
+				if way!="" and str(f.id)!=way:continue
 				for line in Level._lines(f.geometry):
 					for i in range(1,line.size()):
 						var a:=Vector2(line[i-1][0],line[i-1][1])+offset;var b:=Vector2(line[i][0],line[i][1])+offset
-						if Geometry2D.get_closest_point_to_segment(p,a,b).distance_to(p)<=APPROACH_REACH+25.0:segments.append([a,b])
+						if Geometry2D.get_closest_point_to_segment(p,a,b).distance_to(p)<=reach+25.0:segments.append([a,b])
 	var inverse:=Basis.looking_at(Vector3(road.x,0,road.y),Vector3.UP).inverse()
 	var out:=[]
 	for side in [-1.0,1.0]:
@@ -105,8 +112,8 @@ func _approaches(geo, row: Dictionary) -> Array:
 		var pos: Vector2=p;var dir: Vector2=-side*road;var points:=[];var travelled:=0.0;var mapped:=0
 		# Bounded: a step that gets nowhere (a dead end, where the nearest road point is the
 		# one already reached) ends the line, and so does the step count.
-		for step_index in ceili(APPROACH_REACH/APPROACH_STEP)+4:
-			if travelled>=APPROACH_REACH:break
+		for step_index in ceili(reach/APPROACH_STEP)+4:
+			if travelled>=reach:break
 			var guess: Vector2=pos+dir*APPROACH_STEP
 			var best:=3.0;var hit:=Vector2.INF;var heading: Vector2=dir
 			for s: Array in segments:
@@ -155,11 +162,30 @@ func run() -> void:
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--first="):first=int(arg.trim_prefix("--first="))
 		if first>=0:data.crossings=data.crossings.slice(0,first)
+		var course:="";var turned:=0
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--course="):course=arg.trim_prefix("--course=")
+		if course!="":
+			var turns: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(course)).crossings
+			for i in data.crossings.size():
+				var row: Dictionary=data.crossings[i]
+				row.number=i+1
+				if not turns.has(row.id):continue
+				turned+=1
+				var before:=absf(Vector2(row.road[0],row.road[1]).cross(Vector2(row.track[0],row.track[1])))
+				row.road=turns[row.id][0]
+				# The outer tracks lie nearer each other along a squarer road.
+				row.span=snappedf(float(row.span)*before/absf(Vector2(row.road[0],row.road[1]).cross(Vector2(row.track[0],row.track[1]))),.01)
 		geo.install_railway(world)
 		geo.station_sites=preload("res://game/coastal_station_sites.gd").build(world,geo)
 		var rows:=_finish(world,geo,sites_at,data.crossings)
 		for row: Dictionary in rows:row.tracks=int(row.tracks)
 		data.crossings=rows
+		if course!="":
+			var text:=FileAccess.open(DRAWN,FileAccess.WRITE)
+			text.store_string(JSON.stringify(data));text.close()
+			print("LEVEL_CROSSINGS drawn: %d, %d of them turned, in %.1f s" % [rows.size(),turned,(Time.get_ticks_msec()-began)*.001])
+			quit();return
 		print("LEVEL_CROSSINGS peak static memory %.0f MB" % (OS.get_static_memory_peak_usage()/1048576.0))
 		if first>=0:
 			print("LEVEL_CROSSINGS trial of %d rows, approaches %s; nothing written" % [rows.size(),rows.map(func(r):return [r.approaches[0].size(),r.approaches[1].size()])])
@@ -354,11 +380,17 @@ func _finish(world: RailWorld, geo, sites_at, rows: Array) -> Array:
 		if _in_deep_cut(geo,row):print("LEVEL_CROSSINGS road bridged over a deep cutting, dropped: %s (%s)" % [row.id,row.get("way","")]);continue
 		kept.append(row)
 	_fit(world,kept)
+	# A gate whose own track has been laid elsewhere (a station laid again from its map) goes
+	# to the nearest track its road really crosses.
+	var moved:=kept.filter(func(row):return (row.get("rails",[]) as Array).is_empty() and _recentre(world,row))
+	if not moved.is_empty():_fit(world,moved)
 	# The two tracks run apart here (a split) and none is under the gates' own middle.
 	for row: Dictionary in kept:
 		if (row.get("rails",[]) as Array).is_empty():print("LEVEL_CROSSINGS no track under it, dropped: %s (%s)" % [row.id,row.get("way","")])
 	kept=kept.filter(func(row):return not (row.get("rails",[]) as Array).is_empty())
+	_to_rail_height(kept)
 	_boards(kept,sites_at)
+	_banks(geo,kept)
 	for row: Dictionary in kept:row.approaches=_approaches(geo,row)
 	var boards:=0;var both:=0
 	for row: Dictionary in kept:
@@ -366,6 +398,134 @@ func _finish(world: RailWorld, geo, sites_at, rows: Array) -> Array:
 		if row.boards.size()>=2:both+=1
 	print("LEVEL_CROSSINGS kept %d of %d; W/L boards %d, both approaches at %d" % [kept.size(),rows.size(),boards,both])
 	return kept
+
+const RECENTRE := 40.0 # m along the road
+## A line raised or lowered since the row was made (Podanur's flyover) takes its crossings with it.
+const HEIGHT_OFF := .15
+func _to_rail_height(rows: Array) -> void:
+	for row: Dictionary in rows:
+		var y: float=rail_height(index,row)
+		if is_nan(y) or absf(y-float(row.point[1]))<=HEIGHT_OFF:continue
+		print("LEVEL_CROSSINGS %+.2f m to the height of its rails: %s (%s)" % [y-float(row.point[1]),row.id,row.get("way","")])
+		row.point[1]=snappedf(y,.01)
+
+## Roads' own banks (game/crossing_banks.gd) up to the crossings whose line was raised by BANK_FROM or more
+## over the railway of the file without loops. The road falls evenly from the formation's edge to where it ends or turns
+## off, or sooner where BANK_EASY brings it down to the land; steeper than that only as the land demands.
+const BANK_FROM := 1.0
+const BANK_EASY := 1.0/15.0
+const BANK_REACH := 100.0
+const BANK_END := .6    # m above the land where the road ends or turns: the side roads climb that much
+const BED_ROOM := 2.0      # m of air under a railway bridge that a road's bank must leave
+const TOO_STEEP := .12     # an approach steeper than this over 8 m gets a bank or a cutting
+const CUT_EASY := 1.0/11.0
+## How steep the land is along the road, over 8 m, anywhere in its first 60 m.
+static func _steepest(path: Array) -> float:
+	var worst:=0.0
+	for i in mini(path.size(),30):
+		for j in range(i+1,path.size()):
+			var run:=Vector2(path[i][0]-path[j][0],path[i][1]-path[j][1]).length()
+			if run>=7.5:
+				worst=maxf(worst,absf(float(path[j][2])-float(path[i][2]))/run);break
+	return worst
+static func _rises(path: Array) -> bool:
+	return float(path[mini(14,path.size()-1)][2])>float(path[0][2])+.5
+## The road's cutting: up from the formation's edge at CUT_EASY until it meets the land. [[x, z, height]].
+static func _cut(path: Array) -> Array:
+	var first:=0
+	# (The edge of the formation: the last place before the land goes up.)
+	while first+1<path.size() and absf(float(path[first+1][2])-float(path[0][2]))<.25:first+=1
+	var top: float=path[first][2];var run:=0.0;var line:=[[snappedf(path[first][0],.01),snappedf(path[first][1],.01),snappedf(top,.01)]]
+	var runs:=[0.0]
+	for i in range(first+1,path.size()):
+		run+=Vector2(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]).length();runs.append(run)
+	var last:=path.size()-1;var climb:=(float(path[last][2])-top)/maxf(1.0,run)
+	for i in range(first+3,path.size()):
+		var g:=(float(path[i][2])-top)/float(runs[i-first])
+		if runs[i-first]>12.0 and g<=CUT_EASY:last=i;climb=g;break
+	for i in range(first+1,last+1):
+		line.append([snappedf(path[i][0],.01),snappedf(path[i][1],.01),snappedf(top+runs[i-first]*climb,.01)])
+	return line
+## Whether this road bank would raise the ground under a railway bridge to less than BED_ROOM below its rails.
+static func _fills_a_bridge(beds: Array, line: Array, width: float) -> bool:
+	const Banks:=preload("res://game/crossing_banks.gd")
+	var bank: Array=Banks.index([{width=width,banks=[line]}]).values()[0]
+	for bridge: Dictionary in beds:
+		if not bridge.has("bed"):continue
+		var rail: Array=bridge.bed.line
+		if Vector2(rail[0][0]-line[0][0],rail[0][2]-line[0][1]).length()>600.0:continue
+		for p: Array in rail:
+			if Banks.raise(bank,p[0],p[2],-INF)>float(p[1])-BED_ROOM:return true
+	return false
+func _banks(geo, rows: Array) -> void:
+	var Banks:=preload("res://game/crossing_banks.gd")
+	Banks.use([])
+	var beds: Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/open_trackside/works/rail_bridges.json")).bridges
+	var before:={}
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/terrain/level_crossings_without_loops.json")).crossings:before[row.id]=float(row.point[1])
+	for row: Dictionary in rows:
+		row.erase("banks");row.erase("cuts")
+		var raised:=float(row.point[1])-float(before.get(row.id,row.point[1]))>=BANK_FROM
+		var basis:=Basis.looking_at(Vector3(row.road[0],0,row.road[1]),Vector3.UP)
+		var banks:=[];var cuts:=[]
+		for local: Array in _walk(geo,row,BANK_REACH,str(row.way)):
+			var path:=[]   # [x, z, ground]
+			for p: Array in local:
+				var q: Vector3=basis*Vector3(p[0],0,p[1])
+				path.append([float(row.point[0])+q.x,float(row.point[2])+q.z,float(p[2])+float(row.point[1])-.2])
+			if not raised and _steepest(path)<=TOO_STEEP:continue
+			if not raised and _rises(path):
+				var cut:=_cut(path)
+				if cut.size()>2:
+					cuts.append(cut)
+					print("LEVEL_CROSSINGS road in a cutting for %.0f m: %s (%s)" % [Vector2(cut[0][0]-cut[-1][0],cut[0][1]-cut[-1][1]).length(),row.id,row.way])
+				continue
+			var first:=0
+			while first+1<path.size() and float(path[first+1][2])>float(row.point[1])-.25:first+=1
+			if path.size()-first<3:continue
+			var top: float=path[first][2];var run:=0.0;var runs:=[0.0]
+			for i in range(first+1,path.size()):
+				run+=Vector2(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]).length();runs.append(run)
+			var last:=path.size()-1;var fall: float=(top-float(path[last][2])-BANK_END)/run
+			if fall<=0.0:continue
+			for i in range(first+2,path.size()):
+				if top-runs[i-first]*BANK_EASY<=float(path[i][2]):last=i;fall=(top-float(path[i][2]))/runs[i-first];break
+			var line:=[]
+			for i in range(first,last+1):line.append([snappedf(path[i][0],.01),snappedf(path[i][1],.01),snappedf(top-runs[i-first]*fall,.01)])
+			if not raised and _fills_a_bridge(beds,line,float(row.width)):
+				print("LEVEL_CROSSINGS no road bank, it would fill a railway bridge: %s (%s)" % [row.id,row.way])
+				continue
+			banks.append(line)
+			print("LEVEL_CROSSINGS road bank of %.0f m, 1 in %.1f: %s (%s)" % [runs[last-first],1.0/maxf(.0001,fall),row.id,row.way])
+		if not banks.is_empty():row.banks=banks
+		if not cuts.is_empty():row.cuts=cuts
+	Banks.use(rows)
+
+## The mean height of the tracks between a crossing's gates (NAN: none there).
+static func rail_height(tracks, row: Dictionary) -> float:
+	var p:=Vector2(row.point[0],row.point[2]);var d:=Vector2(row.road[0],row.road[1])*(float(row.span)*.5+2.5)
+	var hits: Array=tracks.hits(p-d,p+d)
+	if hits.is_empty():return NAN
+	return hits.reduce(func(sum,h):return sum+h.y,0.0)/hits.size()
+
+func _recentre(world: RailWorld, row: Dictionary) -> bool:
+	var p:=Vector2(row.point[0],row.point[2]);var road:=Vector2(row.road[0],row.road[1])
+	var best:=INF;var height:=0.0;var track:=Vector2.ZERO
+	for id: String in world.graph.edges:
+		var e: Dictionary=world.graph.edges[id]
+		var pts: PackedVector3Array=e.get("local_points",e.points);var o: Array=e.get("metric_origin",[0,0,0])
+		if minf(Vector2(pts[0].x+o[0],pts[0].z+o[2]).distance_to(p),Vector2(pts[-1].x+o[0],pts[-1].z+o[2]).distance_to(p))>e.length+RECENTRE:continue
+		for i in pts.size()-1:
+			var a:=Vector2(pts[i].x+o[0],pts[i].z+o[2]);var b:=Vector2(pts[i+1].x+o[0],pts[i+1].z+o[2])
+			var hit=Geometry2D.segment_intersects_segment(a,b,p-road*RECENTRE,p+road*RECENTRE)
+			if hit==null:continue
+			var along:=(Vector2(hit)-p).dot(road)
+			if absf(along)<absf(best):best=along;height=pts[i].y+o[1];track=(b-a).normalized()
+	if is_inf(best):return false
+	p+=road*best
+	print("LEVEL_CROSSINGS moved %.1f m along its road to the track there: %s (%s)" % [best,row.id,row.get("way","")])
+	row.point=[snappedf(p.x,.01),snappedf(height,.01),snappedf(p.y,.01)];row.track=[snappedf(track.x,.0001),snappedf(track.y,.0001)]
+	return true
 
 func _fit(_world: RailWorld, rows: Array) -> void:
 	# Against the railway as the game runs it, with the portal tracks beyond the ends.

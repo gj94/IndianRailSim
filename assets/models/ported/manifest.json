@@ -971,7 +971,23 @@
     "source_objects": 273,
     "mesh_groups": 14,
     "triangles": 71364,
-    "output_sha256": "4e6f66458d07ea407ff4a46fead595c485659b0677c8f5a2aaea3bf1f0881932"
+    "output_sha256": "9f1eb1e92c13b78098c486b10ab6438e342dbeac81707b9a425d61894396c2e7",
+    "dependencies": [
+      {
+        "uri": "wag12b_a_detail/desk.bin",
+        "byteLength": 5232,
+        "sha256": "30d24fefe48e4872eb43dd12be41765cc2bbc5f1e452d174d4d02f87e5482938"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "CAB_INTERIOR": [
+          60,
+          9260
+        ]
+      }
+    }
   },
   "icf_1a": {
     "id": "icf_1a",
@@ -20125,7 +20141,27 @@
     "source_objects": 1823,
     "mesh_groups": 25,
     "triangles": 147932,
-    "output_sha256": "bdb84a59b94e46e38cc8079cd38a92b6586ec971a1b248698e020d8fc34d9749"
+    "output_sha256": "d5e1776e3d141df4770db5545ae6c851275f95ae2e5de432235de7502d335d20",
+    "dependencies": [
+      {
+        "uri": "wag9_detail/desk.bin",
+        "byteLength": 236832,
+        "sha256": "f7b783e61e44b4fa0141778e6bef700c307261014aaa67ca15ed6d070b8c49b9"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "CAB_A": [
+          11092,
+          14760
+        ],
+        "CAB_B": [
+          11092,
+          14760
+        ]
+      }
+    }
   },
   "wag12b_b": {
     "id": "wag12b_b",
@@ -20227,7 +20263,23 @@
     "source_objects": 273,
     "mesh_groups": 14,
     "triangles": 71652,
-    "output_sha256": "e19a966957a98aa782ccc2ccb1f6a23382eb6f05c8073a6c189b5a9b3c14cd3d"
+    "output_sha256": "84eac4900b33496ca0e2807385d99dbafb6e6a8345af3403cfdaf5b542e2f6d6",
+    "dependencies": [
+      {
+        "uri": "wag12b_b_detail/desk.bin",
+        "byteLength": 5232,
+        "sha256": "30d24fefe48e4872eb43dd12be41765cc2bbc5f1e452d174d4d02f87e5482938"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "CAB_INTERIOR": [
+          60,
+          9356
+        ]
+      }
+    }
   },
   "ab2_sl": {
     "id": "ab2_sl",
@@ -21426,12 +21478,25 @@
     "source_objects": 45,
     "mesh_groups": 14,
     "triangles": 176408,
-    "output_sha256": "9d6f930f5e61f47d93a2ab3cb26672910d3f17766efe83dc1dbd705ab584efea",
+    "output_sha256": "1942f4ade555679db3e8ba1518c783a850504fd176e87d992ca98152038a1d19",
     "source_revision": "7bda9a9dd7b88064245960411b751a98f4cca1df",
     "family": "ab2",
     "coupling": {
       "front": 9.42,
       "rear": -9.081
+    },
+    "dependencies": [
+      {
+        "uri": "ab2_wap5_detail/desk.bin",
+        "byteLength": 209616,
+        "sha256": "c4cf14fca71cc4920f8af3f2c66cf22077af25106c3dd64c4cdc8b18631ef6e4"
+      }
+    ],
+    "cab_desk": {
+      "version": 1,
+      "triangles": {
+        "A": 7046
+      }
     }
   },
   "ab2_slrd": {

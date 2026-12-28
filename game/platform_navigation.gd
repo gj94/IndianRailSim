@@ -33,7 +33,7 @@ func _init(w: RailWorld, road: String="",requested_side: int=0) -> void:
 	var drawn: Dictionary=Bands.face(station,road,side)
 	var nominal: float=detail.platform_width
 	width=drawn.get("platform_width",nominal)
-	var midpoint: float=graph.edges[edge].length*.5
+	var midpoint: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[edge])
 	var span:=preload("res://sim/berth_clearance.gd").platform_span(w,road)
 	var half: float=(span.y-span.x)*.5
 	start=span.x;end=span.y
@@ -44,13 +44,13 @@ func _init(w: RailWorld, road: String="",requested_side: int=0) -> void:
 		var owner: String=edge
 		if island and not drawn.primary:owner=drawn.partner
 		var centre:=2.02+(width if island else width*.5)
-		var owner_mid: float=graph.edges[owner].length*.5
+		var owner_mid: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[owner])
 		for s in range(ceili(owner_mid-shelter),floori(owner_mid+shelter),12):
 			if Civil.near_bridge(graph,station,owner,s,-10,22):continue
 			var here: float=s if owner==edge else Bands.closest_s(graph,edge,graph.position(owner,s))
 			obstacles.append(Rect2(here-.08,centre-.08,.16,.16).grow(RADIUS))
 			if posmod(s,36)<12: obstacles.append(Rect2(here-.24,centre-1.05,.48,2.1).grow(RADIUS))
-		for s in [midpoint-maxf(0,half-28),midpoint+maxf(0,half-28)]:
+		for s in [(start+end)*.5-maxf(0,half-28),(start+end)*.5+maxf(0,half-28)]:
 			for offset in [-2.4,2.4]: obstacles.append(Rect2(s+offset-.07,2.02+width-.57,.14,.14).grow(RADIUS))
 		# Footbridge stairs landing on this face or its island.
 		var plan: Dictionary=Civil.bridge_plan(graph,station)

@@ -17,7 +17,7 @@ const PLANNER := ["_gates","_gates_key","_station_ends","_station_ends_key","_ad
 ## from these when first asked for (some hold the signals themselves). The route index and
 ## the set of automatic signals are kept as the laying out leaves them: with the native core
 ## the script's own index is not rebuilt, and some rules read it all the same.
-const WORLD := ["signals","depots","stations","scenery","single_line_sections","timed_limits","_signals_on",
+const WORLD := ["signals","depots","stations","scenery","single_line_sections","foul_rows","_fouls","timed_limits","_signals_on",
 	"_route_options_cache","_route_topology_size","_automatic_eligible","_next_auto_update",
 	"_claims_stamp","_edge_claims","_point_claims","_direction_claims","_section_claims","_section_directions","_automatic_set","_automatic_set_size"]
 const GRAPH := ["nodes","edges","switches","metric_nodes"]
@@ -26,8 +26,8 @@ const META := &"prepared_railway"
 static var off := OS.get_environment("TRAIN_GAME_PREPARED") == "0"
 
 static func switches(boundary_network: bool) -> Dictionary:
-	var out := {boundary = boundary_network, branch = Kerala.branch_lines, north = Kerala.north_line, kyj = Kerala.kayamkulam_junction,
-		shunt = Kerala.shunt_moves, loops = Kerala.capacity_loops, tests = Kerala.test_lines}
+	var out := {boundary = boundary_network, branch = Kerala.branch_lines, north = Kerala.north_line, kyj = Kerala.kayamkulam_junction, mapped_loops = Kerala.mapped_loops,
+		shunt = Kerala.shunt_moves, close = Kerala.close_tracks, loops = Kerala.capacity_loops, tests = Kerala.test_lines}
 	for name: String in Kerala.EXTRA_LINES: out[name] = Kerala.switch_on(name)
 	return out
 
@@ -36,7 +36,7 @@ static func switches(boundary_network: bool) -> Dictionary:
 ## yesterday's railway. (The map tiles are too many to look at: only their indexes are.)
 static func packaged() -> bool: return OS.has_feature("template")
 
-const SOURCES := ["res://sim", "res://sim/layouts", "res://data/routes/kerala_coast", "res://data/routes/kerala_coast/lines", "res://data/routes/kerala_coast/station_overrides", "res://data/routes/kerala_coast/yards"]
+const SOURCES := ["res://sim", "res://sim/layouts", "res://data/routes/kerala_coast", "res://data/routes/kerala_coast/lines", "res://data/routes/kerala_coast/station_overrides", "res://data/routes/kerala_coast/line_overrides", "res://data/routes/kerala_coast/yards", "res://data/routes/kerala_coast/fouling"]
 static func key(boundary_network: bool, folders: Array = SOURCES, stamped: bool = not packaged()) -> String:
 	var parts := [FORMAT, Engine.get_version_info().string, switches(boundary_network)]
 	if stamped: parts.append(stamps(folders))

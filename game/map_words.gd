@@ -46,5 +46,18 @@ static func way(world: RailWorld) -> String:
 	more.clear()
 	if built.has("dindigul"): more.append("Nagercoil → Tirunelveli → Virudhunagar → Madurai → Dindigul")
 	if built.has("pollachi"): more.append("Palakkad → Pollachi → Palani → Dindigul, with Pollachi → Podanur")
-	if not more.is_empty(): text += ". In Tamil Nadu: " + "; ".join(more) + " (no trains are timetabled there yet: walk the platforms, or look round from Explore by time)"
+	if not more.is_empty():
+		text += ". In Tamil Nadu: " + "; ".join(more)
+		if not served(world, ["dindigul", "pollachi", "podanur"]): text += " (no trains are timetabled there yet: walk the platforms, or look round from Explore by time)"
 	return text
+
+## Does a train of `world`'s day call at a station of one of these lines?
+static func served(world: RailWorld, lines: Array) -> bool:
+	var roads := {}
+	for station: Dictionary in world.stations:
+		if str(station.get("line", "")) in lines:
+			for road: String in station.get("platform_tracks", []): roads[road] = true
+	for train: Train in world.trains.values():
+		var timetable = train.timetable if train.timetable != null else train.completed_timetable
+		if timetable != null and timetable.stops.any(func(stop): return roads.has(stop.block)): return true
+	return false

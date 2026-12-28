@@ -11,6 +11,7 @@ from shapely import affinity
 from shapely.geometry import Polygon, LineString, Point, shape
 from shapely.strtree import STRtree
 from road_surfaces import Ground
+import shifted_roads
 
 # Matches game/geographic_road_surface.gd WIDTHS (road class widths, 4 Dec 2026).
 WIDTHS = dict(motorway=10, trunk=9, primary=7.5, secondary=6.5, tertiary=5.0,
@@ -53,7 +54,7 @@ def audit(context, path):
             for z in range(tz-1,tz+2):
                 source=ROOT/f'data/routes/kerala_coast/tiles/{x}_{z}.json'
                 if not source.exists():continue
-                for f in json.loads(source.read_text(encoding='utf8')).get('features',[]):
+                for f in shifted_roads.apply((x,z),json.loads(source.read_text(encoding='utf8')).get('features',[])):
                     yield f,x*512,z*512
 
     for raw in path.open(encoding='utf8'):

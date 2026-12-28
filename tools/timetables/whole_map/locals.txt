@@ -1,0 +1,143 @@
+# Stopping trains (make_catalogue.py reads this). One line a train one way:
+# key|pair|name|stock|days|first|last|route|times|options
+# ---- Published: Kottayam line
+66307|66308|MEMU|memu3|6|||ERS KTYM QLN|ERS 0605 KTYM 0726 QLN 0950|
+66308|66307|MEMU|memu3|6|||QLN KTYM ERS|QLN 1100 KTYM 1258 ERS 1450|
+66327|66328|MEMU|memu3|5|||ERS KTYM QLN|ERS 0950 KTYM 1112 QLN 1330|
+66328|66327|MEMU|memu3|5|||QLN KTYM ERS|QLN 0555 KTYM 0758 ERS 0935|
+66304|66303|MEMU|memu3|6|||ERS KTYM QLN|ERS 1335 KTYM 1458 QLN 1715|
+66303|66304|MEMU|memu3|6|||QLN KTYM ERS|QLN 0800 KTYM 0955 ERS 1200|
+66321|66322|MEMU|memu3|7|||ERS KTYM QLN|ERS 1815 KTYM 1940 QLN 2215|
+66322|66321|MEMU|memu3|7|||QLN KTYM ERS|QLN 0420 KTYM 0620 ERS 0810|
+56005|56006|Passenger|icf|7|||ERS KTYM|ERS 0745 KTYM 0930|
+56006|56005|Passenger|icf|7|||KTYM ERS|KTYM 1720 ERS 1855|
+16309|16310|MEMU Express|memu3|7|||ERS KTYM KYJ|ERS 0845 KTYM 0959? KYJ 1115?|
+16310|16309|MEMU Express|memu3|7|||KYJ KTYM ERS|KYJ 1505? KTYM 1625 ERS 1750|
+66315|66316|MEMU|memu3|7|||KTYM QLN|KTYM 1740 QLN 2015|
+66316|66315|MEMU|memu3|7|||QLN KTYM|QLN 1440 KTYM 1655|
+66310|66309|MEMU|memu3|6|||QLN KTYM ERS|QLN 2105 KTYM 2253 ERS 0030|
+# ---- Published: Alappuzha line
+66309|66310|MEMU|memu3|6|||ERS ALLP QLN|ERS 2010 ALLP 2122 QLN 2335|
+66300|66314|MEMU|memu3|7|||ERS ALLP|ERS 0750 ALLP 0925|
+66314|66300|MEMU|memu3|7|||ALLP ERS|ALLP 0725 ERS 0900|
+66313|56312|MEMU|memu3|7|||ERS ALLP|ERS 1600 ALLP 1730|
+56312|66313|Passenger|memu3|7|||ALLP ERS|ALLP 1820 ERS 1950|why=The real train, at its published times; given a MEMU so that it is the return of 66313
+56319|56320|Passenger|icf|7|||ERS ALLP KYJ|ERS 1825 ALLP 1950? KYJ 2050?|
+56320|56319|Passenger|icf|7|||KYJ ALLP ERS|KYJ 0850 ALLP 0940 ERS 1130|
+66312|66311|MEMU|memu3|7|||QLN KYJ ALLP|QLN 0345 KYJ 0434 ALLP 0550|
+66311|66312|MEMU|memu3|7|||ALLP KYJ QLN|ALLP 1735 QLN 1930|
+56301|56302|Passenger|icf|6|||ALLP KYJ QLN|ALLP 1315 QLN 1520|
+56302|56301|Passenger|icf|6|||QLN KYJ ALLP|QLN 0905 KYJ 0957 ALLP 1115|
+# ---- Published: Kollam - Thiruvananthapuram - Nagercoil
+56303|56304|Passenger|icf|7|||QLN TVC|QLN 0657 TVC 0850|
+56304|56303|Passenger|icf|7|||TVC QLN|TVC 1755 QLN 1950|
+56307|56308|Passenger|icf|7|||QLN TVC|QLN 1555 TVC 1745|
+56705|56706|Passenger|icf|7||Kanniyakumari|QLN TVC NCJ @S|QLN 0745 TVC 0925 NCJ 1132|why=From Punalur, a line off the map; it starts at Kollam here
+56706|56705|Passenger|icf|7|Kanniyakumari||@S NCJ TVC QLN|NCJ 1520 TVC 1735 QLN 1905?|ev=pattern why=The real train reaches Kollam at 18:40, quicker than a train calling everywhere can: given 25 minutes more
+66306|66305|MEMU|memu3|6||Kanniyakumari|QLN TVC NCJ @S|QLN 1135 TVC 1309 NCJ 1450|
+66305|66306|MEMU|memu3|6|Kanniyakumari||@S NCJ TVC QLN|NCJ 1623 TVC 1850 QLN 2125|
+56101|16366|Passenger|icf|7|||QLN TVC NCJ|QLN 1535 TVC 1715 NCJ 1925|
+56102|56101|Passenger|icf|7|||NCJ TVC QLN|NCJ 0625 TVC 0830 QLN 1020|
+56306|56305|Passenger|icf|7|||TVCN TVC NCJ|TVCN 0650 NCJ 0855|
+56305|56306|Passenger|icf|7|||NCJ TVC TVCN|NCJ 0755 TVCN 0940|
+56310|56309|Passenger|icf|7|||TVCN TVC NCJ|TVCN 1340 NCJ 1625|
+56309|56310|Passenger|icf|7|||NCJ TVC TVCN|NCJ 1820 TVCN 1955|
+56308|56102|Passenger|icf|7|||TVC NCJ|TVC 1800 NCJ 2005|shift=15
+# ---- Published: Ernakulam - Thrissur - Shoranur - Kozhikode, Guruvayur
+66319|66320|MEMU|memu3|7|||SRR TCR ERS|SRR 0430 TCR 0520 ERS 0745|
+66320|66319|MEMU|memu3|7|||ERS TCR SRR|ERS 1740 TCR 1924 SRR 2030|
+66609|66610|MEMU|memu3|6|||CBE PGT TCR ERS|CBE 0600? PGT 0720 TCR 0856 ERS 1115|ev=pattern why=The real train starts at Palakkad, which has no depot: brought from Coimbatore, its published times from Palakkad on
+66610|66609|MEMU|memu3|6|||ERS TCR PGT CBE|ERS 1445 TCR 1629 PGT 1840? CBE 1955?|ev=pattern why=The real train ends at Palakkad, which has no depot: carried on to Coimbatore, its published times as far as Palakkad
+56624|56623|Passenger|icf|7|||SRR TCR|SRR 1215 TCR 1310|
+56623|56624|Passenger|icf|7|||TCR SRR|TCR 1735 SRR 1845|
+56605|16609|Passenger|icf|7|||SRR TCR|SRR 2210 TCR 2310|why=Its rake makes the morning Kannur Express from Thrissur
+56314|56313|Passenger|icf|7|||ERS TCR GUV|ERS 0610 TCR 0758 GUV 0845|
+56313|56314|Passenger|icf|7|||GUV TCR ERS|GUV 0650 TCR 0718 ERS 0925|
+56318|56317|Passenger|icf|7|||ERS TCR GUV|ERS 1940 TCR 2124 GUV 2230|
+56317|56318|Passenger|icf|7|||GUV TCR ERS|GUV 1325 TCR 1352 ERS 1625|
+56315|56316|Passenger|icf|7|||GUV TCR|GUV 0930 TCR 1010|
+56316|56315|Passenger|icf|7|||TCR GUV|TCR 1135 GUV 1205|
+56116|56115|Passenger|icf|7|||GUV TCR|GUV 1810 TCR 1850|
+56115|56116|Passenger|icf|7|||TCR GUV|TCR 2010 GUV 2045|
+56601|56602|Passenger|icf|7|||CLT SRR|CLT 0520 SRR 0730|
+56602|56601|Passenger|icf|7|||SRR CLT|SRR 2040 CLT 2335|
+66324|66323|MEMU|memu3|6||Kannur|SRR CLT @N|SRR 0500 CLT 0642|
+66323|66324|MEMU|memu3|6|Kannur||@N CLT SRR|CLT 1955 SRR 2255|
+# ---- Published: Shoranur - Palakkad - Coimbatore, Nilambur
+56604|56603|Passenger|icf|7|||SRR PGT CBE|SRR 0820 PGT 0920 CBE 1105|
+56603|56604|Passenger|icf|7|||CBE PGT SRR|CBE 1625 PGT 1755 SRR 1905|
+66604|66603|MEMU|memu3|6|||SRR PGT CBE|SRR 1450 PGT 1550 CBE 1800|
+66603|66604|MEMU|memu3|6|||CBE PGT SRR|CBE 1155 PGT 1300 SRR 1430|
+66606|66605|MEMU|memu3|6|||SRR PGT CBE|SRR 0630? PGT 0735 CBE 0910|ev=pattern why=The real train starts at Palakkad Town, where no rake can stable: brought from Shoranur, its published times from Palakkad on
+66605|66606|MEMU|memu3|6|||CBE PGT SRR|CBE 1800 PGT 1930? SRR 2040?|ev=pattern why=The real train ends at Palakkad Town, where no rake can stable: carried on to Shoranur, its published times as far as Palakkad
+66607|66608|MEMU|memu3|6|Erode||@C PGT|CBE 0920 PGT 1055|
+66608|66607|MEMU|memu3|6||Erode|PGT @C|PGT 1513 CBE 1637|
+56607|56608|Passenger|icf|7|||PGT SRR NIL|PGT 0605 SRR 0705 NIL 0845|
+56608|56607|Passenger|icf|7|||NIL SRR PGT|NIL 1620 SRR 1800 PGT 1925|
+56323|56322|Passenger|icf|7|||SRR NIL|SRR 0910 NIL 1045|
+56322|56323|Passenger|icf|7|||NIL SRR|NIL 0705 SRR 0840|
+56609|56610|Passenger|icf|7|||SRR NIL|SRR 1420 NIL 1550|
+56610|56609|Passenger|icf|7|||NIL SRR|NIL 1005 SRR 1145|
+56611|56612|Passenger|icf|7|||SRR NIL|SRR 1800 NIL 1930|
+56612|56611|Passenger|icf|7|||NIL SRR|NIL 0530 SRR 0705|
+56613|56614|Passenger|icf|7|||SRR NIL|SRR 1910 NIL 2050|
+56614|56613|Passenger|icf|7|||NIL SRR|NIL 2015 SRR 2145|
+66326|66325|MEMU|memu3|7|||SRR NIL|SRR 2035 NIL 2205|
+66325|66326|MEMU|memu3|7|||NIL SRR|NIL 0310 VNB 0323 TUV 0331 AAM 0355? SRR 0432?|
+# ---- Published: Tamil Nadu
+56708|56707|Passenger|icf|7||Kanniyakumari|TEN NCJ @S|TEN 0705 NCJ 0835|
+56707|56708|Passenger|icf|7|Kanniyakumari||@S NCJ TEN|NCJ 1850 TEN 2040|
+56751|56752|Passenger|icf|7||Tiruchendur|TEN @PCO|TEN 0710|
+56752|56751|Passenger|icf|7|Tiruchendur||@PCO TEN|TEN 0835|
+56753|56004|Passenger|icf|7||Tiruchendur|TEN @PCO|TEN 0955|
+56004|56753|Passenger|icf|7|Tiruchendur||@PCO TEN|TEN 1135|
+56755|56756|Passenger|icf|7||Tiruchendur|TEN @PCO|TEN 1130|why=It really starts at Vanchi Maniyachchi, which has no depot
+56756|56755|Passenger|icf|7|Tiruchendur||@PCO TEN|TEN 1625|why=It really ends at Vanchi Maniyachchi, which has no depot
+56003|56754|Passenger|icf|7||Tiruchendur|TEN @PCO|TEN 1630|
+56754|56003|Passenger|icf|7|Tiruchendur||@PCO TEN|TEN 1750|
+56757|56758|Passenger|icf|7||Tiruchendur|TEN @PCO|TEN 1835|
+56758|56757|Passenger|icf|7|Tiruchendur||@PCO TEN|TEN 1945|
+56741|56736|Passenger|icf|7||Sengottai|TEN @TYT|TEN 0715|
+56736|56741|Passenger|icf|7|Sengottai||@TYT TEN|TEN 0850|
+56735|56742|Passenger|icf|7||Sengottai|TEN @TYT|TEN 0950|
+56742|56735|Passenger|icf|7|Sengottai||@TYT TEN|TEN 1220|
+56743|56738|Passenger|icf|7||Sengottai|TEN @TYT|TEN 1440|
+56738|56743|Passenger|icf|7|Sengottai||@TYT TEN|TEN 1620|
+56737|56744|Passenger|icf|7||Sengottai|TEN @TYT|TEN 1820|
+56744|56737|Passenger|icf|7|Sengottai||@TYT TEN|TEN 2010|
+56711|56712|Passenger|icf|7||Rameswaram|MDU @MES|MDU 0700|
+56712|56711|Passenger|icf|7|Rameswaram||@MES MDU|MDU 0920|
+56713|56714|Passenger|icf|7||Rameswaram|MDU @MES|MDU 1300|
+56714|56713|Passenger|icf|7|Rameswaram||@MES MDU|MDU 1525|
+56715|56716|Passenger|icf|7||Rameswaram|MDU @MES|MDU 1830|
+56716|56715|Passenger|icf|7|Rameswaram||@MES MDU|MDU 2205|
+56718|56717|MEMU|memu3|7||Tiruchirappalli|MDU DG @TMP|MDU 1830 DG 1957|ev=pattern why=The real train ends at Dindigul, which has no depot: carried on to Tiruchirappalli
+56717|56718|MEMU|memu3|7|Tiruchirappalli||@TMP DG MDU|DG 0755 MDU 0915|ev=pattern why=The real train starts at Dindigul, which has no depot: brought from Tiruchirappalli
+# ---- Coimbatore - Pollachi - Palakkad: the real trains joined up, since neither Pollachi nor Palakkad Town has a depot
+56113|66624|MEMU|memu3|7|||CBE PTJ POY! PGT|CBE 0520 POY 0650 PGT 0840|ev=pattern why=Coimbatore to Pollachi (56113) and on as the morning Pollachi to Palakkad train, one rake changing ends at Pollachi
+66624|56113|MEMU|memu3|5|||PGT POY! PTJ CBE|PGT 0940 POY 1125 CBE 1250|ev=pattern why=The rake of 56113 back by Pollachi
+66623|56109|MEMU|memu3|5|||PGT POY! PTJ CBE|PGT 1900 POY 2055 CBE 2215|ev=pattern why=The evening Palakkad to Pollachi train, on to Coimbatore as 56114
+56109|66623|MEMU|memu3|7|||CBE PTJ POY! PGT|CBE 1545 POY 1715 PGT 1850|ev=pattern why=Brings the rake of the evening train
+# ---- Trains of our own: the long stopping trains
+K1|K1R|Passenger|icf|0|||ERS ALLP KYJ TVC NCJ|ERS 0705 ALLP 0820 KYJ 0912 QLN 0955 TVC 1155 NCJ 1405|ev=invented must stops=all why=Kept from today's day: Ernakulam to Nagercoil calling everywhere
+K1R|K1|Passenger|icf|0|||NCJ TVC KYJ ALLP ERS|NCJ 1605 TVC 1815 QLN 2010 KYJ 2055 ALLP 2145 ERS 2310|ev=invented want
+X-NCJCLT|X-CLTNCJ|Passenger|icf|0|||NCJ TVC KYJ KTYM ERN TCR SRR CLT|NCJ 1905 TVC 2105 KYJ 2350 KTYM 0110 ERN 0245 TCR 0425 SRR 0520 CLT 0730|ev=invented want stops=stations why=The night stopping train of the whole coast, as in today's day
+X-CLTNCJ|X-NCJCLT|Passenger|icf|0|||CLT SRR TCR ERN KTYM KYJ TVC NCJ|CLT 0900 SRR 1100 TCR 1155 ERN 1335 KTYM 1510 KYJ 1635 TVC 1935 NCJ 2145|ev=invented want stops=stations why=The same by day, passed by everything
+X-CBETCN|X-TCNCBE|Passenger|icf|0||Tiruchendur|CBE PGT POY PLNI DG MDU TEN @PCO|CBE 0305 PGT 0420 POY 0550 PLNI 0730 DG 0900 MDU 1050 TEN 1445|ev=invented want why=The longest stopping train of the new lines: Coimbatore by Palakkad, Pollachi, Palani and Madurai to Tiruchendur, as the Palakkad to Tiruchendur passenger (56769) ran before it became an express
+X-TCNCBE|X-CBETCN|Passenger|icf|0|Tiruchendur||@PCO TEN MDU DG PLNI POY PGT CBE|TEN 1120 MDU 1515 DG 1645 PLNI 1830 POY 2030 PGT 2210 CBE 2325|ev=invented want why=The longest stopping train of the new lines, back: as the Tiruchendur to Palakkad passenger (56770) ran before it became an express
+X-TVCMDU|X-MDUTVC|Passenger|icf|0|||TVC NJT TEN VPT MDU|TVC 0610 NJT 0805 TEN 0945 VPT 1140 MDU 1240|ev=invented want why=A day's stopping train over the gap: Thiruvananthapuram to Madurai, every station
+X-MDUTVC|X-TVCMDU|Passenger|icf|0|||MDU VPT TEN NJT TVC|MDU 1400 VPT 1500 TEN 1700 NJT 1845 TVC 2045|ev=invented want why=A day's stopping train over the gap: Madurai to Thiruvananthapuram, every station
+X-NCJTPJ|X-TPJNCJ|Passenger|icf|0||Tiruchirappalli|NCJ TEN VPT MDU DG @TMP|NCJ 1030 TEN 1200 VPT 1400 MDU 1505 DG 1625|ev=invented want why=The length of line A at every station
+X-TPJNCJ|X-NCJTPJ|Passenger|icf|0|Tiruchirappalli||@TMP DG MDU VPT TEN NCJ|DG 1105 MDU 1225 VPT 1325 TEN 1525 NCJ 1655|ev=invented want why=The length of line A at every station
+X-CBEMDU|X-MDUCBE|MEMU|memu3|0|||CBE PTJ POY PLNI DG MDU|CBE 0910 POY 1010 PLNI 1130 DG 1300 MDU 1420|ev=invented want why=The Pollachi line's own stopping train
+X-MDUCBE|X-CBEMDU|MEMU|memu3|0|||MDU DG PLNI POY PTJ CBE|MDU 1035 DG 1200 PLNI 1325 POY 1500 CBE 1605|ev=invented want why=The Pollachi line's own stopping train
+X-SRRQLN|X-QLNSRR|MEMU|memu3|0|||SRR TCR ERN KTYM QLN|SRR 0605 TCR 0655 ERN 0850 KTYM 1015 QLN 1220|ev=invented want why=Shoranur to Kollam at every station: two of the real MEMU runs joined up
+X-QLNSRR|X-SRRQLN|MEMU|memu3|0|||QLN KTYM ERN TCR SRR|QLN 1325 KTYM 1530 ERN 1700 TCR 1855 SRR 1950|ev=invented want why=Kollam to Shoranur at every station: two of the real MEMU runs joined up
+X-CBEQLN|X-QLNCBE|MEMU|memu3|0|||CBE PGT TCR ERN KTYM QLN|CBE 2015 PGT 2130 TCR 2325 ERN 0125 KTYM 0250 QLN 0500|ev=invented want why=The night stopping train from Coimbatore, for the first and last passengers of every small station
+X-QLNCBE|X-CBEQLN|MEMU|memu3|0|||QLN KTYM ERN TCR PGT CBE|QLN 2225 KTYM 0030 ERN 0200 TCR 0355 PGT 0545 CBE 0700|ev=invented want why=The night stopping train to Coimbatore
+X-CLTCBE|X-CBECLT|MEMU|memu3|0|||CLT SRR PGT CBE|CLT 1020 SRR 1220 PGT 1325 CBE 1440|ev=invented want why=Kozhikode to Coimbatore at every station
+X-CBECLT|X-CLTCBE|MEMU|memu3|0|||CBE PGT SRR CLT|CBE 1510 PGT 1625 SRR 1735 CLT 1940|ev=invented want why=Coimbatore to Kozhikode at every station
+X-TNTPJ|X-TPJTN|MEMU|memu3|0|Tuticorin|Tiruchirappalli|@PYM MEJ VPT MDU DG @TMP|MEJ 0845 VPT 1010 MDU 1115 DG 1235|ev=invented want why=Tuticorin to Tiruchirappalli at every station
+X-TPJTN|X-TNTPJ|MEMU|memu3|0|Tiruchirappalli|Tuticorin|@TMP DG MDU VPT MEJ @PYM|DG 1445 MDU 1605 VPT 1710 MEJ 1835|ev=invented want why=Tiruchirappalli to Tuticorin at every station
+X-NTNCJ|X-NCJNT|Passenger|icf|0|||MDU VPT TEN NCJ|MDU 2110 VPT 2210 TEN 0010 NCJ 0145|ev=invented want why=The night's stopping train to Nagercoil
+X-NCJNT|X-NTNCJ|Passenger|icf|0|||NCJ TEN VPT MDU|NCJ 0215 TEN 0350 VPT 0545 MDU 0650|ev=invented want why=The first train of the morning for the small stations below Madurai

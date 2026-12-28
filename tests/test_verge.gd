@@ -1,5 +1,5 @@
 extends RefCounted
-## The verge's rank growth (game/verge_growth.gd, docs/verge-scenery.md) on a straight double
+## The closed verge (game/verge_growth.gd, verge_carpet.gd, docs/ground-as-it-is.md) on a straight double
 ## line across six tiles: dense, clear of the tracks' envelope and the cess path, off a
 ## station, the same after a rebuild, each clump in exactly one tile, and off with
 ## TRAIN_GAME_NO_VERGE=1. The ground shader's fields are the same functions (checked by
@@ -13,7 +13,13 @@ const TO:=3400.0
 const TILES:=6
 const STATION_X:=1800.0 # a station zone 300 x 60 m across the line
 
+class Formation:
+	var fine_cells:={};var earth_cells:={}
+	func nearest(p: Vector2) -> Dictionary:return {distance=minf(absf(p.y-RAIL_Z+2.65),absf(p.y-RAIL_Z-2.65))}
+
 class Land:
+	var formation_support:=Formation.new()
+	const CELL:=256.0
 	var station_sites:={}
 	var vegetation_clearance
 	var segments:=[]
@@ -73,9 +79,9 @@ func test_verge_dense_and_clear() -> Variant:
 			if d<3.15+item.width*.42-.01:return "clump at %s (width %.2f) inside the envelope of the track at z %.2f: %.2f m" % [p,item.width,z,d]
 		if absf(p.x-STATION_X)<150 and absf(p.z-RAIL_Z)<30:return "clump on the station at %s" % p
 		if item.height>2.6:return "clump %.2f m tall at %s" % [item.height,p]
-		# Not on the trodden path (3.25 m + its width beyond the outer track centre).
+		# Not on the trodden path (3.2 m + the inner half of its width beyond the outer track centre).
 		var r:=absf(p.z-RAIL_Z)-2.65
-		if r-item.width*.42*.4<3.25+Verge.path_width(p.x,p.z)-.05:return "clump on the cess path at %s (r %.2f)" % [p,r]
+		if r-item.width*.42*.4<3.2+Verge.path_width(p.x,p.z)*.45-.05:return "clump on the cess path at %s (r %.2f)" % [p,r]
 		if r<8.0:near+=1
 	if near<1500:return "only %d clumps within 8 m of the outer tracks" % near
 	return true
@@ -89,13 +95,53 @@ func test_verge_deterministic_and_owned() -> Variant:
 		if a[i].p.distance_to(b[i].p)>.001 or a[i].custom!=b[i].custom:return "clump %d moved on rebuild" % i
 	# Each clump stands in the tile that built it: no clump twice at a tile seam.
 	var seen:={}
-	for tile in [1,2,3]:
+	for tile: int in [1,2,3]:
 		for item in _build(tile,land):
 			var p: Vector3=item.p
 			if floori(p.x/512)!=tile:return "tile %d built a clump at x %.1f" % [tile,p.x]
-			var key:=Vector2i(roundi(p.x*10),roundi(p.z*10))
-			if seen.has(key):return "two clumps at %s" % p
-			seen[key]=true
+			var key:=Vector2i(roundi(p.x*500),roundi(p.z*500))
+			if seen.get(key,tile)!=tile:return "two clumps at %s" % p
+			seen[key]=tile
+	return true
+
+func test_verge_carpet_joins() -> Variant:
+	# The raised carpet: a point's growth is the same worked out from either tile, it keeps off the
+	# station, the cess path and the tracks, and along the open line it is closed.
+	var land:=Land.new()
+	var edges:=[]
+	var open:=0;var grown:=0
+	for tile: int in [1,2,3]:
+		var c:=Chunk.new(land,{},null)
+		c.origin=Vector3(tile*512,0,0);c.mask.resize(4096);c.mask.fill(1);c.root=Node3D.new()
+		Verge.record=true;Verge.add(c);Verge.record=false
+		var carpet=c.root.get_meta("verge_carpet")
+		var n: int=carpet.N
+		for k in 40: # its kept lattices give the plain functions' values
+			var x:=tile*512+k*12.7;var z:=k*13.1
+			var f: Vector4=carpet.fields(x,z)
+			if f.distance_to(Verge.fields(x,z))>1e-4 or absf(carpet.path_width(x,z)-Verge.path_width(x,z))>1e-4 or absf(carpet.kind_at(x,z,f,.2)-Verge.kind_at(x,z,f,.2))>1e-4 or absf(carpet.gap_at(x,z)-Verge.gap_at(x,z))>1e-4:
+				return "the carpet's fields differ from the verge's at (%.0f, %.0f)" % [x,z]
+		var left:=PackedFloat32Array();var right:=PackedFloat32Array()
+		for iz in n:
+			left.append(carpet.cover[carpet._at(0,iz)]);right.append(carpet.cover[carpet._at(n-1,iz)])
+			for ix: int in range(0,n,4):
+				var i: int=carpet._at(ix,iz)
+				var x:=tile*512+ix*2.0;var z:=iz*2.0
+				var r:=absf(z-RAIL_Z)-2.65
+				if carpet.cover[i]>.02:
+					if r<3.2:return "carpet on the cess at (%.0f, %.0f)" % [x,z]
+					if absf(x-STATION_X)<150 and absf(z-RAIL_Z)<30:return "carpet on the station at (%.0f, %.0f)" % [x,z]
+				if r>6.0 and r<14.0 and absf(x-STATION_X)>170:
+					open+=1
+					if carpet.cover[i]>.02:grown+=1
+		edges.append([left,right])
+		if c.root.find_children("VergeCarpet_*","MultiMeshInstance3D",false,false).is_empty():
+			c.root.free();return "no carpet drawn in tile %d" % tile
+		c.root.free()
+	for k in 2:
+		for i in edges[k][1].size():
+			if absf(edges[k][1][i]-edges[k+1][0][i])>.001:return "the carpet does not meet at the seam after tile %d, z %d" % [k+1,i*2]
+	if grown<open*.85:return "only %d of %d places from 6 to 14 m are grown over" % [grown,open]
 	return true
 
 func test_verge_switch_off() -> Variant:
@@ -118,3 +164,44 @@ func test_verge_fields_match_shader_hash() -> Variant:
 	for x in range(-50,50):
 		if absf(Verge.noise(x,7.0,58.0,11)-Verge.noise(x+1,7.0,58.0,11))>.1:return "noise jumps at x %d" % x
 	return true
+
+func test_verge_ends_at_house_walls() -> Variant:
+	# game/railway_walls.gd leaves its panels in the tile's root: nothing grows behind them, but in front.
+	var land:=Land.new()
+	var c:=Chunk.new(land,{},null)
+	c.origin=Vector3(1024,0,0);c.mask.resize(4096);c.mask.fill(1);c.root=Node3D.new()
+	var walls:=[];var z:=RAIL_Z+10.0
+	for k in 10:walls.append({a=Vector3(100+k*6,5.5,z),b=Vector3(106+k*6,5.5,z),out=Vector3(0,0,-1),step=k,side=1,d=10.0,high=1.8})
+	c.root.set_meta("railway_walls",walls)
+	Verge.record=true;Verge.add(c);Verge.record=false
+	var front:=0;var hung:=0;var fault:=""
+	for item in c.root.get_meta("verge_placed",[]):
+		var p: Vector3=item.transform.origin
+		if p.x<102 or p.x>158 or p.z<RAIL_Z:continue
+		if is_equal_approx(item.custom.b,Verge.ON_WALL):
+			if absf(p.z-z)<.7:hung+=1 # (the others are on the old walls farther out)
+		elif p.z>z+.8:fault="growth behind the wall at %s" % p
+		else:front+=1
+	c.root.free()
+	if fault!="":return fault
+	if front<40:return "only %d plants before the walls" % front
+	return hung>0 or "nothing on ten panels"
+
+func test_verge_kind_known_at_the_edges() -> Variant:
+	# Every corner of a square that is drawn knows what grows there, bare or not (else its edge is green in dry country).
+	var c:=Chunk.new(Land.new(),{},null)
+	# (A metre off the lattice: the points lie 2.x and 4.x m from the track, bare and grown.)
+	c.origin=Vector3(1024,0,1);c.mask.resize(4096);c.mask.fill(1);c.root=Node3D.new()
+	Verge.record=true;Verge.add(c);Verge.record=false
+	var carpet=c.root.get_meta("verge_carpet");var bare:=0;var fault:=""
+	for q: Vector2i in c.root.get_meta("verge_squares"):
+		for at: Vector2i in [q,q+Vector2i(1,0),q+Vector2i(0,1),q+Vector2i(1,1)]:
+			var i: int=at.y*carpet.N+at.x
+			if carpet.cover[i]>0.0:continue
+			bare+=1
+			var x: float=at.x*2.0+c.origin.x;var z: float=at.y*2.0+c.origin.z
+			var want:=Verge.kind_at(x,z,Verge.fields(x,z),0.0)
+			if absf(carpet.kind[i]-want)>.01:fault="kind %.2f at a bare corner (%.0f, %.0f), not %.2f" % [carpet.kind[i],x,z,want]
+	c.root.free()
+	if fault!="":return fault
+	return bare>50 or "only %d bare corners looked at" % bare

@@ -1,9 +1,17 @@
 """Builds the station announcement clip bank (docs/station-announcements.md).
 
+    py -3 tools/announcements/build_bank.py --need              what the day needs that the bank has not
     py -3 tools/announcements/build_bank.py --list              the script, every clip and its text
     py -3 tools/announcements/build_bank.py --jobs              write the jobs file for the voice
     C:\\TrainGameTTS\\venv\\Scripts\\python.exe tools/announcements/render_indic.py   speak them (GPU)
-    py -3 tools/announcements/build_bank.py --finish            check, trim, level, encode, bank.json
+    py -3 tools/announcements/build_bank.py --finish --new      add the new clips, bank.json
+    py -3 tools/announcements/build_bank.py --finish            all of them again from their recordings
+
+`--pack=<pack.json>` asks for a day before it is installed (every step takes it); otherwise the
+installed day's catalogue is read. A name keeps the clip number it has in bank.json for good, and a
+new name takes one never used: recordings are found by that number, so a day with other trains must
+not shift them (sorted afresh, every name after the first new one would have had another's voice).
+What each recording says is kept beside them (texts.json); a clip whose text has changed is spoken again.
 
 A sentence is four clips: `<lang>/attn`, `<lang>/id_<ID>` ("Train number K, one"),
 `<lang>/name_NNN` (the service's name: 189 of them) and a tail `<lang>/<kind>_<n>`
@@ -36,8 +44,10 @@ TEMPLATE = ["attn", "#id", "@name", "#tail"]
 TYPE_WORDS = {"Passenger", "Mail", "Express", "Superfast", "MEMU", "DEMU", "Humsafar", "Tejas", "Antyodaya", "Garib", "Vande",
               "Intercity", "Jan", "Rajdhani", "Duronto", "Sampark", "Special", "Fast"}
 
+PACK = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--pack=")), "")
+
 def services():
-    with open(CATALOGUE, encoding="utf-8") as f:
+    with open(PACK or CATALOGUE, encoding="utf-8") as f:
         rows = json.load(f)["services"]
     return list(rows.values()) if isinstance(rows, dict) else rows
 
@@ -64,12 +74,56 @@ def service_names():
         out.append((n, origin, destination, rest[len(destination):].strip(), via))
     return out
 
+def bank():
+    """The bank as it is ({} without one)."""
+    path = os.path.join(OUT, "bank.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+def slugs(names, known, used=()):
+    """{name: slug}: the slug a name has already, for a new name one that nothing has had."""
+    taken = [int(m.group(1)) for m in (re.match(r"name_(\d+)$", s) for s in list(known.values()) + list(used)) if m]
+    after = max(taken, default=-1) + 1
+    out = {}
+    for n in names:
+        if n in known:
+            out[n] = known[n]
+        else:
+            out[n] = "name_%03d" % after
+            after += 1
+    return out
+
+GIVEN = os.path.join(WORK, "names.json")
+
+def given():
+    """{name: slug} of the names sent to be spoken but not in the bank yet. Without it the names of a
+    list half spoken got new numbers the next time, their recordings being in the way (28 Dec 2026)."""
+    if not os.path.exists(GIVEN):
+        return {}
+    with open(GIVEN, encoding="utf-8") as f:
+        return json.load(f)
+
+def give(names):
+    every = {**given(), **names}
+    with open(GIVEN, "w", encoding="utf-8") as f:
+        json.dump(every, f, ensure_ascii=False, indent=0)
+
+def recorded():
+    """Slugs of every name ever recorded here, in the bank or not."""
+    out = set()
+    for folder in [os.path.join(OUT, l) for l in ORDER] + [os.path.join(WORK, v, "wav", l) for v in ("indic", "sapi") for l in ORDER]:
+        if os.path.isdir(folder):
+            out.update(os.path.splitext(f)[0] for f in os.listdir(folder) if f.startswith("name_") and f.endswith((".ogg", ".wav")))
+    return out
+
 def script(langs):
     """({clip id: text}, {service name: slug}, [what could not be said])."""
     clips, names, missing = {}, {}, []
     rows = service_names()
-    for i, row in enumerate(rows):
-        names[row[0]] = "name_%03d" % i
+    known = {**given(), **bank().get("names", {})}
+    names = slugs([row[0] for row in rows], known, recorded())
     ids = sorted({str(r["id"]) for r in services() if r.get("id")})
     for lang in langs:
         clips[lang + "/attn"] = texts.attention(lang)
@@ -91,6 +145,62 @@ def script(langs):
         for m in texts.LATE_STEPS:
             clips["%s/late_%d" % (lang, m)] = texts.tail(lang, "late", m)
     return clips, names, missing
+
+def said_path(voice):
+    return os.path.join(WORK, voice, "texts.json")
+
+def stale(voice, clips):
+    """Recordings that say something else than the script now does. A bank from before texts.json was
+    kept has none: its recordings are taken at their word, which the lasting numbers make safe."""
+    if not os.path.exists(said_path(voice)):
+        return []
+    with open(said_path(voice), encoding="utf-8") as f:
+        said = json.load(f)
+    return [c for c, t in clips.items() if c in said and said[c] != t]
+
+def remember(voice, clips):
+    said = {}
+    if os.path.exists(said_path(voice)):
+        with open(said_path(voice), encoding="utf-8") as f:
+            said = json.load(f)
+    said.update(clips)
+    os.makedirs(os.path.dirname(said_path(voice)), exist_ok=True)
+    with open(said_path(voice), "w", encoding="utf-8") as f:
+        json.dump(said, f, ensure_ascii=False, indent=0)
+
+def unknown_words(rows):
+    """The words of the names that texts.py cannot say in the Indian languages, with a service each."""
+    out = {}
+    for n, origin, destination, kind, via in rows:
+        for table, phrase in ((texts.PLACES, origin), (texts.PLACES, destination), (texts.KINDS, kind), (texts.PLACES, via)):
+            if phrase in table or not phrase:
+                continue
+            for w in phrase.split(" "):
+                if w not in texts.WORDS:
+                    out.setdefault(w, n)
+    return out
+
+def need(clips, names, missing):
+    """Prints what the day needs and the bank has not."""
+    have = set(bank().get("clips", []))
+    new = {c: t for c, t in clips.items() if c not in have}
+    kinds = {"numbers": "/id_", "names": "/name_", "sentences": ""}
+    count = {k: 0 for k in kinds}
+    for c in new:
+        count["numbers" if "/id_" in c else "names" if "/name_" in c else "sentences"] += 1
+    for c, t in new.items():
+        print(c, "|", t)
+    ids = sorted({c.split("/id_")[1] for c in new if "/id_" in c})
+    fresh = sorted(n for n, s in names.items() if any(c.endswith("/" + s) for c in new))
+    idle = sorted(c for c in have if c not in clips and c != "chime")
+    print()
+    print("Numbers without a voice (%d): %s" % (len(ids), " ".join(ids)))
+    print("Names without a voice (%d):" % len(fresh))
+    for n in fresh:
+        print("  %s  %s" % (names[n], n))
+    print("Words texts.py cannot say (%d): %s" % (len(unknown_words(service_names())), ", ".join("%s (%s)" % w for w in unknown_words(service_names()).items())))
+    print("Needed %d clips: %d there, %d to speak (%d numbers, %d names, %d sentences), about %.0f minutes of speech; %d cannot be said; %d clips of the bank are no longer used"
+          % (len(clips), len(clips) - len(new), len(new), count["numbers"], count["names"], count["sentences"], sum(len(t) for t in new.values()) * 0.075 / 60, len(missing), len(idle)))
 
 def chime(path, rate=32000):
     """An original three-note station chime (struck-bar tones), not any railway's own."""
@@ -161,11 +271,22 @@ def main():
             print(cid, "|", text)
         print(len(clips), "clips,", len(names), "names;", len(missing), "cannot be said:", missing[:8])
         return
+    if "need" in args:
+        need(clips, names, missing)
+        return
     os.makedirs(WORK, exist_ok=True)
+    only_new = "new" in args
+    before = bank() if only_new else {}
     if "jobs" in args:
+        for c in stale(voice, clips):
+            if os.path.exists(wav_path(voice, c)):
+                os.remove(wav_path(voice, c))
+        if only_new:
+            clips = {c: t for c, t in clips.items() if c not in set(before.get("clips", []))}
         jobs = [{"id": c, "lang": c.split("/")[0], "speaker": SPEAKER[c.split("/")[0]], "text": t, "path": wav_path(voice, c)} for c, t in clips.items()]
         with open(os.path.join(WORK, "indic-jobs.json"), "w", encoding="utf-8") as f:
             json.dump(jobs, f, ensure_ascii=False)
+        give(names)
         todo = [j for j in jobs if not os.path.exists(j["path"])]
         print("%d clips, %d still to speak, about %.0f minutes of speech" % (len(jobs), len(todo), sum(len(j["text"]) for j in todo) * 0.075 / 60))
         return
@@ -188,22 +309,27 @@ def main():
     lacking = [c for c in clips if c not in have]
     chime_wav = os.path.join(WORK, "chime.wav")
     chime(chime_wav)
-    for lang in langs:
+    kept = [c for c in before.get("clips", []) if c in clips or c == "chime"]
+    if only_new:
+        have = {c: t for c, t in have.items() if c not in set(kept)}
+        lacking = [c for c in lacking if c not in set(kept)]
+    remember(voice, have)
+    for lang in [] if only_new else langs:
         folder = os.path.join(OUT, lang)
         if os.path.isdir(folder):
             for f in os.listdir(folder):
                 if f.endswith(".ogg") or f.endswith(".ogg.import"):
                     os.remove(os.path.join(folder, f))
     trim = "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.08,areverse,"
-    done = []
-    for cid in list(have) + ["chime"]:
+    done = list(kept)
+    for cid in list(have) + ([] if "chime" in kept else ["chime"]):
         src = chime_wav if cid == "chime" else wav_path(voice, cid)
         dst = os.path.join(OUT, cid.replace("/", os.sep) + ".ogg")
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         level = "volume=-3dB" if cid == "chime" else trim + "loudnorm=I=-19:TP=-2:LRA=7"
         subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", src, "-af", level, "-ac", "1", "-ar", "32000", "-c:a", "libvorbis", "-q:a", "4", dst], check=True)
         done.append(cid)
-    languages = [l for l in ORDER if l in langs and (l + "/attn") in have]
+    languages = [l for l in ORDER if l in langs and (l + "/attn") in set(done)]
     with open(os.path.join(OUT, "bank.json"), "w", encoding="utf-8") as f:
         json.dump({"version": 2, "voice": {l: ("Windows Zira" if voice == "sapi" else "Indic Parler-TTS, " + SPEAKER[l]) for l in languages},
                    "languages": languages, "regions": {k: [l for l in v if l in languages] for k, v in REGIONS.items()},

@@ -91,9 +91,12 @@ void fragment() {
   float low=land_gather(xz);
   float gather=verge*.50+rut*.40+loose*.22-(road_surface ? .10 : 0.0)+low*.6;
   // The first minute: drops dark on the dust, blotches joining. Then soaked; drying in patches.
-  float damp=max(g.r,g.g*.6);
-  float wet=g.a>.02 ? wet_first_drops(xz,damp,footprint) : weather_ground_patchy(xz,damp,gather);
-  float sheet=film_sheet(g); // the film joined into a sheet: gloss comes with minutes of rain
+  // Tar holds little: only its edges and hollows stay damp from the soaked ground beside them. The wheels dry
+  // their tracks first.
+  float damp=max(g.r,g.g*.6*max(loose,clamp(gather*1.6,0.0,1.0)));
+  float tracks=road_surface ? (1.0-loose)*(1.0-smoothstep(.03,.07,min(abs(edge-.16),abs(edge-.36)))) : 0.0;
+  float wet=wet_hard_floor(xz,damp,damp,clamp(gather*1.3+.12-tracks*.22,0.0,1.0),g.a,footprint);
+  float sheet=mix(hard_film(g),film_sheet(g),loose); // the film joined into a sheet: gloss comes with minutes of rain
   // At a level crossing: what a train has just thrown over the road stands as a ragged sheet for a
   // quarter of a minute, then runs off to the edges (game/weather_spray.gd).
   float thrown=0.0;
@@ -106,7 +109,7 @@ void fragment() {
     wet=max(wet,wash);sheet=max(sheet,thrown);
    }
   }
-  float supply=g.b;
+  float supply=mix(hard_water(g),g.b,loose);
   float rain_now=g.a;
   ALBEDO*=mix(1.0,mix(mix(.55,.72,dust),.58,loose)*mix(1.0,.82,sheet),wet);
   // Soaked asphalt is dark with a broken sheen (its grain stands through the film); the
@@ -175,6 +178,12 @@ void fragment() {
   AO=min(AO,wet_puddle_ambient(water.x));
   NORMAL_MAP=mix(NORMAL_MAP,vec3(.5,.5,1.0),water.x);
   NORMAL=normalize(mix(NORMAL,wet_water_normal(vec2(0.0),VIEW_MATRIX),water.x)+(VIEW_MATRIX*vec4(-slope.x,0.0,-slope.y,0.0)).xyz);
+  // What stands on the road or beside it is in the way of the sky it mirrors.
+  if(wet*sheet+water.x>.02) {
+   vec3 ray=reflect(normalize((INV_VIEW_MATRIX*vec4(VERTEX,0.0)).xyz),normalize(vec3(-slope.x*.5,1.0,-slope.y*.5)));
+   ray.y=max(ray.y,.004);
+   SPECULAR=mix(SPECULAR,wet_mirror_specular(SPECULAR,mix(1.0,wet_standing(extreme_local_position_m,ray,mix(.16,.02,water.x)),mix(.6,1.0,water.x))),clamp(wet*sheet+water.x,0.0,1.0));
+  }
   // Lamps, signals and headlights in the wet: the asphalt's grain breaks them into streaks.
   EMISSION=wet*wet_light_reflections(VERTEX,wet_mapped_normal(NORMAL,TANGENT,BINORMAL,NORMAL_MAP,NORMAL_MAP_DEPTH),VIEW_MATRIX,ROUGHNESS);
   // The splash haze of a downpour on the hard road.

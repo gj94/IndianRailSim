@@ -39,11 +39,11 @@ func test_city_core_gets_a_continuous_row_clear_of_the_carriageway():
 	var c:=_town("ERS",Vector3(256,0,460))
 	var placed:=Towns.add(c)
 	if placed<80:return "Too few shop-houses in a city core: %d" % placed
-	if not c.batch.surfaces.has("architecture"):return "No architecture drawn"
+	if not c.batch.bulk.has("architecture"):return "No architecture drawn"
 	var half: float=preload("res://game/geographic_road_surface.gd").width_of({highway="secondary"})*.5
 	# Nothing of the shop row stands over the carriageway (awnings may shade the verge).
-	var mesh: ArrayMesh=c.batch.surfaces.architecture.commit()
-	for p: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+	# (game/shop_styles.gd draws with the pen: game/house_mesh.gd)
+	for p: Vector3 in c.batch.bulk.architecture.v+c.batch.bulk.architecture_detail.v:
 		if absf(p.z-200)<half+.05 and p.y>-1:return "Shop geometry on the road at %s" % p
 	return true
 

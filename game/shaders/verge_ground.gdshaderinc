@@ -43,4 +43,10 @@ float verge_path_width(vec2 xz) {
  float walk = verge_noise(xz, 31.0, 51) * .75 + verge_noise(xz, 7.0, 52) * .25;
  return mix(.10, 1.7, smoothstep(.48, .78, walk));
 }
+// What grows: 0 creepers and broad weeds, .5 grass, 1 dead grass (verge_growth.gd kind_at).
+float verge_kind(vec2 xz, vec4 f, float dry) {
+ float g = smoothstep(.40, .62, verge_noise(xz, 19.0, 81) - .12 * smoothstep(.55, .75, f.x));
+ float k = g * .5 + smoothstep(.62, .84, f.y) * .22;
+ return clamp(max(k, smoothstep(.10, .62, dry) * .98) - .18 * smoothstep(.5, .75, f.x) * dry, 0.0, 1.0);
+}
 #endif

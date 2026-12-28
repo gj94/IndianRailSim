@@ -189,10 +189,12 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 	var booked_station: Dictionary=Policy.station(w,stop.block)
 	var flexible_terminal: bool=w.scenery.get("geographic",false) and booked_station.get("platform_details",{}).get(stop.block,{}).get("platform_width",0)>0
 	var options: Array = w.route_options(signal_id)
+	_siblings = options; _siblings_at = signal_id
 	var preferred: Dictionary = Policy.choose_platform(w, t, options, stop, signal_id)
 	# The booked call's station code, read once (perf, exact: the walk below asked
 	# Policy.station for it again for every option; `stop` is not written in it).
 	var booked_code = booked_station.get("code", "")
+	var starts := {} if options.is_empty() or preload("res://sim/depot_starts.gd").positioning(t) else preload("res://sim/depot_starts.gd").start_roads(w, Policy.station_ahead(w, options))
 	for option in options:
 		var last: Dictionary = option.edges[-1]
 		var st: Dictionary = Policy.station(w, last.edge)
@@ -206,7 +208,7 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 		var stopping: bool = not st.is_empty() and last.edge in st.get("platform_tracks", []) and booked_code == st.code
 		if not st.is_empty() and preload("res://sim/berth_clearance.gd").capacity(w,last.edge,stopping)<t.length:
 			# A cabin's running road: the room towards its own signal (berth_clearance.room_toward).
-			if stopping or not st.get("cabin",false) or preload("res://sim/berth_clearance.gd").room_toward(w,last.edge,last.dir)<t.length:
+			if stopping or not (st.get("cabin",false) and preload("res://sim/berth_clearance.gd").room_toward(w,last.edge,last.dir)>=t.length or preload("res://sim/berth_clearance.gd").passes(w,st,last.edge,last.dir,t.length)):
 				reason="Formation is too long to wait clear of signals and points on this road"
 		if stopping:
 			if st.get("platform_details", {}).get(last.edge, {}).get("platform_width", 1) <= 0: reason = "No passenger platform on this road"
@@ -229,7 +231,12 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 			if r.edge == goal.block and r.dir == goal.direction:
 				distance = 0.0
 				break
+		# Every road leads to every call round the map: a way there must be a way for this
+		# train (RailWorld._leads). At Nagercoil Jn a train for Tovalai found its line taken for
+		# a moment and was sent round by Shoranur, 565 km (24 Dec 2026).
+		var leads: bool = distance == 0.0 or (is_finite(distance) and w._leads(t, last.edge, last.dir, w.graph.entry_s(last.edge, last.dir), goal))
 		if is_inf(distance): reason = "Cannot reach next call: " + stop.name
+		elif not leads: reason = "That way to %s is %.0f km, round the map" % [stop.name, distance / 1000.0]
 		var following_index: int=t.timetable.index+(1 if t.timetable.at_stop else 0)+1
 		if stopping and following_index>=t.timetable.stops.size() and not preload("res://sim/depot_workings.gd").terminal_road_compatible(w,st,last.edge,last.dir,option.edges):
 			reason="Terminal platform must preserve the outgoing running line for depot clearance"
@@ -239,15 +246,18 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 			# the train's new head will stand (sim/reversal.gd).
 			if Reversal.is_reversal(stop):
 				if not Reversal.serves(w,t,last.edge,last.dir,following):reason="Road cannot reverse towards following call: "+following.name
-			elif not w._reaches(last.edge,last.dir,w.graph.entry_s(last.edge,last.dir),following):
+			elif not w._leads(t,last.edge,last.dir,w.graph.entry_s(last.edge,last.dir),following):
 				# An empty rake waits for one of the roads that do; its reason says so (several
 				# lines only: the new day's audits read "cannot reach" as a wrong road taken).
 				reason=("Empty rake from the depot waits for a platform that leads to " if t.depot.get("phase","")=="positioning" and _network(w) else "Road cannot reach following call: ")+following.name
 		# A call booked on the real platforms (`platforms`): another road only when
 		# none of them can be had soon (each holds a train standing there).
-		if stopping and reason.is_empty() and stop.has("platforms") and not Policy.real_platform(st,last.edge,stop.platforms) and _booked_platform_ahead(w,t,st,stop,options):
+		# (Nor the road a planned crossing has promised it: refused its booked road by the plan and
+		# the promised one here, it stood for good. Rule plan_platform.)
+		if stopping and reason.is_empty() and stop.has("platforms") and not (promised==last.edge and w.dispatcher().rules.get("plan_platform",false)) and not Policy.real_platform(st,last.edge,stop.platforms) and not (preferred.get("off_main",false) and preferred.option.destination==option.destination) and _booked_platform_ahead(w,t,st,stop,options):
 			reason="Waiting for a booked platform (PF %s)" % ", ".join(stop.platforms.map(func(n):return str(n)))
 		cost += distance * .00001
+		if starts.has(last.edge) and last.edge != str(stop.block): cost += preload("res://sim/depot_starts.gd").START_COST
 		if not preferred.is_empty() and preferred.option.destination == option.destination:
 			cost -= 1000
 			hold = preferred.hold
@@ -257,6 +267,11 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 		var protected: String=future.section_reason(w,t,option)
 		if not protected.is_empty():reason=protected
 		var blockers: Array = []
+		# Whom it waits for, where one of the rules above keeps it: a wait nobody is named for is a
+		# wait no ring is seen by (DispatchEngine._reconcile_waits, WayOut._ring).
+		if not reason.is_empty() and leads:
+			if not protected.is_empty() or reason.begins_with("Planned crossing platform"): blockers = future.partners(t)
+			elif reason.begins_with("Waiting for a booked platform") or reason.begins_with("Empty rake from the depot waits for a"): blockers = _on_roads(w, t, st, stop.get("platforms", []) if reason.begins_with("Waiting") else [])
 		if not physical.is_empty() and reason.is_empty():
 			reason = physical
 			blockers = Resources.blockers(w, signal_id, option)
@@ -279,10 +294,10 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 					gate = {}
 		var entry := {destination=option.destination, option=option, cost=cost,
 			stop=goal if changes_stop else {}, hold=hold, reason=reason, blockers=blockers,
-			eligible=not is_inf(distance), available=reason.is_empty()}
+			eligible=leads, available=reason.is_empty()}
 		if not gate.is_empty(): entry.gate = gate
 		result.append(entry)
-	_evaluating=false;_claim_cache.clear();_approach_cache.clear()
+	_evaluating=false;_claim_cache.clear();_approach_cache.clear();_siblings=[]
 	if not w._memo_on:_clear_kept()
 	result.sort_custom(func(a,b): return a.cost < b.cost if a.cost != b.cost else a.destination < b.destination)
 	return result
@@ -370,7 +385,7 @@ func _gate_option(w, t: Train, x: String) -> Dictionary:
 			var reaches := false
 			for e in option.edges:
 				if e.edge == call.block and e.dir == int(call.direction): reaches = true
-			if not reaches: reaches = w._reaches(last.edge, last.dir, w.graph.entry_s(last.edge, last.dir), call)
+			if not reaches: reaches = w._leads(t, last.edge, last.dir, w.graph.entry_s(last.edge, last.dir), call)
 			if not reaches: continue
 			var entry := {}
 			for e in option.edges:
@@ -527,7 +542,7 @@ static func _calls_next_at(t: Train, st: Dictionary) -> bool:
 	var tt = t.timetable
 	if tt == null or tt.stops.is_empty(): return false
 	var i: int = tt.index + (1 if tt.at_stop else 0)
-	return i < tt.stops.size() and str(tt.stops[i].block).get_slice("_P", 0) == st.get("code", "")
+	return i < tt.stops.size() and Frames.call_code(tt.stops[i]) == st.get("code", "")
 
 ## Rule alternate asks this of the train o it would make t wait for: given the
 ## single line now, o could take it. It stands first on its side (no other train
@@ -584,7 +599,7 @@ func _other_side_kept(w, t: Train, st: Dictionary, last: Dictionary) -> Dictiona
 	var reachable := false
 	for road: String in st.platform_tracks:
 		if str(st.platform_details.get(road, {}).get("lane", "")) != own or not w.graph.allows(road, int(last.dir)): continue
-		if is_finite(w._stop_distance(t.path[0].edge, t.path[0].dir, t.head_s, {block = road, direction = int(last.dir), s = w.graph.edges[road].length * .5}, [])):
+		if w._reaches(t.path[0].edge, t.path[0].dir, t.head_s, {block = road, direction = int(last.dir), s = w.graph.edges[road].length * .5}):
 			reachable = true
 			break
 	if not reachable: return {}
@@ -608,7 +623,7 @@ func _other_side_kept(w, t: Train, st: Dictionary, last: Dictionary) -> Dictiona
 	if not coming: return {}
 	var calls := false
 	for i in range(t.timetable.index, t.timetable.stops.size()):
-		if str(t.timetable.stops[i].block).get_slice("_P", 0) == st.code: calls = true; break
+		if Frames.call_code(t.timetable.stops[i]) == st.code: calls = true; break
 	var occ: Dictionary = w.occupancy()
 	var future = w.dispatcher().future_clearances
 	for road: String in st.platform_tracks:
@@ -619,7 +634,18 @@ func _other_side_kept(w, t: Train, st: Dictionary, last: Dictionary) -> Dictiona
 		if preload("res://sim/berth_clearance.gd").capacity(w, road, calls) < t.length: continue
 		if calls and float(st.platform_details.get(road, {}).get("platform_width", 0.0)) <= 0.0: continue
 		return {}
-	return {reason = "Expect a wait before %s: its last road on the other line's side is kept for that line's trains" % st.name, blockers = []}
+	return {reason = "Expect a wait before %s: its last road on the other line's side is kept for that line's trains" % st.name, blockers = _coming_on(w, t, st, lane, -int(last.dir))}
+
+## The trains _other_side_kept keeps a road for: named, so that a ring they and t may stand in
+## is seen (way_out.opens, DispatchEngine._reconcile_waits). Walked only at a refusal.
+func _coming_on(w, t: Train, st: Dictionary, lane: String, dir: int) -> Array:
+	var roads: Array = st.platform_tracks.filter(func(r): return str(st.platform_details.get(r, {}).get("lane", "")) == lane and w.graph.allows(r, dir))
+	var coming := []
+	for o: Train in w.active_trains():
+		if o == t or o.service_complete or o.timetable == null or o.path.is_empty(): continue
+		if roads.any(func(r): return w._stop_distance(o.path[0].edge, o.path[0].dir, o.head_s, {block = r, direction = dir, s = w.graph.edges[r].length * .5}, []) < OTHER_SIDE_REACH):
+			coming.append({train = o.id, kind = "other_side", resource = st.code})
+	return coming
 
 ## Rule serving_side: some road of `lane` at st could receive t from where it is now
 ## (receiving_berths.roads: fit, face, its way on), whether or not it is free now.
@@ -637,6 +663,11 @@ func _own_side_serves(w, t: Train, st: Dictionary, lane: String) -> bool:
 func station_full(w, t: Train, st: Dictionary) -> Dictionary:
 	var faced: bool = st.platform_tracks.any(func(r): return float(st.platform_details.get(r, {}).get("platform_width", 0.0)) > 0.0)
 	var roads: Array = st.platform_tracks.filter(func(r): return not st.platform_details.get(r, {}).get("storage", false) and (not faced or float(st.platform_details.get(r, {}).get("platform_width", 0.0)) > 0.0))
+	# Rule roads_agree (27 Dec 2026): for a train that does not call at st, its roads without a
+	# platform too where they hold it. way_out.gd counts on them; refused here for ever, they
+	# locked Muthalamada and Minatchipuram (way_out.opens).
+	if faced and w.dispatcher().rules.get("roads_agree", false) and not t.timetable.stops.slice(t.timetable.index).any(func(s): return Frames.call_code(s) == st.code):
+		roads = st.platform_tracks.filter(func(r): return r in roads or (not st.platform_details.get(r, {}).get("storage", false) and preload("res://sim/berth_clearance.gd").capacity(w, r, false) >= t.length))
 	if w.disruptions != null: roads = w.disruptions.usable(roads)
 	var occ: Dictionary = w.occupancy()
 	var there := {}
@@ -660,19 +691,44 @@ func station_full(w, t: Train, st: Dictionary) -> Dictionary:
 			if not section.is_empty() and _exit_station(w, section, seg.dir).get("code", "") == st.code:
 				there[other.id] = true
 				break
-	if there.size() + 1 <= roads.size(): return {}
+	var room: int = roads.size()
+	var one: Dictionary = w._fouls.get("as_one", {})
+	if not one.is_empty():
+		var apart := {}
+		for road: String in roads: apart[one.get(road, road)] = true
+		room = apart.size()
+	if there.size() + 1 <= room: return {}
 	return {reason = "Expect a wait before %s: every road there is taken or promised" % st.name,
 		blockers = there.keys().map(func(id): return {train = id, kind = "receiving_capacity", resource = st.code})}
 
 ## Another free road of st that t could be received on and that, taken instead of
 ## `road`, leaves a road for every claim (those of the trains behind it included).
+## Rule another_open (27 Dec 2026): a road that t may in fact have now, by the interlocking and by
+## the rules, where that is known (candidates). M061 stood 12 min north of Shoranur for a road
+## that other rules kept from it.
+var _siblings: Array = []
+var _siblings_at := ""
+var _asking_another := false
 func _another_road_keeps(w, t: Train, st: Dictionary, claims: Array, road: String) -> bool:
+	if _asking_another: return false
 	var occ: Dictionary = w.occupancy()
 	for other: String in st.platform_tracks:
 		if other == road or occ.has(other) or not w.route_holder(other).is_empty(): continue
 		if not _can_berth(claims + [{id = t.id, roads = [other]}]): continue
-		if not _receiving_roads(w, t, st, t.path[0].edge, t.path[0].dir, [other]).is_empty(): return true
+		if _receiving_roads(w, t, st, t.path[0].edge, t.path[0].dir, [other]).is_empty(): continue
+		if w.dispatcher().rules.get("another_open", false) and not _open_to(w, t, other): continue
+		return true
 	return false
+
+func _open_to(w, t: Train, road: String) -> bool:
+	for option: Dictionary in _siblings:
+		if option.edges[-1].edge != road: continue
+		if not w.route_reason(_siblings_at, option.destination).is_empty(): return false
+		_asking_another = true
+		var refused := _admission_checks(w, t, option)
+		_asking_another = false
+		return refused.is_empty()
+	return true
 
 ## Claims at st without those of trains following t on the single line it runs on
 ## into st (same section, same way): t arrives first.
@@ -741,7 +797,32 @@ func keep_crossing_road(w, t: Train, st: Dictionary, out: int, roads: Array) -> 
 	# Room for one more: a train off S.
 	claims.append({id = "", roads = receivers})
 	if _can_berth(claims): return {}
+	if w.dispatcher().rules.get("keep_if_coming", false) and w.dispatcher().rules.get("way_out", false) and not _one_comes_off(w, st, section): return {}
 	return {reason = "Expect a wait before %s: keep a road there for trains coming off the single line" % st.name, blockers = blockers}
+
+## Rule keep_if_coming (27 Dec 2026): the road is kept only while a train could come for it:
+## one whose own way leads over the section towards st (booked_way.gd) and that can be there
+## within KEEP_AHEAD at its best speed. Kept with none in sight, it forbade every overtake at a
+## crossing station of two roads: S041, booked to pass L036 at Kollengode, stood 10 min at the
+## station before with nobody coming the other way, and then L036 14 min behind it at the next.
+## Two trains facing the same line can still not be shut in: every admission, theirs and that of
+## each train that comes later, also asks whether some order gets all of them past each other
+## (way_out.gd), so the later one waits where it can be passed.
+const KEEP_AHEAD := 1200.0
+func _one_comes_off(w, st: Dictionary, section: String) -> bool:
+	var towards := 0; var gate := ""
+	for a: Dictionary in _adjacent_sections(w, st):
+		if a.section == section: towards = int(a.dir); gate = a.edge
+	if towards == 0: return true
+	var goal := {block = gate, direction = towards, s = w.graph.exit_s(gate, towards)}
+	# (Asked only where a train would otherwise wait, and the way is kept with each train.)
+	for o: Train in w.active_trains():
+		if o.service_complete or o.timetable == null or o.path.is_empty() or booked_way.over(w, o, section) != towards: continue
+		var metres: float = w._stop_distance(o.path[0].edge, o.path[0].dir, o.head_s, goal, [])
+		if is_inf(metres): return true # it has to turn back first: no telling when
+		var stands: float = maxf(0.0, o.timetable.release_time() - w.clock_seconds()) if o.timetable.at_stop else 0.0
+		if stands + metres / maxf(o.max_speed, 5.0) < KEEP_AHEAD: return true
+	return false
 
 ## Roads of st a train coming off single section `section` can be received on.
 func _receivers(w, st: Dictionary, section: String) -> Array:
@@ -788,8 +869,10 @@ func _adjacent_sections(w, st: Dictionary) -> Array:
 			if st.platform_details.get(road, {}).get("storage", false) or (faced and float(st.platform_details.get(road, {}).get("platform_width", 0.0)) <= 0.0): continue
 			for d in [1, -1]:
 				if not w.graph.allows(road, d): continue
-				var reach: float = w._stop_distance(id, dir, w.graph.entry_s(id, dir), {block = road, direction = d, s = w.graph.edges[road].length * .5}, [])
-				if is_finite(reach):
+				var middle := {block = road, direction = d, s = w.graph.edges[road].length * .5}
+				var reach: float = w._stop_distance(id, dir, w.graph.entry_s(id, dir), middle, [])
+				# (Not one it comes to from the other side, round the map.)
+				if is_finite(reach) and not w._only_round(id, dir, middle):
 					if road not in found: found.append(road)
 					nearest = minf(nearest, reach)
 		# The section's road nearest the station (the others reach it through it).
@@ -816,7 +899,7 @@ func onward_section(w, t: Train, st: Dictionary) -> String:
 	if not adjacent.is_empty():
 		var calls_here := -1
 		for i in range(tt.index, tt.stops.size()):
-			if str(tt.stops[i].block).get_slice("_P", 0) == st.code: calls_here = i; break
+			if Frames.call_code(tt.stops[i]) == st.code: calls_here = i; break
 		if calls_here >= 0:
 			if calls_here + 1 < tt.stops.size(): next = tt.stops[calls_here + 1]
 		else:
@@ -845,6 +928,27 @@ func onward_section(w, t: Train, st: Dictionary) -> String:
 				result = a.section
 	_onward_cache[key] = result
 	return result
+
+## The trains on the passenger roads of st, or bound for them by a route set; `platforms`: only on these.
+func _on_roads(w, t: Train, st: Dictionary, platforms: Array) -> Array:
+	var occ: Dictionary = w.occupancy(); var names := {}; var routed := []
+	for road: String in st.get("platform_tracks", []):
+		if float(st.get("platform_details", {}).get(road, {}).get("platform_width", 0.0)) <= 0.0 or (not platforms.is_empty() and not Policy.real_platform(st, road, platforms)): continue
+		var id: String = str(occ.get(road, ""))
+		if not id.is_empty() and id != t.id and w.trains.has(id): names[id] = road
+		elif not w.route_holder(road).is_empty(): routed.append(road)
+	return names.keys().map(func(id): return {train = id, kind = "platform", resource = names[id]}) + _bound_for(w, t, st, routed)
+
+## The trains for which a route is set onto these roads of st. The route may be set before its train
+## has come to it (it has no owner yet): then the train whose approach it is.
+func _bound_for(w, t: Train, st: Dictionary, roads: Array) -> Array:
+	var names := {}
+	if not roads.is_empty():
+		for other: Train in trains_near(w, st):
+			if other == t or other.path.is_empty(): continue
+			for e in _committed_routes(w, other):
+				if e.edge in roads: names[other.id] = e.edge; break
+	return names.keys().map(func(id): return {train = id, kind = "receiving_road", resource = names[id]})
 
 ## A road of the call's booked platforms that one of these routes leads to and
 ## that will be free soon: it fits the train, a reversing call can turn back on
@@ -883,9 +987,11 @@ func _section_release(w, t: Train, arrival: Dictionary) -> bool:
 ## stand for (way_out.gd): never into a road that leaves some trains with no way out at all.
 func admission_reason(w, t: Train, option: Dictionary) -> Dictionary:
 	var refused := _admission_checks(w, t, option)
-	if not refused.is_empty() or not w.dispatcher().rules.get("way_out", false) or not w.scenery.get("geographic", false): return refused
-	return way_out.reason(w, self, t, option)
+	if not w.dispatcher().rules.get("way_out", false) or not w.scenery.get("geographic", false): return refused
+	if refused.is_empty(): return way_out.reason(w, self, t, option)
+	return {} if w.dispatcher().rules.get("open_ring", false) and way_out.opens(w, self, t, option, str(refused.get("reason", ""))) else refused
 var way_out := preload("res://sim/way_out.gd").new()
+var booked_way := preload("res://sim/booked_way.gd").new()
 
 func _admission_checks(w, t: Train, option: Dictionary) -> Dictionary:
 	if not w.scenery.get("geographic", false): return {}
@@ -997,7 +1103,9 @@ func _admission_checks(w, t: Train, option: Dictionary) -> Dictionary:
 			var holder: String = w.route_holder(road)
 			if not holder.is_empty(): approaches[road] = holder
 		for road: String in destination.platform_tracks:
-			if not future.owner(road).is_empty() and future.owner(road)!=t.id:continue
+			if not future.owner(road).is_empty() and future.owner(road)!=t.id:
+				if w.trains.has(future.owner(road)):blocked.append({train=future.owner(road),kind="planned_crossing",resource=road})
+				continue
 			if not w.graph.allows(road, arrive): continue
 			# A cabin's running road: the room towards its own signal (berth_clearance.room_toward).
 			if preload("res://sim/berth_clearance.gd").capacity(w,road,false)<t.length and not (destination.get("cabin",false) and preload("res://sim/berth_clearance.gd").room_toward(w,road,arrive)>=t.length): continue
@@ -1019,11 +1127,11 @@ func _admission_checks(w, t: Train, option: Dictionary) -> Dictionary:
 		# Capacity means a road this particular service can use. A through main
 		# without a passenger face cannot receive a booked station call.
 		if own_roads.is_empty():
-			return {reason="Expect a wait before %s: no free platform suitable for this service" % destination.name,blockers=blocked}
+			return {reason="Expect a wait before %s: no free platform suitable for this service" % destination.name,blockers=blocked+_bound_for(w,t,destination,approaches.keys())}
 		# Avoid admitting a train into a single line whose receiving station is
 		# full. It would otherwise prevent an opposing occupant from departing.
 		if available.is_empty():
-			return {reason="Receiving roads at %s are occupied or committed; wait before entering %s" % [destination.code, section], blockers=blocked}
+			return {reason="Receiving roads at %s are occupied or committed; wait before entering %s" % [destination.code, section], blockers=blocked+_bound_for(w,t,destination,approaches.keys())}
 		if w.dispatcher().rules.get("unblocker",true):
 			var unblocker:=_yield_to_unblocker(w,t,section,entry,destination,available,own_roads)
 			if not unblocker.is_empty():return unblocker
@@ -1051,7 +1159,7 @@ func _admission_checks(w, t: Train, option: Dictionary) -> Dictionary:
 				blocked.append({train=other.id,kind="receiving_capacity",resource=destination.code})
 				break
 		if not _can_berth(claims):
-			return {reason="Expect a wait before %s: the remaining platforms are reserved for approaching services" % destination.name, blockers=blocked}
+			return {reason="Expect a wait before %s: the remaining platforms are reserved for approaching services" % destination.name, blockers=blocked+_bound_for(w,t,destination,approaches.keys())}
 		if w.dispatcher().rules.get("mutual_lock",false):
 			var lock:=_fills_both_ends(w,t,destination,entry.edge,entry.dir,available.size()-claims.size())
 			if not lock.is_empty():return lock
@@ -1155,7 +1263,7 @@ func _late_rake_first(w,t: Train,section: String,entry: Dictionary) -> Dictionar
 			if st.is_empty() or float(st.get("platform_details",{}).get(last.edge,{}).get("platform_width",0.0))<=0.0:continue
 			if occ.has(last.edge) or not w.route_holder(last.edge).is_empty():continue
 			if not Berth.fits(w,r,last.edge,Berth.marker(w,r,last.edge,last.dir),last.dir):continue
-			if is_inf(w._stop_distance(last.edge,last.dir,w.graph.entry_s(last.edge,last.dir),r.timetable.stops[1],[])):continue
+			if not w._reaches(last.edge,last.dir,w.graph.entry_s(last.edge,last.dir),r.timetable.stops[1]):continue
 			return {reason="Expect a wait: the rake of %s comes out of the depot over %s first" % [r.id,section],
 				blockers=[{train=r.id,kind="rake_first",resource=section}]}
 	return {}
@@ -1252,6 +1360,9 @@ func _yield_single_line(w,t: Train,section: String,entry: Dictionary,destination
 		# still pass slower trains through the ordinary overtake logic.
 		if Precedence.tier(o.dispatch_priority)!="vb" or not Precedence.outranks(o.dispatch_priority,t.dispatch_priority):continue
 		if o.path[0].dir!=-dir:continue
+		# Its own way leads over this line towards us (booked_way.gd), not just a place on
+		# its axis: L252 stood 12 min at Gomangalam for a Vande Bharat south of Thrissur.
+		if _network(w) and booked_way.over(w,o,section)!=-dir:continue
 		# Already inside or committed to this section: the direction lock rules.
 		if (o.path+_committed_routes(w,o)).any(func(p):return w.single_line_sections.get(p.edge,"")==section):continue
 		var at: float=preload("res://sim/line_frames.gd").seen(w.scenery.get("frames",[]),Policy.chainage(w,o),destination.s)
@@ -1326,6 +1437,7 @@ func _traps_follower(w,t: Train,origin: Dictionary,dir: int,free: Array,for_o: A
 		if (at-f_at)*dir<=0:continue # not behind this train
 		if (preload("res://sim/line_frames.gd").seen(w.scenery.get("frames",[]),origin.s,at)-f_at)*dir<-50:continue # already past origin
 		if Policy.eta(w,f,origin.s)>o_eta+600.0:continue # not due while t is held
+		if not Policy._comes(w,f,origin):continue # on another line
 		followers.append(f)
 	if followers.is_empty():return false
 	# Need one road for o and distinct roads for every follower.
@@ -1358,8 +1470,11 @@ static func _can_berth(claims: Array) -> bool:
 		if not _assign_berth(i,claims,assigned,{}): return false
 	return true
 
+## Of the railway being dispatched (DispatchEngine): roads that hold one train between them, sim/fouling.gd.
+static var one_road := {}
 static func _assign_berth(index: int,claims: Array,assigned: Dictionary,seen: Dictionary) -> bool:
 	for road in claims[index].roads:
+		if not one_road.is_empty():road=one_road.get(road,road)
 		if seen.has(road): continue
 		seen[road]=true
 		if not assigned.has(road) or _assign_berth(assigned[road],claims,assigned,seen):

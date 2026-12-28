@@ -7,6 +7,8 @@
 // that between them use the shaders.
 //
 //   node tools/gather-shader-cache.mjs [--godot=<exe>] [--only=<start,...>] [--fresh]
+//   --turn=<program,argument,...>  put before every start's command: a script that waits for the
+//                                  graphics card and lets it go between two starts
 //   node tools/gather-shader-cache.mjs --check     exit 1 when missing or older than the sources
 //
 // It opens a window for each start (one to two minutes the first, half a minute after).
@@ -45,27 +47,30 @@ export function sources(folder = root) {
 // [name, arguments, seconds in play]: day and night, every weather that has its own shaders,
 // each kind of view, each line and each kind of train.
 const STARTS = [
-  ['junction-rain', ['--dev-service=M069', '--dev-time=13:10', '--dev-view=cab', '--dev-weather=heavy']],
-  ['junction-night-storm', ['--dev-service=M130', '--dev-time=21:20', '--dev-view=cab', '--dev-weather=stormy']],
-  ['outside-day', ['--dev-service=V011', '--dev-time=07:00', '--dev-view=outside', '--dev-weather=clear']],
-  ['passenger', ['--dev-service=M130', '--dev-time=21:20', '--dev-view=passenger', '--dev-weather=medium']],
-  ['kottayam-line-rain', ['--dev-service=S016', '--dev-time=10:47', '--dev-view=cab', '--dev-weather=heavy'], 90],
-  ['ghat', ['--dev-service=V007', '--dev-time=10:58', '--dev-view=cab', '--dev-weather=break'], 60],
-  ['memu-morning', ['--dev-service=L092', '--dev-time=06:38', '--dev-view=cab', '--dev-weather=hazy'], 60],
-  ['demu-dusk', ['--dev-service=L035', '--dev-time=18:13', '--dev-view=cab', '--dev-weather=changing'], 60],
+  ['junction-rain', ['--dev-service=M061', '--dev-time=13:05', '--dev-view=cab', '--dev-weather=heavy']],
+  ['junction-night-storm', ['--dev-service=S117', '--dev-time=21:25', '--dev-view=cab', '--dev-weather=stormy']],
+  ['outside-day', ['--dev-service=V005', '--dev-time=07:27', '--dev-view=outside', '--dev-weather=clear']],
+  ['passenger', ['--dev-service=M132', '--dev-time=21:25', '--dev-view=passenger', '--dev-weather=medium']],
+  ['kottayam-line-rain', ['--dev-service=S046', '--dev-time=10:40', '--dev-view=cab', '--dev-weather=heavy'], 90],
+  ['ghat', ['--dev-service=V012', '--dev-time=10:50', '--dev-view=cab', '--dev-weather=break'], 60],
+  ['memu-morning', ['--dev-service=L019', '--dev-time=06:38', '--dev-view=cab', '--dev-weather=hazy'], 60],
+  ['humsafar-dusk', ['--dev-service=S100', '--dev-time=18:13', '--dev-view=cab', '--dev-weather=changing'], 60],
   ['backwaters-outside', ['--dev-service=K1', '--dev-time=08:20', '--dev-view=outside', '--dev-weather=light'], 60],
+  ['madurai-night', ['--dev-service=M096', '--dev-time=19:30', '--dev-view=cab', '--dev-weather=light'], 60],
+  ['pollachi-line', ['--dev-service=S102', '--dev-time=17:50', '--dev-view=headout', '--dev-weather=clear'], 60],
   // Chaos mode draws all of its things once behind the loading screen (game/chaos_view.gd prepare()).
   ['chaos-day', ['--dev-service=K1', '--dev-time=07:40', '--dev-view=outside', '--dev-weather=clear', '--dev-chaos-now=flood@2000'], 90],
-  ['chaos-night-rain', ['--dev-service=M130', '--dev-time=21:20', '--dev-view=cab', '--dev-weather=heavy', '--dev-chaos-now=works@2500'], 90],
+  ['chaos-night-rain', ['--dev-service=S111', '--dev-time=21:20', '--dev-view=cab', '--dev-weather=heavy', '--dev-chaos-now=works@2500'], 90],
 ];
 
 // One start; ends early when the game says it cannot begin there (it would wait at Home).
 const play = (godot, args, env) => new Promise((done, fail) => {
   let text = '', refused = '';
-  const game = spawn(godot, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const [program, ...before] = [...(option('turn')?.split(',') ?? []), godot];
+  const game = spawn(program, [...before, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const stop = () => process.platform === 'win32'
     ? spawnSync('taskkill', ['/PID', String(game.pid), '/T', '/F']) : game.kill();
-  const late = setTimeout(() => { refused ||= 'took more than ten minutes'; stop(); }, 600000);
+  const late = setTimeout(() => { refused ||= 'took too long'; stop(); }, option('turn') ? 2400000 : 600000);
   const hear = part => {
     text += part;
     const said = /DEVLAUNCH error: (.*)/.exec(text);

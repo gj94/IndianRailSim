@@ -29,7 +29,6 @@ var graph: TrackGraph
 var clearance
 var _crossings := {}          # 64 m cell -> level crossing points
 var _furniture := {}          # 64 m cell -> km posts, boxes and gradient posts
-static var _tuft: ArrayMesh
 
 const STATE := ["jobs","_crossings","_furniture"]
 ## `saved`: what _place() worked out before (state(), game/prepared_scenery.gd).
@@ -107,6 +106,7 @@ func _make_materials() -> void:
 		if pair[0]=="cabinet":mat.metallic=.45
 		materials[pair[0]]=mat
 	_crossing_materials()
+	preload("res://game/weather_soak.gd").add_all(materials,.3,{cess_grass=null,lc_lamp=null,concrete=.65,lc_panel=.65,lc_deck=.65,lc_lodge=.6,lc_roof=.75,lc_groove=.5,lc_wood=.6,lc_steel=.5})
 
 func _furniture_cell(p: Vector3) -> Array:
 	var cell:=Vector2i(floori(p.x/64),floori(p.z/64))
@@ -196,32 +196,34 @@ func _cess_jobs(world: RailWorld) -> void:
 			jobs.append({id="cess:%s:%d" % [id,k],kind="lineside",item="cess",edge=id,start=start,end=end,
 				point=graph.position(id,mid),forward=graph.tangent(id,mid,1),rail_y=graph.position(id,mid).y})
 
-## One shared tall-grass tuft: about twenty bent blades, 0.3 to 0.9 m, green with
-## a few dry straw ones (cess grass in Kerala is rank, seeding and partly dry).
-static func tuft_mesh() -> ArrayMesh:
-	if _tuft!=null:return _tuft
-	var batch:=Batch.new()
-	var rng:=RandomNumberGenerator.new();rng.seed=41077
-	for i in 28:
-		var theta:=rng.randf()*TAU
-		var radius:=sqrt(rng.randf())*.22
-		var base:=Vector3(cos(theta)*radius,-.04,sin(theta)*radius)
-		var lean:=Vector3(cos(theta),0,sin(theta))*rng.randf_range(.12,.38)+Vector3(rng.randf_range(-.08,.08),0,rng.randf_range(-.08,.08))
-		var height:=rng.randf_range(.32,.92)
-		var across:=lean.normalized().cross(Vector3.UP)*rng.randf_range(.018,.034)
-		var middle:=base+Vector3.UP*height*.62+lean*.35
-		var tip:=base+Vector3.UP*height+lean
-		var dry:=i%5==0
-		var low:=Color("3f4c1d") if not dry else Color("6a5c33")
-		var high:=Color("71833a") if not dry else Color("9d8c5a")
-		var normal:=lean.normalized().lerp(Vector3.UP,.5).normalized()
-		batch.triangle("grass",base-across,base+across,middle-across*.6,normal,low)
-		batch.triangle("grass",base+across,middle+across*.6,middle-across*.6,normal,low.lerp(high,.5))
-		batch.triangle("grass",middle-across*.6,middle+across*.6,tip,normal,high)
-	var st: SurfaceTool=batch.surfaces.grass
-	st.index()
-	_tuft=st.commit()
-	return _tuft
+## What grows at the ballast's toe: the verge's own plants (game/verge_growth.gd), so the cess and
+## the ground beyond it are one growth.
+const Verge := preload("res://game/verge_growth.gd")
+static func tuft_mesh() -> ArrayMesh:return Verge.mesh()
+
+## One MultiMesh of low weeds and grass, in the tint and mixture of the place.
+static func _weeds(list: Array, origin: Vector3, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
+	var centre:=Vector3.ZERO
+	for t: Transform3D in list:centre+=t.origin
+	centre/=list.size()
+	var poses:=[];var customs:=PackedColorArray()
+	var kinds:={} # what grows changes over 10 m and more: asked once for each 8 m (this runs between two frames)
+	var dry: float=Verge.dryness_at(centre.x,centre.z)
+	for t: Transform3D in list:
+		var p:=t.origin
+		var cell:=Vector2i(floori(p.x/8.0),floori(p.z/8.0))
+		if not kinds.has(cell):
+			var x:=cell.x*8.0+4.0;var z:=cell.y*8.0+4.0
+			kinds[cell]=Verge.kind_at(x,z,Verge.fields(x,z),dry)
+		var k: float=kinds[cell]
+		var pick:=rng.randf()
+		var what: Vector2i=(Verge.DRY if pick<.5 else Verge.SHORT) if k>.7 else (Verge.SHORT if pick<.45+k*.4 else (Verge.CREEPER if pick<.8 else Verge.WEED))
+		t.origin=p-centre;poses.append(t)
+		customs.append(Color(what.x,rng.randf(),k,what.y))
+	var mi:=MultiMeshInstance3D.new();mi.multimesh=preload("res://game/instance_buffer.gd").make(tuft_mesh(),poses,customs)
+	mi.position=centre-origin;mi.set_meta("scenery_kind","verge_growth")
+	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 ## Formation height beside a track (track_view.gd bed_profile, soil): the cess path
 ## to 3.55 m from the track centre, then the slope down to the terrain at 4.45 m.
@@ -237,7 +239,7 @@ func _build_cess(job: Dictionary, geo, origin: Vector3) -> Node3D:
 	var placed:=cess_placements(job,geo)
 	var rng:=RandomNumberGenerator.new();rng.seed=hash(job.id)+1
 	for key in placed.pieces:
-		var grass:=_instances(placed.pieces[key],tuft_mesh(),materials.cess_grass,origin,rng)
+		var grass:=_weeds(placed.pieces[key],origin,rng)
 		grass.name="CessGrass"
 		_fade(grass,GRASS_RANGE,30.0)
 		node.add_child(grass)
@@ -291,8 +293,12 @@ func cess_placements(job: Dictionary, geo=null) -> Dictionary:
 						terrain[key]=geo.ground_at(a.x,a.z)-p0.y
 				lift[side]=terrain[key]
 		var crowded: bool=not open.is_empty() and _near(_furniture,p0,26.0)
+		# (A bridge may begin or end within the block: its deck stays bare.)
+		var decks: bool=geo!=null and not open.is_empty() and _bridge_between(geo,chain0,lerpf(e.chainage_start,e.chainage_end,block_end/e.length))
 		var s: float=block
 		while not open.is_empty() and s<block_end:
+			if decks and _bridge_between(geo,lerpf(e.chainage_start,e.chainage_end,maxf(0.0,s-1.5)/e.length),lerpf(e.chainage_start,e.chainage_end,minf(e.length,s+1.5)/e.length)):
+				s+=2.0;continue
 			# Exact per step: interpolated chords and tangents cut into tight curves.
 			var p: Vector3=graph.position(eid,s)
 			var f: Vector3=graph.tangent(eid,s,1)
@@ -310,7 +316,7 @@ func cess_placements(job: Dictionary, geo=null) -> Dictionary:
 					var at: Vector3=p+f*rng.randf_range(-.9,.9)+right*side*offset
 					if crowded and _near(_furniture,at,1.0):continue
 					at.y+=_ground(lift[side],offset)
-					var scale:=rng.randf_range(.65,1.25)*(.75+.35*rank)
+					var scale:=rng.randf_range(.38,.72)*(.75+.35*rank)
 					var tuft:=Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(scale,scale*rng.randf_range(.85,1.2),scale)),at)
 					var key:=floori((s-job.start)/CESS_PIECE)
 					if not pieces.has(key):pieces[key]=[]
@@ -318,6 +324,12 @@ func cess_placements(job: Dictionary, geo=null) -> Dictionary:
 			s+=2.0
 		block=block_end
 	return {pieces=pieces,markers=markers}
+
+static func _bridge_between(geo,a: float,b: float) -> bool:
+	for key in range(floori(minf(a,b)/500),floori(maxf(a,b)/500)+1):
+		for span in geo.bridge_bins.get(key,[]):
+			if span.start<=maxf(a,b) and span.end>=minf(a,b):return true
+	return false
 
 ## One MultiMesh draw, its origin at the centre of its instances (tight bounds for the fade).
 static func _instances(list: Array, mesh: Mesh, material: Material, origin: Vector3, rng) -> MultiMeshInstance3D:

@@ -165,15 +165,16 @@ func test_stuck_points_on_a_single_line_with_crossings():
 # --- a road that shows occupied -------------------------------------------------------------
 
 func test_a_road_that_shows_occupied_is_used_when_there_is_no_other():
-	# X stands at PA's platform 1 for good, and Y is already on the single line towards it.
+	# X stands at PA's platform 1 for good, and Y is off towards it. (The road fails before one is set
+	# for Y at PA: one that is set or used shows its failure only afterwards.)
 	var w := Trial.single_line()
 	w.dispatcher().operator_holds.X = true
 	w.trains.V.lifecycle = "stored"; w.trains.V.path = []
 	var y: Train = w.trains.Y
 	for i in 900:
 		_run(w, 1)
-		if y.path[0].edge.begins_with("PA_EA_M"): break
-	if not y.path[0].edge.begins_with("PA_EA_M"): return "Y never left EA"
+		if y.speed > 1.0: break
+	if y.speed <= 1.0 or not w.route_holder("PA_P2").is_empty(): return "Y never left EA, or has its road at PA already"
 	_start(w, "track_occupied", {edge = "PA_P2", station = "PA", where = "at PA"}, 60)
 	for i in 900:
 		_run(w, 1)

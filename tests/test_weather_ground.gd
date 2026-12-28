@@ -45,7 +45,41 @@ func test_the_hour_after():
 
 func test_light_rain_wets_but_hardly_stands():
 	var s := _run([[.25, 60]])
-	return _check(s, Vector2(.8, .9), Vector2(.35, .55), Vector2(.1, .3))
+	return _check(s, Vector2(.8, .9), Vector2(.35, .55), Vector2(0.0, .08))
+
+## 28 Dec 2026 (the user: the transition between wetness across rain levels): each strength of rain
+## settles at its own end, reaches it at its own pace, and a second shower fills faster.
+func test_each_strength_of_rain_settles_at_its_own_end():
+	var end := []
+	for rain in [.08, .25, .5, .75, 1.0]: end.append(_run([[rain, 120]]).z)
+	if end[0] > .01: return "a drizzle makes pools: %.2f" % end[0]
+	if end[1] > .12: return "two hours of light rain stand: %.2f" % end[1]
+	for k in range(1, 5):
+		if end[k] < end[k - 1] + .02: return "rain level %d settles no wetter than the one below: %s" % [k, end]
+	return true
+
+func test_the_first_drops_take_their_time():
+	# Share of the film after a minute: spots in a drizzle, patches in light rain, closed in heavy.
+	var drizzle := _run([[.08, 1]]).x; var light := _run([[.25, 1]]).x; var heavy := _run([[.75, 1]]).x
+	if drizzle > .15 or light > .4 or light < drizzle + .05 or heavy < .8: return "after a minute: drizzle %.2f light %.2f heavy %.2f" % [drizzle, light, heavy]
+	return true if _run([[.08, 30]]).x > .4 else "half an hour of drizzle leaves the ground dry"
+
+func test_a_second_shower_fills_faster():
+	var first := _run([[.75, 5]]); var second := _run([[.75, 20], [0.0, 40], [.75, 5]])
+	return true if second.z > first.z * 1.5 else "first %.2f, second %.2f" % [first.z, second.z]
+
+func test_the_map_and_the_point_share_their_rates():
+	# step_region has step_point written out (and its rain factors in a table): the same to a hundredth.
+	var level := Ground.Level.new(8, 64.0)
+	for rain in [.05, .08, .25, .5, .77, 1.0, 0.0]:
+		var there := PackedFloat32Array(); there.resize(64); there.fill(rain)
+		var s := Vector3(level.f[9], level.s[9], level.w[9])
+		for i in 60:
+			Ground.step_region(level, Rect2i(0, 0, 8, 8), there, there, 20.0, Vector2(.2, .3), true)
+			s = Ground.step_point(s, rain, 20.0, .2, .3)
+		var map := Vector3(level.f[9], level.s[9], level.w[9])
+		if maxf(absf(map.x - s.x), maxf(absf(map.y - s.y), absf(map.z - s.z))) > .01: return "rain %.2f: map %s, point %s" % [rain, map, s]
+	return true
 
 ## A mature shower; the map made round a place at its edge.
 func _shower_map() -> Dictionary:

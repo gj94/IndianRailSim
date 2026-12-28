@@ -22,7 +22,7 @@ animals and villagers then keep clear of it). Reconstruction, not survey.
 | Empty plots of the homesteads' own lane lattice (the 22 % they leave empty), under 160 m from the line | about one in five has a two-storey house going up (plinth, columns with starter bars, the slab on eucalyptus props, laterite walls part-way, a bamboo ladder); another one in seven has building material waiting | `village_halfbuilt`, `village_materials` |
 | Lanes and roads under 160 m from the line, on an absolute 38 m lattice; busiest within 28 m of a junction and in the towns | a petty shop with its top flap propped up as an awning, sweet jars, banana bunches and snack strips, a bench and a painted name board; a panchayat bus waiting shed with its board; a wayside shrine (laterite platform, small sanctum, brass lamp, stone lamp post, offering box); a kurishupalli (a whitewashed cross chapel with a glazed arch behind a grille, a cross on the pediment and a candle stand); a lottery seller's striped umbrella; the street tap with pots; a pole transformer with its fence; 2-4 autos at an auto stand by a shop near a junction, under their board; plain-colour festoons across the road near a junction (two bamboo poles just off the shoulders, 5 m along from the slot, so a shop at the slot never blocks them) | `village_petty_shop`, `village_bus_shed`, `village_shrine`, `village_kurishupalli`, `village_lottery`, `village_public_tap`, `village_transformer`, the existing `auto_rickshaw` |
 | Near towns (town weight from `kerala_towns.gd`), absolute 110 m cells, at most 4 a tile | a 6.6 x 2.5 m hoarding on steel stanchions 22-48 m from the line, facing it or angled up to 20 degrees toward one direction of travel, with a catwalk and lamp arms; lit at night | `village_hoarding` |
-| The homesteads' and the railway's own boundary walls that `trackside_details.gd` builds 12-13.6 m from the line (found by its own rule, read-only: `_plastered_runs` walks its `_boundary` hashes and tests, so the paint lands exactly on its walls) | on the side facing the track: adverts in Malayalam and English panel by panel (a matrimony service, tiles and sanitary ware, an English-medium school, coconut oil), or plain colour blocks under white; plastered walls more often than laterite ones; more in towns | `village_signs.png` wall-advert cells, plain painted quads |
+| The homesteads' and the railway's own boundary walls that `trackside_details.gd` builds 12-13.6 m from the line (found by its own rule, read-only: `_plastered_runs` walks its `_boundary` hashes and tests, so the paint lands exactly on its walls) | on the side facing the track: adverts in Malayalam and English panel by panel (twelve invented ones: a matrimony service, tiles, a school, coconut oil, a driving school, paints and others), or plain colour blocks under white; plastered walls more often than laterite ones; more in towns | `village_signs.png` wall-advert cells, plain painted quads |
 | The verge beyond the cess and drains, 4.6-11.5 m from the line, on an absolute 18 m chainage step | litter strewn thin in the grass along the track, about 7 x 1.6 m a patch, flat and faded (dirty white, grey, dull blue and pink, brown paper, black bags, the odd brighter fleck), only near houses, lanes or in towns (none in open country) and patchy by 150 m stretches; backyard dumps where homesteads back onto the line (a low grey-brown heap of leaves, earth and ash with coconut shells, a few scraps and a broken bucket) | `village_litter`, `village_dump` |
 
 The user's own footage of the coast and Kottayam lines (a private working reference, not in
@@ -36,7 +36,7 @@ or hoardings, no husk heaps; Tamil Nadu has its own stalls, shrines and adverts 
 
 ### Signs (`game/village_signs.gd`)
 
-Malayalam with English, as Kerala boards are, in one 1024 x 1024 atlas
+Malayalam with English, as Kerala boards are, in one 1024 x 1536 atlas
 (`assets/textures/village_signs.png`, drawn by `tools/make_village_sign_atlas.gd` with
 Godot's text shaping and Nirmala UI). Four hoardings: a jewellery shop, a silk shop with
 kasavu, a hospital and an entrance coaching academy. Eight boards: two stores, a tea
@@ -73,7 +73,7 @@ batches in 128 m cells per kind, with short ranges (200-420 m small things, 600 
 half-built house, 750 m hoardings). Only the building-sized pieces (shed, half-built
 house, hoarding, kurishupalli, petty shop, bus shed) cast shadows. Signs, wall paint and flags go into
 one or two merged meshes per tile, without shadows, ending at 300 m. Litter ends at 130 m. No new textures
-beyond the 1024 x 1024 atlas.
+beyond the 1024 x 1536 atlas.
 
 Measured with `tools/look.gd --gpu --aa` at 1600 x 900 on this PC, the game as it is
 with `TRAIN_GAME_NO_VILLAGE=1` (off) and without it (on), back to back. Other agents were
@@ -118,6 +118,10 @@ two rows of houses):
 - wall paint lies on the boundary wall's line and faces the track; litter and dumps stay
   4.6-11.5 m out;
 - the atlas cells don't overlap.
+
+On 28 Dec the dump was rebuilt: it was a smooth pale dome that read as a flat disc from a coach window.
+Now it is a low uneven heap of leaves, earth and ash. Its lobed rim has the soil's colour, runs under
+the ground and is hidden by strewn leaves.
 
 After review (9 Dec, evening): the litter was redone (above; it read as bright confetti
 mounds); the washing lines hang from a weathered wooden pole and a rusty GI pipe of the same

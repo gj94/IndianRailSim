@@ -532,7 +532,7 @@ static func _red() -> StandardMaterial3D:
 		var made := StandardMaterial3D.new()
 		made.albedo_color = Color(.48, .12, .09); made.roughness = .7
 		made.vertex_color_use_as_albedo = true
-		_red_material = made
+		_red_material = preload("res://game/weather_soak.gd").add(made, .3)
 	_red_lock.unlock()
 	return _red_material
 

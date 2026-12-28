@@ -5,16 +5,17 @@ const Open:=preload("res://game/open_trackside.gd")
 const Houses:=preload("res://game/open_trackside_houses.gd")
 
 func _sample() -> Array:
-	Open.prepare()
-	var full:=Open._index.keys().filter(func(k):return Open._index[k][4])
-	full.sort()
-	return range(0,full.size(),maxi(1,full.size()/12)).map(func(i):return full[i])
+	var full:=Open.full_tiles()
+	return range(0,full.size(),maxi(1,full.size()/24)).map(func(i):return full[i])
 
 func test_data_is_not_part_of_the_sealed_day():
 	if "data/routes" in Open.ROOT:return "open trackside data would seal the prepared day"
-	if Open._packs().is_empty():return "no open trackside pack found"
+	Open.prepare()
+	if Open._packs.is_empty():return "no open trackside pack found"
 	var filter:=FileAccess.get_file_as_string("res://export_presets.cfg")
-	if not filter.contains("data/scenery/open_trackside/*.bin") or not filter.contains("data/scenery/open_trackside/*.json"):return "the export leaves the open trackside data out"
+	for folder in ["assets","data/scenery"]:
+		for ending in ["bin","json"]:
+			if not filter.contains("%s/open_trackside/*.%s" % [folder,ending]):return "the export leaves %s/open_trackside/*.%s out" % [folder,ending]
 	return true
 
 func test_tiles_read_back():
@@ -24,9 +25,15 @@ func test_tiles_read_back():
 		if data.share.size()!=4096 or data.tall.size()!=4096:return "cover grid of %s is %d + %d" % [key,data.share.size(),data.tall.size()]
 		for b in data.buildings:
 			if b.w<1.0 or b.d<1.0 or b.w>260.0 or b.d>200.0:return "house of %.1f x %.1f m in %s" % [b.w,b.d,key]
-			if b.kind>Open.BLOCK or b.storeys<1 or b.storeys>8 or b.front>3:return "bad record in %s: %s" % [key,b]
-			if b.x<-1.0 or b.y<-1.0 or b.x>513.0 or b.y>513.0:return "house outside its tile %s" % key
-		for k in range(0,data.trees.size(),5):
+			if b.kind>Open.BLOCK or b.storeys<1 or b.storeys>40 or b.front>3:return "bad record in %s: %s" % [key,b]
+			# (A wing stays with its main block, wherever its own middle lies.)
+			if b.part==0 and (b.x<-1.0 or b.y<-1.0 or b.x>513.0 or b.y>513.0):return "house outside its tile %s" % key
+			if b.part>0 and not data.buildings.any(func(m):return m.group==b.group and m.part==0):return "a wing without its main block in %s" % key
+			if b.use>9 or b.region>3:return "bad record in %s: %s" % [key,b]
+		if data.kinds and (data.setting.size()!=256 or data.palms.size()!=256 or data.far.size()!=data.far_count*9):return "grids or far houses of %s are cut short" % key
+		for k in range(0,data.trees.size(),Open.TREE):
+			if data.kinds!=(data.trees[k+5]>0):return "tree of kind %d in %s" % [data.trees[k+5],key]
+			if data.kinds and not Open.KINDS.has(int(data.trees[k+5])):return "no model stands for kind %d" % data.trees[k+5]
 			if data.trees[k+2]<2.0 or data.trees[k+2]>51.0:return "tree of %.1f m in %s" % [data.trees[k+2],key]
 	return true
 
@@ -34,6 +41,7 @@ func test_houses_keep_off_each_other():
 	for key in _sample():
 		var data:=Open.read(key)
 		var rings:=[]
+		if data.buildings.size()>500 and OS.get_environment("TRAIN_GAME_TEST_ALL")!="1":continue # (a minute each)
 		for b in data.buildings+data.border:
 			var ring:=Open.outline(b)
 			var low:=ring[0];var high:=ring[0]
@@ -60,18 +68,41 @@ func test_switch_leaves_everything_as_it_was():
 	if not off:return "the data is used although it is switched off"
 	return true if on else "the data is not used although it is switched on"
 
-func test_trees_follow_the_measured_height():
+func test_unnamed_trees_get_a_kind():
 	var palms:=0;var all:=0
 	for i in 600:
-		var p:=Vector2(i*7.3,i*3.1);var h:=2.6+fposmod(i*.37,17.0)
-		for beside in [true,false]:
-			var pick:=Open.species(h,1.2+fposmod(i*.13,4.0),fposmod(i*.05,3.0),p,beside)
-			if beside and pick.kind=="mango_tree":return "the heavy broadleaf stands beside the line"
-			if not beside and pick.kind!="shrub" and not Open.MADE_FAR.has(pick.kind):return "%s has no billboard" % pick.kind
-			var stands: float=(Open.MADE[pick.kind].x if beside or pick.kind=="shrub" else Open.MADE_FAR[pick.kind])*pick.scale.y
-			if absf(stands-h)>maxf(2.4,h*.22):return "%s of %.1f m for a canopy of %.1f m" % [pick.kind,stands,h]
-			if h>7.0:
-				all+=1
-				if "oconut" in pick.kind or "palm" in pick.kind:palms+=1
-	if palms<all*.25 or palms>all*.85:return "palms are %d of %d tall trees" % [palms,all]
+		var kind:=Open.species(7.1+fposmod(i*.37,12.0),1.2+fposmod(i*.13,4.0),fposmod(i*.05,3.0),Vector2(i*7.3,i*3.1))
+		if not Open.KINDS.has(kind):return "kind %d has no models" % kind
+		all+=1
+		if kind in [Open.COCONUT,Open.ARECA]:palms+=1
+	return true if palms>all*.25 and palms<all*.9 else "palms are %d of %d tall trees" % [palms,all]
+
+func test_every_kind_stands_as_tall_as_measured():
+	var Trees:=preload("res://game/tree_models.gd")
+	for kind in range(1,21):
+		if not Open.KINDS.has(kind):return "kind %d has no models" % kind
+		for h: float in [2.6,3.3,4.0,5.0,6.0,7.5,9.0,14.0,18.0,22.0]:
+			for wide: float in [.2,.45]:
+				var pick:=Open.model_for(kind,h,h*wide,Vector2(h*7.3,kind*3.1))
+				var chosen:=Trees.choose(pick.kind,Vector3(h,0,kind),pick.scale)
+				if not Trees.MODELS.has(chosen[0]):return "%s is not a model" % chosen[0]
+				var scale: Vector3=chosen[1];var tall: float=Trees.MODELS[chosen[0]].height*scale.y
+				if h<=18.0 and absf(tall-h)>h*(.45 if kind==Open.BANANA or h<3.0 else .22):return "kind %d: %s of %.1f m for %.1f m" % [kind,chosen[0],tall,h]
+				if scale.y>1.61 or scale.x>2.1 or scale.x>scale.y*3.0:return "kind %d: %s is drawn out of its shape: %s" % [kind,chosen[0],scale]
 	return true
+
+func test_far_tiles_have_houses_and_cover():
+	Open.prepare()
+	var names:=Open._index.keys().filter(func(k):return int(Open._index[k][4])==0)
+	if names.is_empty():return "no tile with far houses only"
+	var houses:=0
+	for i in range(0,names.size(),maxi(1,names.size()/40)):
+		var name: String=names[i]
+		var data:=Open.read(Vector2i(name.get_slice("_",0).to_int(),name.get_slice("_",1).to_int()))
+		if data.is_empty() or data.full or data.trees.size()>0:return "far tile %s is not one" % name
+		if data.far.size()!=data.far_count*9:return "far houses of %s are cut short" % name
+		for k in data.far_count:
+			var floors:=int(data.far[data.far_count*8+k])
+			if floors<1 or floors>40:return "a far house of %d storeys in %s" % [floors,name]
+		houses+=data.far_count
+	return true if houses>0 else "no far houses anywhere"

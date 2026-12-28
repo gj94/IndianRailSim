@@ -1,5 +1,5 @@
 extends SceneTree
-## Compiles every shader the wet-weather work touches, wet and dry, and prints WETSHADER lines.
+## Compiles every surface shader of the game and the trains, wet and dry, and prints WETSHADER lines.
 ## Windowed (shaders compile only with a renderer):
 ##   <godot> --path . --resolution 640x360 --script res://tools/check_wet_shaders.gd
 ## Look for "SHADER ERROR" in the output; a clean run ends with WETSHADER done.
@@ -37,6 +37,13 @@ func run() -> void:
 	var cam := Camera3D.new(); stage.add_child(cam); cam.position = Vector3(0, 2, 6); cam.make_current()
 	var light := OmniLight3D.new(); light.position = Vector3(0, 4, 2); light.omni_range = 20; stage.add_child(light)
 	var shaders: Array = SHADERS.duplicate()
+	# Every surface shader of the game: the headless tests do not compile any (28 December 2026: a name
+	# that clashed turned every leaf white, and all tests passed).
+	for folder in ["res://game/shaders", "res://game", "res://game/cab"]:
+		for file in DirAccess.get_files_at(folder):
+			var path: String = folder + "/" + file
+			if file.ends_with(".gdshader") and not shaders.has(path) and "shader_type spatial" in FileAccess.get_file_as_string(path):
+				shaders.append(path)
 	# Every train shader includes train_occlusion.gdshaderinc (and so the wet hook): one of each text.
 	var seen := {}
 	for folder in DirAccess.get_directories_at("res://assets/models/ported"):

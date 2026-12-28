@@ -120,7 +120,8 @@ void vertex() {
 	VERTEX = v + place;
 	// (A sliver of a triangle can come with no normal at all.)
 	NORMAL = dot(n, n) > 1.0e-8 ? normalize(n) : vec3(0.0, 1.0, 0.0);
-	wet = raining;
+	// (Wet through while it rains, dry again as the film on everything else goes, not in one step.)
+	wet = weather_ground_any() > 0.0 ? max(raining, smoothstep(0.1, 0.7, weather_ground(feet.xz).r)) : 0.0;
 }
 
 void fragment() {

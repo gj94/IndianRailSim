@@ -81,7 +81,7 @@ static func _reaches(w: RailWorld, t: Train, road: String, dir: int, code: Strin
 		for d in [dir, -dir]:
 			if not w.graph.allows(candidate, d): continue
 			var goal := {block = candidate, direction = d, s = Berth.marker(w, t, candidate, d)}
-			if is_finite(w._stop_distance(road, dir, w.graph.edges[road].length * .5, goal, [])): return true
+			if w._reaches(road, dir, w.graph.edges[road].length * .5, goal): return true
 	return false
 
 ## Every reversing call of every train (docs/reversing.md): where, which way in
@@ -120,7 +120,7 @@ static func _reaches_from(w: RailWorld, t: Train, road: String, dir: int, s: flo
 		for d in [1, -1]:
 			if not w.graph.allows(candidate, d): continue
 			var goal := {block = candidate, direction = d, s = Berth.marker(w, t, candidate, d)}
-			if is_finite(w._stop_distance(road, dir, s, goal, [])): return true
+			if w._reaches(road, dir, s, goal): return true
 	return false
 
 ## Shortest route over the track from (edge, dir) to (edge, dir), by length, with

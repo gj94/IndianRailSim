@@ -1,0 +1,77 @@
+{
+ "code": "KRPP",
+ "applies_with": [
+  "mapped_loops"
+ ],
+ "source": "southern-zone-261001.osm.pbf",
+ "source_md5": "ee478a7d5581b887625f8fc792c23fd4",
+ "generator": "tools/maps/station_loops.py",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "why": "docs/whole-map/loops.md: the station laid from its mapped tracks instead of its platform count.",
+ "through": false,
+ "real_turnouts": true,
+ "yard_half_L": 448.5,
+ "yard_half_R": 463.1,
+ "fans": {
+  "U": {
+   "L": 448.5,
+   "R": 463.1
+  },
+  "D": {
+   "L": 426.5,
+   "R": 447.8
+  }
+ },
+ "station_heart": 0.0,
+ "roads": [
+  {
+   "offset": -7.09,
+   "road": 1,
+   "lane": "D",
+   "service": "main",
+   "osm_way": 807250275,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 807250275, mapped -7.1 m from the axis; no platform"
+  },
+  {
+   "offset": -0.18,
+   "road": 2,
+   "lane": "U",
+   "service": "main",
+   "osm_way": 787864463,
+   "platform_side": 0,
+   "platform_width": 0.0,
+   "evidence": "OSM way 787864463, mapped -0.2 m from the axis; no platform"
+  },
+  {
+   "offset": 4.66,
+   "road": 3,
+   "lane": "U",
+   "service": "loop",
+   "osm_way": 641161178,
+   "platform_side": 1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -250.1,
+    349.9
+   ],
+   "evidence": "OSM way 641161178, mapped +4.7 m from the axis; turnouts -449 and 463 m from the station point; platform as mapped"
+  },
+  {
+   "offset": -12.23,
+   "road": 4,
+   "lane": "D",
+   "service": "loop",
+   "osm_way": 641161177,
+   "platform_side": -1,
+   "platform_width": 3.43,
+   "platform_at": [
+    -268.8,
+    331.2
+   ],
+   "evidence": "OSM way 641161177, mapped -12.2 m from the axis; turnouts -427 and 448 m from the station point; platform as mapped"
+  }
+ ],
+ "register_platforms": 2
+}

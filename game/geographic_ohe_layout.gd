@@ -27,11 +27,11 @@ const TENSION_LENGTH := 1500.0
 const MAST := 8.0 # cantilever mast height
 const ANCHOR_MAST := 8.9
 const REACH := 14.0 # a raised road this close to a track has its deck checked against supports
-const DECK_HALF := 4.5 # half a deck with its parapets; supports keep outside
+const DECK_HALF := 6.4 # half the widest road deck with its barriers (road_bridge_works.gd); supports keep outside
 const UNDER := 3.5 # a track this close to a deck centreline runs under the carriageway
 const HANG := 3.8 # a drop tube hangs from a deck whose centreline passes this close
 const DROP_OFFSET := 1.45 # drop tube beside the contact wire it registers
-const GIRDER := 1.15 # road deck surface to girder soffit over the railway (geographic_road_surface.gd)
+const GIRDER := 2.2 # road surface to girder soffit over the railway (tools/maps/road_bridges.py DEPTH)
 const SOFFIT_OVER_WIRE := .3 # a drop tube's deck soffit at least this far over the contact wire
 const BOOM_REACH := 15.0 # a two-track cantilever boom reaches at most this far from its mast
 const HEADROOM := .6 # a mast under a high deck: soffit over the mast top
@@ -46,6 +46,7 @@ var blocks: Array[Vector2] = [] # chainage intervals where no support may stand 
 var overlaps := {} # row -> first row of its overlap (four rows, three spans)
 var soffit := {} # rows under a wide or skewed overbridge: wire hung from the deck
 var decks := {} # 64 m cell -> overbridge deck centrelines [a, b, ya, yb] near the railway
+var rail_bridges: Array = [] # where a track passes over another (game/rail_over_rail.gd)
 var lines: Array = [] # world.scenery.lines: each line's chainage base and its own kilometre datum
 var axes: Array = []  # LineKm.axes(lines)
 const LineKm := preload("res://game/line_kilometres.gd")
@@ -78,14 +79,22 @@ func _init(world: RailWorld, road_bridges: bool=true, saved: Dictionary={}) -> v
 		# The passenger footbridge of a station with platforms.
 		if st.get("through_halt",true):continue
 		blocks.append(Vector2(st.s+54.5,st.s+65.5))
-	if road_bridges and world.scenery.get("geographic",false):_structure_zones()
+	if world.scenery.get("geographic",false):
+		if road_bridges:
+			_structure_zones()
+			# The footbridges are not among the roads' heights: they stand by themselves.
+			const Works:=preload("res://game/road_bridge_works.gd")
+			for deck: Array in Works.foot_decks():
+				var level: float=deck[2]-Works.FOOT_DEEP+GIRDER
+				_index_deck(deck[0],deck[1],level,level)
+		_rail_bridges()
 	blocks=_merged(blocks)
 	_build_rows()
 	_clear_cache.clear();_unheld_cache.clear()
 	_choose_overlaps()
 	_number_rows()
 
-const STATE := ["bins","rows","blocks","overlaps","soffit","decks","axes","numbers"]
+const STATE := ["bins","rows","blocks","overlaps","soffit","decks","axes","numbers","rail_bridges"]
 func state() -> Dictionary:
 	if axes.is_empty() and not lines.is_empty():axes=LineKm.axes(lines)
 	var out:={}
@@ -350,6 +359,22 @@ func _structure_zones() -> void:
 			var rail: float=lerpf(e.points[i].y,e.points[i+1].y,t)
 			if deck-rail>=2.5 and deck-rail<=14.0:_index_deck(a,b,row[3],row[6])
 			break
+
+## A railway bridge over the tracks (game/rail_over_rail.gd) is a deck like a road's: no support in
+## it or under it. Its slab hangs deeper under the rail than a road's girders under the road.
+func _rail_bridges() -> void:
+	const Over:=preload("res://game/rail_over_rail.gd")
+	const DEEPER: float=preload("res://game/geographic_bridge_deck.gd").DEPTH+.02-GIRDER
+	rail_bridges=Over.find(graph)
+	for place: Dictionary in rail_bridges:
+		var length: float=graph.edges[place.over].length
+		var before:=INF
+		for k in range(-3,4):
+			var s:=clampf(place.s+k*10.0,0,length)
+			if before<s:
+				var a:=graph.position(place.over,before);var b:=graph.position(place.over,s)
+				_index_deck(Vector2(a.x,a.z),Vector2(b.x,b.z),a.y-DEEPER,b.y-DEEPER)
+			before=s
 
 func _index_deck(a: Vector2,b: Vector2,ya: float,yb: float) -> void:
 	var item:=[a,b,ya,yb]
@@ -803,6 +828,22 @@ func group(roads: Array,p: Vector3,right: Vector3,chain: float,origin: Vector3,e
 # --- Drawing ----------------------------------------------------------------
 # Galvanised steel ("ohe_steel"), glazed porcelain ("insulator"), copper ("wire").
 
+const BRACKET_MOST := 3.0   # m from a mast on a bridge to its girder
+static func _bracket(plan: Dictionary,post: Vector3) -> float:
+	if not plan.get("on_bridge",false):return -1.0
+	var near:=INF
+	for p: Vector3 in plan.points:near=minf(near,_flat(post-p).length())
+	return maxf(.4,near-1.8)
+
+## A mast at its place in the plan. Where it stands too far out from the deck for a bracket (a flyover's portal, clear
+## of the tracks below), it goes on down to a foundation in the ground.
+static func _stand(batch,plan: Dictionary,post: Vector3,toward: Vector3,forward: Vector3,height: float) -> void:
+	var bracket:=_bracket(plan,post)
+	var foot: float=plan.get("feet",{}).get(post,NAN)
+	if bracket>BRACKET_MOST and is_finite(foot):
+		_mast(batch,Vector3(post.x,foot,post.z),toward,forward,height+post.y-foot)
+	else:_mast(batch,post,toward,forward,height,bracket)
+
 static func draw(batch,plan: Dictionary) -> void:
 	var points: Array=plan.points
 	var posts: Array=plan.posts
@@ -822,6 +863,8 @@ static func draw(batch,plan: Dictionary) -> void:
 					drop.y=anchor.deck-GIRDER
 					var foot:=drop;foot.y=contact.y-.3
 					batch.box("ohe_steel",drop-Vector3.UP*.03,Vector3(.36,.06,.36),Color.WHITE,Basis.looking_at(forward))
+					# The channel it is bolted to, from girder to girder.
+					batch.box("ohe_steel",drop+Vector3.UP*.06,Vector3(.2,.12,3.0),Color.WHITE,Basis.looking_at(forward))
 					_tube(batch,"ohe_steel",drop,foot,.045)
 					_cantilever(batch,foot+Vector3.UP*.3-right*side*.05,contact,anchor.centre,forward,3)
 				"mast":
@@ -845,9 +888,9 @@ static func draw(batch,plan: Dictionary) -> void:
 				if _flat(anchor.contact-post).length()<_flat(nearest-post).length():nearest=anchor.contact
 			var toward:=_flat(nearest-post).normalized()
 			if end==null:
-				_mast(batch,post,toward,forward,MAST);continue
+				_stand(batch,plan,post,toward,forward,MAST);continue
 			# A two-track cantilever: a taller mast and a laced boom over the tracks.
-			_mast(batch,post,toward,forward,top-post.y+.85)
+			_stand(batch,plan,post,toward,forward,top-post.y+.85)
 			var a: Vector3=post;a.y=top
 			var b: Vector3=_flat(end)+_flat(end-post).normalized()*.3;b.y=top
 			for offset in [-.2,.2]:
@@ -868,7 +911,7 @@ static func draw(batch,plan: Dictionary) -> void:
 			for other: Dictionary in plan.anchors:
 				if other.has("terminate") and other.terminate.post==i:terminating=true
 			var toward:=_flat(anchor.contact-base).normalized()
-			_mast(batch,base,toward,forward,ANCHOR_MAST if terminating else MAST)
+			_stand(batch,plan,base,toward,forward,ANCHOR_MAST if terminating else MAST)
 			var face:=base+toward*.11
 			if anchor.has("extra"):
 				_cantilever(batch,face-forward*.22,anchor.contact,anchor.centre,forward)
@@ -881,7 +924,7 @@ static func draw(batch,plan: Dictionary) -> void:
 	var top: float=points.map(func(p):return p.y).max()+8.6
 	for base in posts:
 		var toward:=right if (base-points[0]).dot(right)<0 else -right
-		_mast(batch,base,toward,forward,top-base.y+.85)
+		_stand(batch,plan,base,toward,forward,top-base.y+.85)
 	var a: Vector3=posts[0];a.y=top
 	var b: Vector3=posts[-1];b.y=top
 	# Laced boom girder between the two uprights.
@@ -981,18 +1024,28 @@ static func _weights(batch,post: Vector3,end: Dictionary) -> void:
 	_tube(batch,"ohe_steel",guide+Vector3.UP*(post.y+2.6),guide+Vector3.UP*(stack_top+.4),.02)
 
 ## A broad-flange H-beam mast (flanges face the track) on a small footing.
-static func _mast(batch,base: Vector3,toward: Vector3,forward: Vector3,height: float) -> void:
+## `bracket`: on a bridge there is no ground for a foundation. The mast stands on two channels that reach this far in
+## to the girder, with a strut below (-1: a concrete block in the ground).
+static func _mast(batch,base: Vector3,toward: Vector3,forward: Vector3,height: float,bracket: float=-1.0) -> void:
 	var z:=_flat(toward).normalized()
 	if z.length_squared()<.5:z=forward.cross(Vector3.UP).normalized()
 	var basis:=Basis(Vector3.UP.cross(z).normalized(),Vector3.UP,z)
-	batch.box("concrete",base-Vector3.UP*.35,Vector3(.6,1.3,.6),Color.WHITE,basis)
-	var tall:=height-.3
-	var mid:=base+Vector3.UP*(.3+tall*.5)
+	var low:=.3
+	if bracket<0.0:batch.box("concrete",base-Vector3.UP*.35,Vector3(.6,1.3,.6),Color.WHITE,basis)
+	else:
+		low=-.06
+		var across:=basis.x*.17
+		for side in [-1.0,1.0]:
+			var outer: Vector3=base-z*.25+across*side-Vector3.UP*.2
+			batch.beam("ohe_steel",outer,outer+z*(bracket+.25),.08,Color.WHITE,.22)
+			batch.beam("ohe_steel",base+across*side-Vector3.UP*.28,base+across*side+z*bracket-Vector3.UP*1.0,.08,Color.WHITE,.1)
+	var tall:=height-low
+	var mid:=base+Vector3.UP*(low+tall*.5)
 	if tall>2.0 and preload("res://game/track_wear.gd").on():
 		# Track wear (docs/track-wear.md): the galvanising has gone to rust-brown over the
 		# foot, where rain splashes off the ballast and the cess, and dull grey above it.
 		var foot:=.45+.45*fposmod(base.x*.37+base.z*.91,1.0)
-		var sections:=[[.3,foot,Color(.95,.62,.42)],[.3+foot,.45,Color(.86,.80,.74)],[.75+foot,tall-foot-.45,Color.WHITE]]
+		var sections:=[[low,foot,Color(.95,.62,.42)],[low+foot,.45,Color(.86,.80,.74)],[low+.45+foot,tall-foot-.45,Color.WHITE]]
 		for part: Array in sections:
 			var centre:=base+Vector3.UP*(float(part[0])+float(part[1])*.5)
 			for side in [-1,1]:batch.box("ohe_steel",centre+z*side*.1,Vector3(.2,part[1],.02),part[2],basis)
@@ -1000,7 +1053,7 @@ static func _mast(batch,base: Vector3,toward: Vector3,forward: Vector3,height: f
 	else:
 		for side in [-1,1]:batch.box("ohe_steel",mid+z*side*.1,Vector3(.2,tall,.02),Color.WHITE,basis)
 		batch.box("ohe_steel",mid,Vector3(.012,tall,.2),Color.WHITE,basis)
-	batch.box("ohe_steel",base+Vector3.UP*.33,Vector3(.32,.06,.32),Color.WHITE,basis)
+	batch.box("ohe_steel",base+Vector3.UP*(low+.03),Vector3(.32,.06,.32) if bracket<0.0 else Vector3(.5,.05,.42),Color.WHITE,basis)
 	batch.box("ohe_steel",base+Vector3.UP*(height+.02),Vector3(.24,.04,.24),Color.WHITE,basis)
 
 ## Hexagonal tube without end caps.

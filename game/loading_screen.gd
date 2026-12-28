@@ -46,7 +46,7 @@ func _ready() -> void:
 	var foot:=HBoxContainer.new();foot.add_theme_constant_override("separation",24);body.add_child(foot)
 	var note:=Style.label(foot,"The railway clock stays paused until your surroundings are ready. Large stations take longest.",14,Style.MUTED)
 	note.size_flags_horizontal=SIZE_EXPAND_FILL
-	Style.label(foot,"Map data © OpenStreetMap contributors · ODbL 1.0    /    Terrain: NASA / USGS SRTM\nBuildings: Google Open Buildings    /    Tree heights: WRI and Meta, imagery © 2016 Vantor    ·    CC BY 4.0",12,Style.FAINT)
+	Style.label(foot,"Map data © OpenStreetMap contributors · ODbL 1.0    /    Terrain: NASA / USGS SRTM\nBuildings and heights: Google Open Buildings    /    Tree heights: WRI and Meta, imagery © 2016 Vantor    /    Coconut groves: Descals 2023    ·    CC BY 4.0",12,Style.FAINT)
 	var version:=Style.label(self,preload("res://game/build_version.gd").current(),13,Style.MUTED)
 	version.name="BuildVersion";version.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	version.grow_horizontal=Control.GROW_DIRECTION_BEGIN;version.offset_right=-64;version.offset_top=48

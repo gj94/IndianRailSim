@@ -1,0 +1,28 @@
+--- a/README.md
++++ b/README.md
+@@ -8,7 +8,6 @@
+ alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
+ Coimbatore and along the Nilambur and Guruvayur branches, and on into Tamil Nadu: Nagercoil to
+-Tirunelveli, Madurai and Dindigul, and Palakkad and Podanur by Pollachi and Palani to Dindigul
+-(built to be explored; no trains are booked there yet). One operating day ships: **Kerala Long
+-Haul**, 458 services from midnight to midnight: mails, superfasts and Vande Bharats on long routes,
++Tirunelveli, Madurai and Dindigul, and Palakkad and Podanur by Pollachi and Palani to Dindigul.
++One operating day ships, from midnight to midnight, over all of it: mails, superfasts and Vande Bharats on long routes,
+ most of them to or from beyond the map, with MEMUs and locals between them, all running on signals,
+ interlocking and a predictive dispatcher.
+@@ -54,5 +53,5 @@
+   with route indicators, speed restrictions and speed boards, level crossings whose barriers come
+   down for trains, overhead wires, rail joints you hear and can show.
+-- **A whole day of trains:** 458 services round the clock, booked from each train's own running
++- **A whole day of trains:** services round the clock, booked from each train's own running
+   performance, on believable routes (Thiruvananthapuram to beyond Coimbatore by Kottayam and the
+   Palakkad Gap, to beyond Kozhikode by the coast), with overtakes booked at passing loops,
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -22,5 +22,5 @@
+ 
+ Fresh launches open Home, with journeys, saved games, time exploration and settings.
+-Only one operating day ships: Kerala Long Haul (458 services since 13 Dec 2026, 463 from 12 Dec; planned afresh with long routes, `docs/long-haul-day.md`; before it Kerala Round the Clock, 479 services from 10 Dec; busy through the night,
++Only one operating day ships: the whole-map day (`docs/whole-map/`; its name and count are on its card, `starts/day.json`, never in the code; before it Kerala Long Haul, 458 services, `docs/long-haul-day.md`; before that Kerala Round the Clock, 479 services from 10 Dec; busy through the night,
+ Predictive V2 dispatcher; id `round_the_clock`, `docs/round-the-clock-timetable.md`; it replaced
+ Coastal Overtakes on 3 Dec 2026); the service browser defaults to K1. Rendering data never goes

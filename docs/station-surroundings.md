@@ -147,6 +147,16 @@ in the 1 December audit (`tools/capture_station_sweep.gd`, aerial, driver's-eye 
 platform views) and a headless audit for floating instances (`tools/audit_floating.gd`)
 found nothing else standing in the air; both tools stay for the next check.
 
+**Roads mapped on top of a track (27 December 2026).** OpenStreetMap's paths and the game's
+tracks do not agree everywhere: a footpath lay lengthwise on the line at Kumaranallur for
+423 m. The tool took each piece of it for a road crossing the railway and lifted it 10 m, so
+a footbridge ran along the running line; about 50 ways did so, 5.5 km. Now an unmarked way
+with half or more of its length (20 m at least) on the rails is not drawn (it goes into
+`station_pedestrian_ways`), a piece of any other way that lies on a track stays on the ground,
+and a road close beside a track is not lifted over it or over its masts. Mapped flyovers
+(secondary roads and up) are left alone; a lane's or a path's bridge on the rails goes too. The report lists the ways (`on_the_rails`) and the raised
+roads that end at the rails (`raised_ends_at_the_rails`).
+
 To regenerate after changing map inputs, use the portable engine to run
 `tools/export_scenery_context.gd`, then run `tools/maps/road_surfaces.py` with the
 existing `.local/kerala-route/python` dependencies. `node tools/verify-road-surfaces.mjs`

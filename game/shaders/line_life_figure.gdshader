@@ -430,7 +430,7 @@ void vertex() {
 	VERTEX = v * (1.0 - gone);
 	NORMAL = normalize(n);
 	wet = 0.0;
-	if (raining > 0.0) {
+	if (weather_ground_any() > 0.0) { // (clothes dry with the film; until 28 Dec 2026 they were dry at once when the rain eased)
 		vec4 gw = weather_ground(feet.xz);
 		float film = clamp(max(gw.r, gw.a * 1.2), 0.0, 1.0);
 		float up_face = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y / max(length((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz), 1e-4);

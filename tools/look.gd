@@ -11,6 +11,7 @@ extends SceneTree
 ##   <CODE>              a station by code (ERS, KTYM, ...)
 ##   edge:<EDGE>:<s>     a point on a track edge, s metres from its start
 ##   xz:<x>,<z>          an absolute map position
+##   signal:<CODE>#<n>   the n-th nearest signal to a station, of those that face the cab views
 ##   board#<n>           the n-th yellow speed board on the running lines (cab views face it)
 ##   between:<A>-<B>     the middle of the running line between stations A and B (codes)
 ##   off!<place>         the place without the open trackside data (docs/open-trackside-data.md), to
@@ -21,6 +22,7 @@ extends SceneTree
 ##                             cab@<m> = the cab view <m> metres before the place,
 ##                             coach-l, coach-r = out of a coach window at the place, left or right)
 ##   --time=HH:MM              railway clock (default 12:00; 22:00 for night)
+##   --lamp=<model>            whose headlight is lit (default wap7), --dim for its dim beam
 ##   --dir=1|-1                which way along the track the cab views face (default 1)
 ##   --back=<m>                how far before the place the cab view stands (default 60)
 ##   --day                     the shipped day's timetable is read first, so that a station no train
@@ -134,7 +136,9 @@ func run() -> void:
 	cam=Fly.new();cam.far=Budget.VIEW_DISTANCE;cam.fov=60.0
 	stage.add_child(cam);cam.make_current()
 	lamp_car=Node3D.new();stage.add_child(lamp_car)
-	NightLights.headlight(lamp_car,0.0,false)
+	# --lamp=<model>: the headlight stands as high as that vehicle's (headlamp_places.gd).
+	var lamp:=NightLights.headlight(lamp_car,0.0,false,[],preload("res://game/headlamp_places.gd").at(str(args.get("lamp","wap7")),false,20.0)[0])
+	if args.has("dim"):NightLights.set_mode(lamp,1);lamp.set_meta("beam_mode",1)
 	var streamer:=Streamer.new();streamer.wv=wv;stage.add_child(streamer)
 	print("LOOK scenery set up in %d ms" % (Time.get_ticks_msec()-began))
 	if args.has("aa"):
@@ -438,8 +442,8 @@ func _measure(label: String) -> void:
 		calls=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		prims=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	gpu.sort();cpu.sort()
-	print("LOOKGPU %s  gpu %.2f / p95 %.2f ms  cpu %.2f / p95 %.2f ms  draws %d  primitives %d" % [label,
-		gpu[gpu.size()/2],gpu[int(gpu.size()*.95)],cpu[cpu.size()/2],cpu[int(cpu.size()*.95)],calls,prims])
+	print("LOOKGPU %s  gpu %.2f / p95 %.2f ms  cpu %.2f / p95 %.2f ms  draws %d  primitives %d  porch lamps lit %d of %d" % [label,
+		gpu[gpu.size()/2],gpu[int(gpu.size()*.95)],cpu[cpu.size()/2],cpu[int(cpu.size()*.95)],calls,prims,wv.residential_lights.active_lights,wv.residential_lights.visible_fixtures])
 
 ## Waits for the scenery around the camera to finish loading.
 func _settle(first: bool) -> void:
@@ -467,6 +471,17 @@ func _place(text: String) -> Dictionary:
 		if job.is_empty():return {}
 		var near:=_nearest(job.point)
 		return {tag=text.replace(":","_").replace("#","_"),point=job.point,edge=near.edge,s=near.s,road=Vector3(job.road.x,0,job.road.y)}
+	if text.begins_with("signal:"):
+		# signal:<CODE>#<n>: the n-th nearest signal to a station that faces trains running along the edge.
+		var station:=_place(text.trim_prefix("signal:").get_slice("#",0))
+		if station.is_empty():return {}
+		var found:=[]
+		for sid: String in world.signals:
+			var sig: Dictionary=world.signals[sid]
+			if int(sig.dir)==1:found.append([g.position(sig.edge,sig.s).distance_squared_to(station.point),sid])
+		found.sort()
+		var chosen: Dictionary=world.signals[found[mini(text.get_slice("#",1).to_int(),found.size()-1)][1]]
+		return {tag=text.replace(":","_").replace("#","_"),point=g.position(chosen.edge,chosen.s),edge=chosen.edge,s=chosen.s}
 	if text.begins_with("board#"):
 		var View:=preload("res://game/track_speed_board_view.gd")
 		var codes:={}

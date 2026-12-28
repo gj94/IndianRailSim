@@ -225,6 +225,8 @@ static func _prop_site(c, p: Vector2, radius: float, fall: float = .6) -> float:
 ## in straight rows (6.4 by 3.4 m, about 460 trees a hectare) along the contour
 ## where the land slopes. A fifth are young (untapped-looking, smaller trees).
 static func _rubber(c, out: Dictionary, counts: Dictionary) -> void:
+	# Where the trees are mapped with their kinds the stands come with them (game/open_trackside.gd).
+	if c.get("open") is Dictionary and c.open.get("kinds", false): return
 	var o := Vector2(c.origin.x, c.origin.z)
 	for gz in range(floori((o.y - 40.0) / HOLDING), floori((o.y + 552.0) / HOLDING) + 1):
 		for gx in range(floori((o.x - 40.0) / HOLDING), floori((o.x + 552.0) / HOLDING) + 1):

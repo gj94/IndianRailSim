@@ -39,8 +39,9 @@ static func plan(graph, station: Dictionary) -> Dictionary:
 		# Under 2.6 m there is no room to wait clear of the edge and the columns.
 		if detail.is_empty() or detail.platform_width<2.6:continue
 		var width: float=detail.platform_width
-		var length: float=graph.edges[road].length
-		var mid:=length*.5
+		# The platform as it lies on its road (station_furniture.gd): mapped ones are off its middle.
+		var span: Vector2=preload("res://game/station_furniture.gd")._span_of(graph.edges[road])
+		var mid: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 		# Two roads drawn as the very same surface: populate it once. (The two
 		# halves of an island are separate surfaces, each with its own people.)
 		var f: Vector3=graph.tangent(road,mid,1)
@@ -53,12 +54,11 @@ static func plan(graph, station: Dictionary) -> Dictionary:
 		var groups:=(26 if major else 12)+(6 if width>=6 else 0)
 		# Between the yellow line and the centre-line columns (0.35 m clear).
 		var edge_band:=Vector2(-width*.5+.6,minf(minf(-width*.5+2.4,-.35),width*.5-.45))
-		var span_half:=maxf(0,minf(320,mid-200))
 		var rear_ok:=width>=4.4
 		var rear_band:=Vector2(.9,width*.5-1.5)
 		for g in groups:
 			# Most people wait in the shade.
-			var s:=clampf(mid+rng.randf_range(-half*.92,half*.92)*(1.0 if rng.randf()<.8 else 1.6),mid-span_half+4,mid+span_half-4)
+			var s:=clampf(mid+rng.randf_range(-half*.92,half*.92)*(1.0 if rng.randf()<.8 else 1.6),span.x+4,maxf(span.x+4,span.y-4))
 			var rear: bool=rear_ok and rng.randf()<.3
 			var band: Vector2=rear_band if rear else edge_band
 			if band.y-band.x<.3:band=edge_band
@@ -79,7 +79,6 @@ static func plan(graph, station: Dictionary) -> Dictionary:
 					bags.append({s=s+(size*.5)*.62+.35+b*.5,across=clampf(across+.25,band.x,band.y),size=size_v,colour=BAG_COLOURS[rng.randi_range(0,BAG_COLOURS.size()-1)]})
 				items[-1].bags=bags
 		# Seated passengers on the open-platform benches (station_furniture rule).
-		var span:=Vector2(maxf(0,mid-maxf(0,minf(320,mid-200))),mid+maxf(0,minf(320,mid-200)))
 		var posts:=Lighting.post_positions(span,mid,half)
 		for k in range(posts.size()-1):
 			if k%2==1 or posts[k+1]-posts[k]>40:continue

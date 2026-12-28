@@ -23,7 +23,7 @@ import {existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {ROUND_THE_CLOCK_PACK} from './install_overtake_day.mjs';
+import {ROUND_THE_CLOCK_PACK} from './install-day.mjs';
 import {PROOF,FORMAT,currentSources,currentNative,listingDigest,assessSeal,readProof,isSim,put} from './lib/day-seal.mjs';
 import {runReplay} from './lib/day-replay.mjs';
 
@@ -54,7 +54,7 @@ if(status.data.length){console.error(status.reason);process.exit(1);}
 let plan,minutes,every;
 if(bootstrap){
   // A proof about other time states belongs to the day this one replaced
-  // (tools/install_overtake_day.mjs installs over the folder): replace it.
+  // (tools/install-day.mjs installs over the folder): replace it.
   const known=new Map(times.states.map(r=>[r.id,r.sha256]));
   const ours=proof&&proof.replays?.some(r=>known.get(r.state)===r.state_sha256);
   if(ours&&!flag('force')){console.error(`${folder}/${PROOF} is about this day already. --bootstrap records a proof for a newly made day; add --force to replace it.`);process.exit(1);}

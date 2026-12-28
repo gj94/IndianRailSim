@@ -35,6 +35,7 @@ static func _prepare() -> void:
 	_steel.vertex_color_is_srgb = true; _steel.metallic = .5; _steel.roughness = .55
 	_concrete = StandardMaterial3D.new(); _concrete.albedo_color = Color.WHITE; _concrete.vertex_color_use_as_albedo = true
 	_concrete.vertex_color_is_srgb = true; _concrete.roughness = .92
+	preload("res://game/weather_soak.gd").add(_steel, .5); preload("res://game/weather_soak.gd").add(_concrete, .65)
 	# The arrow marker: red sheeting, the white arrow pointing to local +X (the driver's left:
 	# a right-hand signal's line). The speed boards' retro-reflective sheeting, not grown at night.
 	var plate := SurfaceTool.new(); plate.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -118,6 +119,7 @@ static func _number_plate(node: Node3D, y: float, name: String) -> void:
 	if _plate_box == null:
 		_plate_box = BoxMesh.new(); _plate_box.size = Vector3(.5, .23, .05)
 		_plate_material = StandardMaterial3D.new(); _plate_material.albedo_color = Color("e2dfcf"); _plate_material.roughness = .85
+		preload("res://game/weather_soak.gd").add(_plate_material, .2)
 	var plate := MeshInstance3D.new(); plate.mesh = _plate_box; plate.material_override = _plate_material
 	plate.position = Vector3(0, y, -.13); node.add_child(plate)
 	var label := Label3D.new()

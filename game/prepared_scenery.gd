@@ -10,7 +10,7 @@ extends RefCounted
 ## here, or runs its own lanes when there is no copy that fits.
 const Railway := preload("res://sim/prepared_railway.gd")
 const FILE := "res://data/prepared/scenery.bin"
-const SOURCES := ["res://game", "res://data/terrain"]
+const SOURCES := ["res://game", "res://data/terrain", "res://assets/models/scenery", "res://assets/open_trackside/works"] # the third: road heights, which the overhead line's supports keep out of
 const GeoData := preload("res://game/geographic_data.gd")
 const Native := preload("res://sim/native_core.gd")
 const Calls := preload("res://game/station_calls.gd")

@@ -17,8 +17,8 @@ vec2 land_tile_xz(vec2 xz) { return xz + mod(weather_water.zw, vec2(4096.0)); }
 // - the front's edge and the drying broken into patches (2-8 m), not a ruled line;
 //   drying is led by the land: crowns and slopes first, hollows and the shade last, and
 //   soaked soil (saturation) stays dark longest;
-// - the first drops: dark spots on dry ground near the eye (one cell in 8 a metre holds a
-//   drop of 1-3 cm once the film value passes its seed), filling in until the film joins up.
+// - the first drops: single dark spots on dry ground near the eye, more and wider ones as the
+//   film grows, patches of 2-8 m closing round them (28 Dec 2026: before, all the ground darkened evenly).
 // `gather` about -1 (crown, slope) .. 1 (hollow, drain); `footprint` a pixel in metres.
 float land_wetness(vec2 xz, vec4 g, float gather, float footprint) {
  float w = g.x;
@@ -26,26 +26,23 @@ float land_wetness(vec2 xz, vec4 g, float gather, float footprint) {
  float n = wet_noise(wet_cells(xz, .125)) * .6 + wet_noise(wet_cells(xz, .5)) * .4;
  float raining = smoothstep(0.0, .08, g.w);
  float drying_bias = (n - .5) * .7 + gather * .55 + (g.y - .5) * .45;
- float wetting_bias = (n - .5) * .45 + gather * .15;
+ float wetting_bias = (n - .5) * 1.1 + gather * .15;
  float bias = mix(drying_bias, wetting_bias, raining);
  float pw = clamp(w + bias * w * (1.0 - w) * 5.0, 0.0, 1.0);
- // A film shows at once: half a film already reads as plainly wet ground (the wet front's
- // edge, 50-200 m wide, must show as a line between dry and dark).
- float shown = smoothstep(0.0, .5, pw);
- float res = 1.0 - smoothstep(.006, .016, footprint);
+ // Half a film already reads as plainly wet ground (the wet front's edge, 50-200 m wide, must
+ // show as a line between dry and dark); the first tenth is only single drops, near the eye.
+ float shown = smoothstep(.05, .55, pw);
+ float res = (1.0 - smoothstep(.006, .016, footprint)) * raining * (1.0 - smoothstep(.35, .60, pw));
  if (res <= 0.0) return shown;
+ // More drops, and each soaks out wider, until they join.
  vec2 q = wet_cells(xz, 8.0);
  vec2 c = floor(q), f = fract(q);
  float h = wet_hash(c + vec2(3.0, 17.0));
- float present = step(h, pw * 1.6);
- vec2 centre = vec2(.3) + .4 * vec2(wet_hash(c + vec2(9.0, 2.0)), wet_hash(c + vec2(1.0, 7.0)));
- float rad = mix(.09, .22, fract(h * 13.7));
- float d = length(f - centre);
- float spot = present * (1.0 - smoothstep(rad * .75, rad, d));
- // The spots only add where the film is still thin, and never more than the film value
- // elsewhere: the near field's mean stays the far value's (no disc round the eye).
- // (Only the first second or two: the spots go as the film comes.)
- return max(shown, spot * res * (1.0 - smoothstep(.08, .3, pw)));
+ float present = smoothstep(h, h + .06, pw * 2.4);
+ vec2 centre = vec2(.32) + .36 * vec2(wet_hash(c + vec2(9.0, 2.0)), wet_hash(c + vec2(1.0, 7.0)));
+ float rad = mix(.07, .17, fract(h * 13.7)) * mix(.8, 1.85, smoothstep(.0, .4, pw));
+ float spot = present * (1.0 - smoothstep(rad * .7, rad, length(f - centre)));
+ return max(shown, spot * res);
 }
 
 // How readily water stands at a place: broad sheets in the low ground (16 m), pools (4 m),
@@ -76,6 +73,51 @@ vec3 land_puddle_depth(vec2 xz, float gather, float supply) {
  float line = puddle_line(supply) + .03;
  float soft = max(.045, fwidth(level) * 1.5);
  return vec3(smoothstep(line, line + soft, level), smoothstep(line - .14, line + soft * .5, level), smoothstep(line, line + .22, level));
+}
+
+// How low the railway's own land lies, for the water standing in it, -1..1: the ground and the raised
+// carpet of growth ask the same function, so a pool goes on under the plants. `hollow` the verge's wet
+// hollows (verge_ground.gdshaderinc fields x: taro and ferns grow there), `r` metres beyond the outer
+// track (the side drain's strip), `shape` the land's own gather (weather_land_raw x).
+// (The railway's bank sheds; the uneven verge on it holds back about half. With the whole of it 3 to 5 %
+// of the verge stood under water after an hour of heavy rain, now 6 to 45 % by the place, 0 to 10 % after 10 min.)
+float land_verge_gather(float broad, float hollow, float r, float shape) {
+ return (broad - .5) * .5 + smoothstep(.54, .68, hollow) * 1.25 + (smoothstep(4.5, 6.0, r) - smoothstep(8.0, 10.5, r)) * .2 - .5 + (shape < 0.0 ? shape * .4 : shape);
+}
+// The water's depth (m) at a puddle level, below 0 where it does not reach.
+float land_pool_depth(float level, float supply) { return min((level - puddle_line(supply) - .03) * 1.5, .28); }
+
+// The air moving over a pool: the slope (world x,z) of small uneven ripples, two scales drifting across
+// each other and lying still in patches. (Dead still, a pool mirrored the round bushes behind it as an
+// even row of scallops.) Near the eye only (`eye` metres away).
+vec2 land_pool_air(vec2 xz, float time, float eye) {
+ float seen = 1.0 - smoothstep(25.0, 35.0, eye);
+ if (seen <= 0.0) return vec2(0.0);
+ vec2 p = land_tile_xz(xz);
+ // (Three bent waves and not noise: ten noises a pixel in every pool cost half a millisecond at 4K.)
+ float bend = sin(dot(p, vec2(.9, 1.3)) + time * .1) * 1.7 + sin(dot(p, vec2(-.53, .37))) * 2.3;
+ vec2 t = vec2(.88, .46) * cos(dot(p, vec2(3.7, 1.9)) + bend + time * .9) * .014;
+ t += vec2(-.35, .93) * cos(dot(p, vec2(-2.3, 6.1)) - bend * 1.3 - time * 1.1) * .016;
+ t += vec2(.79, .61) * cos(dot(p, vec2(11.3, 8.7)) + bend * 2.1 + time * 1.9) * .012 * (.5 + .5 * sin(dot(p, vec2(.31, .23)) + bend * .6));
+ return t * seen;
+}
+// The ground's water under a crown (`shelter` from crown_shelter.gdshaderinc, docs/trees.md): the leaves
+// keep the first minutes of rain, so the film and the drops come late there; what soaks in and stands
+// less so (it also runs in from the open).
+vec4 land_under_crown(vec4 g, float shelter) {
+ float k = max(shelter, 0.0);
+ return g * vec4(1.0 - k, 1.0 - .6 * k, 1.0 - .6 * k, 1.0 - k);
+}
+// How much of the sky a pool beside the line mirrors, for its SPECULAR: seen low it shows the bushes and
+// trees behind it, dark, and the sky only between and above them. `rise` the sine of the angle it is
+// seen at. (With the bare sky at every angle a pool under cloud read as a slab of grey concrete.)
+float land_pool_mirror(vec2 xz, float rise, float eye) {
+ float n = .5;
+ if (eye < 35.0) {
+  vec2 p = land_tile_xz(xz);
+  n += (.3 * sin(p.x * .7 + 1.9 * sin(p.y * .43)) + .2 * sin(p.y * 1.7 + p.x * .6)) * (1.0 - smoothstep(25.0, 35.0, eye));
+ }
+ return mix(.40, .95, smoothstep(.10, .42, rise + (n - .5) * .16));
 }
 
 // Running water drawn along one direction `ang` (radians, the way it runs, world x,z):

@@ -134,6 +134,9 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 	root.add_child(node)
 	# Local coordinates keep bounds tight and retain precision over the 22 km route.
 	node.position = graph.position(eid,(start+end)*.5)
+	const Works := preload("res://game/rail_bridge_works.gd")
+	# (a depot's roads have no bridge: they lie on the ground beside it)
+	var on_ground := Works.on_bank(eid)
 	var steps := ceili((end-start)/(.5 if junctions.has(eid) and (start<280 or end>graph.edges[eid].length-280) else 2.0))
 	var distances := []
 	for i in steps+1: distances.append(lerpf(start,end,i/float(steps)))
@@ -149,13 +152,19 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 	for s in distances:
 		if not pts.is_empty() and absf(pts[-1].s-s)<.00001: continue
 		pts.append(_sample(eid,s))
-	for p in pts: p.fill = _fill_at(eid,p)
+	for p in pts:
+		p.fill = _fill_at(eid,p)
+		# On a bridge only the tracks of one deck share their ballast: nothing lies between two decks.
+		if maxf(p.fill.x,p.fill.y)>=Works.JOIN and not on_ground and graph.edges[eid].has("chainage_start"):
+			var bridge := Works.over(Wear.chainage(graph.edges[eid],p.s))
+			if not bridge.is_empty(): p.fill = Vector2(p.fill.x if p.fill.x<Works.limit(bridge,eid,0) else 0.0,p.fill.y if p.fill.y<Works.limit(bridge,eid,1) else 0.0)
 	var count := pts.size()-1
 	var bed := SurfaceTool.new()
 	var soil := SurfaceTool.new()
 	var rails := SurfaceTool.new()
 	for st in [bed,soil,rails]: st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bed_faces := 0
+	var soil_faces := 0
 	var rail_faces := 0
 	# Track wear (game/track_wear.gd): colours only, from the road's own data.
 	var worn := Wear.on()
@@ -168,7 +177,10 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 		var stand := Wear.standing(eid,road,mid.s) if worn else 0.0
 		if not mid.shared or mid.primary or absf(mid.gap)>=4.95:
 			_bed_segment(bed,a,b,node.position,false,eid if worn else "")
-			_bed_segment(soil,a,b,node.position,true)
+			# No strip of earth along a bridge: there the ballast lies in the deck's trough.
+			if on_ground or not Works.carried(lerpf(road.get("chainage_start",0.0),road.get("chainage_end",0.0),mid.s/road.length)):
+				_bed_segment(soil,a,b,node.position,true)
+				soil_faces += 1
 			bed_faces += 1
 		for side in [-1.0,1.0]:
 			if contact_layout.at_gap(eid,mid.s,side): continue
@@ -192,6 +204,7 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 			rail_faces += 1
 	if bed_faces:
 		_finish(bed,node,materials.ballast,"Ballast")
+	if soil_faces:
 		_finish(soil,node,materials.shoulder,"Formation")
 	for s in joints:
 		for direction in [-1.0,1.0]:

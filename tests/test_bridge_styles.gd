@@ -59,46 +59,56 @@ func test_every_researched_bridge_is_on_the_map_and_styled():
 		if not found.has(str(entry.source)):return "Not on the map: %s (%s)" % [entry.name, entry.source]
 	return true
 
-func test_running_lines_get_their_own_bridge_and_the_right_materials():
+func test_running_lines_get_their_own_bridge_in_the_bridges_material():
 	setup()
 	for span in styled():
 		var d := drawn(span)
 		if d.roads.is_empty():return "No road over " + span.style.name
-		var wanted := {}
-		for eid in d.roads:
-			var s := Styles.spec(span, eid)
-			if s.is_empty():continue
-			wanted["bridge_steel_blue" if s.get("paint", "") == "blue" else ("bridge_steel" if s.deck in ["plate_girder", "through_truss"] else "concrete")] = true
-		for kind in wanted:
-			if not d.kinds.has(kind):return "%s: nothing drawn in %s (roads %s)" % [span.style.name, kind, d.roads]
+		if not d.kinds.has("bridge_structure"):return "%s: nothing drawn (roads %s)" % [span.style.name, d.roads]
+		for kind in d.kinds:
+			if kind in ["concrete", "bridge_masonry", "bridge_steel"]:return "%s: a part in the old %s" % [span.style.name, kind]
 	return true
 
 func test_lanes_come_from_running_line_ids():
 	return Styles.lane("SRR_VTK_D2") == "D" and Styles.lane("KRKD_SRR_U3_C1") == "U" and Styles.lane("TUVR_VAY_M0") == "M" and Styles.lane("SRR_P3") == "" and Styles.lane("QLN_XLU0") == "U" and Styles.lane("FK_XRD1") == "D" and Styles.lane("FK_XOVER_L0") == ""
 
-func test_piers_stand_on_the_bridge_grid_and_both_lines_share_it():
+func test_both_lines_have_their_piers_side_by_side():
 	setup()
-	# Shoranur: both lines on 30.5 m spans from the bridge start.
 	for span in styled():
-		if span.style.source != "101821165":continue
-		var grid: Array = []
-		var k := 1
-		while span.start + k * 30.5 < span.end - 1.0:grid.append(span.start + k * 30.5);k += 1
-		return grid.size() >= 8
+		if span.style.source != "101821165":continue   # Shoranur, two lines over the Bharathapuzha
+		var seen := []
+		for eid: String in world.graph.edges:
+			var e: Dictionary = world.graph.edges[eid]
+			for interval in Bridges.intervals(e, 0, e.length, [span]):
+				var s := Styles.fitted(Styles.spec(span, eid, layout), world.graph, geo, eid, interval)
+				if interval.end - interval.start < span.end - span.start - 12.0:continue
+				seen.append(Styles.joints(world.graph, eid, span, s, interval.start, interval.end).map(func(j: float) -> Vector3:return world.graph.position(eid, j)))
+		if seen.size() < 2 or seen[0].size() < 8:return "Only %d whole roads" % seen.size()
+		# In line with the river: as far along the track as that runs askew.
+		var row: Dictionary = preload("res://game/rail_bridge_works.gd").row(span); var turn := float(row.get("turn", 0.0)); var line: Array = row.bed.line
+		var u := Vector2(line[-1][0] - line[0][0], line[-1][2] - line[0][2]).normalized()
+		for k in seen[1].size():
+			var least := INF
+			for q: Vector3 in seen[0]:
+				var w := Vector2(seen[1][k].x - q.x, seen[1][k].z - q.z); least = minf(least, absf(absf(w.dot(u)) - absf(w.cross(u) * tan(turn))))
+			if least > 3.5:return "Pier %d of the second line stands %.1f m out of line" % [k, least]
+		return true
 	return "Shoranur bridge not found"
 
-func test_unresearched_spans_keep_the_generic_deck():
+## The user, 28 December 2026: "not those skinny things".
+func test_every_bridge_has_a_type_with_real_depth():
 	setup()
 	for span in geo.bridges:
-		if span.has("style"):continue
-		var d := drawn(span)
-		if d.roads.is_empty():continue
-		for kind in d.kinds:
-			if kind.begins_with("bridge_"):return "Generic span drew %s" % kind
-		return true
-	return "No unstyled span found"
+		for eid: String in world.graph.edges:
+			var e: Dictionary = world.graph.edges[eid]
+			if e.chainage_start > span.end or e.chainage_end < span.start:continue
+			var s := Styles.spec(span, eid, layout)
+			if s.is_empty() or not s.has("deck"):return "No type at %.0f" % span.start
+			if Styles.depth(s) < (.5 if s.deck in ["slab", "arch"] else .9 if s.deck == "through_truss" else 1.2):return "%s of %.1f m is %.2f m deep" % [s.deck, s.span_m, Styles.depth(s)]
+			break
+	return Styles.depth({deck = "plate_girder", span_m = 18.3}) > 1.55 and Styles.depth({deck = "plate_girder", span_m = 24.4}) > 2.0 and Styles.depth({deck = "psc_box", span_m = 30.5}) > 2.4
 
-func test_spans_from_15_m_take_their_section_and_short_ones_stay_generic():
+func test_spans_from_15_m_take_their_section_and_short_ones_stay_slabs():
 	setup()
 	var sections: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/terrain/bridge_types.json")).sections
 	var styled_count := 0

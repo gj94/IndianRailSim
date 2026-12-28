@@ -6,6 +6,7 @@
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -103,6 +104,7 @@ void RailTrack::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_edges", "ids", "a", "b", "lengths", "speeds", "allowed", "hashes"), &RailTrack::set_edges);
 	ClassDB::bind_method(D_METHOD("set_nodes", "offsets", "edges"), &RailTrack::set_nodes);
 	ClassDB::bind_method(D_METHOD("set_points", "ids", "nodes", "trunk", "normal", "reverse", "clearances", "states"), &RailTrack::set_points);
+	ClassDB::bind_method(D_METHOD("set_standing", "standing"), &RailTrack::set_standing);
 	ClassDB::bind_method(D_METHOD("set_signals", "ids", "edges", "dirs", "s", "hashes", "order"), &RailTrack::set_signals);
 	ClassDB::bind_method(D_METHOD("sync_signals", "signals"), &RailTrack::sync_signals);
 	ClassDB::bind_method(D_METHOD("set_signal", "id", "cleared", "owned", "cancel", "route"), &RailTrack::set_signal);
@@ -117,12 +119,16 @@ void RailTrack::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("routes_over", "mask"), &RailTrack::routes_over);
 	ClassDB::bind_method(D_METHOD("first_approaching", "signal", "stamp", "range"), &RailTrack::first_approaching);
 	ClassDB::bind_method(D_METHOD("reaches", "edge", "dir", "block", "stop_dir"), &RailTrack::reaches);
+	ClassDB::bind_method(D_METHOD("way_kind", "edge", "dir", "block", "stop_dir", "detour"), &RailTrack::way_kind);
+	ClassDB::bind_method(D_METHOD("set_places", "places"), &RailTrack::set_places);
+	ClassDB::bind_method(D_METHOD("places_on_way", "edge", "dir", "block", "stop_dir"), &RailTrack::places_on_way);
 	ClassDB::bind_method(D_METHOD("knows_edge", "edge"), &RailTrack::knows_edge);
 	ClassDB::bind_method(D_METHOD("solve_counts"), &RailTrack::solve_counts);
 	ClassDB::bind_method(D_METHOD("signal_stamp"), &RailTrack::signal_stamp);
 	ClassDB::bind_method(D_METHOD("script_route_stamp", "signals"), &RailTrack::script_route_stamp);
 	ClassDB::bind_method(D_METHOD("list_routed", "signals", "target"), &RailTrack::list_routed);
 	ClassDB::bind_method(D_METHOD("stamp_and_list", "signals", "target"), &RailTrack::stamp_and_list);
+	ClassDB::bind_method(D_METHOD("list_from_mirror", "signals", "target"), &RailTrack::list_from_mirror);
 	ClassDB::bind_method(D_METHOD("list_active", "trains", "occupancy"), &RailTrack::list_active);
 	ClassDB::bind_method(D_METHOD("list_active_sync", "trains", "occupancy"), &RailTrack::list_active_sync);
 	ClassDB::bind_method(D_METHOD("lifecycle_scan", "trains", "scheduled", "attention"), &RailTrack::lifecycle_scan);
@@ -219,6 +225,7 @@ void RailTrack::set_points(const PackedStringArray &p_ids, const PackedInt32Arra
 		points[i].reverse = p_reverse[i];
 		points[i].node = p_nodes[i];
 		points[i].clearance = p_clearances[i];
+		points[i].standing = p_clearances[i];
 		points[i].state = p_states[i];
 		node_point[p_nodes[i]] = i;
 		point_index.insert(p_ids[i], i);
@@ -226,14 +233,23 @@ void RailTrack::set_points(const PackedStringArray &p_ids, const PackedInt32Arra
 	stops_indexed = false;
 }
 
+// After set_points: how far a body on the trunk of each point keeps it (Berth.short_of).
+void RailTrack::set_standing(const PackedFloat64Array &p_standing) {
+	for (size_t i = 0; i < points.size() && (int64_t)i < p_standing.size(); i++) {
+		points[i].standing = p_standing[i];
+	}
+}
+
 void RailTrack::set_signals(const PackedStringArray &p_ids, const PackedInt32Array &p_edges, const PackedInt32Array &p_dirs, const PackedFloat64Array &p_s, const PackedInt64Array &p_hashes, const PackedInt32Array &p_order) {
 	const int count = p_ids.size();
 	signal_ids = p_ids;
 	signal_keys.assign(count, Variant());
+	signal_names.assign(count, Variant());
 	for (int i = 0; i < count; i++) {
 		// Only looked up (release_quiet): as a StringName, the same key with its
 		// hash made once.
 		signal_keys[i] = StringName(p_ids[i]);
+		signal_names[i] = p_ids[i];
 	}
 	signal_index.clear();
 	signal_edge.assign(p_edges.ptr(), p_edges.ptr() + count);
@@ -705,6 +721,129 @@ bool RailTrack::reaches(const String &p_edge, int p_dir, const String &p_block, 
 	return found->second[edge * 2 + (p_dir > 0 ? 1 : 0)];
 }
 
+// How a state reaches a stop's block: 0 not at all, 1 by a way that is its own, 2 only by
+// one more than `p_detour` metres longer than the track between the two places, turning
+// round allowed (sim/route_distances.gd, WAY_ROUND). Both ways are measured between the
+// nodes, so it does not matter where on the block the stop is.
+int RailTrack::way_kind(const String &p_edge, int p_dir, const String &p_block, int p_stop_dir, double p_detour) const {
+	const int32_t edge = edge_of(p_edge);
+	const int32_t block = edge_of(p_block);
+	if (edge < 0 || block < 0) {
+		return 0;
+	}
+	std::lock_guard<std::mutex> lock(stop_mutex);
+	if (!stops_indexed) {
+		index_stops();
+	}
+	if (p_detour != kinds_detour) {
+		kinds.clear();
+		kinds_detour = p_detour;
+	}
+	const int32_t target = block * 2 + (p_stop_dir > 0 ? 1 : 0);
+	auto found = kinds.find(target);
+	if (found == kinds.end()) {
+		typedef std::pair<double, int32_t> Entry;
+		std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> heap;
+		const size_t states = edge_a.size() * 2;
+		std::vector<double> way(states, INF);
+		way[target] = 0.0;
+		heap.push(Entry(0.0, target));
+		while (!heap.empty()) {
+			const Entry best = heap.top();
+			heap.pop();
+			if (best.first > way[best.second]) {
+				continue;
+			}
+			for (int32_t n = incoming_offsets[best.second]; n < incoming_offsets[best.second + 1]; n++) {
+				const double candidate = best.first + incoming_length[n];
+				if (candidate < way[incoming_from[n]]) {
+					way[incoming_from[n]] = candidate;
+					heap.push(Entry(candidate, incoming_from[n]));
+				}
+			}
+		}
+		// The track between the places: every rail either way, turning anywhere.
+		std::vector<double> track(node_point.size(), INF);
+		track[edge_a[block]] = 0.0;
+		track[edge_b[block]] = 0.0;
+		heap.push(Entry(0.0, edge_a[block]));
+		heap.push(Entry(0.0, edge_b[block]));
+		while (!heap.empty()) {
+			const Entry best = heap.top();
+			heap.pop();
+			if (best.first > track[best.second]) {
+				continue;
+			}
+			for (int32_t n = node_offsets[best.second]; n < node_offsets[best.second + 1]; n++) {
+				const int32_t rail = node_edges[n];
+				const int32_t other = edge_a[rail] == best.second ? edge_b[rail] : edge_a[rail];
+				const double candidate = best.first + edge_length[rail];
+				if (candidate < track[other]) {
+					track[other] = candidate;
+					heap.push(Entry(candidate, other));
+				}
+			}
+		}
+		std::vector<uint8_t> kind(states, 0);
+		for (size_t state = 0; state < states; state++) {
+			if (way[state] < INF) {
+				const int32_t rail = (int32_t)(state / 2);
+				const double near = track[state % 2 ? edge_a[rail] : edge_b[rail]];
+				kind[state] = way[state] > near + p_detour ? 2 : 1;
+			}
+		}
+		found = kinds.emplace(target, std::move(kind)).first;
+	}
+	return found->second[edge * 2 + (p_dir > 0 ? 1 : 0)];
+}
+
+// A number for every edge that is a place on a train's way (a station's road, a single
+// line), -1 for the rest: DispatchPlanner's numbering.
+void RailTrack::set_places(const PackedInt32Array &p_places) {
+	edge_place.assign(p_places.ptr(), p_places.ptr() + p_places.size());
+}
+
+// The places on the shortest way from an edge run in a direction (it is the first) to a
+// stop's block, in order, each once for as long as the way stays on it: place * 2, + 1 where
+// the edge is run upwards. Empty when there is no way.
+PackedInt32Array RailTrack::places_on_way(const String &p_edge, int p_dir, const String &p_block, int p_stop_dir) const {
+	PackedInt32Array result;
+	const int32_t edge = edge_of(p_edge);
+	const int32_t block = edge_of(p_block);
+	if (edge < 0 || block < 0 || edge_place.size() != edge_a.size()) {
+		return result;
+	}
+	const PackedFloat64Array solved = solve_stop(p_block, p_stop_dir, entry_s(block, p_stop_dir));
+	const double *way = solved.ptr();
+	const int32_t target = block * 2 + (p_stop_dir > 0 ? 1 : 0);
+	int32_t state = edge * 2 + (p_dir > 0 ? 1 : 0);
+	if (way[state] == INF) {
+		return result;
+	}
+	int32_t last = -1;
+	for (size_t i = 0; i < edge_a.size() * 2; i++) {
+		const int32_t place = edge_place[state / 2];
+		if (place >= 0 && place * 2 + state % 2 != last) {
+			last = place * 2 + state % 2;
+			result.push_back(last);
+		}
+		if (state == target) {
+			break;
+		}
+		int32_t best = -1;
+		for (int32_t n = outgoing_offsets[state]; n < outgoing_offsets[state + 1]; n++) {
+			if (best < 0 || way[outgoing_to[n]] < way[best]) {
+				best = outgoing_to[n];
+			}
+		}
+		if (best < 0 || way[best] == INF) {
+			break;
+		}
+		state = best;
+	}
+	return result;
+}
+
 PackedInt64Array RailTrack::solve_counts() const {
 	PackedInt64Array result;
 	result.push_back(solves_asked);
@@ -885,12 +1024,39 @@ void RailTrack::list_routed(const Dictionary &p_signals, Dictionary p_target) co
 // list_routed's listing made as it goes: the target is cleared first, then given
 // each signal with a route, in order. Neither reads what the other writes.
 PackedInt64Array RailTrack::stamp_and_list(const Dictionary &p_signals, Dictionary p_target) const {
+	return stamp_values(p_signals.values(), p_target);
+}
+
+// stamp_and_list's list, for a step that lists the routes again after its own writes. While
+// every signal written since the last copy was copied here too (RailWorld.trust_signal_writes)
+// the sums are the mirror's (signal_stamp) and the list is its routed signals in the signals'
+// order, so no signal is read: reading the 1,400 with a route took 3 ms in one step in seven
+// at the evening's peak (27 Dec 2026). `listed` is the script's list as it stands
+// (list_routes, list_route, unlist_route): if that is this list already, as when a route only
+// grew shorter, nothing is written.
+int64_t RailTrack::list_from_mirror(const Dictionary &p_signals, Dictionary p_target) {
+	std::vector<int32_t> order(routed);
+	std::sort(order.begin(), order.end());
+	if (order != listed || p_target.size() != (int64_t)order.size()) {
+		p_target.clear();
+		for (const int32_t sig : listed) {
+			is_listed[sig] = 0;
+		}
+		for (const int32_t sig : order) {
+			is_listed[sig] = 1;
+			p_target[signal_names[sig]] = p_signals.get(signal_keys[sig], Variant());
+		}
+		listed.swap(order);
+	}
+	return signal_stamp();
+}
+
+PackedInt64Array RailTrack::stamp_values(const Array &values, Dictionary p_target) const {
 	const Keys &k = keys();
 	p_target.clear();
 	uint64_t route_total = 0;
 	uint64_t flag_total = 0;
 	int64_t routed_count = 0;
-	const Array values = p_signals.values();
 	const int64_t n = values.size();
 	for (int64_t i = 0; i < n; i++) {
 		const Variant &sig = values[i];
@@ -1431,7 +1597,6 @@ bool RailTrack::near_point(int32_t p_train, int32_t p_point) const {
 	const std::vector<int32_t> &edges = train_path[p_train];
 	const std::vector<int8_t> &dirs = train_dirs[p_train];
 	const int32_t node = points[p_point].node;
-	const double zone = points[p_point].clearance;
 	const double head = train_head[p_train];
 	double remaining = train_length[p_train];
 	for (size_t i = 0; i < edges.size(); i++) {
@@ -1441,6 +1606,7 @@ bool RailTrack::near_point(int32_t p_train, int32_t p_point) const {
 		const double available = i == 0 ? absf(head - entry_s(edge, dir)) : edge_length[edge];
 		const double covered = minf(remaining, available);
 		const double end = start - dir * covered;
+		const double zone = edge == points[p_point].trunk ? points[p_point].standing : points[p_point].clearance;
 		if ((edge_a[edge] == node && minf(start, end) < zone) || (edge_b[edge] == node && maxf(start, end) > edge_length[edge] - zone)) {
 			return true;
 		}
@@ -1997,6 +2163,7 @@ double RailTrack::step_probe(const String &p_edge, int p_dir, double p_head_s, d
 void RailTrack::index_stops() const {
 	const size_t edges = edge_a.size();
 	std::vector<std::vector<std::pair<int32_t, double>>> incoming(edges * 2);
+	std::vector<std::vector<int32_t>> outgoing(edges * 2);
 	for (size_t id = 0; id < edges; id++) {
 		for (int direction = -1; direction <= 1; direction += 2) {
 			if (edge_allowed[id] != 0 && edge_allowed[id] != direction) {
@@ -2029,9 +2196,16 @@ void RailTrack::index_stops() const {
 				if (edge_allowed[*other] != 0 && edge_allowed[*other] != travel) {
 					continue;
 				}
+				outgoing[id * 2 + (direction > 0 ? 1 : 0)].push_back(*other * 2 + (travel > 0 ? 1 : 0));
 				incoming[*other * 2 + (travel > 0 ? 1 : 0)].push_back(std::make_pair((int32_t)(id * 2 + (direction > 0 ? 1 : 0)), edge_length[id]));
 			}
 		}
+	}
+	outgoing_offsets.assign(edges * 2 + 1, 0);
+	outgoing_to.clear();
+	for (size_t state = 0; state < edges * 2; state++) {
+		outgoing_to.insert(outgoing_to.end(), outgoing[state].begin(), outgoing[state].end());
+		outgoing_offsets[state + 1] = (int32_t)outgoing_to.size();
 	}
 	incoming_offsets.assign(edges * 2 + 1, 0);
 	incoming_from.clear();
@@ -2359,6 +2533,7 @@ struct Driver {
 	Variant a_key = StringName("key");
 	Variant a_ceiling = StringName("ceiling");
 	Variant a_restarting = StringName("restarting");
+	Variant a_held = StringName("held");
 	// Dictionary.get's defaults, made once: the same types and values as the
 	// literals they stand for (Variant(), 0, 0.0, String(), false, 1).
 	Variant nil;
@@ -2975,20 +3150,37 @@ int RailTrack::drive_view(TrainView &p_train, double p_dt, int p_reuse_slices, d
 			if (String(approach.get(k.a_key, k.no_text)) != key) {
 				approach.clear();
 			}
-			if (station_distance <= station_zone && approach.is_empty() && speed > 2.5 && (controller < -.015 || head_edge == block_id)) {
+			// SHORT_OF_STOP: braking for a signal or a train short of the platform.
+			const bool short_of_stop = stop_at < station_distance - 60.0;
+			if (station_distance <= station_zone && !short_of_stop && approach.is_empty() && speed > 2.5 && (controller < -.015 || head_edge == block_id)) {
 				approach = Dictionary();
 				approach[k.a_key] = key;
 				approach[k.a_ceiling] = maxf(2.0, speed);
 				p_train.set(TrainView::STATION_APPROACH, approach);
+			} else if (station_distance <= station_zone && short_of_stop && approach.is_empty() && controller < -.015) {
+				// Braking for or held at that signal: noted, or the train would take the speed at which
+				// it comes onto the platform's track, still gathering way, for its ceiling.
+				approach = Dictionary();
+				approach[k.a_key] = key;
+				approach[k.a_ceiling] = max_speed;
+				approach[k.a_restarting] = true;
+				p_train.set(TrainView::STATION_APPROACH, approach);
 			}
 			if (!approach.is_empty()) {
 				// A complete stand short of the berth ends the uninterrupted arrival.
-				if (speed < .08 && station_distance > 60) {
+				if (short_of_stop || (speed < .08 && station_distance > 60)) {
 					approach[k.a_restarting] = true;
 					approach[k.a_ceiling] = max_speed;
 				}
+				if (short_of_stop) {
+					approach[k.a_held] = true;
+				}
 				if ((bool)approach.get(k.a_restarting, k.no)) {
-					if (speed > 2.5 && controller < -.015) {
+					// The brake put on for that signal is not the braking for the stop: it has to come off first.
+					if (!short_of_stop && controller >= -.015) {
+						approach.erase(k.a_held);
+					}
+					if (!short_of_stop && !(bool)approach.get(k.a_held, k.no) && speed > 2.5 && controller < -.015) {
 						approach.erase(k.a_restarting);
 						approach[k.a_ceiling] = speed;
 					}

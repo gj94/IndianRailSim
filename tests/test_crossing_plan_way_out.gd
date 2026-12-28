@@ -141,3 +141,52 @@ func test_no_plan_waits_for_a_train_booked_to_leave_much_later():
 	if not _booked("08:15", false): return "no plan without the rule either: rework this test"
 	if _booked("08:15", true): return "O is to wait at KA for a train booked to leave WA in a quarter of an hour"
 	return true if _booked("08:00", true) else "no plan for a train due to leave now"
+
+## V is booked on platform 1 at PA, where X still stands when the plan is made, so the plan promises
+## it road 2. By the time it comes platform 1 is free: the plan refused it that, the wait for a
+## booked platform the promised road, and I came up behind it on the single line (Kulitturai and
+## Palliyadi, 27 Dec 2026: seed 221 of tools/loops_lockup.gd). Either rule ends it.
+func _promised(platform: bool, stalled: bool) -> String:
+	var w := _crossing(false)
+	var engine = w.dispatcher()
+	engine.rules.plan_platform = platform; engine.rules.plan_stalled = stalled
+	w.trains.erase("Y") # (X leaves at once, with nobody coming)
+	w.trains.V.timetable.stops[1].platforms = [1]
+	var p: Dictionary = engine.future_clearances.propose(w, engine, w.trains.I)
+	if p.get("escape_road", "") != "PA_P2": return "no plan with road 2 for V: rework this test (%s)" % p
+	engine.future_clearances.plans.append(p)
+	engine.enabled = true
+	for i in 5400:
+		w.step(1.0)
+		if not w.events.is_empty(): return str(w.events)
+		if w.trains.values().all(func(t): return t.service_complete): return ""
+		for id in w.trains.keys():
+			if w.trains[id].service_complete and w.trains[id].lifecycle == "active": w.trains[id].lifecycle = "stored"; w.trains[id].path = []
+	return "they stand"
+
+func test_a_promised_road_is_not_refused_for_a_booked_platform():
+	if _promised(false, false) != "they stand": return "they get through without the rules: rework this test (%s)" % _promised(false, false)
+	for rules in [[true, false], [false, true], [true, true]]:
+		var said := _promised(rules[0], rules[1])
+		if not said.is_empty(): return "plan_platform %s, plan_stalled %s: %s" % [rules[0], rules[1], said]
+	return true
+
+## Whoever is kept by a plan is told for whom: a hold that names nobody hides every ring of waits
+## it stands in from WayOut._ring. (The same railway without the two rules: they stand for good.)
+func test_a_train_kept_by_a_plan_names_the_trains_it_waits_for():
+	var w := _crossing(false)
+	var engine = w.dispatcher()
+	engine.rules.plan_platform = false; engine.rules.plan_stalled = false
+	w.trains.erase("Y")
+	w.trains.V.timetable.stops[1].platforms = [1]
+	engine.future_clearances.plans.append(engine.future_clearances.propose(w, engine, w.trains.I))
+	engine.enabled = true
+	var told := {}
+	for i in 2400:
+		w.step(1.0)
+		for t: Train in w.active_trains():
+			var state: Dictionary = engine.states.get(t.id, {})
+			if state.get("status", "") not in ["held", "blocked"]: continue
+			if state.blockers.is_empty(): return "%s: %s, and nobody named" % [t.id, state.reason]
+			told[state.reason.get_slice(" ", 0)] = true
+	return true if told.has("Planned") and told.size() > 1 else "not met: rework this test (%s)" % told

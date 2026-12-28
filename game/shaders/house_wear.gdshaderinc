@@ -38,17 +38,19 @@ void house_wet(int category,vec3 p,vec3 n,float h,inout vec3 albedo,inout float 
  bool plaster=hw_plastered(category);
  float porosity=plaster ? .80 : (category==2 ? .60 : (category==3 ? .05 : (category==9 ? .55 : .40)));
  float soaked=weather_ground_patchy(p.xz,film,0.0);
- float sheltered=1.0;
+ float sheltered=1.0,held=0.0;
  if(plaster && top<.5) {
   vec2 side=normalize(vec2(-n.z,n.x)+vec2(.0001));
   float along=dot(p.xz,side);
   float column=noise(vec2(along*2.3,p.y*.12))*.7+noise(vec2(along*7.1,p.y*.4))*.3;
-  sheltered=mix(.35,1.0,smoothstep(mix(.72,.38,gw.g),mix(.86,.62,gw.g),column));
+  float runs=smoothstep(mix(.72,.38,gw.g),mix(.86,.62,gw.g),column);
+  sheltered=mix(.35,1.0,runs);
+  held=wall_held(gw,runs)*(1.0-underside)*(1.0-top); // the runs are the last to go: dark, no shine
  }
  float wet=soaked*(1.0-underside)*mix(sheltered,1.0,top);
  if(h>-50.0 && top<.3) wet=max(wet,(1.0-smoothstep(.15,.75,h))*max(gw.a*1.2,gw.r*.6)*(1.0-underside));
  wet=clamp(wet,0.0,1.0);
- albedo*=mix(1.0,mix(.86,.48,porosity),wet);
+ albedo*=mix(1.0,mix(.86,.48,porosity),max(wet,held));
  rough=mix(rough,mix(.10,.40,porosity),wet);
 }
 
@@ -58,8 +60,9 @@ void house_wet(int category,vec3 p,vec3 n,float h,inout vec3 albedo,inout float 
 // (house_mpp(world position) in the fragment), so detail finer than the pixels fades to
 // its average instead of sparkling in the distance.
 float house_mpp(vec3 p) { return max(length(dFdx(p)),length(dFdy(p))); }
-void house_weather(int category,vec3 p,vec3 n,float h,float seed,float storey,float mpp,inout vec3 albedo,inout float rough) {
- float k=min(house_wear,1.0);
+// keep: how much of the wear this building shows (1 all; the drawn houses' newer ones less).
+void house_weather_by(float keep,int category,vec3 p,vec3 n,float h,float seed,float storey,float mpp,inout vec3 albedo,inout float rough) {
+ float k=min(house_wear,1.0)*keep;
  if(k<=0.0 || category==4) return;
  // house_wear 2 (TRAIN_GAME_HOUSE_WEAR=debug): flat colours by category, to see what is covered.
  if(house_wear>1.5) {
@@ -201,6 +204,10 @@ void house_weather(int category,vec3 p,vec3 n,float h,float seed,float storey,fl
   if(known) albedo*=1.0-(1.0-smoothstep(.0,.6,h))*.35*k;
  }
  house_wet(category,p,n,h,albedo,rough);
+}
+
+void house_weather(int category,vec3 p,vec3 n,float h,float seed,float storey,float mpp,inout vec3 albedo,inout float rough) {
+ house_weather_by(1.0,category,p,n,h,seed,storey,mpp,albedo,rough);
 }
 
 // Window grills: Kerala windows are barred (painted steel, every 11-12 cm, a

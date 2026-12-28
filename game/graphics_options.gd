@@ -273,6 +273,9 @@ func apply_geometry(node: GeometryInstance3D) -> void:
 		node.visible=values.shadows>0
 	if vegetation and node is MultiMeshInstance3D:
 		var total: int=node.multimesh.instance_count if base.count<0 else base.count
+		if node.has_meta("density_counts"): # billboards of many batches at once (scenery_lod.gd billboards)
+			node.multimesh.visible_instance_count=int(node.get_meta("density_counts").get(values.vegetation_density,total))
+			return
 		node.multimesh.visible_instance_count=base.count if values.vegetation_density==1.0 else maxi(1,floori(total*values.vegetation_density)) if total>0 else 0
 
 func action(command: String) -> void:

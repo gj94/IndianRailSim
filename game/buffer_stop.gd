@@ -60,6 +60,7 @@ static func place(parent: Node3D, mesh: Mesh, transforms: Array) -> void:
 static func _material(colour: Color, metallic := 0.0, roughness := .8) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = colour; m.metallic = metallic; m.roughness = roughness
+	preload("res://game/weather_soak.gd").add(m, .65 if roughness > .85 else .3)
 	return m
 
 static func _box(st: SurfaceTool, size: Vector3, centre: Vector3, basis := Basis.IDENTITY) -> void:

@@ -15,6 +15,7 @@
 #         m014     M014 held 10 min at its booked departure (19:15 in R118)
 #         m012     M012 held 10 min at its booked departure (16:30 in R118)
 #         k15, k20 K1 held 15 / 20 min at its booked departure
+#         m132, m004, l059 ... that service held 10 min at its booked departure
 #       The hold clocks are read from the pack (each train's first departure), so a re-timed
 #       K1, M014 or M012 is held at its new time; the run's log says which ("HOLD ...").
 
@@ -49,6 +50,7 @@ kind_args() {
 		m012) echo "--delay=600 --delay-at=$(departure_of M012 "$2") --delay-service=M012";;
 		k15) echo "--delay=900 --delay-at=$(departure_of K1 "$2")";;
 		k20) echo "--delay=1200 --delay-at=$(departure_of K1 "$2")";;
+		[klmsv][0-9]*) local id; id=$(echo "$1" | tr a-z A-Z); echo "--delay=600 --delay-at=$(departure_of $id "$2") --delay-service=$id";;
 		*) echo "unknown kind $1" >&2; return 1;;
 	esac
 }

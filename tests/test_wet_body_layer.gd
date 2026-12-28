@@ -73,7 +73,8 @@ func _scene(keys: Array = ["vb_dtc", "vb_tc_cc", "vb_mc", UNMEASURED, "vb_tc_cc"
 func test_one_simulation_a_shape_and_copies_on_the_cars_near():
 	var made := _scene()
 	var root: Node3D = made[0]; var view: FakeView = made[1]; var layer = made[2]
-	for k in 12: layer.update(1.0 / 30.0, 1.0, 1.0)
+	# (The cars are dressed in small steps, one a frame: a second is enough for all of them.)
+	for k in 30: layer.update(1.0 / 30.0, 1.0, 1.0)
 	var result = true
 	var leaders := 0
 	var copies := 0
@@ -138,7 +139,8 @@ func test_cars_draw_their_own_openings():
 	# An ICF sleeper (open windows) between two sealed ICF coaches, all near the camera.
 	var made := _scene(["icf_2a", "icf_sl", "icf_2a", UNMEASURED, "icf_2a"])
 	var root: Node3D = made[0]; var view: FakeView = made[1]; var layer = made[2]
-	for k in 12: layer.update(1.0 / 30.0, 1.0, 1.0)
+	# (The cars are dressed in small steps, one a frame: a second is enough for all of them.)
+	for k in 30: layer.update(1.0 / 30.0, 1.0, 1.0)
 	var result = true
 	var leaders := 0
 	var holes := {}

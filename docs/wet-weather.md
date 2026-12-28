@@ -36,15 +36,15 @@ includes it):
 
 | Channel | What | Rates |
 | --- | --- | --- |
-| r film | the surface's wetness | a minute or two of rain; dries e-folding 12 min on an overcast day, 7 in sun, 25 at night, slower on soaked soil and where water stands; a drizzle wets part way |
+| r film | the surface's wetness | the first tenth of a millimetre of rain (heavy 15 s, light 3 min, a drizzle 8 min); dries e-folding 12 min on an overcast day, 7 in sun, 25 at night, slower on soaked soil and where water stands; a drizzle wets part way |
 | g soil | saturation | e-folding 25 min at rain 1 (slower in lighter rain); dries 3.5 h overcast, 2 h sunny, 8 h at night |
-| b standing water | the supply to stand or run | fills from the rain that cannot soak in (a quarter of it on dry ground: laterite and compacted ground shed a heavy shower at once; all of it saturated) over 4 min at rain 1; drains 15 min (dry soil) .. 75 min (saturated) |
+| b standing water | the supply to stand or run | fills from the rain that cannot soak in (by its rate: next section; a quarter of it on dry ground: laterite and compacted ground shed a heavy shower at once; all of it saturated) over 4 min at rain 1; drains 15 min (dry soil) .. 75 min (saturated) |
 | a rain now | at that place | |
 
 What the model gives (tests/test_weather_ground.gd; film / soil / water): a 10-minute heavy
 shower on dry ground .92 / .27 / .33 (a quarter of an hour later .37 / .25 / .20); an hour of
 steady rain .85 / .70 / .67; three hours of downpour .96 / 1 / .94; an hour after the steady hour,
-by day, .04 / .53 / .21 (at night wetter); an hour of light rain .85 / .45 / .25.
+by day, .04 / .53 / .21 (at night wetter). (Medium and light rain since 28 December: next section.)
 
 **Maps.** A near map of 128 x 128 texels of 64 m (8 km) and a far one of 64 x 64 of 1024 m
 (65 km), RGBA8, on a fixed lattice of the field's frame (`weather_ground_map`, `_far`, their
@@ -97,6 +97,33 @@ game (a root node with `world` and `cam`) is found by itself.
 **Code.** `WeatherGround.at(scene_xz) -> Color(film, soil, water, rain)` and
 `WeatherGround.land_at(scene_xz) -> Vector4(gather, flow, downhill x slope)`, any thread, from
 the last published maps. `TRAIN_GAME_GROUND_LOG=<s>` prints costs and the values at the camera.
+
+### Each strength of rain has its own pace and its own end (28 December 2026)
+The user: "improving the realism of transition between wetness of the world across rain levels". The
+model's numbers over time showed two faults. Light rain and a drizzle had wetted everything within a
+minute or two, and two hours of light rain ended in the same flood as heavy rain. Now:
+
+- **The film follows how much has fallen.** The rain in mm an hour (`rain_mm`: drizzle .4, light 1.8,
+  medium 7.7, heavy 27, severe 89), and a tenth of a millimetre to darken a surface (our assumption).
+- **Only rain the ground cannot take in stands** (`runoff_share`): the rain's rate against what soaks in,
+  8 mm an hour into dry ground and 3.5 into soaked. FAO's irrigation manual
+  (fao.org/3/s8684e/s8684e0a.htm, fao.org/4/r4082e/r4082e03.htm) calls under 15 low and over 50 high. We
+  found no measured rate for a laterite verge in Kerala, so these two are a choice: low, as for trodden
+  ground.
+
+| Film / standing water after | 1 min | 5 min | 20 min | 1 h | 2 h |
+| --- | --- | --- | --- | --- | --- |
+| drizzle (.08) | .07 / 0 | .26 / 0 | .52 / 0 | .57 / 0 | .57 / 0 |
+| light (.25) | .22 / 0 | .66 / 0 | .85 / .01 | .85 / .02 | .85 / .07 |
+| medium (.5) | .61 / .01 | .85 / .05 | .85 / .18 | .85 / .55 | .85 / .79 |
+| heavy (.75) | .89 / .04 | .90 / .16 | .90 / .50 | .90 / .87 | .90 / .92 |
+| severe (1) | .99 / .06 | 1 / .25 | 1 / .71 | 1 / .93 | 1 / .95 |
+
+A second shower fills faster: 5 minutes of heavy rain give .16 on dry ground, .36 on ground that had 20
+minutes of it 40 minutes ago. The drying times are unchanged. They are estimates by eye: we looked for
+measured ones for roads and ballast and found none (only that a dirty ballast bed took about 20 hours to
+drain, rosap.ntl.bts.gov/view/dot/94696). The rain's factors are worked out once a step in a table, so
+the map's worker takes no longer than before.
 
 ## Stages: how the wet builds up and goes (23 Dec 2026)
 The user, playing: the weather effects are not "accumulative and satisfactory enough". Time-lapse
@@ -265,8 +292,11 @@ lands (churned foam on a dark glossy band) and a low spray with splash flecks.
   for 2 s, so nothing pours ten minutes after a storm (review 1, 9 Dec 2026: a white band on the
   ballast and a rope were still there; the runoff had drained in real seconds). Curtains, ropes,
   beds and spray follow the runoff alone (scaled between picks by the runoff now against then).
+- A dry roof first takes the rain itself: about a quarter of a millimetre (our assumption) wets its sheets, laps and
+  gutters before anything leaves the eave (`ROOF_TAKES`). A storm's water is off the roof within half a minute, light
+  rain's after about five minutes, a drizzle's hardly ever.
 - After the rain the eaves go on dripping slowly (`drip_tail()`: sparse slow single drops, gone some
-  twelve minutes after; never a flow, never a rope). Spouts and shoes pour only as the sheets' ropes.
+  fifteen minutes after; never a flow, never a rope). Spouts and shoes pour only as the sheets' ropes.
 - At night the water is seen where a lamp lights it, as glints (custom `light()`, capped); it has
   almost no albedo of its own, so it is never a lit sheet.
 - Graphics presets (`WeatherGround.detail`): no sheets on Performance, the near 60 m and no spray on
@@ -309,6 +339,55 @@ people still standing in the open put umbrellas up as the rain over them passes 
 black Kerala umbrella mostly), a few pull a towel over their heads, under the roof nothing is held;
 people getting on and off in the open (`passenger_crowd.gd` hands them over as `walkers`) do the
 same; umbrellas fold slowly when it stops.
+
+### What a wet floor mirrors by day (28 December 2026)
+
+By day a pool under an eave stood as a flat white patch: it mirrored the sky, though a roof is over it. The
+renderer hardly darkens a reflection by AO in daylight, so the shader takes it down with SPECULAR
+(`station_surface.gdshader`, `shed_mirror`). It follows the mirrored ray to the roof's dark underside, out under the
+far eave (what stands there is taken as dark up to about 15 degrees, a guess), or to a white column with its
+painted bands. The eaves and columns are where `station_platform_civil.gd` builds them.
+
+What stands on or beside the floor is in the mirror too (`game/weather_standing.gd`): the ten people nearest the
+camera (waiting, walking, getting on) as upright posts, and the nearest road vehicles and cars of trains as walls (ten faces). Their
+places go into rows 5-8 of the `weather_lights` texture, and `wet_standing()` in `weather_wet.gdshaderinc` takes the
+sky's light out where they are in the way, for platform floors and for roads. It only darkens: no colours, soft edges
+(on a road that is wet but not under water much softer: a dull film shows a bus as a vague dark patch, a pool as its shape)
+that widen with the distance, broken by the ripples. Screen-space reflections were tried and left: they cost 1.05 ms at
+4K and showed little more. Not in it: trees, houses, benches. It costs nothing in dry weather.
+
+### Hard floors: from the first drops to the last damp joint (28 December 2026)
+
+Tar and stone take in next to nothing, so they do not follow the soil beside them (`hard_film()`, `hard_water()` in
+`weather_ground.gdshaderinc`):
+
+- **First drops.** Near the camera single spots, as before. From some metres off they were finer than a pixel and the
+  floor only grew evenly darker; now it darkens in cloudy patches that join (`wet_first_drops`).
+- **Film.** Ten to twenty minutes of light rain close to a dull sheen on tar and stone. A drizzle's film never closes.
+- **Water.** Three quarters of an hour of light rain leaves small pools in the hollows of a hard floor, which go with the
+  film. A drizzle never makes one.
+- **Drying** (`wet_drying`): high spots go pale first, on a road the wheel tracks; hollows, joints and the edges stay
+  dark longest. Tar keeps nothing of the damp that the soil beside it holds for hours, but at its edges and hollows.
+- **Walls** (`wall_held`): the runs under eaves and copings that long rain has soaked into plaster and masonry stay dark
+  for an hour or two after the film and its shine have gone (stations, boundary walls, houses, tunnel mouths). Plain
+  concrete and brick (`weather_soak.gd`, porosity over about .5) do the same; paint and metal dry with the film.
+
+The pace of all this is our judgement of what looks right, set against the ground's own timing; it is not measured.
+
+Buses: `night` rises by day in heavy rain, because drivers put their lamps on. The tubes inside a bus followed it, and
+its windows became white panels. The tubes now follow the real dark (`dark` in `road_vehicle.gdshader`).
+
+### Plain things in the rain (28 December 2026)
+
+Many things beside the track were made with plain materials of their own and stayed dry in a downpour. Their makers
+now hand them to `game/weather_soak.gd` with a porosity (0 paint and metal, 1 soil), and `weather_wet.gd` darkens and
+glosses them with the camera's wetness, as it does the shared materials: signal posts, plinths and number plates,
+speed board posts, lineside boards and cabinets, everything of the level crossings, platform lamp posts, bridge paint
+and grime, buffer stops, the moss on a tunnel's roof. A new plain material that stands outdoors: `Soak.add(material, porosity)`.
+Four shaders take the wetness themselves: the brick of tunnel mouths (soaks dark in runs), shop and house boards,
+speed board plates, stock in the yards (dark, glossy, the glass unchanged). Bridge-end walls and mast brackets already
+used the shared materials. The lining inside a tunnel stays dry. People and animals by the line now
+dry with the film too; they used to be dry in one step when the rain eased.
 
 ## A train goes past in the rain (23 Dec 2026, the PASSING work)
 
@@ -485,7 +564,18 @@ here and upstream (with `tools/look_wet.gd --wet=...`). Tests: `tests/test_weath
   - under TAA/FSR 2 every drop and falling-water material has a mark pass made from the
     shader's own code (unshaded, subtractive, alpha 1.5) for `weather_rain_taa.gd`: without it
     TAA blended the drops away;
-  - 1/2/3 simulations at once and the drop count by "Other train detail distance".
+  - 1/2/3 simulations at once and the drop count by "Other train detail distance";
+  - the work is spread (28 December 2026): the look for trains, a group's plan, its shares and the
+    carrying over of the slow values take turns, one of them a frame. A leader or a source is set up
+    in steps (`begin_setup()`, `setup_step()`), then a source's materials one a frame. The share of
+    the drops a car's side shows is worked out once a side (it was once a node, some 350 nodes at a
+    busy platform, four times a second: 6 to 10 ms a time while the trains get wet) and written a
+    car's side a frame. A car near you gets its simulated water a few frames later than before (up
+    to about a second for a whole train);
+  - nothing here may ask the renderer for a value in play: `get_instance_shader_parameter()` and
+    `get_shader_uniform_list()` wait for the render thread. A copy asked 22 times and took 4 ms in
+    the windowed game, 0.3 ms headless. The place on the body is now read from the node's meta
+    `body_place`, the uniforms' names are looked up once a shader.
   A dressed car has meta `train_body_water`: `train_air.w` gets +2 and the body shader leaves
   its own running drops out; `weather_drips.gd` hangs nothing (roof edge, corner spouts, door
   mouldings) from a model with a shape unless its profile has `roof_streams = true`; the
@@ -632,6 +722,39 @@ it includes only the map, because `weather_wet.gdshaderinc`'s functions take par
   water darker towards the banks (lying lower than them), glossy and broken into moving streaks
   by its ripples (one pale band read as a dirt path), faster and frothy down its middle; only
   damp, its bed is dark mud.
+- **Drain and pools among the plants** (28 December 2026, `verge_carpet.gdshader`): the raised carpet
+  of weeds hid the ground's puddles, and where it stopped at the drain it left a cut-out strip. Now the
+  carpet goes down into the drain and lies thin on its bed, so the edge is leaves. Dry, it is a shallow
+  ditch of dark earth and litter; in rain brown water rises in it and stays below the banks. In low
+  places brown water rises between the weeds: soft growth goes under, grass and stems stand out of it.
+  Carpet and ground ask the same function where the land lies low (`land_verge_gather`: the land's own
+  hollows, the verge's wet hollows, the drain's strip; a bank sheds, but only two fifths as much as the
+  land map says). The wet hollows decide: they fill deep (up to 28 cm) and the ground round them stays
+  out of the water. Worked out for nine places, 4 to 22 m from the outer track: 0 to 14 % of the ground
+  under water after 10 minutes of heavy rain, 4 to 42 % after an hour, 2 to 31 % 20 minutes after it,
+  0 to 7 % 2 hours after.
+- **The water lies level** with its shore, a finger over the drawn ground, and the growth sinks into it
+  by the depth. (Raised by the depth it stood up like a dune.) Seen low it mirrors the bushes behind it,
+  dark, and the sky only above them (`land_pool_mirror`); small ripples from the air break the mirror up
+  (`land_pool_air`). The bare ground beside the plants asks the same function with the same weights and
+  has the same water colour; before, the water ended in a jagged line where the plants ended.
+  What it costs (4K, median GPU, xz:2919,30104, the place with the most pools we found): an hour into
+  heavy rain +.14 ms from the cab and +.31 from the coach window, half an hour after it under +.1, dry
+  within the scatter. Where a pool is deep enough that no leaf reaches out, the leaf textures are not
+  read; without that it was +.66 and +1.13. The ripples end between 25 and 35 m from the eye. (Tried and
+  left out: a grey sheen on wet stones and leaves, +.34 to +.40 ms and hardly visible.)
+- **Single plants in a pool** (`verge_growth.gdshader`) stand with their feet under it by its depth: the
+  water cuts the stems and the grass, creeping leaves go under.
+- **Under a crown** (`crown_shelter.gdshaderinc`, docs/trees.md) the leaves keep the first minutes of
+  rain: the ground and the carpet there get less film, drops and water till the crown is full, and after
+  the rain the puddles under it go on ringing while it drips (`land_under_crown`). Within 26 to 42 m of
+  the eye only.
+- **The first drops** (`land_wetness`): single dark spots near the eye, more and wider ones, then patches
+  of 2 to 8 m closing round them. Before, all the ground darkened evenly.
+- **Drying**: the tops of the ballast stones first, the bed between them hours later; red earth (all that
+  is drawn red), the drain's bed and the foot of its banks stay dark as long as their soil is soaked.
+  The silt mark (`tide_mark`) shows only while some of the water that left it is still about: after light
+  rain there was none, and the red shoulder used to dry paler than before the rain.
 - **Canopy drips**: under the trees the puddles keep ringing for a while after the rain (fewer as
   the film drains). Falling drops from the canopy are not drawn (no tree positions reach the
   ground shader; an emitter would need the scenery's tree list).

@@ -536,20 +536,56 @@ def _flat_bits(g,rng,cx,cz,rx,rz,n,y0,height=0.0):
 
 
 def village_dump():
-    """A backyard dump at the railway's edge: a low grey-brown heap of dry leaves, earth
-    and ash with coconut shells and husks, scraps of plastic and paper and a broken bucket."""
+    """A backyard dump at the railway's edge: many small flat pieces lying on the ground itself,
+    dry leaves, plastic, paper, rags and a few split husks half sunk in, thicker in the middle
+    (under 25 cm) and thinning out over the bare ground, with grass standing in its rim.
+    Only three small dark lumps of swept leaves lie under the thick of it, apart from each other.
+    (One skin out to a common rim, smooth or faceted, was a disc from a coach window.)"""
     g=Geometry('village_dump'); rng=random.Random(53)
-    ellipsoid(g,(0,-.08,0),(1.5,.30,1.0),'detail',(.24,.20,.15),12,4)
-    ellipsoid(g,(.35,-.05,-.15),(.6,.22,.45),'detail',(.30,.29,.27),9,3)   # ash of a burnt heap
-    for i in range(16):
-        a=rng.uniform(0,math.tau); r=rng.uniform(0,1.25)
-        g.box((math.cos(a)*r,.10+(1.25-r)*.1,math.sin(a)*r*.7),(.38,.015,.16),'detail',(rng.uniform(.30,.40),rng.uniform(.24,.30),.15),Matrix.Rotation(rng.uniform(0,3),3,'Y'))
-    for i in range(9):
-        a=rng.uniform(0,math.tau); r=rng.uniform(.2,1.2)
-        ellipsoid(g,(math.cos(a)*r,.12+(1.2-r)*.08,math.sin(a)*r*.7),(.08,.05,.08),'wood',(.24,.15,.09),6,3)
-    _flat_bits(g,rng,0,0,1.6,1.1,34,0.02,.22)
-    _flat_bits(g,rng,0,0,2.6,1.6,14,0.0)
-    bucket(g,(1.4,.0,.55),(.22,.30,.38),.16,.22)
+    tops=[(-.55,.10,.40,.17),(.30,-.14,.34,.13),(.92,.18,.24,.08)]
+    def height(x,z): return max(0.0,max(t*(1-((x-a)**2+(z-b)**2)/(r*r)) for a,b,r,t in tops))
+    for cx,cz,r,top in tops:
+        segments,rings=13,4; vertices=[]; lobes=[rng.uniform(.72,1.12) for _ in range(segments)]
+        for j in range(rings+1):
+            t=j/rings
+            for i in range(segments):
+                a=i*math.tau/segments+(j%2)*.24; q=r*t*lobes[i]*(rng.uniform(.88,1.12) if j else 0)
+                vertices.append((cx+math.cos(a)*q,top*(1-t*t)+(rng.uniform(-.02,.02) if 0<j<rings else 0)-(.04 if j==rings else 0),cz+math.sin(a)*q))
+        for j in range(rings):
+            for i in range(segments):
+                p=j*segments+i; q=j*segments+(i+1)%segments; u=p+segments; v=q+segments
+                for tri in [(p,q,v),(p,v,u)]:
+                    if j==0 and tri==(p,q,v): continue # (the middle ring is one point)
+                    f=rng.uniform(.5,1.4); g.mesh([vertices[k] for k in tri],[(0,1,2)],'detail',[k*f for k in (.095,.066,.042)])
+    def strewn(spread):
+        """A place on the dump: thick in the middle, a ragged rim."""
+        a=rng.uniform(0,math.tau); q=min(abs(rng.gauss(0,.5)),1.5)*spread*(1+.25*math.sin(3*a+.6)+.18*math.sin(5*a+2.1))
+        return max(-2.35,min(2.35,math.cos(a)*q*1.55)),max(-.95,min(.95,math.sin(a)*q*.72))
+    def piece(x,z,l,w,c,tilt,curl,lift):
+        turn=Matrix.Rotation(rng.uniform(0,math.tau),3,'Y')@Matrix.Rotation(rng.uniform(-tilt,tilt),3,'X')
+        at=Vector((x,height(x,z)+lift,z))
+        face(g,[at+turn@Vector(v) for v in [(-l,curl,0),(0,0,w),(l,curl,0),(0,0,-w)]],(0,1,0),'detail',c)
+    # Dry leaves: brown and grey-brown, a few still yellow, curled, lying every way.
+    for i in range(820):
+        x,z=strewn(1.0 if i%4 else 1.6); l=rng.uniform(.035,.095); f=rng.uniform(.4,1.45)
+        c=(.24,.165,.060) if rng.random()<.07 else ((.120,.100,.075) if rng.random()<.35 else (.145,.088,.045))
+        piece(x,z,l,l*rng.uniform(.3,.6),tuple(v*f for v in c),.5,.012,rng.uniform(.012,.05))
+    # Plastic, paper and rags: small, crumpled (two pieces each way), dirtied; a few blown off.
+    for i in range(70):
+        x,z=strewn(.9 if i%4 else 1.7); l=rng.uniform(.03,.085); c=tuple(v*rng.uniform(.32,.62) for v in rng.choice(LITTER))
+        for _ in range(2): piece(x+rng.uniform(-.03,.03),z+rng.uniform(-.03,.03),l*rng.uniform(.7,1.1),l*rng.uniform(.5,.9),c,.7,.02,rng.uniform(.02,.055))
+    for i in range(4):
+        x,z=strewn(.9); f=rng.uniform(.6,1.0)
+        ellipsoid(g,(x,height(x,z)-.005,z),(.085,.04,.055),'detail',(.115*f,.084*f,.055*f),6,2)
+    # Grass comes up through the rim, where nobody has swept.
+    for i in range(34):
+        a=rng.uniform(0,math.tau); q=rng.uniform(.72,1.12); x=math.cos(a)*q*1.75; z=math.sin(a)*q*.80
+        for _ in range(9):
+            d=rng.uniform(0,math.tau); h=rng.uniform(.10,.26); lean=rng.uniform(.03,.13); f=rng.uniform(.6,1.25)
+            foot=Vector((x+rng.uniform(-.06,.06),-.01,z+rng.uniform(-.06,.06))); side=Vector((-math.sin(d),0,math.cos(d)))*.007
+            tip=foot+Vector((math.cos(d)*lean,h,math.sin(d)*lean)); c=(.115*f,.150*f,.045*f) if rng.random()<.7 else (.25*f,.20*f,.09*f)
+            for blade in [[foot-side,foot+side,tip],[foot+side,foot-side,tip]]: g.mesh(blade,[(0,1,2)],'detail',c)
+    bucket(g,(1.45,-.06,.50),(.10,.14,.17),.14,.20)
     return g
 
 

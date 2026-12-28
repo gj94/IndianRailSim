@@ -80,6 +80,10 @@ func update(w, engine, discover: bool) -> void:
 				engine._record(w,"crossing_cancelled",p.incoming,"Planned crossing at "+p.station+" withdrawn: another train there is to leave over the escape section")
 				plans.erase(p)
 				continue
+		if engine.rules.get("plan_stalled",false) and _stalled(w,engine,p):
+			engine._record(w,"crossing_cancelled",p.incoming,"Planned crossing at "+p.station+" withdrawn: its trains have all stood for more than %d min" % roundi(STALLED_AFTER/60.0))
+			plans.erase(p)
+			continue
 		if engine.rules.get("crossing_outsider_wait",false):
 			var held:=_outsider_held(w,engine,p)
 			if not held.is_empty():
@@ -165,6 +169,7 @@ func propose(w, engine, t: Train) -> Dictionary:
 			# Eraniel full of trains the other way, 22 Dec 2026: four trains stood for good).
 			available_escape=available_escape.filter(func(r):return _planner._escape_capacity(w,v,escape.station,Reversal.out_direction(v,escape.station,v.path[0].dir),[r],{},0,o.id).is_empty())
 			if available_escape.is_empty():continue
+			if engine.rules.get("plan_stalled",false) and _all_stood(w,engine,[t.id,o.id,v.id]):continue
 			# No optimistic chain of future vacancies: the escape berth is free NOW.
 			var actors: Array=[t.id,o.id,v.id]
 			if actors.any(func(id):return engine.platform_preferences.has(id)):continue
@@ -205,7 +210,7 @@ func propose(w, engine, t: Train) -> Dictionary:
 			# to leave that long after the vacater could go.
 			if engine.rules.get("crossing_opponent_ready",false) and _opponent_booked_later(w,o,release):continue
 			return {station=st.code,escape_station=escape.station.code,incoming=t.id,opponent=o.id,vacater=v.id,
-				future_road=road,opponent_road=other_roads[0],escape_road=available_escape[0],
+				future_road=road,opponent_road=_booked_first(w,engine,o,st,other_roads),escape_road=_booked_first(w,engine,v,escape.station,available_escape),
 				approach_section=approach.section,escape_section=escape.section,direction=t.path[0].dir,
 				received=false,opponent_received=false,escaped=false,created=w.time,opponent_due=w.time+opposing_eta}
 	return {}
@@ -390,6 +395,35 @@ func _departure_committed(w,t: Train,section: String) -> bool:
 	var ns: Dictionary=w.next_signal(t)
 	return not ns.is_empty() and w.signals[ns.id].route.any(func(seg):return w.single_line_sections.get(seg.edge,"")==section)
 
+## Rule plan_platform (27 Dec 2026): of the roads a plan can promise t at st, one of the platforms its
+## call there is booked on, if one is among them.
+func _booked_first(w,engine,t: Train,st: Dictionary,roads: Array) -> String:
+	if engine.rules.get("plan_platform",false) and t.timetable!=null:
+		for i in range(t.timetable.index+(1 if t.timetable.at_stop else 0),t.timetable.stops.size()):
+			var stop: Dictionary=t.timetable.stops[i]
+			if preload("res://sim/line_frames.gd").call_code(stop)!=st.code:continue
+			for road: String in roads:
+				if stop.has("platforms") and preload("res://sim/priority_dispatch.gd").real_platform(st,road,stop.platforms):return road
+			break
+	return roads[0]
+
+## Rule plan_stalled (27 Dec 2026): the general end of a plan. When every train of it that has not
+## arrived yet has stood waiting for STALLED_AFTER, none of them is on its way to let another go: the
+## plan is withdrawn and the ordinary rules decide anew; nor is one made for three such trains.
+## (Kulitturai: the vacater was promised Palliyadi's road 2 and booked on platform 1. The plan refused
+## it the one, the booked platform the other, with the incoming train already behind it on the single
+## line, where crossing_outsider_wait does not end a plan. Four trains stood for good.)
+const STALLED_AFTER := 300.0
+func _stalled(w,engine,p: Dictionary) -> bool:
+	var left:=[]
+	if not p.received:left.append(p.incoming)
+	if not p.opponent_received:left.append(p.opponent)
+	if not p.escaped:left.append(p.vacater)
+	return _all_stood(w,engine,left)
+
+func _all_stood(w,engine,ids: Array) -> bool:
+	return ids.all(func(id):return w.trains[id].speed<.01 and w.time-float(engine._wait_since.get(id,w.time))>STALLED_AFTER)
+
 func _participant(id: String) -> bool:
 	# Perf (exact): with no plan no train takes part; any() of an empty list is
 	# false without a call, but the test was a new lambda on every call.
@@ -468,6 +502,16 @@ func _refusal(w,p: Dictionary,t: Train) -> void:
 	# A gap of more than 30 s starts the count again.
 	if r.is_empty() or w.time-float(r[1])>30.0:p.refused[t.id]=[w.time,w.time]
 	else:r[1]=w.time
+
+## The trains of the plans that keep t from a road or a section: the others of its own plan, or
+## those of every plan where it has none.
+func partners(t: Train) -> Array:
+	var own:=plans.filter(func(p):return t.id in [p.incoming,p.opponent,p.vacater])
+	var names:={}
+	for p in own if not own.is_empty() else plans:
+		for id in [p.incoming,p.opponent,p.vacater]:
+			if id!=t.id:names[id]=p.station
+	return names.keys().map(func(id):return {train=id,kind="planned_crossing",resource=names[id]})
 
 func hold(w,t: Train) -> String:
 	for p in plans:

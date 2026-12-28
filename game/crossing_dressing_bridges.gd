@@ -15,6 +15,7 @@ extends RefCounted
 ## TRAIN_GAME_NO_CROSSING_DRESSING=1 turns it off (as game/crossing_dressing.gd).
 const Deck := preload("res://game/geographic_bridge_deck.gd")
 const Dressing := preload("res://game/crossing_dressing.gd")
+const Mass := preload("res://game/rail_bridge_mass.gd")
 
 ## Guard rails: centre 0.55 m from the track centre (gauge face 250 mm inside the running
 ## rail's), head 25 mm under the running rail top (graph height + 0.5), splayed to meet
@@ -63,6 +64,7 @@ static func materials() -> Dictionary:
 	var mesh:=StandardMaterial3D.new()
 	mesh.albedo_color=Color(.14,.16,.15,.62);mesh.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.cull_mode=BaseMaterial3D.CULL_DISABLED;mesh.roughness=.6;mesh.metallic=.3
+	preload("res://game/weather_soak.gd").add(paint,.2);preload("res://game/weather_soak.gd").add(grime,.65)
 	return {span_paint=paint,span_grime=grime,span_mesh=mesh}
 
 static func span_key(span: Dictionary) -> String:
@@ -102,7 +104,12 @@ static func railings(batch, graph: TrackGraph, layout, eid: String, interval: Di
 	var real:=ends(graph,eid,span)
 	var e: Dictionary=graph.edges[eid]
 	var grid0: float=(float(span.start)-e.chainage_start)*e.length/(e.chainage_end-e.chainage_start)   # the piers' grid starts here
+	var others:=[];var row: Dictionary=preload("res://game/rail_bridge_works.gd").row(span)
+	if row.has("meet") and row.meet.has(eid):others=preload("res://game/geographic_bridge_styles.gd").beside(graph,layout,eid,span)
 	for sign_value: float in [-1.0,1.0]:
+		# (where two tracks come together on the bridge, they share a deck: no railing between them)
+		var side:=1 if sign_value>0.0 else 0
+		var shared:=func(s: float) -> bool:return not others.is_empty() and row.meet[eid][side] and preload("res://game/geographic_bridge_styles.gd").frame(graph,eid,s,origin,others,row).gap[side]<preload("res://game/rail_bridge_works.gd").WIDE
 		# Points of the railing's line: (s, lateral) pairs.
 		var refuges:=[]
 		for j: float in joints:
@@ -126,14 +133,14 @@ static func railings(batch, graph: TrackGraph, layout, eid: String, interval: Di
 			# The refuge's floor on its brackets.
 			var f0:=at(graph,eid,j,origin,(half+REFUGE_OUT*.5)*sign_value,base-.04)
 			var basis:=Basis.looking_at((at(graph,eid,j+1.0,origin,0,0)-at(graph,eid,j-1.0,origin,0,0)).normalized(),Vector3.UP)
-			batch.box(floor_kind,f0,Vector3(REFUGE_OUT+.2,.07,REFUGE_HALF*2.0),Color.WHITE,basis)
+			Mass.block(batch,f0,Vector3(REFUGE_OUT+.2,.1,REFUGE_HALF*2.0),basis,Mass.CONCRETE)
 			for t in [-REFUGE_HALF+.2,REFUGE_HALF-.2]:
-				batch.beam("bridge_steel_dark",at(graph,eid,j+t,origin,(half-.6)*sign_value,base-.7),at(graph,eid,j+t,origin,(half+REFUGE_OUT)*sign_value,base-.08),.09)
+				Mass.bar(batch,at(graph,eid,j+t,origin,(half-.8)*sign_value,base-.8),at(graph,eid,j+t,origin,(half+REFUGE_OUT)*sign_value,base-.12),.12,.14,Mass.DARK)
 		for i in range(1,line.size()):
 			var qa: Vector2=line[i-1];var qb: Vector2=line[i]
 			var a:=at(graph,eid,qa.x,origin,qa.y*sign_value,base);var b:=at(graph,eid,qb.x,origin,qb.y*sign_value,base)
-			if a.distance_to(b)<.05:continue
-			if not Deck.railing_clear(layout,a,b,origin):continue
+			if a.distance_to(b)<.05 or shared.call(qa.x) or shared.call(qb.x):continue
+			if not Deck.railing_clear(layout,a,b,origin,graph):continue
 			batch.beam("span_paint",a+Vector3.UP*1.05,b+Vector3.UP*1.05,.06,paint.top)
 			batch.beam("span_paint",a+Vector3.UP*.55,b+Vector3.UP*.55,.045,paint.mid)
 			var posts:=maxi(1,ceili(a.distance_to(b)/2.0))
@@ -145,7 +152,8 @@ static func railings(batch, graph: TrackGraph, layout, eid: String, interval: Di
 		for end_s in [real.x,real.y]:
 			if end_s<interval.start-.01 or end_s>interval.end+.01:continue
 			var p:=at(graph,eid,end_s,origin,(half+.05)*sign_value,base)
-			if not layout.clearance.clear_point(p+origin,3.0):continue
+			if shared.call(end_s):continue
+			if not Deck.railing_clear(layout,p,p,origin,graph):continue
 			var basis:=Basis.looking_at((at(graph,eid,end_s+1.0,origin,0,0)-at(graph,eid,end_s-1.0,origin,0,0)).normalized(),Vector3.UP)
 			for k in 4:
 				var colour:=Color(.93,.74,.08) if k%2==0 else Color(.05,.05,.05)
@@ -180,7 +188,7 @@ static func cable_pipes(batch, graph: TrackGraph, layout, eid: String, interval:
 			var lat:=(half-.25-k*.18)*sign_value
 			batch.beam("span_paint",at(graph,eid,sa,origin,lat,base-.32),at(graph,eid,sb,origin,lat,base-.32),.1,Color(.55,.56,.55))
 		var bracket:=at(graph,eid,sa,origin,(half-.33)*sign_value,base-.25)
-		batch.box("bridge_steel_dark",bracket,Vector3(.5,.04,.06),Color.WHITE,Basis.looking_at(Deck.side(graph,eid,sa),Vector3.UP))
+		Mass.block(batch,bracket,Vector3(.5,.05,.06),Basis(Deck.side(graph,eid,sa).normalized(),Vector3.UP,Vector3.UP.cross(Deck.side(graph,eid,sa)).normalized()*-1.0),Mass.DARK)
 
 ## A dark band round a pier shaft at the water's level: `size` across x along (z) in `basis`.
 static func stain(batch, centre: Vector3, size: Vector2, basis: Basis, water: float, round_shaft: bool=false) -> void:
@@ -251,63 +259,37 @@ static func face(edge: Dictionary, piece: Vector2, spans: Array) -> Dictionary:
 		if absf(piece.x-maxf(sa,sb))<.05:return {landward=1,span=span}
 	return {landward=0,span={}}
 
-## An abutment's river face at s_face (edge s) across [left, right] of the section frame
-## (p, right) from `bottom` to `top`: coping, wing walls splayed back into the bank, weep
-## holes with stains under them. `landward`: -1 when the bank lies at lower s.
-static func abutment(batch, geo, p: Vector3, along: Vector3, right: Vector3, left_x: float, right_x: float, top: float, bottom: float, landward: float, origin: Vector3, kind: String, water = null, steps: bool = false) -> void:
+## What stands at an abutment's face at p, across [left, right] of the section frame (p, right): the coping, wing
+## walls splayed back into the bank with their tops falling with it, stone pitching on the slope before it, weep holes
+## with stains under them. `landward`: -1 when the bank lies at lower s.
+static func abutment(batch, geo, p: Vector3, along: Vector3, right: Vector3, left_x: float, right_x: float, top: float, bottom: float, landward: float, origin: Vector3, colour: Color, water = null, steps: bool = false, walled: Array = [false, false], pitched: bool = true) -> void:
 	var face_out:=-along*landward     # towards the water
-	# Coping along the top of the face.
-	var mid:=p+right*(left_x+right_x)*.5
-	var basis:=Basis(right,Vector3.UP,along)
-	batch.box("concrete",Vector3(mid.x,top-.15,mid.z)+face_out*.1,Vector3(right_x-left_x+.3,.3,.5),Color.WHITE,basis)
-	# Wing walls: from each corner of the face, back into the bank and outwards, the top
-	# falling to 1.2 m over the ground at the far end.
+	var basis:=Basis(right,Vector3.UP,right.cross(Vector3.UP).normalized())
+	var ground:=func(q: Vector3) -> float:return float(geo.ground_at(q.x+origin.x,q.z+origin.z))-origin.y
+	var level: float=float(water)-origin.y if water!=null else -INF
 	for end in [[left_x,-1.0],[right_x,1.0]]:
-		var corner:=p+right*float(end[0])
-		var far:=corner-face_out*4.5+right*float(end[1])*3.2
-		var far_ground: float=geo.height_at(far.x+origin.x,far.z+origin.z)
-		var far_top:=maxf(far_ground+1.2,bottom+1.0)
-		if far_top>top:far_top=top
-		var dir:=(far-corner);dir.y=0
-		var n:=dir.normalized().cross(Vector3.UP)
-		var pieces:=4
-		for i in pieces:
-			var t0:=float(i)/pieces;var t1:=float(i+1)/pieces
-			var a:=corner.lerp(far,t0);var b:=corner.lerp(far,t1)
-			var h0:=lerpf(top,far_top,t0);var h1:=lerpf(top,far_top,t1)
-			var hb:=(h0+h1)*.5
-			batch.beam(kind,Vector3(a.x,0,a.z)+Vector3.UP*((hb+bottom)*.5),Vector3(b.x,0,b.z)+Vector3.UP*((hb+bottom)*.5),.55,Color.WHITE,hb-bottom)
-			batch.beam("concrete",Vector3(a.x,hb+.1,a.z),Vector3(b.x,hb+.1,b.z),.65,Color.WHITE,.2)
-		var _unused:=n
-	# Bank protection: rough stone pitching heaped at the face's foot and along the wings,
-	# down into the water where there is water.
-	var seed:=int(absf(p.x)*7.0+absf(p.z)*3.0)
-	var k0:=0
-	var x0:=left_x-1.5
-	while x0<right_x+1.5:
-		for row in 3:
-			k0+=1
-			var r1:=Dressing.roll("%d" % k0,seed);var r2:=Dressing.roll("%d" % k0,seed+1);var r3:=Dressing.roll("%d" % k0,seed+2)
-			var q:=p+right*(x0+r1*.6)+face_out*(.5+row*.85+r2*.4)
-			var g: float=geo.height_at(q.x+origin.x,q.z+origin.z)
-			if water!=null:g=maxf(g,float(water)-.35)
-			if g>top-.5:continue
-			var size:=Vector3(.55+.4*r3,.35+.25*r1,.5+.35*r2)
-			batch.box("bridge_masonry",Vector3(q.x,g+size.y*.3,q.z),size,Color.WHITE,Basis(Vector3.UP,r3*TAU)*Basis(Vector3.RIGHT,(r1-.5)*.4))
-		x0+=.9
+		if walled[0 if end[1]<0.0 else 1]:continue   # a long wall stands there (bridge_end_banks.gd)
+		var corner:=p+right*(float(end[0])+.6*float(end[1]))+face_out*.05
+		var far:=corner-face_out*5.0+right*float(end[1])*3.6
+		var far_top:=clampf(ground.call(far)+.7,bottom+1.0,top)
+		var foot: float=minf(ground.call(corner+face_out*2.0),ground.call(far+right*float(end[1])))
+		var out:=(far-corner).cross(Vector3.UP).normalized()
+		if out.dot(right*float(end[1]))<0.0:out=-out
+		var a:=Vector3(corner.x,top,corner.z);var b:=Vector3(far.x,far_top,far.z)
+		var mid:=a.lerp(b,.5)
+		Mass.wall(batch,a,mid,foot-1.0,foot-1.0,out,.7,colour,maxf(foot,level),level>foot,true,true,false)
+		Mass.wall(batch,mid,b,foot-1.0,foot-1.0,out,.7,colour,maxf(foot,level),level>foot,true,false,true)
+	if not pitched:return   # a road's box: upright from the road up
+	# The slope before the abutment is laid with stone, down into the water where there is water.
+	var columns:=maxi(3,ceili((right_x-left_x)/2.0));var rows:=[]
+	for i in 5:
+		var line:=[]
+		for j in columns+1:
+			var q:=p+right*lerpf(left_x,right_x,float(j)/columns)+face_out*(.2+i*1.6)
+			line.append(Vector3(q.x,ground.call(q)+(.13 if i<4 else -.35),q.z))
+		rows.append(line)
+	Mass.pitching(batch,rows,Mass.STONE*Color(.8,.84,.74,1.0),level if level>-INF else Mass.NO_FOOT)
 	if steps:_steps(batch,geo,p+right*(right_x+3.4),along,right,top,face_out,origin)
-	# Weep holes in a row a metre over the ground or water, a stain run down from each.
-	var ground: float=geo.height_at(mid.x+origin.x,mid.z+origin.z)
-	var row_y:=maxf(ground,bottom)+1.0
-	if row_y>top-.8:return
-	var x:=left_x+.7
-	var k:=0
-	while x<right_x-.6:
-		var q:=p+right*x+face_out*.02
-		batch.box("bridge_steel_dark",Vector3(q.x,row_y,q.z),Vector3(.11,.11,.04),Color.WHITE,basis)
-		var run:=.6+.6*Dressing.roll("%d" % k,int(absf(p.x)+absf(p.z)))
-		batch.box("span_grime",Vector3(q.x,row_y-run*.5-.05,q.z),Vector3(.16,run,.02),Color(.55,.55,.55),basis)
-		x+=1.5;k+=1
 
 ## Concrete steps down the bank beside the abutment (frame 14), from the cess at the top
 ## of the wing wall to the ground, running back from the face.
@@ -334,8 +316,8 @@ static func ladders(batch, graph: TrackGraph, eid: String, interval: Dictionary,
 		if sj>interval.end-.5:continue
 		var lateral:=1.34*sign_value
 		for k in [-.2,.2]:
-			batch.beam(kind,at(graph,eid,sj+k,origin,lateral,top-.05),at(graph,eid,sj+k,origin,lateral,top-depth+.1),.04)
+			Mass.bar(batch,at(graph,eid,sj+k,origin,lateral,top-.02),at(graph,eid,sj+k,origin,lateral,top-depth-.1),.045,.045,Mass.GREY)
 		var y:=top-.3
 		while y>top-depth+.15:
-			batch.beam(kind,at(graph,eid,sj-.2,origin,lateral,y),at(graph,eid,sj+.2,origin,lateral,y),.025)
+			Mass.bar(batch,at(graph,eid,sj-.2,origin,lateral,y),at(graph,eid,sj+.2,origin,lateral,y),.03,.03,Mass.GREY)
 			y-=.3

@@ -11,6 +11,9 @@ const Clock := preload("res://sim/world_clock.gd")
 ## files all take up to this many (raised from 256, 3 December 2026).
 const MAX_SERVICES := 1024
 const MAX_BYTES := 8388608
+## Stops of one service, here and in a save (sim/world_snapshot.gd): a stopping train over the
+## whole map calls at 69 stations (raised from 64, 26 December 2026).
+const MAX_STOPS := 96
 
 static func layout_id(world: RailWorld) -> String:
 	if world.scenery.get("geographic",false): return "kerala_coast"
@@ -138,7 +141,7 @@ static func build(data, expected_layout: String = "") -> Dictionary:
 		if not profile is String or Stock.resolve_profile(stock, profile) not in Stock.profiles(stock):
 			return _error(id + ": invalid rake for this coach family")
 		var stops = definition.get("stops",[])
-		if not stops is Array or stops.size() < 2 or stops.size() > 64: return _error(id + ": use 2–64 stops, including origin and destination")
+		if not stops is Array or stops.size() < 2 or stops.size() > MAX_STOPS: return _error(id + ": use 2–%d stops, including origin and destination" % MAX_STOPS)
 		if layout=="kerala_coast" and stops[0] is Dictionary:
 			for station in world.stations:
 				if station.get("through_halt",false) and stops[0].get("block","") in station.platform_tracks:

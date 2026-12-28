@@ -486,8 +486,11 @@ static func _level(set_: Dictionary, lod: int, begin: float, end: float) -> void
 	node.visibility_range_begin = begin
 	node.visibility_range_end = end
 	# (A margin between levels of detail only: the crew's own near limit, the driver's seat, is exact.)
-	if begin > float(set_.begin): node.visibility_range_begin_margin = 1.5
-	node.visibility_range_end_margin = 1.5 if lod < 2 else 6.0
+	# The levels overlap by up to 1 m (scenery_lod.gd JOINT): with a gap there, somebody first seen from
+	# just that far had no level drawn.
+	if begin > float(set_.begin): _begins_at(node, begin)
+	if lod < 2: node.visibility_range_end = end + JOINT
+	node.visibility_range_end_margin = JOINT if lod < 2 else 6.0
 	(set_.parent as Node3D).add_child(node)
 	(set_.mms as Array).append(mm)
 	(set_.nodes as Array).append(node)
@@ -501,8 +504,12 @@ static func finer(set_: Dictionary) -> void:
 	_level(set_, 0 if int(set_.style) == 0 else 1, float(set_.begin), limit)
 	# The level that was the nearest starts where the new one ends.
 	var coarser: MultiMeshInstance3D = set_.nodes[0]
-	coarser.visibility_range_begin = limit
-	coarser.visibility_range_begin_margin = 1.5
+	_begins_at(coarser, limit)
+
+const JOINT := preload("res://game/scenery_lod.gd").JOINT
+static func _begins_at(node: GeometryInstance3D, begin: float) -> void:
+	node.visibility_range_begin = begin - JOINT
+	node.visibility_range_begin_margin = JOINT
 
 ## The first `count` people of a set are drawn (they are sorted by rank).
 static func show_count(set_: Dictionary, count: int) -> void:

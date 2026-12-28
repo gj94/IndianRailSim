@@ -105,7 +105,7 @@ static func _depth(kind: String) -> float:
 ## Draws every replaced building of a station into `batch` (chunk-local frame).
 static func build(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,root: Node3D) -> void:
 	var road: String=station.platform_tracks[0]
-	var floor_y: float=world.graph.position(road,world.graph.edges[road].length*.5).y+1.26
+	var floor_y: float=world.graph.position(road,preload("res://sim/berth_clearance.gd").heart(world.graph.edges[road])).y+1.26
 	for plan: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world,station):
 		if not replaces(plan.id):continue
 		var p: Vector3=plan.building-origin

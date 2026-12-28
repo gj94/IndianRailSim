@@ -118,7 +118,7 @@ static func offer(w, t: Train) -> Dictionary:
 	if neck_busy(w, yard, w.active_trains(), occupied): return {}
 	var call := neck_stop(w, t, yard)
 	var to_neck: float = w._stop_distance(t.path[0].edge, t.path[0].dir, t.head_s, call, [])
-	if is_inf(to_neck): return {}
+	if is_inf(to_neck) or w._only_round(t.path[0].edge, t.path[0].dir, call): return {}
 	var best := {}
 	for road: String in yard.roads:
 		if w.depot_reservations.has(road) or occupied.has(road): continue
@@ -126,7 +126,7 @@ static func offer(w, t: Train) -> Dictionary:
 		if Berth.capacity(w, road, false) < t.length: continue
 		var stop := {block = road, direction = int(entry.direction), s = Berth.marker(w, t, road, int(entry.direction), false)}
 		var distance: float = w._stop_distance(neck, int(call.depart_direction), float(call.depart_s), stop, [])
-		if is_inf(distance) or (not best.is_empty() and distance >= float(best.distance)): continue
+		if is_inf(distance) or w._only_round(neck, int(call.depart_direction), stop) or (not best.is_empty() and distance >= float(best.distance)): continue
 		best = {road = road, name = str(entry.name), direction = int(entry.direction), s = stop.s, distance = distance, neck = neck, to_neck = to_neck}
 	return best
 
@@ -155,7 +155,7 @@ static func wait(w, t: Train) -> bool:
 	var room := false
 	for road: String in yard.roads:
 		if not w.depot_reservations.has(road) and not occupied.has(road) and Berth.capacity(w, road, false) >= t.length: room = true
-	if not room or is_inf(w._stop_distance(t.path[0].edge, t.path[0].dir, t.head_s, neck_stop(w, t, yard), [])): return false
+	if not room or not w._reaches(t.path[0].edge, t.path[0].dir, t.head_s, neck_stop(w, t, yard)): return false
 	if not t.depot.has("neck_since"): t.depot.neck_since = now
 	return true
 
@@ -163,10 +163,13 @@ static func wait(w, t: Train) -> bool:
 ## preferred for it (priority_dispatch._highest_platform), the running lines' own
 ## roads (1 and 2) excepted.
 static func prefers(w, t: Train, st: Dictionary, road: String, dir: int) -> bool:
+	return int(road.get_slice("_P", 1)) > 2 and leads_in(w, t, st, road, dir)
+
+## Does a rake that ends on `road` running `dir` reach its yard's neck running on?
+static func leads_in(w, t: Train, st: Dictionary, road: String, dir: int) -> bool:
 	var yard := yard_of(w, str(st.code))
 	if yard.is_empty() or dir != int(yard.neck_direction) or not takes(yard, t): return false
-	if int(road.get_slice("_P", 1)) <= 2: return false
-	return is_finite(w._stop_distance(road, dir, w.graph.entry_s(road, dir), {block = str(yard.neck), direction = dir, s = Berth.marker(w, t, str(yard.neck), dir, false)}, []))
+	return w._reaches(road, dir, w.graph.entry_s(road, dir), {block = str(yard.neck), direction = dir, s = Berth.marker(w, t, str(yard.neck), dir, false)})
 
 ## The empty-stock working into the yard through the neck (as depot_workings
 ## makes its own, with the call in the neck in between).
@@ -232,7 +235,7 @@ static func try_start(w, t: Train, st: Dictionary, dir: int, seen: Dictionary) -
 	# against about 20).
 	if turn and _depot_has_room(w, t, st, dir, seen): return false
 	var neck: String = str(yard.neck)
-	if Berth.capacity(w, neck, false) < t.length or Life.seen_reserved(w, seen).has(neck): return false
+	if Berth.capacity(w, neck, false) < t.length or Life.reserved(w, seen, neck): return false
 	var needed: int = DepotStarts.SPARE_PLATFORMS + 1 if early else 1
 	var free: Array = DepotStarts._free_platforms(w, st, t, seen, needed)
 	if free.size() < needed: return false
@@ -246,15 +249,16 @@ static func try_start(w, t: Train, st: Dictionary, dir: int, seen: Dictionary) -
 		var s: float = Berth.marker(w, t, platform, approach)
 		if not Berth.fits(w, t, platform, s, approach): continue
 		var from_neck: float = w._stop_distance(neck, int(call.depart_direction), float(call.depart_s), {block = platform, direction = approach, s = s}, [])
-		if is_inf(from_neck): continue
-		if is_inf(w._stop_distance(platform, dir, w.graph.entry_s(platform, dir), following, [])): continue
+		if is_inf(from_neck) or w._only_round(neck, int(call.depart_direction), {block = platform, direction = approach, s = s}): continue
+		if not w._reaches(platform, dir, w.graph.entry_s(platform, dir), following): continue
+		if not w.dispatcher()._planner.way_out.shut_in(w, w.dispatcher()._planner, t, platform).is_empty(): continue
 		for road: String in yard.roads:
 			if occupied.has(road) or w.depot_reservations.has(road) or not future.owner(road).is_empty(): continue
-			if Berth.capacity(w, road, false) < t.length or Life.seen_reserved(w, seen).has(road): continue
+			if Berth.capacity(w, road, false) < t.length or Life.reserved(w, seen, road): continue
 			var sig: Dictionary = w.signals[road + "-X"]
 			var at: float = float(sig.s) - int(sig.dir) * Berth.SIGNAL_MARGIN
 			var to_neck: float = w._stop_distance(road, int(sig.dir), at, call, [])
-			if is_inf(to_neck): continue
+			if is_inf(to_neck) or w._only_round(road, int(sig.dir), call): continue
 			_start_out(w, t, {road = road, at = at, dir = int(sig.dir), neck = neck, call = call, to_neck = to_neck, platform = platform, s = s, from_neck = from_neck, direction = approach, turn = turn})
 			return true
 	return false
@@ -339,7 +343,7 @@ static func arrived(w, t: Train) -> void:
 	# the neck end since it was propelled in, now leads (the cab end flips with the head).
 	var turn: bool = bool(t.depot.get("turn", false))
 	if turn:
-		if t.speed > .01 or not t.turn_back(w.graph, true): return
+		if t.speed > .01 or not preload("res://sim/fouling.gd").may_turn(w, t) or not t.turn_back(w.graph, true): return
 		w.reversed_train(t)
 	var service := Timetable.new()
 	for key in SNAPSHOT_TIMETABLE:

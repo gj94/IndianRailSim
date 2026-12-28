@@ -1,5 +1,5 @@
 extends Node3D
-## The rain you see (docs/weather.md), made by game/weather_driver.gd when it first rains.
+## The rain you see (docs/weather.md), made by game/weather_driver.gd behind the loading screen.
 ## Presentation only.
 ##  - Drops: two boxes of GPU particles that travel with the camera, a dense near one
 ##    (about 26 m across) and a sparse far one (90 m) hollow where the near one is. Drops

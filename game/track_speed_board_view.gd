@@ -19,7 +19,7 @@ func _init(world: RailWorld, exclusion=null, saved=null) -> void:
 		mat.albedo_color=pair[1];mat.roughness=.68
 		mat.vertex_color_use_as_albedo=true
 		if pair[0]=="steel":mat.metallic=.65
-		materials[pair[0]]=mat
+		materials[pair[0]]=preload("res://game/weather_soak.gd").add(mat,.5 if pair[0]=="steel" else .2)
 	# The plate faces: retro-reflective sheeting, read in the headlight at night.
 	var plate := ShaderMaterial.new()
 	plate.shader=PlateShader

@@ -15,7 +15,7 @@ static func _text(path: String) -> String:
 func test_nothing_moves_unless_a_material_opts_in():
 	var inc := _text(INC)
 	if not inc.contains("uniform float world_motion = 0.0;"): return "world_motion is not 0 by default in the include"
-	if not _text("res://game/shaders/scenery_impostor.gdshader").contains("uniform float world_motion = 0.0;"): return "world_motion is not 0 by default on billboards"
+	if not _text("res://game/shaders/scenery_impostor.gdshaderinc").contains("uniform float world_motion = 0.0;"): return "world_motion is not 0 by default on billboards"
 	# Every function that moves or changes something answers to the switch.
 	var fn := RegEx.create_from_string("\\n(?:vec3|float) (wm_(?:wave_bend|crown|plant|slipstream_at|palm|cloth_hang|cloth_flag|cloth_stream|window_on|window_light))\\(")
 	var found := fn.search_all(inc)

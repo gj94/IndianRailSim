@@ -76,6 +76,8 @@ More entries, all optional:
 | `cab_light = {at = Vector3(0, 3.74, -7.45), range = 3.2, energy = .85}` | the same for the cab lamp (key I), where the usual place under the ceiling is wrong; in a unit the saloon's first lamp hangs there while the player is in the cab |
 | `notches = {steps = 32, time = .4}` | a tap changer or notched throttle: makes the values `notch`, `notch_way` and `notch_handle`; one whole step each `time` seconds (0: at once) |
 | `room = {mesh = "Visual_CAB_MACHINERY_INTERIOR", from = Vector3(...), to = Vector3(...)}` | in place of `replaces`, for a vehicle whose cab is one joined mesh: what is taken out at rest, by place (below) |
+| `under_lamp = true` | the headlamps are over the windscreen: the desk is on the cabs' light layer alone, which no headlight lights (else the beam's soft edge falls through the roof onto it) |
+| `blinds = {mesh = "Visual_BODY_PIVOT", material = "...", beyond = 1.565}` | faces of the body turned inwards outside the side windows: a node of their own, away with the resting desk (the Amrit Bharat's WAP5) |
 | `model` may be a script with `static func build() -> Node3D` | a desk made in code: `tests/cab_stand_in.gd` |
 
 A screen (`game/cab/screen.gd`) gives two functions: `shown(v) -> Array`, what is to be seen, rounded as it is shown, and `paint(on: Control, now: Array)`,
@@ -132,6 +134,14 @@ The walking grids (`data/interiors/walkways.json`, `walkways_open.json`) were ba
 again: `tools/blender/bake_cab_floor.py -- <key> <desk.glb> <z from> <z to> <floor height> [--one]`, in one place for all classes (each file is one line and cannot be
 merged). It reads the models the game draws; for the old WAP5 it gives the old grid again without one cell of difference. Done for every class with a `room`.
 `test_the_floor_of_a_new_room_leads_out_and_in` asks for it. In the MEMU one can stand beside the seat and between the seats now; before, its cab had five free cells.
+
+**A vehicle `data/interiors` has no grid for** (WAG-9, WAG-12B): `--own --doors=x,z` writes both grids and the side doors to `assets/models/cabs/floors.json`, which
+`game/cab/floors.gd` adds to the statics of the walk, the gangways and the platform doors when the first train is built. An entry with `over` takes the place
+of a grid that data/interiors has (the Amrit Bharat's WAP5, `bake_cab_floor.py --over`).
+
+**A vehicle with two unlike cabs:** `front_only = true` in the description says that only its front cab has the desk (the Amrit Bharat's WAP5).
+
+**A room by measures:** `tools/blender/cab_room.py` builds front wall, side walls, coves, ceiling, back wall and desk top from a table of a body's openings; used by the WAG-9 and the WAG-12B.
 
 ## Measured (27 December 2026, from source, 1600x900, both desks real)
 

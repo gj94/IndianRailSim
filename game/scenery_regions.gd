@@ -374,7 +374,7 @@ static func _load() -> void:
 		if not Kerala.branch_lines or not Kerala.switch_on(LINES[id]): continue
 		var path: String = LINE_ROOT + id + ".json"
 		if not FileAccess.file_exists(path): continue
-		var line = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var line = Kerala.line_file(path)
 		if not line is Dictionary: continue
 		by_slot[int(line.slot)] = _add_axis(id, int(line.slot), line.alignment, line.chainage, float(line.length_m), 0.0, 0.0)
 		for split: Dictionary in line.get("splits", []):
@@ -382,7 +382,7 @@ static func _load() -> void:
 				float(split.length_m), float(split.diverge_s), float(split.converge_s))
 		# Lines built with it (line A's bypass and stubs): their own axes.
 		for companion in line.get("companions", []):
-			var c = JSON.parse_string(FileAccess.get_file_as_string(LINE_ROOT + str(companion) + ".json"))
+			var c = Kerala.line_file(LINE_ROOT + str(companion) + ".json")
 			if c is Dictionary: _add_axis(str(companion), int(c.slot), c.alignment, c.chainage, float(c.length_m), 0.0, 0.0)
 		# (the mapped border with either line of the extension built; read once)
 		if id in ["dindigul", "pollachi"] and _tn_rings.is_empty() and FileAccess.file_exists(TAMIL_NADU):

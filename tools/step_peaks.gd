@@ -42,7 +42,11 @@ func run() -> void:
 	var best: Dictionary = catalogue.data.states[0]
 	for row: Dictionary in catalogue.data.states:
 		if absf(float(row.clock) - wanted) < absf(float(best.clock) - wanted):best = row
-	var restored := Times.load_state(best) if option("save").is_empty() else {}
+	var restored := Times.load_state(best) if option("save").is_empty() and option("file").is_empty() else {}
+	# --file=<at/T061200.bin>: a state that a trial kept (prepare_timetable_variant.gd --save-at).
+	if not option("file").is_empty():
+		restored = preload("res://sim/world_snapshot.gd").restore(Times.State.read(option("file")).data)
+		best = {id = option("file").get_file(), clock = restored.world.clock_seconds() if restored.ok else 0.0}
 	# --save=<file.tgs>: a saved journey's railway instead (a hitch that only that save shows).
 	if not option("save").is_empty():
 		var read: Dictionary = preload("res://persistence/save_store.gd").new().read_file(option("save"))

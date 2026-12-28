@@ -10,16 +10,10 @@ as in R106. `TAMIL_LOOK_OFF=1` builds the new lines' towns as R106 did, for
 before/after pictures at one checkout.
 
 ## Houses (`game/tamil_towns.gd`, called from `game/kerala_homesteads.gd`)
-A homestead plot in Tamil Nadu (blended over the border) becomes one of:
-- **Town house**: flat RCC roof with a drip edge and a plastered parapet, a black
-  plastic roof tank on a stand (now and then a blue or white one), a stair cabin or,
-  more often, an **outside staircase** up one side; one to three storeys; strong
-  colours (turquoise, pink, lime, orange, violet, yellow, blue) or bare cement; grilled
-  windows under chajjas; a kolam at about half the doors.
-- **Village house** (away from the towns): low, lime-washed with a red-ochre band, a
-  Mangalore-tile or thatched gable roof carried forward over the **thinnai** (the raised
-  front veranda on posts); about one in three with a cattle shed (thatch or tin) and a
-  haystack.
+A homestead plot in Tamil Nadu (blended over the border) becomes a flat-roofed house, a village
+house with its thinnai, or a narrow house of a row. The families and how one is chosen are in
+`docs/houses.md` (drawn by `game/house_styles.gd` since 27 December 2026). About one village house in
+three has a cattle shed (thatch or tin) and a haystack.
 Coimbatore (5.2 km round the junction) and Podanur (2.6 km) count as urban: town
 houses only, and a second plot between the lane lattice's plots. Their gardens keep a
 tree or two instead of Kerala's coconut garden. Drawn into the tile's architecture
@@ -98,8 +92,8 @@ registered so homes keep out.
 ## Tamil on signs (`game/tamil_sign_words.gd`)
 The words, with the English beside each, are drawn once by
 `tools/make_tamil_sign_atlas.gd` (windowed Godot, its own HarfBuzz shaping, Nirmala UI
-bold) into `assets/textures/tamil_signs.png` (1024², 2 x 16 cells, white on
-transparent). `game/shaders/tamil_sign.gdshader` paints board colour and ink (cream on
+bold) into `assets/textures/tamil_signs.png` (2048 x 1152, 4 x 18 cells, white on
+transparent; Kerala's shop names are in it too, `docs/houses.md`). `game/shaders/tamil_sign.gdshader` paints board colour and ink (cream on
 dark boards, dark red on light ones); about half the boards light at night with the
-house windows. One extra draw call per tile that has Tamil lettering. Change the list:
+house windows. One extra draw call per tile that has lettering. Change the list:
 re-run the tool, then import.

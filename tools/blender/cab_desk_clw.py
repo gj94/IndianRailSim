@@ -30,16 +30,23 @@ def ticks(cx, cy, r, a0, a1, n, big, mid, sizes, widths, colour):
 # What a WAP5 of about 2020 has otherwise on the same desk (docs/cabs/wap5.md): a black parking brake gauge, a red
 # ball on the horn stick with its two tones named. build_cab_desk_wap5.py sets it.
 WAP5 = False
+# What a WAG-9 has otherwise (docs/cabs/wag9.md): a pale square speedometer with small keys under its dial, and no
+# hotel load, so that the holes of its lamp and its switch are stopped. build_cab_desk_wag9.py sets it.
+WAG9 = False
+MEMOTEL = False           # that speedometer alone (the Amrit Bharat's WAP5)
+MEMO = (.36, .47, .45)      # that speedometer's housing
 
 def draw():
     # Board A: ground and lettering of the whole black plate.
     S.rect('A', A_W, A_H, 3.9, BLACK)
-    for n, x, _ in LAMPS_A: S.text(n, x, 76, 7.2)
+    for n, x, _ in LAMPS_A:
+        if not (WAG9 and n == 'LSHO'): S.text(n, x, 76, 7.2)
     S.text('UBA', -285, 25, 6.6); S.text('U', -202, 1, 6.6); S.text('BOGIE 1', -138, 1, 6.6); S.text('BOGIE 2', -74, 1, 6.6)
     S.text('LSVW', 240, -12, 7.2); S.text('LSCE', -316, -76, 7.2)
     S.text('ZBAN', 45, -10, 7.2); S.text('OFF', 58, 37, 4.6, align='LEFT'); S.text('ON', 58, 21, 4.6, align='LEFT')
     S.text('BL', -252, -84, 7.2); S.text('C', -266, -31, 4.6); S.text('OFF', -252, -27, 4.6); S.text('D', -238, -31, 4.6)
     for n, x, (a, b) in SWITCHES_A:
+        if WAG9 and n == 'BLHO': continue
         S.text(n, x, -97, 7.2); S.text(a, x + 11.5, -47, 4.4, align='LEFT'); S.text(b, x + 11.5, -63, 4.4, align='LEFT')
         if n == 'BLCP': S.text('AUTO', x + 11.5, -55, 4.4, align='LEFT')
         if n == 'BLHO': S.text('0', x + 11.5, -55, 4.4, align='LEFT')
@@ -101,13 +108,19 @@ def air_dial(name, top, figure, fine, words, sides):
     for i, w in enumerate(words): S.text(w, 0, 27 - i * 6.2, 3.7)
     S.text(sides[0], -20, -10.5, 3.2); S.text(sides[1], 20, -10.5, 3.2); S.text('kg/cm²', 0, -24, 4.2)
 
+SPEED_UP = .024             # that dial's middle above the housing's
+
 def speedometer():
     """The instrument's black front: dial, number window, two rows of yellow keys."""
-    S.rect('SP', 216, 288, 4.6, BLACK); y0 = 38; r = SPEED_R
+    if (WAG9 or MEMOTEL): S.rect('SP', 226, 246, 4.6, MEMO); y0 = SPEED_UP * 1000; r = SPEED_R
+    else: S.rect('SP', 216, 288, 4.6, BLACK); y0 = 38; r = SPEED_R
     S.disc(0, y0, r + 3.2, (.05, .055, .055)); S.disc(0, y0, r, WHITE)
     ticks(0, y0, r - 3, -120, 120, 90, 10, 5, (12, 8.5, 4.6), (1.9, 1.1, .7), INK)
     for i in range(10): a = radians(-120 + 240 * i / 9.0); S.text(str(i * 20), 65.5 * sin(a), y0 + 65.5 * cos(a), 11.6, INK, wide=.82, bold=.03)
     S.text('km/h', 0, y0 + 36, 9.5, INK); S.box(0, y0 - 47, 64, 25, INK, 2)
+    if (WAG9 or MEMOTEL):
+        for i in range(5): S.text('1234E'[i], -66 + 23 * i, -90, 4.6, INK)
+        return
     S.box(-88, 128, 7, 7, (.05, .3, .1), 3.4); S.box(88, 128, 7, 7, (.05, .3, .1), 3.4)
     S.box(0, -121, 196, 34, (.03, .032, .032), 3); S.box(62, -121, 24, 18, (.10, .11, .11), 2); S.text('MEMORY', -40, -121, 5)
 
@@ -178,14 +191,17 @@ def materials(img):
     material('green_off', (.0022, .021, .0065), .26)
     material('yellow_off', (.085, .052, .0042), .26)
     material('valve', (.62, .40, .015), .36)
+    if (WAG9 or MEMOTEL): material('memo', MEMO, .42)
     material('glass', (.9, .95, .93), .05, alpha=.035)
 
 
 # --- the desk --------------------------------------------------------------------------
 
-def desk_parts(back=9.10, back_top=2.783, speedometer=(8.985, 9.20)):
+def desk_parts(back=9.10, back_top=2.783, speedometer=(8.985, 9.20), taper=0.0):
     """Builds it all; gives the standing parts back: desk, faces, glass. `back`, `back_top`: where the
-    hood ends towards the windscreen, and how high; `speedometer`: its front and the pillar behind it."""
+    hood ends towards the windscreen, and how high; `speedometer`: its front and the pillar behind it,
+    or (x, y, z, yaw, wall): its middle, how it is turned, and y of the wall behind it at (x, z), where there is no pillar;
+    `taper`: how much nearer to the middle the hood's left end is at the windscreen, in a cab with a nose."""
     desk = Part('Desk'); faces = Part('Faces'); glass = Part('Glass')
     # Godot 4.7 uses the vertex colours of every surface of a mesh but the first: a speck inside the hood is the first.
     for part in (desk, faces): part.add([Vector((0, 8.95, 2.60)), Vector((.001, 8.95, 2.60)), Vector((0, 8.95, 2.601))], [(0, 1, 2)], 'dark')
@@ -225,8 +241,9 @@ def desk_parts(back=9.10, back_top=2.783, speedometer=(8.985, 9.20)):
     strip(lo, hi, 'desk')
     # Ends, back and lid. The lid's lip stands out over the boards and turns down.
     for p, q, order in ((lo[0], hi[0], (0, 1, 2, 3, 4)), (lo[3], hi[3], (4, 3, 2, 1, 0))):
-        desk.add([p, q, Vector((q.x, hi[1].y, TOP)), Vector((q.x, BACK, BACK_TOP)), Vector((p.x, BACK, BASE))], [order], 'desk')
-    desk.add([(lo[0].x, BACK, BASE), (lo[3].x, BACK, BASE), (hi[3].x, BACK, BACK_TOP), (hi[0].x, BACK, BACK_TOP)], [(3, 2, 1, 0)], 'desk')
+        t = taper if order[0] == 0 else 0.0
+        desk.add([p, q, Vector((q.x + t * (hi[1].y - q.y) / (BACK - q.y), hi[1].y, TOP)), Vector((q.x + t, BACK, BACK_TOP)), Vector((p.x + t, BACK, BASE))], [order], 'desk')
+    desk.add([(lo[0].x + taper, BACK, BASE), (lo[3].x, BACK, BASE), (hi[3].x, BACK, BACK_TOP), (hi[0].x + taper, BACK, BACK_TOP)], [(3, 2, 1, 0)], 'desk')
     LIP = .030
     def offset(points, by):
         """The outline moved towards the driver."""
@@ -240,7 +257,7 @@ def desk_parts(back=9.10, back_top=2.783, speedometer=(8.985, 9.20)):
     # Three sheets meeting in fine seams, each held by screws.
     FALL = (TOP - BACK_TOP) / (BACK - hi[1].y)
     def lid(p, up=0.0): return Vector((p.x, p.y, TOP + up - FALL * max(0.0, p.y - hi[1].y)))
-    sheets = [[front[0], front[1], Vector((front[1].x, BACK + .01, 0)), Vector((front[0].x, BACK + .01, 0))],
+    sheets = [[front[0], front[1], Vector((front[1].x, BACK + .01, 0)), Vector((front[0].x + taper, BACK + .01, 0))],
         [front[1], front[2], Vector((front[2].x, BACK + .01, 0)), Vector((front[1].x, BACK + .01, 0))], [front[2], front[3], Vector((front[3].x, BACK + .01, 0)), Vector((front[2].x, BACK + .01, 0))]]
     for sheet in sheets:
         # Level over the boards, bent along the line of board A, falling from there.
@@ -272,12 +289,18 @@ def desk_parts(back=9.10, back_top=2.783, speedometer=(8.985, 9.20)):
     desk.quad(A, A_W * .001 - .003, A_H * .001 - .003, 'board', 'A', T + .0002, 24)
     a = lambda x, y: A.sub(x * .001, y * .001, T)
     # (The caps of two are nodes of their own: a line in the description lights them.)
-    for n, x, col in LAMPS_A: desk.lamp(a(x, 103), col + '_off', cap=moving('Lamp_lsdj', a(x, 103), 'A') if n == 'LSDJ' else None)
+    def stopped(fr):       # a hole of the standard plate with nothing in it: a flat black stopper
+        desk.lathe(fr, [(.0125, 0), (.0125, .0022), (.0112, .0034), (0, .0036)], 'plastic', 28)
+    for n, x, col in LAMPS_A:
+        if WAG9 and n == 'LSHO': stopped(a(x, 103)); continue
+        desk.lamp(a(x, 103), col + '_off', cap=moving('Lamp_lsdj', a(x, 103), 'A') if n == 'LSDJ' else None)
     desk.lamp(a(240, 16), 'amber_off', cap=moving('Lamp_lsvw', a(240, 16), 'A')); desk.lamp(a(-316, -48), 'amber_off', .0135)
     for n, x, col in BUTTONS_A: desk.button(a(x, -60), col + '_off')
     for x, y in [(82, 34), (165, 58), (200, -5), (8, 62), (-330, 0), (-224, -20), (312, 58)]: desk.screw(a(x, y), .0046, x % 180)
     desk.switch_base(a(45, 29)); desk.switch_lever(a(45, 29), -22)
-    for n, x, _ in SWITCHES_A: desk.switch_base(a(x, -55)); desk.switch_lever(a(x, -55), -22 if n in ('ZTEL', 'BLHO') else 0)
+    for n, x, _ in SWITCHES_A:
+        if WAG9 and n == 'BLHO': stopped(a(x, -55)); continue
+        desk.switch_base(a(x, -55)); desk.switch_lever(a(x, -55), -22 if n in ('ZTEL', 'BLHO') else 0)
     # Key switch of the cab in use, turned to D.
     k = a(-252, -53); desk.lathe(k, [(.0135, 0), (.0135, .004), (.0118, .0062), (.0105, .0062)], 'steel', 32); desk.lathe(k, [(.0098, .003), (.0098, .0075), (0, .0078)], 'nickel', 24)
     g = k.sub(0, 0, 0, -38); desk.block(g, .0022, .0085, .020, 'brass', .0004, 1, at=.0075); desk.block(g, .0030, .024, .021, 'nickel', .0025, 2, at=.026)
@@ -433,15 +456,22 @@ def desk_parts(back=9.10, back_top=2.783, speedometer=(8.985, 9.20)):
     desk.plate(FLOOR(-.372, 8.600, 2.4232), 'p_throttle'); desk.plate(FLOOR(-.372, 8.655, 2.4232), 'p_reverser')
 
     # The speedometer: a grey sheet-steel box on the pillar, turned to the driver, its top slotted.
-    SP = board((.004, speedometer[0], 3.052), -.30, .04); HOLDERS['SP'] = SP
-    W, H = .262, .336
+    own = len(speedometer) > 2; SP = board(speedometer[:3], speedometer[3], .04) if own else board((.004, speedometer[0], 3.052), -.30, .04); HOLDERS['SP'] = SP
+    W, H = (.262, .282) if (WAG9 or MEMOTEL) else (.262, .336)
     lower = [SP.p(s * W / 2, -H / 2, -.022) for s in (-1, 1)]; upper = [SP.p(s * W / 2, H / 2, -.022) for s in (-1, 1)]
     bl = [Vector((p.x, speedometer[1], p.z + .012)) for p in lower]; bu = [Vector((p.x, speedometer[1], p.z + .062)) for p in upper]
+    if own:
+        def back_to(p, up):
+            q = p.copy(); step = Vector((-SP.n.x, -SP.n.y, 0)).normalized() * .002
+            while q.y < speedometer[4](q.x, p.z + up): q += step
+            return Vector((q.x, q.y, p.z + up))
+        bl, bu = [back_to(p, .012) for p in lower], [back_to(p, .040) for p in upper]
     bm = bmesh.new(); vs = [bm.verts.new(p) for p in (lower[0], lower[1], upper[1], upper[0], bl[0], bl[1], bu[1], bu[0])]
     for f in ((0, 1, 2, 3), (1, 5, 6, 2), (5, 4, 7, 6), (4, 0, 3, 7), (3, 2, 6, 7), (4, 5, 1, 0)): bm.faces.new([vs[k] for k in f])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.005, segments=3, affect='EDGES', profile=.5); desk.from_bm(bm, 'desk')
     t0, t1 = (upper[0] + upper[1]) / 2, (bu[0] + bu[1]) / 2; along = t1 - t0; g = Frame(t0 + along * .5, SP.r, along)
     for j in range(8): desk.block(g.sub(-.077 + j * .022, 0, -.0006), .0065, along.length * .62, .0010, 'dark', .0003, 1)
+    if (WAG9 or MEMOTEL): speed_face(SP, desk, faces, glass, needle, W, H); return desk, faces, glass
     desk.block(SP, W - .024, H - .030, .022, 'black', .006, 3, at=-.022)
     desk.quad(SP, .216, .288, 'board', 'SP', .0002, 10)
     for x in (-1, 1):
@@ -455,3 +485,17 @@ def desk_parts(back=9.10, back_top=2.783, speedometer=(8.985, 9.20)):
         for i in range(8): desk.block(SP.sub(-.0735 + .021 * i, -.0735 - .0165 * j), .0172, .0130, .0026, 'yellow', .0014, 2)
     desk.lathe(SP.sub(.062, -.121), [(.0075, 0), (.0075, .004), (.0060, .0052), (0, .0054)], 'nickel', 24)
     return desk, faces, glass
+
+def speed_face(SP, desk, faces, glass, needle, W, H):
+    """The pale square recorder: a dial with its small window, a row of keys and a lock under it."""
+    desk.block(SP, W - .012, H - .012, .024, 'memo', .008, 3, at=-.022); g = SP.sub(0, 0, .002)
+    desk.quad(g, .226, .246, 'board', 'SP', .0002, 10)
+    for x in (-1, 1):
+        for y in (-1, 1): desk.screw(g.sub(x * .110, y * .122), .0050, 30 * x + 15 * y)
+    dial = g.sub(0, SPEED_UP, .0004); r = SPEED_R * .001
+    faces.disc(dial, r, 'face_speed_glow', 'SP', .0002, 72, SPEED_UP)
+    desk.lathe(dial, [(r + .0085, 0), (r + .0085, .0060), (r + .0060, .0095), (r + .0012, .0095), (r, .0004)], 'black', 72, cap=False); glass.lathe(dial, [(r + .0006, .0078)], 'glass', 64)
+    needle('Needle_speed', dial.sub(0, 0, .0032), 'SP', .0760, 'ink', .020, .0052, .0105)
+    f = g.sub(0, SPEED_UP - .047, .0016); q = moving('Screen_speed_window', f, 'SP'); q.quad(f, .058, .020, 'dark')
+    for i in range(5): desk.block(g.sub(-.066 + .023 * i, -.103), .0150, .0115, .0030, 'cream', .0016, 2)
+    desk.lathe(g.sub(.074, -.101), [(.0095, 0), (.0095, .0040), (.0080, .0052), (0, .0054)], 'nickel', 24); desk.block(g.sub(.074, -.101, .0050), .0018, .0090, .0006, 'dark', .0002, 1)

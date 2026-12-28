@@ -69,7 +69,12 @@ static func leads_to(w: RailWorld, option: Dictionary, call: Dictionary) -> bool
 	for e: Dictionary in option.edges:
 		if e.edge == call.block and e.dir == int(call.direction): return true
 	var last: Dictionary = option.edges[-1]
-	return is_finite(w._stop_distance(last.edge, last.dir, w.graph.entry_s(last.edge, last.dir), call, []))
+	# Onto a road beside the booked one: it calls there instead. (No way leads from the one to the
+	# other but round the map, and that is none.)
+	if last.dir == int(call.direction):
+		var tracks: Array = Places.station(w, last.edge).get("platform_tracks", [])
+		if last.edge in tracks and call.block in tracks: return true
+	return w._reaches(last.edge, last.dir, w.graph.entry_s(last.edge, last.dir), call)
 
 ## The first call of t beyond the station of `road` ({}: it ends there).
 static func after(w: RailWorld, t: Train, road: String) -> Dictionary:

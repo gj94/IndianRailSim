@@ -21,7 +21,8 @@ func test_catalogue_lists_the_shipped_railway():
 	for line in ["north", "coast", "kottayam"]:
 		if line not in ers.lines:return "ERS is not on the %s line: %s" % [line, ers.lines]
 	if c.station("SRRA").kind != "cabin" or c.station("SRRA").passenger:return "Shoranur A cabin is not a cabin"
-	if c.station("ERN").kind != "halt":return "Ernakulam Town is not a halt"
+	if c.station("MUC").kind != "halt":return "Mullurkara is not a halt"
+	if c.station("ERN").kind != "station":return "Ernakulam Town, with its loops, is not a station"
 	if c.lines().size() != 6:return "Lines: %s" % [c.lines()]
 	return true
 
@@ -38,7 +39,7 @@ func test_platforms_carry_the_railway_ids_and_the_board_numbers():
 	if srr.label != "Platform 1/2":return "SRR_P8 is %s" % srr.label
 	# A train of 630 m fits the long platforms; every platform length is a whole train's room.
 	if c.platform("TCR", "TCR_P1").length_m < 600:return "Thrissur platform 1 holds %s m" % c.platform("TCR", "TCR_P1").length_m
-	if c.platform("ERN", "ERN_P1").dirs != [1]:return "Ernakulam Town road 1 runs %s" % [c.platform("ERN", "ERN_P1").dirs]
+	if c.platform("MUC", "MUC_P1").dirs != [1]:return "Mullurkara road 1 runs %s" % [c.platform("MUC", "MUC_P1").dirs]
 	return true
 
 func test_find_matches_codes_names_and_words():
@@ -112,9 +113,9 @@ func test_warm_load_reads_the_cache_and_a_changed_key_rebuilds():
 func test_building_puts_the_railway_switches_back():
 	var Kerala = load("res://sim/layouts/kerala_coast.gd")
 	# The test runner starts every test on today's (R101) railway.
-	var before: Array = ["palakkad_line", "nilambur_line", "guruvayur_line", "shoranur_chord", "ernakulam_chord", "kayamkulam_junction"].map(func(n): return Kerala.get(n))
+	var before: Array = ["palakkad_line", "nilambur_line", "guruvayur_line", "shoranur_chord", "ernakulam_chord", "kayamkulam_junction", "mapped_loops"].map(func(n): return Kerala.get(n))
 	var w = preload("res://tools/tt_builder/core/catalogue_build.gd").shipped_world()
-	var after: Array = ["palakkad_line", "nilambur_line", "guruvayur_line", "shoranur_chord", "ernakulam_chord", "kayamkulam_junction"].map(func(n): return Kerala.get(n))
+	var after: Array = ["palakkad_line", "nilambur_line", "guruvayur_line", "shoranur_chord", "ernakulam_chord", "kayamkulam_junction", "mapped_loops"].map(func(n): return Kerala.get(n))
 	if before != after:return "Switches changed: %s -> %s" % [before, after]
 	if not w.stations.any(func(st): return st.code == "CBE"):return "The shipped railway was not built"
 	return true

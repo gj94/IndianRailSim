@@ -105,13 +105,17 @@ static func _signs(c):
 
 ## A board face with word `index` of game/tamil_sign_words.gd: corners bottom-left,
 ## bottom-right, top-right, top-left seen from the front; `dark_ink` for light boards.
-static func lettering(c,a: Vector3,b: Vector3,d: Vector3,e: Vector3,normal: Vector3,index: int,board: Color,dark_ink: bool) -> void:
+## `shop`: the seed of the shop under the board (0: none open), so it is lit with that shop;
+## without it about half the boards are lit, by name and colour.
+static func lettering(c,a: Vector3,b: Vector3,d: Vector3,e: Vector3,normal: Vector3,index: int,board: Color,dark_ink: bool,shop: float=-1.0) -> void:
 	var r: Rect2=Words.cell(index)
 	var u0:=r.position.x;var u1:=r.end.x
 	# Lettering reads left to right for someone facing the board.
 	if (b-a).dot(Vector3.UP.cross(normal))<0:var t:=u0;u0=u1;u1=t
 	var uv:=[Vector2(u0,r.end.y),Vector2(u1,r.end.y),Vector2(u1,r.position.y),Vector2(u0,r.position.y)]
-	var colour:=Color(board.r,board.g,board.b,1.0 if dark_ink else 0.0)
+	# Alpha: ink in the upper half, then 0 by name, 1/32 never, else the shop's seed.
+	var tone:=0.0 if shop<0.0 else (1.0 if shop==0.0 else lerpf(3.0,31.0,shop))
+	var colour:=Color(board.r,board.g,board.b,(tone/32.0)*.5+(.5 if dark_ink else 0.0)+.002)
 	_signs(c).quad("tn_sign",a,b,d,e,normal,colour,uv)
 
 static func finish_signs(c) -> void:
@@ -187,136 +191,19 @@ static func reserve(c,abs_at: Vector2) -> bool:
 	var towns: Array=preload("res://game/kerala_towns.gd")._towns(c)
 	return preload("res://game/kerala_towns.gd").intensity(towns,abs_at)<.04
 
-## A flat-roofed RCC house: plinth, painted walls, sunshades over the windows, a
-## parapet, a black roof tank and (often) an outside staircase up one side.
-static func flat_house(c,centre: Vector2,along: Vector2,out: Vector2,width: float,depth: float,storeys: int,seed: float,low: float,high: float) -> void:
-	var f:=Frame.new(centre,along,out)
-	var paint: Color=PAINTS[int(seed*997.0)%PAINTS.size()]
-	var wall:=_paint(paint,DISTEMPER)
-	var trim:=_paint(Color(.93,.92,.88) if paint.get_luminance()<.7 else Color(.55,.30,.24),DISTEMPER)
-	var floor_y:=high+.35
-	var top:=floor_y+3.0*storeys
-	var stair:=storeys>=2 or _h(centre.x,seed*31.0,5)<.45
-	var side:=-1.0 if seed<.5 else 1.0
-	var bw:=width-(1.1 if stair else 0.0)
-	var bx:=-side*(.55 if stair else 0.0)
-	# Plinth (red oxide or grey) and the body.
-	_box(c,f,bx,low-.5,floor_y,0,bw+.12,depth+.12,_paint(Color(.50,.24,.18) if seed>.6 else Color(.48,.47,.45),PLAIN))
-	_box(c,f,bx,floor_y,top,0,bw,depth,wall)
-	# Roof slab with a drip edge, parapet with a coping.
-	_box(c,f,bx,top,top+.18,0,bw+.36,depth+.36,_paint(Color(.66,.65,.61),WALL))
-	var ph:=.85
-	for edge in [[bx,-depth*.5,bw,.16],[bx,depth*.5,bw,.16],[bx-bw*.5,0.0,.16,depth],[bx+bw*.5,0.0,.16,depth]]:
-		_box(c,f,edge[0],top+.18,top+.18+ph,edge[1],edge[2],edge[3],wall)
-		_box(c,f,edge[0],top+.18+ph,top+.30+ph,edge[1],edge[2]+.08,edge[3]+.08,trim,"architecture_detail")
-	# Front: door on the ground floor, windows with sunshades on every floor.
-	var front:=-depth*.5-.03
-	var n:=-f.z
-	var columns:=maxi(2,floori((bw-.6)/2.4))
-	var door:=int(seed*53.0)%columns
-	for level in storeys:
-		var y0:=floor_y+3.0*level
-		for column in columns:
-			var cx:=bx+((column+.5)/columns-.5)*(bw-.6)
-			if level==0 and column==door:
-				_face(c,f,cx-.5,cx+.5,y0,y0+2.15,front,n,_paint(Color(.30,.18,.10),WOOD))
-				_box(c,f,cx,y0+2.25,y0+2.33,-depth*.5-.35,1.5,.7,trim,"architecture_detail")
-				continue
-			var glass:=Color(_h(centre.x+level,centre.y+column,23),.17,.18,GLASS)
-			_face(c,f,cx-.6,cx+.6,y0+.9,y0+2.2,front,n,glass)
-			# Window grille bars and the chajja over it.
-			for k in 3:
-				var gx:=cx-.6+.3*(k+1)
-				_face(c,f,gx-.02,gx+.02,y0+.9,y0+2.2,front-.02,n,_paint(Color(.12,.12,.12),0.0),"architecture_detail")
-			_box(c,f,cx,y0+2.3,y0+2.38,-depth*.5-.3,1.6,.6,trim,"architecture_detail")
-	# Floor band between storeys.
-	for level in range(1,storeys):
-		_box(c,f,bx,floor_y+3.0*level-.08,floor_y+3.0*level+.08,-depth*.5-.06,bw+.1,.14,trim,"architecture_detail")
-	# Sides and back: one window a floor.
-	for level in storeys:
-		var y0:=floor_y+3.0*level
-		for s in [-1.0,1.0]:
-			var lx: float=bx+s*(bw*.5+.03)
-			c.batch.quad("architecture",f.at(lx,y0+1.0,-.5),f.at(lx,y0+1.0,.5),f.at(lx,y0+2.1,.5),f.at(lx,y0+2.1,-.5),f.x*s,Color(_h(centre.x+s,y0,29),.17,.18,GLASS))
-		_face(c,f,bx+.6,bx-.6,y0+1.0,y0+2.1,depth*.5+.03,f.z,Color(_h(centre.y,y0,31),.17,.18,GLASS))
-	# Roof: black plastic tank (now and then a blue or white one) on a little stand,
-	# and a stair cabin where there is no outside staircase.
-	var tank_colour:=Color(.05,.05,.06,0) if seed>.18 else (Color(.15,.30,.62,0) if seed>.09 else Color(.86,.86,.82,0))
-	var tx:=bx+lerpf(-bw*.25,bw*.25,_h(seed,centre.y,7))
-	_box(c,f,tx,top+.18,top+.75,depth*.25,1.1,1.1,_paint(Color(.55,.54,.50),WALL),"architecture_detail")
-	_box(c,f,tx,top+.75,top+1.95,depth*.25,1.05,1.05,tank_colour)
-	if storeys>=2 and not stair:
-		_box(c,f,bx-bw*.25,top+.18,top+2.5,depth*.1,2.2,2.6,wall)
-	if stair:
-		# Straight flight up the side strip from the front to the first floor or terrace.
-		var sx:=side*(width*.5-.55)
-		var rise:=3.0 if storeys==1 else 3.0
-		var run:=minf(depth-1.2,rise/.72)
-		var z0:=-depth*.5+.5
-		var a:=f.at(sx,floor_y-.2,z0);var b:=f.at(sx,floor_y+rise,z0+run)
-		var step_colour:=_paint(Color(.60,.59,.56),WALL)
-		c.batch.beam("architecture",a,b,.95,step_colour,.22)
-		# Treads for the near view.
-		var steps:=int(rise/.2)
-		for k in steps:
-			var t:=(k+.5)/steps
-			c.batch.box("architecture_detail",a.lerp(b,t)+Vector3.UP*.12,Vector3(.9,.06,.26),step_colour,f.basis)
-		# Parapet wall on the open side of the flight, in the house colour.
-		var o:=f.x*side*.45
-		c.batch.beam("architecture",a+o+Vector3.UP*.45,b+o+Vector3.UP*.45,.12,wall,.75)
-		_box(c,f,sx,floor_y+rise-.1,floor_y+rise+.1,z0+run+.6,1.0,1.2,step_colour)
-	# Now and then a kolam at the door: a white square drawn on the ground.
-	if _h(centre.y,seed,41)<.5:
-		var kx: float=bx+((door+.5)/columns-.5)*(bw-.6)
-		var k0:=f.at(kx-.7,low+.06,-depth*.5-1.0);var k1:=f.at(kx+.7,low+.06,-depth*.5-1.0)
-		var k2:=f.at(kx+.7,low+.06,-depth*.5-2.4);var k3:=f.at(kx-.7,low+.06,-depth*.5-2.4)
-		c.batch.quad("architecture_detail",k0,k1,k2,k3,Vector3.UP,Color(.95,.94,.90,PLAIN))
+## A house on a plot of the homestead lattice (game/kerala_homesteads.gd), drawn by the
+## families of game/house_styles.gd (docs/houses.md).
+static func flat_house(c,centre: Vector2,along: Vector2,out: Vector2,width: float,depth: float,storeys: int,_seed: float,low: float,high: float) -> void:
+	_house(c,centre,along,out,width,depth,storeys,low,high,false)
 
-## A low village house: lime-washed walls with a red-ochre band, a tiled (or
-## thatched) gable roof carried forward over the thinnai, the raised veranda.
-static func village_house(c,centre: Vector2,along: Vector2,out: Vector2,width: float,depth: float,seed: float,low: float,high: float) -> void:
-	var f:=Frame.new(centre,along,out)
-	var floor_y:=high+.45
-	var thinnai:=1.8
-	var zf:=-depth*.5+thinnai
-	var wall_h:=2.7
-	var white:=_paint(Color(.93,.91,.85) if seed>.25 else Color(.90,.78,.56),DISTEMPER)
-	var ochre:=_paint(Color(.62,.24,.14),PLAIN)
-	_box(c,f,0,low-.5,floor_y,0,width,depth,_paint(Color(.55,.52,.48),PLAIN))
-	_box(c,f,0,floor_y,floor_y+wall_h,(zf+depth*.5)*.5,width-.2,depth*.5-zf,white)
-	_box(c,f,0,floor_y,floor_y+.75,(zf+depth*.5)*.5,width-.14,depth*.5-zf+.06,ochre,"architecture_detail")
-	# The thinnai: a raised platform each side of the door, posts carry the eave.
-	_box(c,f,0,floor_y,floor_y+.06,-depth*.5+thinnai*.5,width,thinnai,_paint(Color(.45,.18,.12),PLAIN),"architecture_detail")
-	for px in [-width*.5+.25,-1.0,1.0,width*.5-.25]:
-		_box(c,f,px,floor_y,floor_y+2.25,-depth*.5+.2,.18,.18,_paint(Color(.32,.20,.12),WOOD))
-	_face(c,f,-.5,.5,floor_y,floor_y+2.0,zf-.03,-f.z,_paint(Color(.30,.18,.10),WOOD))
-	for wx in [-width*.3,width*.3]:
-		_face(c,f,wx-.4,wx+.4,floor_y+1.0,floor_y+1.8,zf-.03,-f.z,Color(_h(centre.x+wx,centre.y,13),.17,.18,GLASS))
-	# Gable roof, ridge along the frontage, front slope down over the thinnai.
-	var thatch:=seed<.3
-	var roof:=Color(.46,.37,.23,0.0) if thatch else Color(.80,.52,.40,TILE)
-	var eave_f:=floor_y+2.25
-	var eave_b:=floor_y+wall_h
-	var ridge:=floor_y+wall_h+depth*.30
-	var zr:=(zf+depth*.5)*.5-.3
-	var w:=width*.5+.35
-	var a:=f.at(-w,eave_f,-depth*.5-.35);var b:=f.at(w,eave_f,-depth*.5-.35)
-	var r0:=f.at(-w,ridge,zr);var r1:=f.at(w,ridge,zr)
-	var d0:=f.at(-w,eave_b,depth*.5+.4);var d1:=f.at(w,eave_b,depth*.5+.4)
-	var n_front:=(b-a).cross(r0-a).normalized()
-	if n_front.y<0:n_front=-n_front
-	var n_back:=(d0-d1).cross(r1-d1).normalized()
-	if n_back.y<0:n_back=-n_back
-	c.batch.quad("architecture",a,b,r1,r0,n_front,roof)
-	c.batch.quad("architecture",d1,d0,r0,r1,n_back,roof)
-	c.batch.quad("architecture",a,b,r1,r0,-n_front,_paint(Color(.30,.20,.12),WOOD))
-	c.batch.quad("architecture",d1,d0,r0,r1,-n_back,_paint(Color(.30,.20,.12),WOOD))
-	# Gable ends.
-	for s in [-1.0,1.0]:
-		var gx: float=s*(width*.5-.1)
-		c.batch.triangle("architecture",f.at(gx,eave_b,zf),f.at(gx,eave_b,depth*.5-.1),f.at(gx,ridge-.25,zr),f.x*s,white)
-	if not thatch:
-		c.batch.beam("architecture_detail",r0+Vector3.UP*.06,r1+Vector3.UP*.06,.22,Color(.55,.30,.20,TILE),.14)
+static func village_house(c,centre: Vector2,along: Vector2,out: Vector2,width: float,depth: float,_seed: float,low: float,high: float) -> void:
+	_house(c,centre,along,out,width,depth,1,low,high,true)
+
+static func _house(c,centre: Vector2,along: Vector2,out: Vector2,width: float,depth: float,storeys: int,low: float,high: float,in_village: bool) -> void:
+	var at:=centre+Vector2(c.origin.x,c.origin.z)
+	var Styles:=preload("res://game/house_styles.gd")
+	Styles.draw(c.batch,centre,along,out,{w=width,d=depth,storeys=storeys,low=low,high=high,at=at,rail=c.geo.nearest_rail(at.x,at.y).distance,town=0.0 if in_village else .5,tamil=true,village=in_village,blank=0},
+		Styles.VILLAGE if in_village and _h(at.x,at.y,207)<.72 else -1)
 
 ## A cattle shed (thatch or tin on posts) and a haystack beside a village house.
 static func cattle_yard(c,f_centre: Vector2,along: Vector2,out: Vector2,seed: float,y: float) -> void:
@@ -434,18 +321,7 @@ static func tea_stall(c,centre: Vector2,along: Vector2,out: Vector2,y: float,see
 	_box(c,f,0,y+2.6,y+3.3,-.85,2.9,.08,_paint(board,PLAIN))
 	lettering(c,f.at(-1.4,y+2.63,-.9),f.at(1.4,y+2.63,-.9),f.at(1.4,y+3.27,-.9),f.at(-1.4,y+3.27,-.9),-f.z,1,board,board.get_luminance()>.5)
 
-# --- town rows (kerala_towns.gd calls these for its units in Tamil Nadu) -------------
-
-static func paint_for(seed: float) -> Color:
-	var p: Color=PAINTS[int(seed*997.0)%PAINTS.size()]
-	return Color(p.r*.85,p.g*.85,p.b*.85,DISTEMPER)
-
-## The shop board's Tamil lettering on its front face.
-static func shop_sign(c,left: Vector3,right: Vector3,height: float,y: float,normal: Vector3,seed: float,board: Color) -> void:
-	var index:=int(seed*7717.0)%Words.SHOPS
-	var up:=Vector3.UP*height*.5
-	var a:=left+Vector3.UP*y-up;var b:=right+Vector3.UP*y-up
-	lettering(c,a+normal*.06,b+normal*.06,b+normal*.06+up*2.0,a+normal*.06+up*2.0,normal,index,board,board.get_luminance()>.5)
+# --- adverts ------------------------------------------------------------------------
 
 ## A wall advert on a side wall or a compound wall: field colour and a Tamil word.
 static func advert(c,a: Vector3,b: Vector3,height: float,normal: Vector3,seed: float) -> void:

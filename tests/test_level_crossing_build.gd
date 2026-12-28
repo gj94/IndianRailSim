@@ -109,3 +109,94 @@ func test_a_crossing_arriving_beside_a_train_is_closed_at_once():
 	var closed:=pivots.all(func(p):return is_zero_approx(p.rotation.z))
 	assembly.free()
 	return closed or "Barriers not down on arrival beside a train"
+
+## Every crossing lies at the height of the rails it crosses: a line that is raised or lowered takes its
+## crossings with it (Podanur's flyover: its bank carries one, 2.5 m under the rails before).
+func test_every_crossing_lies_at_the_height_of_its_rails():
+	var Build := preload("res://tools/maps/build_level_crossings.gd")
+	var tracks = preload("res://game/level_crossing_boards.gd").new(preload("res://tests/test_mapped_loops.gd").world(true).graph)
+	var looked := 0
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/terrain/level_crossings.json")).crossings:
+		var y: float = Build.rail_height(tracks, row)
+		if is_nan(y): continue
+		looked += 1
+		if absf(y - float(row.point[1])) > Build.HEIGHT_OFF: return "%s lies at %.2f m, its rails at %.2f m" % [row.id, row.point[1], y]
+	return looked > 500 or "only %d crossings looked at" % looked
+
+## The railway without the mapped loops has its own file, fitted to its own tracks.
+func test_the_railway_without_loops_has_its_own_crossings_at_its_own_height():
+	var Kerala := preload("res://sim/layouts/kerala_coast.gd")
+	var Build := preload("res://tools/maps/build_level_crossings.gd")
+	var was: bool = Kerala.mapped_loops
+	var w = preload("res://tests/test_mapped_loops.gd").world(false)
+	Kerala.mapped_loops = false
+	var path: String = Gates.sites_path()
+	Kerala.mapped_loops = was
+	if path == Gates.PATH: return "both railways read %s" % path
+	var tracks = preload("res://game/level_crossing_boards.gd").new(w.graph)
+	var looked := 0
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(path)).crossings:
+		if row.has("banks"): return "%s has a bank, its line was not raised" % row.id
+		var y: float = Build.rail_height(tracks, row)
+		if is_nan(y): continue
+		looked += 1
+		if absf(y - float(row.point[1])) > Build.HEIGHT_OFF: return "%s lies at %.2f m, its rails at %.2f m" % [row.id, row.point[1], y]
+	return looked > 500 or "only %d crossings looked at" % looked
+
+## Whether this side's road, 24 m from the rails, is at the height of one of the crossing's banks there.
+func _on_a_bank(row: Dictionary, side: Array) -> bool:
+	for p: Array in side:
+		if absf(absf(p[1]) - 24.0) > 1.0: continue
+		for bank: Array in row.banks:
+			for q: Array in bank:
+				if absf(Vector2(q[0] - row.point[0], q[1] - row.point[2]).length() - 24.0) < 1.5 and absf(q[2] - row.point[1] - p[2]) < .2: return true
+	return false
+
+## The road to a crossing whose line was raised comes up evenly on a bank of its own (Podanur: 3 m within 8 m before).
+func test_a_road_climbs_evenly_to_a_raised_crossing():
+	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(Gates.PATH)).crossings.filter(func(r): return r.has("banks"))
+	if rows.is_empty(): return "no crossing has a bank"
+	for row: Dictionary in rows:
+		for side: Array in row.approaches:
+			if not _on_a_bank(row, side): continue		# (the land's own slope on the side that needs no bank)
+			for i in side.size():
+				for k in range(i + 1, side.size()):
+					var run := Vector2(side[k][0] - side[i][0], side[k][1] - side[i][1]).length()
+					if run < 7.0: continue
+					var slope: float = absf(side[k][2] - side[i][2]) / run
+					if slope > .125: return "%s: 1 in %.1f, %.0f m from the rails" % [row.id, 1.0 / slope, Vector2(side[i][0], side[i][1]).length()]
+					break
+	return true
+
+func test_a_bank_only_raises_the_ground_along_its_road():
+	var Banks := preload("res://game/crossing_banks.gd")
+	var rows := [{width = 6.0, banks = [[[10.0, 0.0, 5.0], [60.0, 0.0, 0.0]]]}]
+	var banks: Array = Banks.index(rows)[Vector2i(0, 0)]
+	for at: Array in [[35.0, 0.0, 0.0, 2.5], [35.0, 4.0, 0.0, 2.5], [35.0, 10.0, 0.0, 1.5], [35.0, 40.0, .3, .3], [35.0, 0.0, 9.0, 9.0], [60.0, 0.0, 0.0, 0.0]]:
+		var y: float = Banks.raise(banks, at[0], at[1], at[2])
+		if absf(y - at[3]) > .01: return "ground %.1f at %s became %.2f, not %.2f" % [at[2], at.slice(0, 2), y, at[3]]
+	return true
+
+func test_a_cutting_only_digs_the_ground_along_its_road():
+	var Banks := preload("res://game/crossing_banks.gd")
+	var rows := [{width = 6.0, cuts = [[[10.0, 0.0, 0.0], [60.0, 0.0, 5.0]]]}]
+	var banks: Array = Banks.index(rows)[Vector2i(0, 0)]
+	for at: Array in [[35.0, 0.0, 6.0, 2.5], [35.0, 4.0, 6.0, 2.5], [35.0, 9.0, 6.0, 5.5], [35.0, 30.0, 6.0, 6.0], [35.0, 0.0, 1.0, 1.0]]:
+		var y: float = Banks.raise(banks, at[0], at[1], at[2])
+		if absf(y - at[3]) > .01: return "ground %.1f at %s became %.2f, not %.2f" % [at[2], at.slice(0, 2), y, at[3]]
+	return true
+
+## A road with a gate goes through the cutting; the bridge over a deep cutting is for the others.
+func test_no_bridge_over_the_cutting_where_a_gate_stands():
+	var Level := preload("res://game/geographic_level_crossings.gd")
+	var at := Vector2(39888, 125676)		# w1212365056 had a grey ramp here, across the gate
+	if not Level.site_within(at, 20.0): return "no gate at %s" % at
+	if Level.site_within(at + Vector2(60, 0), 20.0): return "a gate 60 m away counts"
+	return true
+
+func test_a_road_bank_does_not_fill_a_railway_bridge():
+	var Build = load("res://tools/maps/build_level_crossings.gd")
+	var bed := [{bed = {line = [[0.0, 10.0, 0.0], [20.0, 10.0, 0.0]]}}]
+	if not Build._fills_a_bridge(bed, [[10.0, 6.0, 9.8], [10.0, 60.0, 5.0]], 6.0): return "a bank at the bridge's side is kept"
+	if Build._fills_a_bridge(bed, [[10.0, 40.0, 9.8], [10.0, 90.0, 5.0]], 6.0): return "a bank 40 m away is dropped"
+	return true

@@ -8,12 +8,15 @@ extends "res://tools/land_look.gd"
 ##   --wet=0,2,5,10,20,40,90   minutes of rain pictured (0 = dry ground, the weather before it)
 ##   --dry=5,15,30,60,120      minutes after it stops
 ##   --ab-rain                 then the GPU cost of the falling drops: shown and hidden in turn, RAINAB lines
+##   --story=light:2,10;heavy:5,20;overcast:10,60   one weather after another on the same ground, instead of
+##                             --level, --wet and --dry: minutes since each began; pictures 1light002, 1light010, 2heavy005 ..
 ##   --after=<level>           the weather after it (default overcast)
 ## Pictures: <place>-<time>-<view>-w005.png (5 minutes of rain), -x030.png (30 minutes after).
 func run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and "=" in a: args[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1)
 	_states_kept = timeline(str(args.get("level", "heavy")), str(args.get("wet", "0,2,5,10,20,40,90")), str(args.get("dry", "5,15,30,60,120")), str(args.get("after", "overcast")), str(args.get("time", "12:00")))
+	if args.has("story"): _states_kept = story(str(args.story), str(args.get("time", "12:00")))
 	print("TIMELAPSE ", _states_kept)
 	await super.run()
 
@@ -66,4 +69,25 @@ static func timeline(level: String, wet: String, dry: String, after: String, tim
 			state = Ground.step_point(state, 0.0, 5.0, night)
 			minute += 5.0 / 60.0
 		out.append("x%03d:%.4f,%.4f,%.4f,0,x,%s" % [int(to), state.x, state.y, state.z, after])
+	return ";".join(out)
+
+## --story: the ground water carried from one weather to the next.
+static func story(text: String, time: String) -> String:
+	const Ground := preload("res://game/weather_ground.gd")
+	var hour := time.get_slice(":", 0).to_float()
+	var night := 1.0 if hour >= 19.5 or hour < 5.5 else 0.0
+	var out: PackedStringArray = []
+	var state := Vector3.ZERO
+	var chapter := 0
+	for part in text.split(";", false):
+		chapter += 1
+		var level := part.get_slice(":", 0)
+		var rate := float(preload("res://game/weather.gd").preset(level).rain)
+		var minute := 0.0
+		for item in part.get_slice(":", 1).split(",", false):
+			var to := item.to_float()
+			while minute < to - .001:
+				state = Ground.step_point(state, rate, 5.0, night)
+				minute += 5.0 / 60.0
+			out.append("%d%s%03d:%.4f,%.4f,%.4f,%.3f,x,%s" % [chapter, level, int(to), state.x, state.y, state.z, rate, level])
 	return ";".join(out)

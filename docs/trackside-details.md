@@ -61,17 +61,20 @@ features); no file reads.
 
 - **Culverts.** At every mapped stream that crosses the running line off a bridge, and
   one per 320 m bin at 82% chance otherwise (about 2.5 a kilometre). Both headwalls or
-  none. Each wall stands where the track clearance (`vegetation_clearance`, 3.15 m round
+  none, but a headwall that would stand between two tracks is not drawn (within 14 m on its far
+  side; 575 of 4,832 on 28 December 2026, first seen at Kovilpatti). The rain water keeps
+  its mouth there. Each wall stands where the track clearance (`vegetation_clearance`, 3.15 m round
   every track centre) leaves 1.05 m more, i.e. from about 4.2 m off the outer track
   centre: clear of OHE mast footings (3.1 m), signals and speed boards (in the same
-  clearance). Top 0.25 m over rail, 4.5-7.5 m long, 0.36 m thick with a coping; 30%
-  limewashed with a black number patch, the rest damp grey concrete with a white panel
-  and black number. Where the bank is more than 1.3 m high: splayed wing walls, a dark
+  clearance). Top 0.25 m over rail, 4.5-7.5 m long, 0.36 m thick with a coping; old
+  rubble masonry (45%) or old concrete, both dark with damp, streaked under the coping and
+  mossy at the foot, with a small black number on a greyed white patch. Where the bank is more than 1.3 m high: splayed wing walls, a dark
   culvert mouth at the toe, a dark wet outfall. Not within 60 m of a station site or 25 m
   of a bridge.
 - **Boundary.** Along each side in 6 m pieces at 12.0-13.6 m from the alignment (about
   9.5-11 m beyond the outer track, nearer than full-size trees are planted at 14 m), in
   runs of up to 150 m broken by 6-27 m gaps.
+  (Where the real houses are mapped, `game/railway_walls.gd` fills the gaps of this rule: `docs/houses.md`.)
   Compound walls only where houses stand within 48 m (laterite 62%, limewashed or
   painted plaster 28%, none 10%), 1.3-1.7 m high, level 6 m panels stepping with the ground, pillars every 3 m, coping,
   a damp dark foot. In open land

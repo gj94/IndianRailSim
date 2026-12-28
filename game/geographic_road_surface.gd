@@ -41,6 +41,7 @@ static func draw(c,feature: Dictionary) -> void:
 	# Rendering the same OSM walkway as a raised road leaves duplicate decks.
 	if profiles!=null and profiles.station_walkways.has(feature.id):return
 	if c.road_water==null:c.road_water=preload("res://game/geographic_road_water.gd").new(c.tile_features)
+	Corners.draw(c)
 	# A platform mapped as a footpath: along the Dindigul and Pollachi lines the station's own
 	# platforms stand there, and the path lay as brick paving on the ballast between the tracks.
 	var platform_path: bool=highway in ["footway","path","pedestrian"] and c.has_method("_near_mapped_rail") and preload("res://game/scenery_regions.gd").on_extension(c.origin.x+256.0,c.origin.z+256.0)
@@ -83,7 +84,12 @@ static func draw(c,feature: Dictionary) -> void:
 		# Roads crossing a deep cutting stay at land level on an overbridge.
 		var decks:=cut_decks(c,points,profiled)
 		for i in decks:points[i].y=decks[i];profiled[i]=true
+		# Where it goes on as a wider road it widens to that over a few metres.
+		var widths:=Corners.widths(c,feature.id,points,profiled,width)
 		var along:=0.0
+		var whole:=0.0
+		for i in range(1,points.size()):whole+=Vector2(points[i].x-points[i-1].x,points[i].z-points[i-1].z).length()
+		c.set_meta("road_length",whole) # for the lamps of a flyover, evenly from end to end
 		for i in range(1,points.size()):
 			var p:=points[i-1];var q:=points[i]
 			var horizontal:=Vector3(q.x-p.x,0,q.z-p.z)
@@ -100,8 +106,8 @@ static func draw(c,feature: Dictionary) -> void:
 			if platform_path and not bridge and _along_the_track(c,p,q):continue
 			if not bridge and c.road_water.wet(Vector2(mid.x,mid.z)):continue
 			if tags.get("bridge","no")!="no" and sample.is_empty():continue
-			var left:=_miter(points,i-1)*width*.5
-			var right:=_miter(points,i)*width*.5
+			var left:=_miter(points,i-1)*widths[i-1]*.5
+			var right:=_miter(points,i)*widths[i]*.5
 			var corners: Array[Vector3]=[p-left,q-right,q+right,p+left]
 			var drape: bool=not bridge and not profiled[i-1] and not profiled[i]
 			# A ground-following road never runs down a cliff. Where an earthwork leaves
@@ -140,9 +146,9 @@ static func draw(c,feature: Dictionary) -> void:
 			if highway in EDGE_LINES and Finishes.marked(finish):
 				var edge_a:=Vector3.UP*.015;var span:=horizontal.normalized().cross(Vector3.UP)
 				for side in [-1,1]:
-					var off: Vector3=span*side*(width*.5-.30)
+					var off: Vector3=span*side*(widths[i-1]*.5-.30);var off_b: Vector3=span*side*(widths[i]*.5-.30)
 					var half_line: Vector3=span*.06
-					_surface(c,"paint",[p+off-half_line+edge_a,q+off-half_line+edge_a,q+off+half_line+edge_a,p+off+half_line+edge_a],p+edge_a,q+edge_a,Color(.74,.72,.62),bridge,drape,conform,feature.id)
+					_surface(c,"paint",[p+off-half_line+edge_a,q+off_b-half_line+edge_a,q+off_b+half_line+edge_a,p+off+half_line+edge_a],p+edge_a,q+edge_a,Color(.74,.72,.62),bridge,drape,conform,feature.id)
 			if highway in CENTRE_LINE and Finishes.marked(finish):
 				# Continuous dash phase along the mapped line, not one dash
 				# per arbitrary source segment or streaming subdivision.
@@ -201,6 +207,7 @@ static func _rounded(c,feature: Dictionary,line: Array) -> Array:
 const MAX_DRAPE_GRADE:=.45  # rise over run beyond which a ground-following road stops
 const MAX_CROSS_SLOPE:=.35  # fall across its width beyond which it is not drawn there
 const CROSSING_APPROACH:=45.0 # along its road from a level crossing, a steep road is still drawn
+const Corners:=preload("res://game/road_corners.gd")
 const Level:=preload("res://game/geographic_level_crossings.gd")
 static func _cross_slope(c,p: Vector3,half: Vector3) -> float:
 	var a:=p-half;var b:=p+half
@@ -218,9 +225,13 @@ static func cut_decks(c,points: Array[Vector3],profiled: Array[bool]) -> Diction
 		if profiled[k]:continue
 		var p: Vector3=points[k]
 		var rail: Dictionary=geo.nearest_rail(p.x+c.origin.x,p.z+c.origin.z)
+		# A gate stands here: the road goes through the cutting (it has one of its own, game/crossing_banks.gd).
+		if rail.distance<=2.5 and Level.site_within(Vector2(p.x+c.origin.x,p.z+c.origin.z),20.0):continue
 		if rail.distance>2.5 or rail.get("bridge",false) or rail.get("depot",false) or rail.get("yard",false):continue
-		# Over a bore the hill itself carries the road.
-		if not preload("res://game/geographic_tunnels.gd").at(rail.s,40.0).is_empty():continue
+		# Over a bore the hill itself carries the road; but the ground only closes SETBACK behind the
+		# mouth, and a road nearer to it (or just before it) fell into the cutting (28 December 2026).
+		const Tunnels:=preload("res://game/geographic_tunnels.gd")
+		if not Tunnels.at(rail.s,-Tunnels.SETBACK).is_empty():continue
 		var natural: float=geo.height_at(p.x+c.origin.x,p.z+c.origin.z)
 		var formation: float=rail.height-.15
 		if natural-formation<CUT_BRIDGE_DEPTH:continue
@@ -338,59 +349,23 @@ static func clip_projected(triangles: Array,reservations,origin: Vector3,axis: V
 				result.append(points)
 	return result
 
-const GIRDER_DEPTH:=1.15
-const PIER_CAP_DEPTH:=.85
-
-## Girder depth for a deck piece: full depth with 6 m of air below, thinning to
-## the 0.4 m slab over low culverts so it never drops onto a road beneath.
-static func girder_depth_at(c,p: Vector3,q: Vector3) -> float:
-	var air:=minf(p.y-c._ground(p.x,p.z),q.y-c._ground(q.x,q.z))
-	return clampf(air-4.85,.4,GIRDER_DEPTH)
+## The edge a-b (absolute) of a road's deck meets a track on the level: a level crossing at the end of a rail
+## bridge, where the ground beside the road is dug out (Vadippatti). No coping or guardrail across the rails.
+const ON_LEVEL:=2.0     # m between road and rail; an overbridge is higher, an underpass lower
+const RAIL_ROOM:=2.4
+static func on_a_track(geo,a: Vector3,b: Vector3) -> bool:
+	if not geo is Object or not geo.has_method("nearest_rail"):return false
+	var clearance=geo.get("vegetation_clearance")
+	if clearance==null:return false
+	var mid:=(a+b)*.5
+	var rail: Dictionary=geo.nearest_rail(mid.x,mid.z)
+	if rail.is_empty() or absf(float(rail.get("height",INF))-mid.y)>ON_LEVEL:return false
+	var side:=(b-a).cross(Vector3.UP).normalized()*.1
+	return not clearance.clear_polygon(PackedVector2Array([Vector2(a.x-side.x,a.z-side.z),Vector2(b.x-side.x,b.z-side.z),Vector2(b.x+side.x,b.z+side.z),Vector2(a.x+side.x,a.z+side.z)]),RAIL_ROOM)
 
 static func _bridge(c,feature: Dictionary,p: Vector3,q: Vector3,left: Vector3,right: Vector3,phase: float,length: float,open_span: bool=true) -> void:
-	# Closed deck, coping and connected guardrails. There is no lateral soil
-	# ribbon on a span over a canal or the running railway. Open spans read as
-	# a real girder deck (slab plus beams, GIRDER_DEPTH deep), not a 40 cm plank.
-	var down:=Vector3.DOWN*.4
-	var girder_depth:=girder_depth_at(c,p,q) if open_span else .4
-	var girder:=Vector3.DOWN*girder_depth
-	c.batch.quad("concrete",p-left+girder,q-right+girder,q+right+girder,p+left+girder,Vector3.DOWN)
-	for side in [-1,1]:
-		var a: Vector3=p+left*side;var b: Vector3=q+right*side
-		c.batch.quad("concrete",a+girder,b+girder,b,a,left.normalized()*side)
-		if not _bridge_edge_joins_road(c,feature.id,a,b):
-			c.batch.beam("concrete",a+Vector3.UP*.12,b+Vector3.UP*.12,.20,Color.WHITE,.24)
-			for y in [.55,1.05]:c.batch.beam("metal",a+Vector3.UP*y,b+Vector3.UP*y,.055)
-			if floori(phase/2)!=floori((phase+length)/2):c.batch.beam("metal",a+Vector3.UP*.2,a+Vector3.UP*1.05,.055)
-	if open_span:preload("res://game/crossing_dressing_over.gd").rob(c,feature,p,q,left,right,girder_depth) # over the railway: screens, plates, stains (docs/crossings-and-bridges.md)
-	if not open_span:
-		if c.road_supports==null:c.road_supports=Support.new(c.tile_features,WIDTHS)
-		var top: Array[Vector3]=[p-left+down,q-right+down,q+right+down,p+left+down]
-		var plan: Dictionary=c.road_supports.plan(c,feature.id,top,p,q)
-		if not plan.is_empty():c.road_supports.pending.append(plan);return
-	if floori(phase/24)==floori((phase+length)/24):return
-	var mid:=p.lerp(q,.5)
-	var absolute: Vector3=mid+c.origin
-	if c.geo.vegetation_clearance!=null and not c.geo.vegetation_clearance.clear(Vector2(absolute.x,absolute.z),2):return
-	# Never place a bridge pier on a different mapped road beneath the deck.
-	for other in c.tile_features:
-		if other.kind!="road" or other.id==feature.id:continue
-		for line in c._lines(other.geometry):
-			for i in range(1,line.size()):
-				var a:=Vector2(line[i-1][0],line[i-1][1]);var b:=Vector2(line[i][0],line[i][1])
-				if Vector2(mid.x,mid.z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(mid.x,mid.z),a,b))<6:return
-	var bottom: float=minf(c._ground(mid.x,mid.z)-.4,mid.y-girder_depth-.2)
-	var cap_top: float=mid.y-girder_depth
-	var height:=cap_top-PIER_CAP_DEPTH-bottom
-	if height<=.4:return
-	# Hammerhead pier: a broad column under the deck centre and a crosshead
-	# carrying the girders across the full deck width.
-	var along:=(q-p);along.y=0
-	if along.length_squared()<.0001:return
-	var basis:=Basis.looking_at(along.normalized())
-	var deck_width: float=(left.length()+right.length())
-	c.batch.box("concrete",Vector3(mid.x,bottom+height*.5,mid.z),Vector3(clampf(deck_width*.32,1.4,3.6),height,1.5),Color.WHITE,basis)
-	c.batch.box("concrete",Vector3(mid.x,cap_top-PIER_CAP_DEPTH*.5,mid.z),Vector3(maxf(2.4,deck_width-.6),PIER_CAP_DEPTH,1.8),Color.WHITE,basis)
+	# Deck, barriers, girders, ramps' walls and piers (docs/road-bridges.md).
+	preload("res://game/road_bridge_works.gd").piece(c,feature,p,q,left,right,phase,length,width_of(feature.tags),open_span)
 
 static func _bridge_edge_joins_road(c,way: String,a: Vector3,b: Vector3) -> bool:
 	# Open raised junctions/slip roads instead of putting a coping/guardrail

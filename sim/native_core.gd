@@ -8,6 +8,9 @@ const EXTENSION := "res://tools/native/railcore/railcore.gdextension"
 const LIBRARY := "res://.local/native_bin/railcore.dll"
 static var _checked := false
 static var _available := false
+## The scenery's threads ask too: two at once each loaded the library, and the game crashed at its start
+## (28 December 2026). `_checked` is set only once the answer stands.
+static var _asking := Mutex.new()
 
 
 static func requested() -> bool:
@@ -35,7 +38,15 @@ static func verify_requested() -> bool:
 static func available() -> bool:
 	if _checked:
 		return _available
-	_checked = true
+	_asking.lock()
+	if not _checked:
+		_available = _load()
+		_checked = true
+	_asking.unlock()
+	return _available
+
+
+static func _load() -> bool:
 	# The editor's import registers the extension for the project when the
 	# library exists; a bare script run may have to load it here.
 	if not ClassDB.class_exists(&"RailTrack"):
@@ -46,10 +57,14 @@ static func available() -> bool:
 			# and its description beside the executable.
 			if FileAccess.file_exists(packaged()):
 				GDExtensionManager.load_extension(packaged())
-	_available = ClassDB.class_exists(&"RailTrack") and ClassDB.can_instantiate(&"RailTrack")
-	if not _available:
+	var there := ClassDB.class_exists(&"RailTrack") and ClassDB.can_instantiate(&"RailTrack")
+	# A library older than these scripts would answer some questions otherwise than they do.
+	if there and not ClassDB.class_has_method(&"RailTrack", &"set_standing"):
+		push_error("The railcore library is older than the scripts: build it again (tools/native/railcore/build.bat). Using the script path.")
+		return false
+	if not there:
 		push_error("Native core requested, but the railcore extension is not built (tools/native/railcore/build.bat). Using the script path.")
-	return _available
+	return there
 
 
 ## True when the scenery's native classes (RailGround, RailClear) answer. Asked on hot
@@ -96,13 +111,15 @@ static func build(w) -> RefCounted:
 	core.set_nodes(offsets, node_edges)
 	var point_ids := PackedStringArray(); var point_nodes := PackedInt32Array()
 	var trunk := PackedInt32Array(); var normal := PackedInt32Array(); var reverse := PackedInt32Array()
-	var states: Array = []; var clearances := PackedFloat64Array()
+	var states: Array = []; var clearances := PackedFloat64Array(); var standing := PackedFloat64Array()
 	for id in g.switches:
 		var sw: Dictionary = g.switches[id]
 		point_ids.append(id); point_nodes.append(node_at[id])
 		trunk.append(edge_at[sw.trunk]); normal.append(edge_at[sw.normal]); reverse.append(edge_at[sw.reverse])
 		states.append(sw); clearances.append(float(sw.clearance))
+		standing.append(preload("res://sim/berth_clearance.gd").short_of(sw, sw.trunk))
 	core.set_points(point_ids, point_nodes, trunk, normal, reverse, clearances, states)
+	core.set_standing(standing)
 	var signal_at := {}
 	var signal_ids := PackedStringArray(); var signal_edges := PackedInt32Array(); var signal_dirs := PackedInt32Array()
 	var signal_s := PackedFloat64Array(); var signal_hashes := PackedInt64Array()

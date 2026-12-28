@@ -156,11 +156,20 @@ static func mesh_of_lanes() -> ArrayMesh:
 ## user, "water is flowing well after rain stopped".) The first call takes the rain as it is.
 const RUNOFF_GATHER := 4.0
 const RUNOFF_DRAIN := 25.0
+## A dry roof first takes the rain itself: about ROOF_TAKES mm wet its sheets, laps and gutters before anything
+## leaves the eave (a storm's in ten seconds, heavy rain's in half a minute, light rain's in eight minutes, a drizzle's
+## in over half an hour). It dries again over ROOF_DRIES.
+const ROOF_TAKES := .25
+const ROOF_DRIES := 1500.0
 var _runoff := -1.0
+var _roof := 0.0            # how much of ROOF_TAKES the roofs hold now, 0..1
 func runoff(delta: float, rain: float, wet: float) -> float:
-	if _runoff < 0.0: _runoff = rain
-	var tau := RUNOFF_GATHER if rain > _runoff else RUNOFF_DRAIN
-	_runoff = lerpf(rain, _runoff, exp(-maxf(delta, 0.0) / tau))
+	if _runoff < 0.0: _runoff = rain; _roof = 1.0 if rain > 0.0 or wet > .5 else 0.0
+	if rain > 0.0: _roof = minf(_roof + maxf(delta, 0.0) * WeatherGround.rain_mm(rain) / 3600.0 / ROOF_TAKES, 1.0)
+	else: _roof *= exp(-maxf(delta, 0.0) / ROOF_DRIES)
+	var sheds := rain * smoothstep(.6, 1.0, _roof)
+	var tau := RUNOFF_GATHER if sheds > _runoff else RUNOFF_DRAIN
+	_runoff = lerpf(sheds, _runoff, exp(-maxf(delta, 0.0) / tau))
 	if rain <= 0.0: _runoff = minf(_runoff, wet)
 	return _runoff
 
@@ -168,10 +177,10 @@ func runoff(delta: float, rain: float, wet: float) -> float:
 ## the corrugations, the tiles' laps and the gutters), never a flow: a few slow drips a lane
 ## (lane_data at under .12), none once the surfaces have dried. Rises only with real rain.
 const TAIL := .12
-const TAIL_FADE := 400.0
+const TAIL_FADE := 520.0
 var _tail := 0.0
 func drip_tail(delta: float, rain: float, wet: float) -> float:
-	if rain > .2: _tail = TAIL
+	if rain > .2 and _roof > .95: _tail = TAIL
 	else: _tail *= exp(-maxf(delta, 0.0) / TAIL_FADE)
 	if wet < .15: _tail = minf(_tail, wet * .5)
 	if _tail < .021: _tail = 0.0
@@ -222,7 +231,7 @@ func _update(delta: float, rain: float, wet: float, wind: Vector2) -> void:
 				_snap_until = Time.get_ticks_msec() + 2000; step = 0.0
 		_clock_was = clock
 	if Time.get_ticks_msec() < _snap_until:
-		_runoff = rain; _tail = TAIL if rain > .2 else 0.0
+		_runoff = rain; _roof = 1.0 if wet > .5 else 0.0; _tail = TAIL if rain > .2 else 0.0
 	var flowing := runoff(step, rain, wet)
 	var water := maxf(flowing, drip_tail(step, rain, wet))
 	_sheet_water = flowing

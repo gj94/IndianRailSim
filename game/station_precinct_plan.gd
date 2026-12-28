@@ -4,7 +4,7 @@ const Placement:=preload("res://game/coastal_station_placement.gd")
 const Building:=preload("res://game/kerala_station_building.gd")
 static func plans(world: RailWorld,station: Dictionary) -> Array:
 	var road: String=station.platform_tracks[0]
-	var mid: float=world.graph.edges[road].length*.5
+	var mid: float=preload("res://sim/berth_clearance.gd").heart(world.graph.edges[road])
 	var p:=world.graph.position(road,mid)
 	var f:=world.graph.tangent(road,mid,1);f=Vector3(f.x,0,f.z).normalized()
 	var r:=f.cross(Vector3.UP)
@@ -78,7 +78,7 @@ static func _standin(world: RailWorld,station: Dictionary,p: Vector3,f: Vector3,
 	var face:=_outer_left_face(station)
 	if not face.is_empty():
 		var edge: String=face.edge
-		var s: float=world.graph.edges[edge].length*.5
+		var s: float=preload("res://sim/berth_clearance.gd").heart(world.graph.edges[edge])
 		var ff:=world.graph.tangent(edge,s,1);ff=Vector3(ff.x,0,ff.z).normalized()
 		var rr:=ff.cross(Vector3.UP)
 		var rear: Vector3=world.graph.position(edge,s)+rr*float(face.platform_side)*(2.02+float(face.platform_width))

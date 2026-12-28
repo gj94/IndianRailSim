@@ -134,13 +134,11 @@ func test_walker_footprints_leave_the_waiting_crowd_clear():
 	# platform_navigation.gd blocks the furniture's footprints (station_furniture.footprints);
 	# nobody of the planned waiting crowd (platform_crowd_plan.gd) stands inside one.
 	var Kerala := preload("res://sim/layouts/kerala_coast.gd")
-	var Times := preload("res://persistence/railway_times.gd")
 	var Bands := preload("res://game/station_platform_bands.gd")
 	var Furniture := preload("res://game/station_furniture.gd")
 	Kerala.todays_railway(false)
-	var catalogue := Times.catalogue()
-	if not catalogue.ok: return "no catalogue: " + str(catalogue.reason)
-	var w: RailWorld = Times.load_state(catalogue.data.states[0]).world
+	var w := Kerala.build(true)
+	Kerala.todays_railway()
 	var checked:=0;var bad:=[]
 	for station: Dictionary in w.stations:
 		if station.get("platform_tracks",[]).is_empty():continue

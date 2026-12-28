@@ -24,8 +24,10 @@ void vertex() {
 // Trodden murram: laterite, browned and dulled by dust and rain, not the raw
 // pink-red of a fresh cut.
 vec3 cess_soil(vec3 soil, float n) {
-	float g = dot(soil, vec3(.3,.59,.11));
-	return mix(vec3(g), soil, .30) * vec3(.62,.53,.44) * (.85 + n * .3);
+	// The same colours as the path beyond it (geographic_ground.gdshaderinc murram).
+	float g = dot(soil, vec3(.299,.587,.114));
+	vec3 grit = mix(vec3(g/.071), soil/vec3(.130,.049,.027), .35);
+	return min(grit, vec3(2.0)) * vec3(.165,.100,.058) * (.8 + n * .4);
 }
 
 // Spilled granite from the ballast toe, the same mineral and tone as the bed.
@@ -39,7 +41,8 @@ void fragment() {
 	float footprint = length(fwidth(wpos.xz));
 	float n = texture(noise_tex, wpos.xz / 9.0).r;
 	// The outer cess is broken by the field's grass, which grows in to the path.
-	if (lateral > 3.0 + n * .9) {
+	float tuft = texture(noise_tex, wpos.xz / 2.7 + vec2(.27,.51)).r;
+	if (lateral > 3.0 + n * .45 + smoothstep(.3, .7, tuft) * .45) {
 		discard;
 	}
 	vec2 p = wpos.xz / 3.0;
@@ -85,7 +88,9 @@ void fragment() {
 		float spill_now = 1.0 - smoothstep(2.5, 2.95, lateral + (n - .5) * .5);
 		float gather = (1.0-smoothstep(.0, .45, abs(lateral-3.05)))*.55 - spill_now*.6 + land_gather(wpos.xz)*.6;
 		float wet = land_wetness(wpos.xz, gw, gather, footprint);
-		ALBEDO *= mix(1.0, mix(.50, .62, spill_now), wet);
+		// (The red earth stays dark for hours by what it has soaked up; the spilled stones by their film.)
+		float dark = max(wet, (1.0-spill_now)*.85*smoothstep(.10, .45, gw.y));
+		ALBEDO *= mix(1.0, mix(.50, .62, spill_now), dark);
 		ALBEDO = mix(ALBEDO, ALBEDO*vec3(1.05,.95,.88), wet*(1.0-spill_now));
 		ROUGHNESS = mix(ROUGHNESS, mix(mix(.55, .32, film_sheet(gw)), mix(.55, .34, film_sheet(gw)), spill_now), wet);
 		SPECULAR = mix(SPECULAR, .45, wet);

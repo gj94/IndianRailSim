@@ -612,9 +612,9 @@ func _process(delta: float) -> void:
 	_spike_mark("shelter")
 	_apply_look(false)
 	_spike_mark("apply look")
-	# With the field the rain view is made at the start, not when the first shower comes (a
-	# hitch as a cell came into range); dry, it costs nothing.
-	if rain_view==null and (rain>0.0 or target>0.0 or field):
+	# The rain view is made on the first frame, behind the loading screen, in every weather: made
+	# when the first rain was asked for it took one frame of 69 ms. Dry, it costs nothing.
+	if rain_view==null:
 		rain_view=preload("res://game/weather_rain.gd").new()
 		rain_view.name="WeatherRain";rain_view.driver=self;rain_view.game=game
 		add_child(rain_view)

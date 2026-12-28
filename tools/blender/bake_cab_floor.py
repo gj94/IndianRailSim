@@ -6,9 +6,14 @@ only the rows of the cab again, from the models the game itself draws: the vehic
 resting cab, and the desk's model in its place, turned for the rear cab. All other rows stay.
 
 blender --background --factory-startup --python tools/blender/bake_cab_floor.py -- \
-    <key> <desk.glb or -> <z from> <z to> <floor height> [--one] [--compare]
+    <key> <desk.glb or -> <z from> <z to> <floor height> [--one] [--compare] [--own --doors=x,z[;x,z]]
 z: along the front cab as the game has it, towards the front negative. --one: no rear cab.
 "-" as the desk: the vehicle as it is. --compare: write nothing, say how the rows differ.
+--own: a vehicle without grids in data/interiors (the WAGs: nobody could stand up in them). Its grids are made
+new, with nothing but its cabs in them, and go to assets/models/cabs/floors.json, which game/cab/floors.gd adds
+to the others; data/interiors stays as it is. --over (instead of --own): a vehicle whose grids are in data/interiors gets
+changed copies of them in the same file, which stand in place of the old ones (the Amrit Bharat's WAP5). --doors: the front cab's side doors on the right of the vehicle,
+as platform_walk.gd wants them; the left ones and the rear cab's are made from them.
 """
 import bpy, json, math, os, sys
 from pathlib import Path
@@ -54,10 +59,26 @@ cabs = [(z0, z1, own)]
 if '--one' not in flags:
     cabs.append((-z1, -z0, [tuple(Vector((-p.x, p.y, -p.z)) for p in t) for t in own]))
 
+OWN = ROOT / 'assets/models/cabs/floors.json'
+own_file = '--own' in flags or '--over' in flags
+if '--over' in flags:
+    floors = json.loads(OWN.read_text(encoding='utf-8')) if OWN.exists() else {}
+    floors[key] = dict(over=True, **{state: json.loads((ROOT / 'data/interiors' / name).read_text(encoding='utf-8'))[key] for state, name in (('closed', 'walkways.json'), ('open', 'walkways_open.json'))})
+elif own_file:
+    pin = json.loads((ROOT / 'assets/models/ported/manifest.json').read_text(encoding='utf-8'))[key]
+    floors = json.loads(OWN.read_text(encoding='utf-8')) if OWN.exists() else {}
+    def empty(step, origin, width, rows, **more):
+        return dict(step=step, radius=RADIUS, heights=list(HEIGHTS), origin=origin, width=width, side_doors=[], standing=['0' * width] * rows, crouching=['0' * width] * rows,
+            floor_mm=[[0] * width for _ in range(rows)], source_sha256=pin['source_sha256'], source_revision=pin.get('source_revision', ''), **more)
+    half = 9.52
+    spots = [tuple(float(q) for q in d.split(',')) for f in flags if f.startswith('--doors=') for d in f[8:].split(';')]
+    doors = [dict(point=[s * x, e * z], source_object=n) for x, z in spots for e, n in ((1, 'front'), (-1, 'rear')) if e > 0 or '--one' not in flags for s in (1, -1)]
+    floors[key] = dict(closed=empty(.08, [-1.48, -half], 37, 238), open=empty(.04, [-1.5, -half], 75, 476, open_doors=[], gangway_ends=[], gangway_floor=1.34, gangway_join=11.65), doors=doors)
+
 for name in ('walkways.json', 'walkways_open.json'):
-    path = ROOT / 'data/interiors' / name
-    data = json.loads(path.read_text(encoding='utf-8'))
-    grid = data[key]
+    path = OWN if own_file else ROOT / 'data/interiors' / name
+    data = floors if own_file else json.loads(path.read_text(encoding='utf-8'))
+    grid = data[key]['closed' if name == 'walkways.json' else 'open'] if own_file else data[key]
     step, origin = grid['step'], grid['origin']
     for low, high, desk_tris in cabs:
         tris = [t for t in vehicle + desk_tris if near(t, low - .5, high + .5)]

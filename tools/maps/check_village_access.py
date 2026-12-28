@@ -9,6 +9,7 @@ sys.path.insert(0,str(ROOT/'.local/kerala-route/python'))
 from shapely.geometry import Polygon,LineString,shape
 from shapely.strtree import STRtree
 from shapely import affinity
+import shifted_roads
 
 def audit(report,context):
     rail_lines=[LineString([(p[0],p[2]) for p in r['points']]) for r in context['rails']]
@@ -19,7 +20,7 @@ def audit(report,context):
     for row in report['paths']:
         x,z=row['tile'];offset=(x*512,z*512)
         if (x,z) not in tiles:
-            features=json.loads((ROOT/f'data/routes/kerala_coast/tiles/{x}_{z}.json').read_text(encoding='utf-8'))['features']
+            features=shifted_roads.apply((x,z),json.loads((ROOT/f'data/routes/kerala_coast/tiles/{x}_{z}.json').read_text(encoding='utf-8'))['features'])
             obstacles=[];ids=[];labels=[];roads={}
             for f in features:
                 geom=affinity.translate(shape(f['geometry']),*offset).buffer(0) if f['kind'] in ('water','building') else affinity.translate(shape(f['geometry']),*offset)

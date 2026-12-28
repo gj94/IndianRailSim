@@ -63,3 +63,8 @@ kind now fails loudly (an error that the dictionary is read-only, the mesh or ma
 but not kept) instead of racing. Add it to the preload. A headless journey start (V011,
 111 sections streamed) gave no such error. A script error inside a locked section leaves the lock
 held and every builder hangs: keep material work outside locks.
+**A builder that asks the renderer something waits for the main thread** (27 Dec 2026). So it must not hold a lock the
+main thread may want. The far canopy's meshes (`_far_mesh`) were made by the first builder that needed one, under
+`_tune_lock`; they are all made in the set-up now (`Library.prepare_far()`). A test that builds a section on a thread
+and simply waits for it hangs for the same reason (the tiles without detail did): the test's fault, not the game's.
+Call `RenderingServer.force_sync()` while waiting, as `tests/test_closed_table.gd` does.

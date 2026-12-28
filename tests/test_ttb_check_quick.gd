@@ -67,6 +67,18 @@ func test_running_too_fast_is_an_error_with_a_fix():
 	if not of(Checker.quick(doc([s])), "run_too_fast").is_empty():return "The fix did not fix it"
 	return true
 
+## A speed limit by the clock that is lifted while the train is on its way: not too fast for the whole way under the
+## night's limit, when it does most of the way under the day's.
+func test_a_run_into_the_quicker_hours_is_not_too_fast():
+	var m := Network.model(true)
+	if m.timed.is_empty():return true
+	var codes := ["PGT", "PTJ"]
+	var fast := func(start: int) -> Array: return of(Checker.quick(doc([booked("S1", "lhb", codes, start, .02)])), "run_too_fast")
+	if fast.call(2 * 3600).is_empty():return "By night the day's running time is too short, and nothing was said"
+	var into: Array = fast.call(6 * 3600 - 600)
+	if not into.is_empty():return "Into the day: %s" % into[0].message
+	return true
+
 func test_far_too_slow_is_a_warning():
 	var s := booked("S1", "memu3", ["ERS", "KUMM", "AROR"], 21600)
 	s.calls[2].arr = int(s.calls[1].dep) + 3600
@@ -82,6 +94,26 @@ func test_a_short_dwell_is_a_warning():
 	var exchange: Array = Dwell.exchanges("S1", "icf", [true, false, false], "express")
 	if float(short[0].detail.exchange_s) < 30.0 or float(short[0].suggestion.dep) < float(s.calls[1].arr) + float(short[0].detail.exchange_s):return "Exchange %s, fix %s" % [short[0].detail, short[0].suggestion]
 	if exchange.size() != 3:return "Exchanges %s" % exchange
+	return true
+
+## A start at a station without a depot, and a train with time in hand that comes to the same road early: it is there before
+## the rake is, and the start waits it out.
+func test_a_start_whose_road_an_early_train_may_take():
+	var a := booked("S1", "memu3", ["KTYM", "CGV"], 21600)
+	var wanted := func(late: int, platform: String) -> Array:
+		var b := booked("S2", "lhb", ["ETM", "KTYM", "CGV"], 21600, .02)
+		var minutes: int = 21600 + 7 * 60 - int(b.calls[1].arr) # due 7 min after the start, whenever it could be there
+		for c: Dictionary in b.calls:
+			for key in ["arr", "dep"]:
+				if float(c.get(key, -1)) >= 0:c[key] = int(c[key]) + minutes
+		b.calls[0].dep = int(b.calls[0].dep) - late * 60
+		b.calls[1].platform = platform
+		a.calls[0].platform = "KTYM_P1"
+		return of(Checker.quick(doc([a, b])), "start_road_wanted")
+	var early: Array = wanted.call(5, "KTYM_P1")
+	if early.size() != 1 or early[0].service != "S1" or early[0].severity != "warn":return "With 5 min in hand: %s" % [early]
+	if not wanted.call(0, "KTYM_P1").is_empty():return "A train that cannot be early is said to be"
+	if not wanted.call(5, "KTYM_P4").is_empty():return "A train to another platform takes this one"
 	return true
 
 func test_document_faults_are_left_to_validate():
@@ -173,6 +205,54 @@ func test_two_trains_on_one_platform_clash():
 	if not clash[0].suggestion.has("platform") or clash[0].suggestion.platform == "ERS_P1":return "No other platform offered: %s" % clash[0].suggestion
 	b.calls[0].platform = clash[0].suggestion.platform
 	if not of(Checker.quick(doc([a, b])), "platform_clash").is_empty():return "The other platform clashes too"
+	return true
+
+## A train that starts at `code` going `direction`, and what its platform is kept for.
+static func kept_before(code: String, other: String) -> float:
+	var road := ""
+	var m := Network.model()
+	for r: String in m.stations[code].roads:
+		if m.roads[r].face and Network.capacity(m, r) > 300.0:
+			road = r
+			break
+	# A second train that leaves the same road `gap` minutes earlier: the least gap that does not clash.
+	for gap in range(2, 40):
+		var a := booked("S1", "memu3", [code, other], 36000 - gap * 60)
+		var b := booked("S2", "memu3", [code, other], 36000)
+		a.calls[0].platform = road
+		b.calls[0].platform = road
+		if of(Checker.quick(doc([a, b])), "platform_clash").is_empty():return gap * 60.0
+	return INF
+
+func test_a_platform_is_kept_for_a_rake_as_the_game_brings_it():
+	# Ways out with a depot road that way, and ways without at a station that has a depot.
+	var m := Network.model()
+	var with := -1.0
+	var without := -1.0
+	for i in range(1, m.order.size() - 1):
+		var st: Dictionary = m.stations[m.order[i]]
+		if not st.depot:continue
+		for d in [1, -1]:
+			var other: String = m.order[i + d]
+			if not Checker.minimum_run("memu3", [st.code, other], true, true).ok or m.stations[other].s == st.s or signf(m.stations[other].s - st.s) != d or m.stations[other].line != st.line:continue
+			if m.stations[other].roads.is_empty() or not m.stations[other].open:continue
+			var kept := kept_before(st.code, other)
+			if is_inf(kept):continue
+			if float(st.depot_lead[str(d)]) == 0.0 and without < 0.0:without = kept
+			elif float(st.depot_lead[str(d)]) == 720.0 and with < 0.0:with = kept
+		if with >= 0.0 and without >= 0.0:break
+	if with < 0.0 or without < 0.0:return "No station to test with: %s, %s" % [with, without]
+	if with - without < 180.0:return "Kept %d s with a depot that way, %d s without" % [with, without]
+	return true
+
+func test_a_train_from_beyond_the_map_has_no_rake_to_make_ready():
+	var a := booked("S1", "memu3", ["ERS", "KUMM"], 21600)
+	var b := booked("S2", "memu3", ["ERS", "KUMM"], 21960)
+	a.calls[0].platform = "ERS_P1"
+	b.calls[0].platform = "ERS_P1"
+	if of(Checker.quick(doc([a, b])), "platform_clash").size() != 1:return "Two starts 6 min apart do not clash"
+	b.calls[0].edge_arr = 21900
+	if not of(Checker.quick(doc([a, b])), "platform_clash").is_empty():return "A train from beyond the map is given time for a rake"
 	return true
 
 func test_opposing_trains_on_a_single_line_meet():
