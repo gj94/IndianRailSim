@@ -46,7 +46,8 @@ static func _take(rows: Array) -> void:
 		for p: Array in b.line:
 			if not line.is_empty(): run += Vector2(line[-1].x, line[-1].z).distance_to(Vector2(p[0], p[2]))
 			line.append(Vector3(p[0], p[1], p[2])); at.append(run)
-		var bed := {line = line, at = at, long = run, wide = b.wide, reach = b.reach, face = float(b.face), deep = float(b.deep), inner = b.get("inner", [0.0, 0.0]), slant = tan(float(row.get("turn", 0.0)))}
+		var bed := {line = line, at = at, long = run, wide = b.wide, reach = b.reach, face = float(b.face), deep = float(b.deep), inner = b.get("inner", [0.0, 0.0]), slant = tan(float(row.get("turn", 0.0))), roads = []}
+		for r: Array in b.get("roads", []): bed.roads.append([Vector3(r[0], r[1], r[2]), Vector3(r[3], r[4], r[5]), float(r[6])])
 		row.parsed = bed
 		var far := maxf(float(b.wide[0]) + float(b.reach[0]), float(b.wide[1]) + float(b.reach[1]))
 		for i in range(1, line.size()):
@@ -137,8 +138,23 @@ static func ground(x: float, z: float, height: float) -> float:
 		var inside: float = minf(a - float(bed.inner[0]), float(bed.long) - float(bed.inner[1]) - a)
 		if inside <= 0.0: continue
 		var y: float = q.y - minf(float(bed.deep), float(bed.face) + maxf(0.0, inside - SEAT) / SLOPE)
-		if y >= height: continue
+		if y >= height:
+			# The land lies lower than the hollow would, by an abutment's foot: a road there may still lie lower.
+			if not bed.roads.is_empty(): height = minf(height, _ledge(bed.roads, Vector2(x, z), height))
+			continue
+		var land := height
 		height = lerpf(y, height, smoothstep(0.0, reach, out)) if out > 0.0 else y
+		if not bed.roads.is_empty(): height = minf(land, _ledge(bed.roads, Vector2(x, z), height))
+	return height
+
+## A road through the hollow beside the stream lies on ground of its own, half a metre wider than it on each side:
+## the bed is deeper than the road, and an abutment's slope would cover it.
+static func _ledge(roads: Array, p: Vector2, height: float) -> float:
+	for road: Array in roads:
+		var a := Vector2(road[0].x, road[0].z); var ab := Vector2(road[1].x, road[1].z) - a
+		var t := clampf((p - a).dot(ab) / maxf(.0001, ab.length_squared()), 0.0, 1.0)
+		var beside: float = maxf(0.0, p.distance_to(a + ab * t) - float(road[2]) - .5) / SLOPE; var level := lerpf(road[0].y, road[1].y, t) - .07
+		height = clampf(height, level - beside, level + beside)
 	return height
 
 ## The most a stream's water may stand at x, z: in the hollow under a bridge 0.3 m over its bed, for the ribbon lies
@@ -163,6 +179,10 @@ static func cells() -> Dictionary:
 			if seen.has(bed.line): continue
 			seen[bed.line] = true
 			var line: PackedVector3Array = bed.line
+			for road: Array in bed.roads:
+				var from := Vector2(road[0].x, road[0].z); var to := Vector2(road[1].x, road[1].z); var beside: Vector2 = (to - from).normalized().orthogonal() * (float(road[2]) + 1.5)
+				for m in ceili(from.distance_to(to) / 4.0) + 1:
+					for q: Vector2 in [from.move_toward(to, m * 4.0) - beside, from.move_toward(to, m * 4.0), from.move_toward(to, m * 4.0) + beside]: out[Vector2i(floori(q.x / 8), floori(q.y / 8))] = true
 			for i in range(1, line.size()):
 				var a := Vector2(line[i - 1].x, line[i - 1].z); var b := Vector2(line[i].x, line[i].z); var r := (b - a).normalized().orthogonal() * -1.0
 				for m in ceili(a.distance_to(b) / 4.0) + 1:

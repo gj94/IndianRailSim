@@ -131,6 +131,7 @@ func _init(data: Dictionary = {},from=null) -> void:
 		for key in range(floori((s-850)/500),ceili((s+850)/500)+1):
 			station_bins[key]=maxf(station_bins.get(key,32),width)
 	bridges=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"structures.json")).bridges+extra_bridges
+	preload("res://game/water_levels.gd").bridges(bridges)
 	# No bridge guessed from a mapped stream inside a tunnel: that stream runs over the hill, and
 	# the room dug under the bridge left a trench across the tunnel's mouth (28 December 2026).
 	bridges=bridges.filter(func(span: Dictionary) -> bool:return span.get("mapped_bridge",true) or not Earthworks.Tunnels.all().any(func(t: Dictionary) -> bool:return span.start<t.end and span.end>t.start))

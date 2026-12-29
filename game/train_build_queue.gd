@@ -19,10 +19,14 @@ static var _catalog:={}
 ## Steps over 30 ms, kept for the benchmark report (capped).
 var slow:=[]
 
+## What game/engine_audio.gd plays for the blowers of a train.
+const BLOWERS := ["res://assets/sounds/journey/fan-vb.wav","res://assets/sounds/journey/fan-wap.wav"]
+
 ## Files a detailed model's materials load the first time it is used.
 static var _detail:={}
-static func detail_paths(model: String) -> Array:
-	if _detail.has(model):return _detail[model]
+static func detail_paths(model: String,dress: String="") -> Array:
+	var name:=model if dress.is_empty() else model+"+"+dress
+	if _detail.has(name):return _detail[name]
 	var paths:=[]
 	var root: String="res://assets/models/ported/%s_detail/"%model
 	if FileAccess.file_exists(root+"materials.json"):
@@ -31,8 +35,10 @@ static func detail_paths(model: String) -> Array:
 		for entry: Dictionary in index.materials:
 			for path: String in [root+"shaders/"+str(entry.shader)]+entry.get("textures",{}).values().map(func(name):return root+"textures/"+str(name)):
 				if path not in paths:paths.append(path)
-	paths.append_array(preload("res://game/far_train.gd").paths(model))
-	_detail[model]=paths
+	paths.append_array(preload("res://game/far_train.gd").paths(model,dress))
+	paths.append_array(preload("res://game/turned_panes.gd").paths(model))
+	if dress=="orange":paths.append(View.Orange.MARKS)
+	_detail[name]=paths
 	return paths
 
 func request(game,id: String,parent: Node3D,audio: bool=true) -> void:
@@ -42,11 +48,12 @@ func request(game,id: String,parent: Node3D,audio: bool=true) -> void:
 	for entry in View.Stock.formation(choice,game.world.trains[id].rake_profile):
 		var model_path: String="res://assets/models/ported/%s.glb"%entry.model
 		if model_path in paths:continue
-		models.append(entry.model)
+		var dress: String=entry.get("dress","")
+		models.append(entry.model if dress.is_empty() else entry.model+"+"+dress)
 		# The model, then what its detailed materials read on first use (shaders,
 		# textures, shadow meshes): loaded here in the background, so assembly on
 		# the main thread finds them ready and does no file reading of its own.
-		for path: String in [model_path]+detail_paths(entry.model):
+		for path: String in [model_path]+detail_paths(entry.model,dress):
 			if path in paths:continue
 			paths.append(path)
 			if not resources.has(path) and not requested.has(path):
@@ -56,6 +63,15 @@ func request(game,id: String,parent: Node3D,audio: bool=true) -> void:
 				else:
 					ResourceLoader.load_threaded_request(path,"PackedScene" if path==model_path else "")
 					requested[path]=true
+	# Its motor blowers: the player's own train has read one of the two at the start, the first
+	# other train that needs the other read it from disk in the middle of a frame (370 ms, once).
+	for path: String in BLOWERS if audio else []:
+		paths.append(path)
+		if resources.has(path) or requested.has(path):continue
+		if DisplayServer.get_name()=="headless":resources[path]=load(path)
+		else:
+			ResourceLoader.load_threaded_request(path)
+			requested[path]=true
 	parent.hide()
 	pending[id]={parent=parent,paths=paths,models=models,resources=[],view=null,audio=audio}
 
@@ -123,10 +139,11 @@ func _preparation_finished(blocking: bool) -> bool:
 func _materials_ready(job: Dictionary,blocking: bool) -> bool:
 	if blocking or DisplayServer.get_name()=="headless":return true
 	if _catalog.is_empty():_catalog=JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/ported/manifest.json"))
-	for model: String in job.models:
-		if prepared.has(model):continue
-		_preparing_model=model
-		_preparing=PoolJob.add_task(View.prepare_materials.bind(resources["res://assets/models/ported/%s.glb"%model],model,_catalog[model]),false,"Train materials")
+	for name: String in job.models:
+		if prepared.has(name):continue
+		var model:=name.get_slice("+",0)
+		_preparing_model=name
+		_preparing=PoolJob.add_task(View.prepare_materials.bind(resources["res://assets/models/ported/%s.glb"%model],model,_catalog[model],name.get_slice("+",1) if "+" in name else ""),false,"Train materials")
 		return false
 	return true
 

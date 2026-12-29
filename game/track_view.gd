@@ -128,6 +128,19 @@ func _sample(eid: String, s: float) -> Dictionary:
 		break
 	return p
 
+## Bed, formation and rails of several pieces of one road in a row are one mesh each: a piece of 64 m of its own for each
+## was 750 of the 4,100 draw calls at Ernakulam (29 December 2026). {base, bed, soil, rails, faces of each} while one is open.
+static var RUN := 1 if OS.get_environment("TRAIN_GAME_OLD_TRAIN_SHADOWS") == "1" else 4 # (one, for measuring only)
+var run := {}
+func open_run(base: Vector3) -> void:
+	run = {base=base,bed=SurfaceTool.new(),soil=SurfaceTool.new(),rails=SurfaceTool.new(),faces=[0,0,0]}
+	for st in [run.bed,run.soil,run.rails]: st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func close_run(parent: Node3D) -> void:
+	if run.faces[0]: _finish(run.bed,parent,materials.ballast,"Ballast")
+	if run.faces[1]: _finish(run.soil,parent,materials.shoulder,"Formation")
+	if run.faces[2]: _finish(run.rails,parent,materials.rail,"Rails")
+	run = {}
+
 func _build_chunk(eid: String, start: float, end: float) -> void:
 	var node := Node3D.new()
 	node.name = eid + "_" + str(int(start))
@@ -159,13 +172,13 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 			var bridge := Works.over(Wear.chainage(graph.edges[eid],p.s))
 			if not bridge.is_empty(): p.fill = Vector2(p.fill.x if p.fill.x<Works.limit(bridge,eid,0) else 0.0,p.fill.y if p.fill.y<Works.limit(bridge,eid,1) else 0.0)
 	var count := pts.size()-1
-	var bed := SurfaceTool.new()
-	var soil := SurfaceTool.new()
-	var rails := SurfaceTool.new()
-	for st in [bed,soil,rails]: st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bed_faces := 0
-	var soil_faces := 0
-	var rail_faces := 0
+	var alone := run.is_empty()
+	if alone: open_run(node.position)
+	var base: Vector3 = run.base
+	var bed: SurfaceTool = run.bed
+	var soil: SurfaceTool = run.soil
+	var rails: SurfaceTool = run.rails
+	var faces: Array = run.faces
 	# Track wear (game/track_wear.gd): colours only, from the road's own data.
 	var worn := Wear.on()
 	var road: Dictionary = graph.edges[eid]
@@ -176,12 +189,12 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 		var mid := _sample(eid,(a.s+b.s)*.5)
 		var stand := Wear.standing(eid,road,mid.s) if worn else 0.0
 		if not mid.shared or mid.primary or absf(mid.gap)>=4.95:
-			_bed_segment(bed,a,b,node.position,false,eid if worn else "")
+			_bed_segment(bed,a,b,base,false,eid if worn else "")
 			# No strip of earth along a bridge: there the ballast lies in the deck's trough.
 			if on_ground or not Works.carried(lerpf(road.get("chainage_start",0.0),road.get("chainage_end",0.0),mid.s/road.length)):
-				_bed_segment(soil,a,b,node.position,true)
-				soil_faces += 1
-			bed_faces += 1
+				_bed_segment(soil,a,b,base,true)
+				faces[1] += 1
+			faces[0] += 1
 		for side in [-1.0,1.0]:
 			if contact_layout.at_gap(eid,mid.s,side): continue
 			# Stock rails follow the two OUTSIDE routes. The two inside tongues
@@ -196,16 +209,12 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 				var v1: Vector2 = PROFILE[k+1]
 				var color := Color.WHITE if k>=7 and k<=10 else Color.BLACK
 				if worn: color = Wear.rail_color(color.r,use,stand)
-				_quad(rails, [a.pos+a.right*(side*RAIL_CENTRE+v0.x*taper)+Vector3.UP*v0.y-node.position,
-					b.pos+b.right*(side*RAIL_CENTRE+v0.x*taper)+Vector3.UP*v0.y-node.position,
-					a.pos+a.right*(side*RAIL_CENTRE+v1.x*taper)+Vector3.UP*v1.y-node.position,
-					b.pos+b.right*(side*RAIL_CENTRE+v1.x*taper)+Vector3.UP*v1.y-node.position],
+				_quad(rails, [a.pos+a.right*(side*RAIL_CENTRE+v0.x*taper)+Vector3.UP*v0.y-base,
+					b.pos+b.right*(side*RAIL_CENTRE+v0.x*taper)+Vector3.UP*v0.y-base,
+					a.pos+a.right*(side*RAIL_CENTRE+v1.x*taper)+Vector3.UP*v1.y-base,
+					b.pos+b.right*(side*RAIL_CENTRE+v1.x*taper)+Vector3.UP*v1.y-base],
 					[Vector2(v0.x,a.s),Vector2(v0.x,b.s),Vector2(v1.x,a.s),Vector2(v1.x,b.s)],color)
-			rail_faces += 1
-	if bed_faces:
-		_finish(bed,node,materials.ballast,"Ballast")
-	if soil_faces:
-		_finish(soil,node,materials.shoulder,"Formation")
+			faces[2] += 1
 	for s in joints:
 		for direction in [-1.0,1.0]:
 			var p := _sample(eid,s+direction*JointLayout.GAP*.5)
@@ -213,8 +222,8 @@ func _build_chunk(eid: String, start: float, end: float) -> void:
 			for side in [-1.0,1.0]:
 				if not contact_layout.at_gap(eid,s,side): continue
 				if p.shared and p.node_distance<p.heel and side==signf(p.gap): continue
-				_cap_rail(rails,p,side,node.position,-direction)
-	if rail_faces: _finish(rails,node,materials.rail,"Rails")
+				_cap_rail(rails,p,side,base,-direction)
+	if alone: close_run(node)
 	var plates := []
 	var single_plates := []
 	for contact in joint_contacts:
@@ -777,19 +786,25 @@ static func _fade(node: GeometryInstance3D, distance: float, margin: float) -> v
 	node.visibility_range_end_margin = margin
 	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
+## Whether blades were still on their way at the last update_points().
+var points_moving := false
 func update_points(immediate: bool = false) -> void:
 	var now := Time.get_ticks_msec()
-	var blend := 1.0 if immediate else 1.0-exp(-12.0*minf((now-_point_tick)*.001,.1))
+	var since := minf((now-_point_tick)*.001,.1) if points_moving else .016 # (at rest it is not asked in every frame)
+	var blend := 1.0 if immediate else 1.0-exp(-12.0*since)
 	_point_tick = now
+	points_moving = false
 	for nid in point_blades:
 		var reverse: bool = graph.switches[nid].reversed
 		for blade in point_blades[nid]:
 			var open: bool = reverse if blade.normal else not reverse
 			var target: Basis = blade.closed*Basis(Vector3.UP,blade.angle if open else 0.0)
 			if blade.node.basis!=target:
+				points_moving = true
 				blade.node.basis = target if immediate or blade.node.basis.is_equal_approx(target) else blade.node.basis.slerp(target,blend)
 		var target_x:=.12 if reverse else 0.0
-		if point_rods[nid].position.x!=target_x:
+		if absf(point_rods[nid].position.x-target_x)>1e-6: # (a place is held in single precision: .12 never was .12)
+			points_moving = true
 			point_rods[nid].position.x=target_x if immediate or is_equal_approx(point_rods[nid].position.x,target_x) else lerpf(point_rods[nid].position.x,target_x,blend)
 
 func _finish(st: SurfaceTool, parent: Node3D, material: Material, label: String) -> void:
@@ -804,6 +819,10 @@ func _finish(st: SurfaceTool, parent: Node3D, material: Material, label: String)
 
 static func _tone(i: int) -> float:
 	return .84+.16*fposmod(i*0.618034,1)
+
+## Sleepers, clips and fishplates lie a few centimetres proud of the ballast: the sun draws their shadows, a headlight
+## does not (train_night_lights.gd; they were a third of what a train standing at a platform by night cost).
+const UNDERFOOT := 1 << 11
 
 func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Material, label: String, distance: float, colors: Array = []) -> void:
 	if transforms.is_empty(): return
@@ -826,6 +845,7 @@ func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Materia
 	mi.visibility_range_end_margin = 18
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	if label=="LooseGranite": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else: mi.layers = UNDERFOOT
 	parent.add_child(mi)
 	preload("res://game/track_detail.gd").attach(mi,label,distance,transforms,colors)
 

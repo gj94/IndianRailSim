@@ -13,6 +13,7 @@ uniform int surface_kind = 0;
 uniform float metres = 2.0;
 #include "res://game/shaders/extreme_surface_detail.gdshaderinc"
 #include "res://game/shaders/weather_wet.gdshaderinc"
+#include "res://game/shaders/roof_bounce.gdshaderinc"
 global uniform vec4 weather_wind;
 #define PASSING_WASH
 #include "res://game/shaders/weather_passing.gdshaderinc"
@@ -205,12 +206,22 @@ void fragment() {
     paint=mix(paint,vec3(lum)*vec3(1.05,.95,.88),trodden*.38);
     paint=mix(paint,vec3(.09,.07,.05),joint*.45);
    }
+   if(style==1 || style==2) {
+    // The floor behind the bands: cement or kota stone gone grey, darker in the open, where the rain
+    // and years of sweeping leave wide water stains; a third darker there than when it was laid.
+    float lum=dot(paint,vec3(.3,.59,.11));
+    paint=mix(paint,vec3(lum)*vec3(1.0,.985,.94),.5)*mix(.90,.60,open_air);
+    float wide=noise(UV*vec2(.23,.12)+vec2(23.0,5.0))*.55+noise(UV*vec2(.75,.5)+vec2(31.0,2.0))*.45;
+    paint*=1.0-smoothstep(.42,.60,wide)*mix(.14,.42,open_air);
+    float brown=noise(UV*vec2(.31,.17)+vec2(3.0,47.0));
+    paint*=mix(vec3(1.0),vec3(.98,.90,.78),smoothstep(.40,.75,brown)*mix(.5,1.0,open_air));
+   }
    float blot=noise(UV*vec2(1.3,.9)+vec2(7.0,0.0))*.6+noise(UV*4.1)*.4;
    paint*=1.0-smoothstep(.62,.80,blot)*.22;
    vec2 spit_cell=floor(UV/.9);
    vec2 spit_at=(vec2(hash(spit_cell+vec2(5.0,1.0)),hash(spit_cell+vec2(2.0,9.0)))-.5)*.6;
-   float spit=(1.0-smoothstep(.03,.09+noise(UV*14.0)*.05,length(fract(UV/.9)-.5-spit_at)))*step(.86,hash(spit_cell+vec2(11.0,4.0)));
-   paint=mix(paint,vec3(.24,.055,.04),spit*.75);
+   float spit=(1.0-smoothstep(.03,.09+noise(UV*14.0)*.05,length(fract(UV/.9)-.5-spit_at)))*step(.93,hash(spit_cell+vec2(11.0,4.0)));
+   paint=mix(paint,vec3(.13,.040,.028),spit*.7);
    // Cast-iron drain gratings along the rear of a side platform, every 15 m.
    float code=COLOR.a-(COLOR.a>.5 ? .5 : 0.0);
    if(code>.001 && UV2.y>.5) {
@@ -280,12 +291,15 @@ void fragment() {
   // The shade also takes a warm cast: real shed floors are lit by the sunlit
   // ground and walls around them, not by blue sky alone.
   float shade=clamp(UV2.y,0.0,1.0);
-  AO=1.0-shade*.55;
+  // (The bounced light knows the roof itself; more than a tenth here counted its shade twice: the floor was
+  // fifty times darker than in the sun, where photographs show ten to twenty.)
+  AO=1.0-shade*.10;
   AO_LIGHT_AFFECT=0.0;
   ALBEDO*=mix(vec3(1.0),vec3(1.16,1.02,.80),shade);
   // Matt cement and stone: little sky sheen at the driver's grazing angle.
   SPECULAR=.20*(1.0-shade*.8);
   ROUGHNESS=clamp(ROUGHNESS+.10+shade*.08,.15,1.0);
+  EMISSION=roof_bounce(ALBEDO,.8)*shade;
  }
  if(extreme_detail>0.0 && surface_kind!=5) {
   float strength=clamp(extreme_detail,0.0,1.0);

@@ -25,6 +25,9 @@ trains; a view that jumps changes the near ones at once.
 Night is in the far form too: lit windows glow as brightly as the full model's (compared for the Vande
 Bharat and the MEMU), and rain darkens the paint.
 
+The own shadows of the MEMU and DEMU coaches come from one joined shape for each part of the coach since 29 December 2026
+(`game/train_shadow_shapes.gd`, made by the build; `docs/performance.md`, "big stations by night"). Their glass throws none.
+
 ## Measured
 High preset, Direct3D 12, native core, RTX 4090 laptop. Same moment, picture standing still; the
 two forms switched in one run, two rounds each. "Other trains" is the difference to hiding them.

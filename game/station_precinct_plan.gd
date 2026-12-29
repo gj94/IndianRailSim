@@ -75,13 +75,17 @@ static func _standin(world: RailWorld,station: Dictionary,p: Vector3,f: Vector3,
 	var halt: bool=station.get("through_halt",false) or cabin
 	var building: Vector3=p+r*(left-(9.0 if cabin else 26.0))
 	var basis:=Basis(f,Vector3.UP,r)
-	var face:=_outer_left_face(station)
-	if not face.is_empty():
+	# On the left of the line, or on the right where the outer platform is there (Tirur, Palakkad,
+	# Tirunelveli: so it is on the map too).
+	var face:=_outer_face(station,-1.0)
+	if face.is_empty():face=_outer_face(station,1.0)
+	if not face.is_empty() and not cabin:
 		var edge: String=face.edge
 		var s: float=preload("res://sim/berth_clearance.gd").heart(world.graph.edges[edge])
 		var ff:=world.graph.tangent(edge,s,1);ff=Vector3(ff.x,0,ff.z).normalized()
-		var rr:=ff.cross(Vector3.UP)
-		var rear: Vector3=world.graph.position(edge,s)+rr*float(face.platform_side)*(2.02+float(face.platform_width))
+		ff*=-float(face.platform_side)
+		var rr:=ff.cross(Vector3.UP) # towards the tracks
+		var rear: Vector3=world.graph.position(edge,s)-rr*(2.02+float(face.platform_width))
 		building=rear-rr*(size.y*.5+.35)
 		basis=Basis(ff,Vector3.UP,rr)
 	var back: float=size.y*.5+.35
@@ -92,13 +96,27 @@ static func _standin(world: RailWorld,station: Dictionary,p: Vector3,f: Vector3,
 		building=building,footprint=size,half=half,front=front,outer=front,back=back,major=station.major,
 		halt=halt,access=[],standin=true,apron=-size.y*.5-front,cabin=cabin}
 
-## The outer platform face on the left of the line (the side the generic
-## building has always stood), or {}.
-static func _outer_left_face(station: Dictionary) -> Dictionary:
-	var minimum:=INF
-	for road in station.operating_roads:minimum=minf(minimum,road.offset)
+## The lamp posts along the outer edge of a stand-in's paved apron (104 stations, Kozhikode and Madurai among
+## them, had no lamp before their building), absolute, at the level of the building's foot, which the apron is never
+## below; clear of the palm and the tea shop there (station_precinct_view.gd standin_forecourt()).
+static func apron_posts(plan: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3]=[]
+	if not plan.get("standin",false) or plan.halt:return out
+	var reach: float=float(plan.half)-5.0
+	var tea:=minf(15.0,float(plan.half)-1.8)
+	var gaps:=maxi(1,roundi(reach*2.0/26.0))
+	for i in gaps+1:
+		var x:=lerpf(-reach,reach,float(i)/gaps)
+		if absf(x-tea)<2.8:x=tea-2.8
+		out.append(plan.building+plan.basis*Vector3(x,0,float(plan.outer)+.45))
+	return out
+
+## The outer platform face on one side of the line (-1 its left, 1 its right), or {}.
+static func _outer_face(station: Dictionary,side: float) -> Dictionary:
+	var outermost:=INF
+	for road in station.operating_roads:outermost=minf(outermost,-side*road.offset)
 	for face in preload("res://sim/platform_faces.gd").entries(station):
-		if face.platform_side<0 and face.offset<=minimum+.01 and face.platform_width>=2.0:return face
+		if face.platform_side*side>0 and -side*face.offset<=outermost+.01 and face.platform_width>=2.0:return face
 	return {}
 
 static func build(world: RailWorld,data=null) -> Dictionary:

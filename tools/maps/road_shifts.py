@@ -15,7 +15,7 @@ import zlib
 
 from scipy.spatial import cKDTree
 
-from shifted_roads import OUTPUT, pieces
+from shifted_roads import OUTPUT, bridged, pieces
 from road_surfaces import (ROOT, COAST, DINDIGUL, WIDTHS, DEFAULT_WIDTH, file_digest, smoothstep, tile_paths,
                            LineString, Point, Polygon, STRtree, affinity, box, shape, ways_on_track)
 
@@ -91,7 +91,7 @@ class Map:
                 if not near(tile):
                     continue
                 self.inputs.append(path)
-                self.read(tx, tz, json.loads(path.read_text(encoding="utf8")).get("features", []), (tx, tz) in full, near)
+                self.read(tx, tz, bridged((tx, tz), json.loads(path.read_text(encoding="utf8")).get("features", [])), (tx, tz) in full, near)
         self.obstacle_tree = STRtree([o[1] for o in self.obstacles])
 
     def on_the_rails(self):
@@ -103,7 +103,7 @@ class Map:
                 tx, tz = map(int, path.stem.split("_"))
                 if not len(self.rail_tree.query(box(tx*512-350, tz*512-350, tx*512+862, tz*512+862))):
                     continue
-                for f in json.loads(path.read_text(encoding="utf8")).get("features", []):
+                for f in bridged((tx, tz), json.loads(path.read_text(encoding="utf8")).get("features", [])):
                     if f["kind"] != "road":
                         continue
                     tags = f["tags"]

@@ -66,9 +66,167 @@ click** to open the interactive departure and arrival board
 Platform edges, columns, benches, signs and waiting passengers constrain walking.
 Through roads without passenger faces cannot be used to alight. Exterior doorway
 positions come from all 22 original Blender masters, including reversed VB cars.
-Platform walking currently covers the geographic Kerala route and carriages of
-your assigned service; it does not cross tracks, use footbridges or board other
-services. Use the dispatcher handover to change service.
+Through roads without a platform cannot be walked on. The way from one platform to
+another is below.
+
+## The whole station on foot
+
+Since December 2026 a person on foot can walk all of a station: each platform from
+ramp to ramp, an island from edge to edge, the footbridge by every stair, and out
+through a gate beside the station building to the paving at its front. Trains run
+underneath as always. Keys and pad are the same as on a platform; stairs are walked
+slower than the level (0.68 of the pace up, 0.8 down), and the view rises evenly, not
+by steps. A stopped train is boarded from any platform or ramp you have walked to.
+The panel at the top names the part you are on: FOOTBRIDGE, FOOT CROSSING, WAY OUT
+or FORECOURT.
+
+The buildings have no inside, so booking halls and waiting rooms stay closed.
+
+**Foot crossing.** A small halt without a footbridge has a level way of concrete slabs
+over the two tracks, past the foot of the ramps, with a board on each side (Malayalam,
+or Tamil in Tamil Nadu, and English). The prompt warns when a train is due within
+25 seconds. With less than 12 seconds left nobody steps onto a track. Somebody who is
+still on it when a train is 3 seconds away steps off by themselves. A train standing
+across the way closes it until it has gone.
+
+**At night.** The tubes under the footbridge's roof and under each stair's roof light the
+way for somebody within 45 m, and so do the lamp posts along the way out beside the building. A
+lamp hangs under the bridge's deck over each platform. A halt's foot crossing has a lamp post at
+each side where the platforms have lamps; elsewhere the torch (L) helps. All of them take their
+light from the station's 48 lamps (`game/station_lighting.gd`), so the card draws no more lamps
+than before; what they cost at Shoranur in the rain was lost in the noise (0.1 ms on the card).
+
+**Saved games.** The save format is unchanged and can only name a place on a platform.
+Saved on the bridge, the crossing or the forecourt, the game loads at the nearest place
+on a platform. A saved place where something now stands moves beside it.
+
+### Halts that got a footbridge
+
+Every station with loops had a footbridge already. The 37 halts on plain double track
+had nothing between their two platforms. Please correct any you know.
+
+- **Shown on the open map (2):** Thiruvananthapuram Pettah (TVP), Valliyur (VLY).
+- **A guess, because an express of the day calls there (14):** Punkunnam (PNQ), Divine
+  Nagar (DINR), Iravipuram (IRP), Mayyanad (MYY), Kappil (KFI), Edavai (EVA),
+  Chirayinkeezh (CRY), Kaniyapuram (KXP), Cheriyanad (CYN), Nanguneri (NNN), Sengulam
+  (SGLM), Melappalaiyam (MP), Talaiyuthu (TAY), Kalligudi (KGD).
+
+### Halts that got a foot crossing
+
+- **The open map shows a path over the line (5):** Kaduturutti Halt (KDTY), Kumaranallur
+  (KFQ), Kanjiramittam (KPTM), Ettimadai (ETMD), Munroturuttu (MQO). The map has the path
+  part-way along the platforms; the game has it at the end of the ramps nearest to it.
+- **A guess (16):** Mullurkara (MUC), Nellayi (NYI), Koratti Angadi (KRAN), Chovvara (CWR),
+  Karuvatta (KVTA), Akathumuri (AMY), Perunguzhi (PGZ), Chottanikkara Road (KFE), Mankara
+  (MNY), Tovalai (THX), Dalapatisamudram (DYS), Illavalengal (IVL), Nalli (NLL),
+  Sivarakottai (SVK), Karupatti (KYR), Vellodu (VO).
+
+To change one, edit its line in `game/station_walk_links.gd`; nothing else is needed but
+`tools/prepare_railway.gd` (the overhead wire's masts keep clear of a bridge or crossing).
+
+### Footbridges that hide a signal for a stretch
+
+A look from the cab to a signal beyond the bridge meets a stair on a platform for some way.
+Measured on 28 December 2026 from the bridge as it is drawn (stairs, rails, deck, roof), the
+driver's eye 3 m over the rail, every 2 m from 600 m to 20 m before the signal. "Clear from":
+nearer than this the signal is seen all the way.
+
+Two were moved because of it, both new since R136 (`PLACES` in
+`game/station_platform_civil.gd`):
+- **Kadambur (KDU)**: platform 3 got a stair, and that hid KDU-S3 for 190 m. The bridge now
+  stands on the other side of the station building, 60 m before the middle, its stairs running
+  the other way. S3 is hidden for 36 m, from 598 to 564 m before it, and S1 for 26 m (196 m in
+  R136).
+- **Murukkampuzha (MQU)**: the station had no bridge, and the new one hides its six signals for 24
+  to 46 m each. The stairs were turned round, so nothing nearer than 294 m is hidden: S1 is clear
+  from 308 m, S2 from 406, S3 from 294, N1 from 398, N2 from 484, N3 from 388.
+
+The rule, kept by `tests/test_station_walk.gd`: no new bridge or stair hides a signal for 20 m or
+more within its last 300 m. Nine signals had 20 to 70 m there in R136 already. Six of them are
+free of it since 29 December 2026: the bridge no longer stands at the usual 60 m from the
+station's middle but at -60 m at Pattambi (PTB), -10 m at Walayar (WRA) and Kinathukadavu (CNV),
+-20 m at Sholavandan (SDN), and 40 m with its stairs turned round at Palakkad Town (PGTN). What still hides a little there ends before the last 300 m:
+
+| Station | Clear from, the nearest of its signals | Longest stretch hidden |
+|---|---|---|
+| Pattambi (PTB) | S2 314 m | 26 m |
+| Walayar (WRA) | N3 318 m | 32 m (S1, clear from 374 m) |
+| Sholavandan (SDN) | S3 362 m | 62 m (S1, clear from 370 m) |
+| Palakkad Town (PGTN) | S2 302 m | 38 m (S1, clear from 352 m) |
+| Kinathukadavu (CNV) | S3 332 m, N3 328 m | 22 m (S1, clear from 374 m) |
+
+Three are left, all at Shoranur, where no place for the bridge frees them; they are as they were in
+R136, within 4 m:
+
+| Signal | Hidden | From ... to, before the signal | In R136 |
+|---|---|---|---|
+| SRR-N8 | 72 m | 276 to 206 m | 68 m |
+| SRR-S6 | 66 m | 192 to 128 m, the nearest of all | 70 m |
+| SRR-N6 | 30 m | 266 to 232 m | 30 m |
+
+It is so in R136 too: 251 signals at 74 stations were hidden for more than 8 m there and about as many
+now; for more than 60 m, 49 there and 38 now. The bridges of the 37 halts hide none.
+Nearly always it is a stair that hides, not the deck, so a higher or lower signal head mends
+nothing. What was tried on paper: the whole bridge 20, 40 or 60 m along the platforms (+ the way
+its stairs go down, - the other way), and its stairs turned round.
+
+| Signal | R136 | Now | Clear from | What would mend it |
+|---|---|---|---|---|
+| PUPR-S1 | 162 m | 120 m | 480 m | bridge 60 m back (-): none hidden; 40 m: 32 m left |
+| MES-S1 | 160 m | 118 m | 482 m | bridge 60 m back: 56 m left; further back for all of it |
+| TYT-N2 | 120 m | 54 m | 508 m | bridge 20 or 40 m on (+): none hidden |
+| BRAM-S1, N2 | 138, 100 m | 102, 76 m | 402, 524 m | no one place: 60 m back leaves S1 46 m but N2 180 m; 40 m on frees N2 and gives S1 140 m. A repeating signal for S1 |
+| SRR-N8 | 68 m | 72 m | 206 m | 60 m on: 48 m left, but S6 then 276 m. A repeating signal |
+| SRR-S6 | 70 m | 66 m | 128 m | stairs turned round: 50 m left, N8 then 84 m. The nearest of all; look at this one first |
+| STKT-S4 | 198 m | 228 m | 352 m | nothing tried does: 60 m back 162 m left. A repeating signal |
+| MVLK-S3 | 194 m | 222 m | 334 m | the same: 60 m back 182 m left |
+| VNB-S1 | 210 m | 208 m | 392 m | the same: 60 m back 170 m left |
+
+Others over 60 m now, with "clear from" in brackets: GDN-S5 154 (322), SDN-S2
+130 (462), POY-S3 130 (470), CIM-S2 110 (318), KTYM-S4 106 (342), GDN-N5 and N6 104 (494),
+TRVL-S3 102 (498), MDU-S5 98 (298), DG-S3 98 (468), AROR-S1 90 (438), KTYM-S5 88 (282), PGT-N4 88
+(368), TUVR-S2 84 (418), AMPA-N1 80 (432), PUM-N2 78 (468), TUVR-N2 76 (438), MAKM-S2 76 (520),
+STKT-N4 76 (524), VPT-S4 74 (464), AWY-S2 72 (528), TMQ-S2 72 (528), AFK-S1 68 (354), KN-S1 66
+(468), TMQ-S3 66 (310), ERN-S1 64 (534), EZP-S1 64 (402), NEM-N1 64 (446), LDY-S4 64 (532).
+The stairs of side platforms stand nearer the rear edge than in R136, which makes a few longer
+(STKT-S4, MVLK-S3, KTYM-S5, POY-S3 by 10 to 30 m) and 38 shorter.
+
+An earlier list gave SRR-N8 340 m, TYT-N2 90 m, PUPR, MES and BRAM 86 m. That came from a rough
+stand-in for the bridge that also took in walls near its stairs; the tool now uses the drawing.
+
+### How it works
+
+- `game/station_walk.gd` holds the surface of one station: floors and walls. It is made on
+  a thread of its own when the player is first on foot there. No step is higher than 25 cm.
+- The surface comes from the functions that draw the station. `station_walk_recorder.gd`
+  stands in for the mesh builder and keeps what faces up as floor and what stands as wall.
+- `game/station_walk_crossing.gd` is the foot crossing, `game/station_walk_front.gd` the way
+  to the front, `game/station_walk_steps.gd` the footsteps. `game/platform_walk.gd` moves the
+  walker; until the surface is ready it walks the platform face as before.
+- `game/geographic_ohe_layout.gd` keeps the overhead wire's masts out of a footbridge where it
+  really stands. It took every bridge to be 60 m from the station's middle; at Thrissur,
+  Shoranur, Ollur and Kollam a mast came up through the floor or close beside it, and one at Walayar beside a road that has no stair.
+- The legs of the yellow nameboards are in the way where they are drawn. Until 29 December the map had them at the platform's
+  back edge: one walked through nearly every board and into legs that were not to be seen.
+- An island that runs out between two tracks has floor only as far as `station_platform_civil.gd` `reach()` says
+  ([platform-width.md](platform-width.md)). At Vanchi Maniyachchi P3/P4 it is .8 m wide; one passes the board's legs there.
+- Houses of the open map that stood in a footbridge at eight stations are no longer drawn
+  (`BUILDINGS_IN_THE_WAY`).
+
+### How to check
+
+- `tools/check_station_walk.gd` walks every station: both ends and ramps of each platform,
+  every way across, the front and back (`--part=1/2`, `--stations=TCR,ERS`). Two halves side
+  by side take 10 to 20 minutes. On 28 December 2026: 199 stations, 477 platform faces, every
+  one reached; VRLR and VPT have no drawn front to walk to.
+- `tools/check_station_walk_sight.gd` looks for signals hidden by the halts' bridges and
+  crossings, and for road bridges and houses in them (`--all`: every station).
+  On 28 December 2026 the 37 halts have none; with `--all` the list above, and at Varkala (VAK) the
+  new deck's end is 20 cm inside the wall of a house on the map.
+- `tools/look_walk.gd` takes pictures from eye height (`--at="walk:TCR:up;walk:TCR:deck"`);
+  `--compare` measures the walked floor against the drawn meshes, `--marks` puts pegs on it.
+- `tests/test_station_walk.gd`; it also reads every board of the ways: both languages, a glyph
+  for each letter, inside its board and a centimetre before it.
 
 R12 animates platform-side passenger doors during scheduled exchanges. Interior
 doors and locomotive cab doors remain static artwork. Where a closed door or a

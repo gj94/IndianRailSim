@@ -39,7 +39,8 @@ canals, houses and ground.
   ponds and wet land again and again): bank-to-bank carpets on about half the small ponds and
   mapped canal polygons, long narrow mats along the canals, drains and ditches mapped as
   lines, and a fringe hugging the still banks of everything but the sea and rivers. Up to 120
-  mats a tile, drawn to 210 m.
+  mats a tile, drawn to 210 m. **Since 28 December 2026 these are drawn by `game/water_mat.gd` instead
+  (`docs/track-edges.md`); the old mats return with `TRAIN_GAME_NO_WATER_MATS=1`.**
 - **Areca in homestead groups**: beside houses 26-200 m from the line, two to four rows of
   three to six palms 2.7 m apart on one side of the house, with a banana clump among them now
   and then; pepper on 40 % of them in the midland (Kozhikode line, Kottayam line, Nilambur),

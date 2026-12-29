@@ -29,7 +29,7 @@ export function vandeBharatFaults(services){
     if(!enters(s)&&from!==first)faults.push(`${s.id} starts at ${first}, which it is not named for (${s.name})`);
     if(!leaves(s)&&!(rest===last||rest.startsWith(last+' ')))faults.push(`${s.id} ends at ${last}, which it is not named for (${s.name})`);
     if(!enters(s)&&s.journey.origin!==first||!leaves(s)&&s.journey.destination!==last)faults.push(`${s.id}'s journey (${s.journey.origin} to ${s.journey.destination}) is not the one it runs (${first} to ${last})`);
-    if(!/^vb\d+$/.test(s.stock))faults.push(`${s.id} is a ${s.stock}, not a Vande Bharat rake`);
+    if(!/^vb\d+o?$/.test(s.stock))faults.push(`${s.id} is a ${s.stock}, not a Vande Bharat rake`);
     const key=[s.journey.origin,s.journey.destination].sort().join(' / '),way=s.journey.origin<s.journey.destination?1:-1;
     runs.set(key,(runs.get(key)??0)+way);
   }

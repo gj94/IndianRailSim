@@ -21,6 +21,21 @@ func test_the_trains_shapes_are_what_the_game_works_out() -> Variant:
 		return "%s holds what is no longer there" % name
 	return true
 
+## The build asks for this one with TRAIN_GAME_BUILD=1: there, a file that is missing or was made from other models or
+## scripts is a failure. The game itself would only cast as it did before, many times dearer, and say nothing.
+func test_every_model_finds_its_shadow_meshes() -> Variant:
+	const Shadows := preload("res://game/train_shadow_shapes.gd")
+	var building := OS.get_environment("TRAIN_GAME_BUILD") == "1"
+	if building and _file().is_empty(): return Shapes.FILE + " is missing or stale: run tools/prepare_railway.gd"
+	if not building and Shadows.kept("ir_memu_dmc").is_empty(): return true
+	var made := Shadows.make_all()
+	if made.is_empty(): return "no model casts with joined meshes"
+	for model: String in made:
+		var kept := Shadows.kept(model)
+		if kept.is_empty(): return "%s: %s is missing, or stale (run tools/prepare_railway.gd)" % [model, Shadows.FILE]
+		if var_to_bytes(kept) != var_to_bytes(made[model]): return "%s: its shadow meshes in the file are not those of the model" % model
+	return true
+
 func test_a_new_type_of_train_finds_every_shape_it_asks_for() -> Variant:
 	if _file().is_empty(): return true
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Shapes.MODELS + "manifest.json"))

@@ -116,7 +116,7 @@ func test_only_the_last_vehicle_carries_the_x_and_every_free_gangway_is_shut():
 
 func test_real_formations_mark_one_tail_and_never_a_cab():
 	var Stock := preload("res://sim/stock/ported_stock.gd")
-	for item in [["icf", "express", 1], ["lhb_wap4", "passenger", 1], ["tejas", "", 1], ["memu3", "", 0], ["demu", "", 0], ["vb16", "", 0], ["ab2", "", 0]]:
+	for item in [["icf", "express", 1], ["lhb_wap4", "passenger", 1], ["tejas", "", 1], ["memu3", "", 0], ["demu", "", 0], ["vb16", "", 0], ["vb16o", "", 0], ["ab2", "", 0]]:
 		var rake: Array = Stock.formation(item[0], item[1])
 		var tails := 0
 		for i in rake.size():

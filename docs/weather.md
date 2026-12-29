@@ -22,8 +22,24 @@ Surfaces, puddles and drips are in `docs/wet-weather.md`, windscreens and wipers
 **Sun under rain cloud (28 December 2026).** Rain cloud lets next to no direct sun through. Heavy
 rain used to keep 8 % of it, enough for sharp shadows of people and roofs. Now light rain keeps 12 %
 (a weak shadow while the sun finds a gap), medium 6 %, heavy 2.5 % and stormy 1 %. The light of the
-grey sky is raised in turn, so a lit floor is about as bright as before and what stood in the shadow
-is a little brighter. Both move with the weather like every other value of a level, never in a step.
+grey sky is raised in turn, so a floor by day is within about 2 % of what it was (measured at
+Kottayam and on the open line). Both move with the weather like every other value of a level.
+
+**The ambient light does nothing near the camera.** With global illumination on (SDFGI, the normal
+case) the engine puts that in place of the environment's ambient light within some 130 m of the eye.
+SDFGI reads the sky, not `ambient_light_energy` or `ambient_light_color`. Shown at 22:00 on the open
+line: a white ambient colour at .5 gave the ground 0 of 255 with GI on and about 45 with GI off. So
+whoever wants to change the light on the land must change the sky, a lamp or `sdfgi_energy`
+(`day_night.gd` raises that by day in rain with `weather.ambient`). The ambient part of a lightning
+flash has the same limit; it was not looked at.
+
+**Cloudy nights (28 December 2026).** The open line away from the headlight was black under cloud:
+the night sky is so dark that dark wet ground makes less than one step of 255 of it, and the moon
+does not come through. A closed deck now carries the light of the towns (`town_light()`: some of it
+everywhere, more within a few kilometres of a station, by its platforms). The cloud glows faintly
+grey-brown, and the lamp that is the moon on clear nights shines weakly straight down, without shadow
+or shine. Open country comes to about 5 of 255, trees and sky can be told apart, station floors get
+about 5 % brighter. All of it is set by eye, not measured on a real night.
 | Monsoon (changing) | 0-1 | showers that build, hold and pass over 5-20 minutes, with dry lulls under the cloud and now and then a storm (see below) |
 
 The old **monsoon** value (one heavy downpour, until 8 Dec 2026) loads as Heavy rain, in saved
@@ -555,6 +571,10 @@ ambient_light_disabled`, ALPHA 1.5 where it should be seen, ALBEDO and EMISSION 
 
 ## Sky, light and lightning
 
+- Bigger towns glow on the night sky, more in haze and under a closed low cloud: `docs/day-night.md` "Towns on the night sky".
+- Fair-weather clouds, their drift and their shadows: `docs/day-night.md` "Clouds with bodies". They take
+  their number from `cover`, are gone once `overcast` is over about .7 or it rains, and leave the
+  sky to the deck and the cells below. The deck itself has moving lighter and darker patches.
 - `darkness` darkens the deck (heavy: about half, stormy: about a third of an overcast sky's
   brightness) and everything it lights, with ragged scud under it overhead and paler rain
   shafts at the horizon; the distance haze takes the deck's grey. No stars or moon in rain.

@@ -34,6 +34,8 @@ const DROP_OFFSET := 1.45 # drop tube beside the contact wire it registers
 const GIRDER := 2.2 # road surface to girder soffit over the railway (tools/maps/road_bridges.py DEPTH)
 const SOFFIT_OVER_WIRE := .3 # a drop tube's deck soffit at least this far over the contact wire
 const BOOM_REACH := 15.0 # a two-track cantilever boom reaches at most this far from its mast
+const DECK_ROOM := 2.6 # a footbridge's deck (1.6 m each way) and a mast's own width beside it
+const STAIR_ROOM := 5.8 # and down its stairs, until a gantry's boom (8.6 m up) passes over their roof
 const HEADROOM := .6 # a mast under a high deck: soffit over the mast top
 const Clearance := preload("res://game/scenery_clearance.gd")
 const Tunnels := preload("res://game/geographic_tunnels.gd")
@@ -77,8 +79,33 @@ func _init(world: RailWorld, road_bridges: bool=true, saved: Dictionary={}) -> v
 			bins[k].append(eid)
 	for st in stations:
 		# The passenger footbridge of a station with platforms.
-		if st.get("through_halt",true):continue
-		blocks.append(Vector2(st.s+54.5,st.s+65.5))
+		# None beside a halt's foot crossing either.
+		for side: Dictionary in preload("res://game/station_walk_crossing.gd").plan(world,st).get("sides",[]):
+			var e: Dictionary=graph.edges[side.edge]
+			var a: float=lerpf(e.chainage_start,e.chainage_end,clampf(float(side.foot)/e.length,0,1));var b: float=lerpf(e.chainage_start,e.chainage_end,clampf((float(side.s)+float(side.dir)*2.0)/e.length,0,1))
+			blocks.append(Vector2(minf(a,b),maxf(a,b)))
+		if st.get("through_halt",true) and not (st.has("through_halt") and preload("res://game/station_walk_links.gd").kind(st)=="bridge"):continue
+		var usual:=Vector2(st.s+54.5,st.s+65.5)
+		blocks.append(usual)
+		# A bridge that found no room there stands elsewhere along the platforms: a mast came up
+		# through its floor at Thrissur, Shoranur, Ollur, Kollam and Walayar.
+		if world.scenery.get("geographic",false):
+			var Civil:=preload("res://game/station_platform_civil.gd")
+			var bridge: Dictionary=Civil.bridge_plan(graph,st) if Civil.has_bridge(st) else {}
+			var under:=[] # [road, metres along it] at each stair, and where each platform road passes
+			for landing in bridge.get("landings",{}).values():under.append([landing.edge,float(landing.s)])
+			if not bridge.is_empty():
+				for road: String in st.platform_tracks:
+					var at: float=preload("res://game/station_platform_bands.gd").closest_s(graph,road,bridge.p)
+					for i in 3: # to where the bridge's own line crosses it
+						at=clampf(at-(graph.position(road,at)-bridge.p).dot(bridge.f)/graph.tangent(road,at,1).dot(bridge.f),0.0,graph.edges[road].length)
+					under.append([road,at])
+			for place: Array in under:
+				var e: Dictionary=graph.edges[place[0]]
+				var c: float=lerpf(e.chainage_start,e.chainage_end,place[1]/e.length)
+				var way:=1.0 if graph.tangent(place[0],place[1],1).dot(bridge.f)>=0 else -1.0
+				var room:=Vector2(minf(c-way*DECK_ROOM,c+way*STAIR_ROOM),maxf(c-way*DECK_ROOM,c+way*STAIR_ROOM))
+				if room.x<usual.x or room.y>usual.y:blocks.append(room)
 	if world.scenery.get("geographic",false):
 		if road_bridges:
 			_structure_zones()

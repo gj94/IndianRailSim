@@ -14,6 +14,7 @@ const STRIP:=.30          # painted yellow safety strip along the nose
 const TIE:=6.30           # shed tie beams and eaves: 5.04 m over the platform, where boards and lamps hang
 const BAY:=12.0           # shed column spacing
 const SEAT_CLEAR:=2.4     # seats and screens under a shed keep this from the track centres (the gauge's 2.36 m)
+const SEAT_ACROSS:=1.7     # with less room than this a seat stands along the platform: a metre to pass it by
 const YELLOW:=Color(.86,.66,.10)
 const FACE_PAINT:=Color(.34,.33,.31)    # weathered face wall below the coping
 const COLUMN_CREAM:=Color(.80,.74,.58)
@@ -58,12 +59,14 @@ static func edge(batch,geo,a: Vector3,b: Vector3,right: Vector3,side: float,widt
 ## partner's on the midline, so where the two roads close in towards the points the
 ## half narrows with them (Kayamkulam's P3/P4 island reached over P4's coping at its
 ## north end: docs/lineside-clearance.md). Other faces keep their width.
+const WIDEN:=2.1
 static func width_at(graph,face: Dictionary,s0: float,s1: float) -> float:
 	var width: float=face.platform_width
 	var partner: String=str(face.get("partner",""))
 	if not face.get("island",false) or partner.is_empty() or not graph.edges.has(partner):return width
 	var road: String=face.edge
 	var pts: PackedVector3Array=graph.edges[partner].points
+	var half:=INF
 	for s in [s0,s1]:
 		var p: Vector3=graph.position(road,s)
 		var q:=Vector2(p.x,p.z)
@@ -75,8 +78,49 @@ static func width_at(graph,face: Dictionary,s0: float,s1: float) -> float:
 		var best:=INF
 		for i in range(maxi(1,near-9),mini(pts.size(),near+10)):
 			best=minf(best,q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q,Vector2(pts[i-1].x,pts[i-1].z),Vector2(pts[i].x,pts[i].z))))
-		width=minf(width,sqrt(best)*.5-EDGE)
-	return maxf(width,0.0)
+		half=minf(half,sqrt(best)*.5-EDGE)
+	# Where the two roads bow apart the halves follow them, up to WIDEN each: they left a slot
+	# down the middle of the island (half a metre at Kayamkulam, over three at Vanchi Maniyachchi).
+	return maxf(half if half<=width+WIDEN else width,0.0)
+
+## How far out from the road's centre there is floor over from..to: on an island across both halves, to the
+## other road's coping. (Everything else stands by the face's one width: at Vanchi Maniyachchi's P3/P4 the
+## roads close in to .8 m of floor, and benches and bins stood over the rails there.)
+const BY_THE_EDGE:=.9   # what stands on the floor keeps this much of it free before the other road
+static func reach(graph,face: Dictionary,from: float,to: float) -> float:
+	if not face.get("island",false) or str(face.get("partner","")).is_empty():return INF
+	var least:=INF;var s:=from
+	while true:
+		least=minf(least,width_at(graph,face,s,s))
+		if s>=to:break
+		s=minf(s+2.0,to)
+	return EDGE+least*2.0
+
+## An island's roof follows the floor: the half beyond the column line is drawn in where the other road closes in, to the
+## coping and the usual half metre over it (it stood up to 5.8 m over the next track, at Madurai P7/P8). 1 = the full half.
+const EAVE_OVER:=.5
+static func roof_share(graph,face: Dictionary,s: float,half: float) -> float:
+	if not face.get("island",false):return 1.0
+	return clampf(reach(graph,face,s,s)+EAVE_OVER-EDGE-float(face.platform_width),minf(1.0,half),half)/half
+
+## x metres across from the column line with the far half drawn in to `share`; a whole profile so.
+static func _drawn_in(x: float,share: float) -> float:return x*share if x>0.0 else x
+static func _profile_in(profile: Array,share: float) -> Array:
+	return profile if share>=1.0 else profile.map(func(at: Vector2):return Vector2(_drawn_in(at.x,share),at.y))
+
+## Something from..to along the road that ends `out` from its centre has no floor under it, or no way past it.
+static func off_floor(graph,face: Dictionary,from: float,to: float,out: float) -> bool:
+	return out+BY_THE_EDGE>reach(graph,face,from,to)
+
+## An island's shed stands on its middle: no column where there is no floor for it.
+static func no_column(graph,face: Dictionary,s: float) -> bool:
+	return bool(face.get("island",false)) and off_floor(graph,face,s,s,EDGE+float(face.platform_width)+.1)
+
+## Where a post stands that belongs in the middle of its half: there, or on the island's own middle where
+## the half is narrower than that.
+static func post_lateral(graph,face: Dictionary,s: float) -> float:
+	var usual: float=float(face.platform_width)*.5
+	return EDGE+(minf(usual,width_at(graph,face,s,s)) if face.get("island",false) else usual)
 
 ## `sheds` = shed_runs() of this face: the floor under a roof takes less sky.
 static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector3,right: Vector3,right_b: Vector3,s_a: float,s_b: float,sheds: Array) -> void:
@@ -99,7 +143,11 @@ static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector
 	# Floor, in four steps along the piece so the shade under a shed end stays crisp.
 	var style:=Dressing.main_floor(station) if dressed else floor_style(station)
 	var far:=EDGE+width
-	if far<=EDGE+COPING+.01:return
+	# The outermost strip ends where the island's middle is at each end of the piece (`mid_a`, `mid_b`): the piece is
+	# as wide as its narrower end, and halves that taper fast fell short of each other, a slot of up to .3 m.
+	var out_a:=maxf(far,EDGE+float(face.get("mid_a",width)));var out_b:=maxf(far,EDGE+float(face.get("mid_b",width)))
+	if maxf(out_a,out_b)<=EDGE+COPING+.01:return
+	far=maxf(far,EDGE+COPING)
 	# Bands across the floor: (from, to, style). Dressed: the red paver or tile band and
 	# the tactile line behind the coping (station_dressing.gd bands()).
 	var strips:=[]
@@ -115,10 +163,12 @@ static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector
 		var r0:=ra.lerp(rb,t0).normalized();var r1:=ra.lerp(rb,t1).normalized()
 		var shade0:=shade_at(sheds,lerpf(s_a,s_b,t0));var shade1:=shade_at(sheds,lerpf(s_a,s_b,t1))
 		var sa:=lerpf(s_a,s_b,t0);var sb:=lerpf(s_a,s_b,t1)
-		for strip: Array in strips:
-			var l0: float=strip[0];var l1: float=strip[1]
-			var uv:=[Vector2(l0,sa),Vector2(l0,sb),Vector2(l1,sb),Vector2(l1,sa)]
-			floor_quad(batch,at.call(p0,r0,l0,1.26),at.call(p1,r1,l0,1.26),at.call(p1,r1,l1,1.26),at.call(p0,r0,l1,1.26),strip[2],uv,[shade0,shade1,shade1,shade0],eaves_code(station,face),column_phase(sheds))
+		for j in strips.size():
+			var strip: Array=strips[j]
+			var l0: float=strip[0];var l1: float=strip[1];var l2:=l1
+			if j==strips.size()-1:l1=maxf(l0,lerpf(out_a,out_b,t0));l2=maxf(l0,lerpf(out_a,out_b,t1))
+			var uv:=[Vector2(l0,sa),Vector2(l0,sb),Vector2(l2,sb),Vector2(l1,sa)]
+			floor_quad(batch,at.call(p0,r0,l0,1.26),at.call(p1,r1,l0,1.26),at.call(p1,r1,l2,1.26),at.call(p0,r0,l1,1.26),strip[2],uv,[shade0,shade1,shade1,shade0],eaves_code(station,face),column_phase(sheds))
 
 ## A floor quad in the "platform" finish: UV2 = (floor style, sky shade 0..1)
 ## (station_surface.gdshader kind 1; style 0 = the old pavers elsewhere).
@@ -171,13 +221,12 @@ static func floor_style(station: Dictionary) -> Dictionary:
 	if pick==0:return {id=1.0,tint=Color(.52,.29,.22)}
 	return {id=1.0,tint=Color(.62,.60,.55)}
 
-## Sloping ramp from the platform deck down to the ground beyond one end
-## (direction -1 = before the start, +1 = after the end), replacing the old
-## sheer concrete end wall. Its track-facing side lines up with the face wall.
-static func ramp(batch,geo,graph: TrackGraph,road: String,s: float,direction: float,side: float,width: float,origin: Vector3,station: Dictionary={}) -> void:
+## Where a ramp's surface lies, in five sections from the platform down: {near, far (Vector3 at
+## its track side and rear), ground (under it), along (s on the road)}, or {} where it has no room.
+static func ramp_line(geo,graph: TrackGraph,road: String,s: float,direction: float,side: float,width: float,origin: Vector3,to_crossing: bool=false) -> Dictionary:
 	var length: float=graph.edges[road].length
 	var s_low:=clampf(s+direction*RAMP_LENGTH,0,length)
-	if absf(s_low-s)<1:return
+	if absf(s_low-s)<1:return {}
 	var steps:=4
 	var near:=[];var far:=[];var ground:=[];var along:=[]
 	# Past the platform's end the roads close in (an island's two roads converging to the
@@ -197,11 +246,23 @@ static func ramp(batch,geo,graph: TrackGraph,road: String,s: float,direction: fl
 		var n:=p+r*(EDGE+LIP);var f:=p+r*reach
 		# Where even the coping's line is within EDGE of another road, the roads have met
 		# (the points): no ramp at this end at all.
-		if room.nearest(n+origin,road)<EDGE:return
+		if room.nearest(n+origin,road)<EDGE:return {}
 		var g:=minf(geo.ground_at(f.x+origin.x,f.z+origin.z),geo.ground_at(n.x+origin.x,n.z+origin.z))
 		g=minf(g,p.y+.1)
-		var h:=lerpf(p.y+1.26,g+.04,t)
+		# On a high bank the ground falls away beside the line: the ramp ends at the height of
+		# the formation, on its own end wall (CNV P3's went 7.5 m down in 10).
+		var h:=lerpf(p.y+1.26,p.y+.488 if to_crossing else maxf(g+.04,p.y-.6),t) # (station_walk_crossing.gd TOP)
 		near.append(Vector3(n.x,h,n.z));far.append(Vector3(f.x,h,f.z));ground.append(minf(g-.2,p.y-.18))
+	return {near=near,far=far,ground=ground,along=along}
+
+## Sloping ramp from the platform deck down to the ground beyond one end
+## (direction -1 = before the start, +1 = after the end), replacing the old
+## sheer concrete end wall. Its track-facing side lines up with the face wall.
+static func ramp(batch,geo,graph: TrackGraph,road: String,s: float,direction: float,side: float,width: float,origin: Vector3,station: Dictionary={},to_crossing: bool=false) -> void:
+	var laid:=ramp_line(geo,graph,road,s,direction,side,width,origin,to_crossing)
+	if laid.is_empty():return
+	var near: Array=laid.near;var far: Array=laid.far;var ground: Array=laid.ground;var along: Array=laid.along
+	var steps:=4;var s_low: float=along[-1]
 	var dressed:=Dressing.on() and not station.is_empty()
 	var style:=Dressing.main_floor(station) if dressed else floor_style(station)
 	for i in steps:
@@ -295,7 +356,7 @@ static func _own_runs(graph,station: Dictionary,face: Dictionary) -> Array:
 		var run:=[]
 		for k in range(r.x,r.y+1):
 			var s:=centre+BAY*k
-			if s<span.x+8 or s>span.y-8 or near_bridge(graph,station,road,s,-10,22):
+			if s<span.x+8 or s>span.y-8 or near_bridge(graph,station,road,s,-10,22) or no_column(graph,face,s):
 				if not run.is_empty():runs.append(run)
 				run=[];continue
 			run.append(s)
@@ -311,7 +372,7 @@ static func _legacy_runs(graph,station: Dictionary,face: Dictionary) -> Array:
 	var half:=48.0 if station.get("through_halt",false) else 180.0
 	var runs:=[];var run:=[]
 	for s in range(ceili(middle-half),floori(middle+half),12):
-		if near_bridge(graph,station,road,s,-10,22):
+		if near_bridge(graph,station,road,s,-10,22) or no_column(graph,face,s):
 			if not run.is_empty():runs.append(run)
 			run=[];continue
 		run.append(float(s))
@@ -417,6 +478,9 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 	var underside:=lin(roof_colour(station).lerp(Color(.66,.67,.66),.55) if dressed else SHEET_UNDERSIDE)
 	var mid_s: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
 	var tier:=shed_tier(station)
+	# What holds the roof up (station_shed_frame.gd).
+	const Frame:=preload("res://game/station_shed_frame.gd")
+	var frame: Array=Frame.kind(station,tier) if Frame.on() else []
 	# Runners at TIE under the column line and, on an island, under each half's middle.
 	var runners:=[0.0]
 	if face.island:runners=[-width*.5,0.0,width*.5]
@@ -432,14 +496,16 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 			var s:=lerpf(s0,s1,float(i)/count)
 			var p:=graph.position_relative(road,s,origin)
 			var r:=graph.tangent(road,s,1).cross(Vector3.UP)*side
-			samples.append({p=p+r*lateral,r=r,s=s})
+			var share:=roof_share(graph,face,s,half)
+			samples.append({p=p+r*lateral,r=r,s=s,share=share,profile=_profile_in(profile,share),floor=minf(EDGE+(width*2.0 if face.island else width),reach(graph,face,s,s))})
 		for i in count:
 			var A: Dictionary=samples[i];var B: Dictionary=samples[i+1]
 			var slope:=0.0
 			for j in profile.size()-1:
-				var x0: Vector2=profile[j];var x1: Vector2=profile[j+1]
+				var x0: Vector2=A.profile[j];var x1: Vector2=A.profile[j+1]
+				var y0: Vector2=B.profile[j];var y1: Vector2=B.profile[j+1]
 				var a0: Vector3=A.p+A.r*x0.x+Vector3.UP*(TIE+x0.y);var a1: Vector3=A.p+A.r*x1.x+Vector3.UP*(TIE+x1.y)
-				var b0: Vector3=B.p+B.r*x0.x+Vector3.UP*(TIE+x0.y);var b1: Vector3=B.p+B.r*x1.x+Vector3.UP*(TIE+x1.y)
+				var b0: Vector3=B.p+B.r*y0.x+Vector3.UP*(TIE+y0.y);var b1: Vector3=B.p+B.r*y1.x+Vector3.UP*(TIE+y1.y)
 				var normal:=(a1-a0).cross(b0-a0).normalized()
 				if normal.y<0:normal=-normal
 				var run_length:=x0.distance_to(x1)
@@ -450,32 +516,33 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 			# Fascia boards along both eaves.
 			for x in [-half,half]:
 				var out_a: Vector3=A.r*signf(x);var out_b: Vector3=B.r*signf(x)
-				var ea: Vector3=A.p+A.r*x;var eb: Vector3=B.p+B.r*x
+				var ea: Vector3=A.p+A.r*_drawn_in(x,A.share);var eb: Vector3=B.p+B.r*_drawn_in(x,B.share)
 				batch.quad("furniture",ea+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE-.20),eb+Vector3.UP*(TIE+.09),ea+Vector3.UP*(TIE+.09),(out_a+out_b).normalized(),fascia)
 				if dressed and not curved:Dressing.gutter(batch,ea,eb,(out_a+out_b).normalized())
 				# Rain off this eave (game/weather_drip_edges.gd): onto the floor, or past
 				# the coping onto the track bed (the ballast's top, .3 m over the datum).
 				# The big stations' sheets have gutters: they brim over in heavy rain, and
 				# downpipes on the columns and the shed's corners pour.
-				var across: float=lateral+x
-				var on_floor: bool=across>=EDGE and across<=EDGE+(width*2.0 if face.island else width)
-				Drips.add("station:"+String(station.code),ea+Vector3.UP*TIE+origin,eb+Vector3.UP*TIE+origin,(out_a+out_b),TIE-1.26 if on_floor else TIE-.30,Drips.GUTTER if curved else Drips.EAVE,half)
+				var across: float=lateral+_drawn_in(x,A.share)
+				var on_floor: bool=across>=EDGE and across<=A.floor
+				Drips.add("station:"+String(station.code),ea+Vector3.UP*TIE+origin,eb+Vector3.UP*TIE+origin,(out_a+out_b),TIE-1.26 if on_floor else TIE-.30,Drips.GUTTER if curved else Drips.EAVE,absf(_drawn_in(x,A.share)))
 				if curved and (i==0 or i==count-1):
 					var corner: Vector3=(ea if i==0 else eb)+Vector3.UP*(TIE-.25)+origin
 					Drips.add("station:"+String(station.code),corner,corner,(out_a+out_b),(TIE-1.51) if on_floor else TIE-.55,Drips.SPOUT)
 			# Longitudinal runners and eaves beams.
 			for x: float in runners:
-				batch.beam("furniture",A.p+A.r*x+Vector3.UP*(TIE-.08),B.p+B.r*x+Vector3.UP*(TIE-.08),.14,truss,.16)
+				batch.beam("furniture",A.p+A.r*_drawn_in(x,A.share)+Vector3.UP*(TIE-.08),B.p+B.r*_drawn_in(x,B.share)+Vector3.UP*(TIE-.08),.14,truss,.16)
 			for x in [-(half-.3),half-.3]:
 				var h: float=_rise_at(profile,x)
-				batch.beam("furniture",A.p+A.r*x+Vector3.UP*(TIE+h-.06),B.p+B.r*x+Vector3.UP*(TIE+h-.06),.09,truss,.12)
+				batch.beam("furniture",A.p+A.r*_drawn_in(x,A.share)+Vector3.UP*(TIE+h-.06),B.p+B.r*_drawn_in(x,B.share)+Vector3.UP*(TIE+h-.06),.09,truss,.12)
 			batch.beam("furniture",A.p+Vector3.UP*(TIE+rise-.07),B.p+Vector3.UP*(TIE+rise-.07),.10,truss,.12)
+			if not frame.is_empty():Frame.along(batch,A,B,half,rise,profile,truss,frame)
 		# Barge boards across both ends.
 		for end in [0,count]:
 			var E: Dictionary=samples[end]
 			var f: Vector3=graph.tangent(road,E.s,1)*(-1.0 if end==0 else 1.0)
 			for j in profile.size()-1:
-				var x0: Vector2=profile[j];var x1: Vector2=profile[j+1]
+				var x0: Vector2=E.profile[j];var x1: Vector2=E.profile[j+1]
 				var p0: Vector3=E.p+E.r*x0.x+Vector3.UP*(TIE+x0.y);var p1: Vector3=E.p+E.r*x1.x+Vector3.UP*(TIE+x1.y)
 				batch.quad("furniture",p0-Vector3.UP*.14,p1-Vector3.UP*.14,p1+Vector3.UP*.09,p0+Vector3.UP*.09,f,fascia)
 		# Columns and trusses.
@@ -486,33 +553,37 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 			var centre: Vector3=p+r*lateral
 			var basis:=Basis.looking_at(f)
 			var top: float=TIE+rise-.1
+			var share:=roof_share(graph,face,s,half);var far:=half*share;var shape:=_profile_in(profile,share)
 			if dressed:
-				Dressing.column(batch,centre,top,basis)
+				if frame.is_empty():Dressing.column(batch,centre,top,basis)
+				else:Frame.column(batch,centre,top,basis,frame)
 				Dressing.column_fittings(batch,centre,f,r,s,mid_s,tier)
-				if not curved and posmod(roundi(s),36)>=24:Dressing.downpipe(batch,centre,f,r,half)
+				if not curved and posmod(roundi(s),36)>=24:Dressing.downpipe(batch,centre,f,r,far)
 			else:
 				batch.box("furniture",centre+Vector3.UP*((1.26+top)*.5),Vector3(.20,top-1.26,.20),lin(COLUMN_CREAM),basis)
 				batch.box("furniture",centre+Vector3.UP*(1.26+.6),Vector3(.23,1.2,.23),lin(COLUMN_BROWN),basis)
-			batch.beam("furniture",centre-r*(half-.2)+Vector3.UP*(TIE-.06),centre+r*(half-.2)+Vector3.UP*(TIE-.06),.10,truss,.14)
-			for j in profile.size()-1:
-				var x0: Vector2=profile[j];var x1: Vector2=profile[j+1]
-				batch.beam("furniture",centre+r*x0.x+Vector3.UP*(TIE+x0.y-.06),centre+r*x1.x+Vector3.UP*(TIE+x1.y-.06),.09,truss,.11)
-			for x in [-half*.5,half*.5]:
-				batch.beam("furniture",centre+r*x+Vector3.UP*(TIE-.06),centre+r*x+Vector3.UP*(TIE+_rise_at(profile,x)-.08),.06,truss)
-			# Knee braces from the column to the tie.
-			for x in [-1.1,1.1]:
-				batch.beam("furniture",centre+Vector3.UP*(TIE-1.0),centre+r*x+Vector3.UP*(TIE-.1),.07,truss)
+			if not frame.is_empty():Frame.across(batch,centre,r,f,half,far,shape,truss,frame)
+			else:
+				batch.beam("furniture",centre-r*(half-.2)+Vector3.UP*(TIE-.06),centre+r*(far-.2)+Vector3.UP*(TIE-.06),.10,truss,.14)
+				for j in shape.size()-1:
+					var x0: Vector2=shape[j];var x1: Vector2=shape[j+1]
+					batch.beam("furniture",centre+r*x0.x+Vector3.UP*(TIE+x0.y-.06),centre+r*x1.x+Vector3.UP*(TIE+x1.y-.06),.09,truss,.11)
+				for x in [-half*.5,far*.5]:
+					batch.beam("furniture",centre+r*x+Vector3.UP*(TIE-.06),centre+r*x+Vector3.UP*(TIE+_rise_at(shape,x)-.08),.06,truss)
+				# Knee braces from the column to the tie.
+				for x in [-1.1,1.1]:
+					batch.beam("furniture",centre+Vector3.UP*(TIE-1.0),centre+r*x+Vector3.UP*(TIE-.1),.07,truss)
 			if curved and posmod(roundi(s),36)>=12:
 				# A downpipe: the gutters of both eaves led under the tie to the column and down
 				# it to a shoe just over the floor, which pours along the platform in the rain
 				# (game/weather_drip_edges.gd SHOE; two columns in three, clear of the seats).
 				var pipe:=centre+f*.17
 				var grey:=lin(Color(.22,.23,.22))
-				for x in [-(half-.12),half-.12]:
+				for x in [-(half-.12),far-.12]:
 					batch.beam("furniture",centre+r*x+Vector3.UP*(TIE-.28),pipe+Vector3.UP*(TIE-.28),.10,grey)
 				batch.beam("furniture",pipe+Vector3.UP*(1.26+.42),pipe+Vector3.UP*(TIE-.22),.10,grey)
 				batch.beam("furniture",pipe+Vector3.UP*(1.26+.42),pipe+f*.16+Vector3.UP*(1.26+.34),.10,grey)
-				Drips.add("station:"+String(station.code),pipe+f*.2+Vector3.UP*(1.26+.34)+origin,pipe+f*.2+Vector3.UP*(1.26+.34)+origin,f,.34,Drips.SHOE,BAY*1.5*half*2.0)
+				Drips.add("station:"+String(station.code),pipe+f*.2+Vector3.UP*(1.26+.34)+origin,pipe+f*.2+Vector3.UP*(1.26+.34)+origin,f,.34,Drips.SHOE,BAY*1.5*(half+far))
 			if posmod(roundi(s),36)<12:
 				# The seat round the column runs across the platform; on a strip too narrow
 				# for that (Varkala's and Mayyanad's, 1.6-1.9 m) it runs along it, and keeps
@@ -520,8 +591,8 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 				var room_across: float=lateral-SEAT_CLEAR
 				if dressed and room_across>=.26:
 					# The concrete seat at the column's foot (Kollam, frame 05 of the reference).
-					Dressing.column_seat(batch,centre,r if room_across>=1.05 else f,station)
-				elif room_across>=1.05:
+					Dressing.column_seat(batch,centre,r if room_across>=SEAT_ACROSS else f,station)
+				elif room_across>=SEAT_ACROSS:
 					batch.box("metal",centre+Vector3.UP*1.85,Vector3(2.1,.09,.48),Color.WHITE,basis)
 					for x in [-.8,.8]: batch.box("metal",centre+r*x+Vector3.UP*1.54,Vector3(.07,.50,.38),Color.WHITE,basis)
 				elif room_across>=.26:
@@ -559,15 +630,39 @@ static func perimeter(batch,geo,world: RailWorld,station: Dictionary,origin: Vec
 	preload("res://game/station_platform_boundary.gd").draw(batch,geo,world,station,origin)
 
 static func has_bridge(station: Dictionary) -> bool:
+	# A halt has one only where station_walk_links.gd says so (elsewhere people cross on the
+	# level at the platforms' end).
+	if preload("res://game/station_walk_links.gd").kind(station)!="bridge":return false
 	var offsets: Array[float]=[]
 	for face in preload("res://sim/platform_faces.gd").entries(station):
-		if face.platform_width<2.6:continue
+		if face.platform_width<STAIR_FACE:continue
 		var offset: float=face.get("offset",0)+face.platform_side*(2.02+face.platform_width*.5)
 		var duplicate:=false
 		for old: float in offsets:
 			if absf(offset-old)<2:duplicate=true
 		if not duplicate:offsets.append(offset)
 	return offsets.size()>1
+
+## Narrowest drawn face a stair stands on (Varkala's P2 is 1.64 m wide, Murukkampuzha's 1.9).
+const STAIR_FACE:=1.6
+## The stair: treads of 2 x TREAD, and its rails, posts and roof RAILS further out. Where the
+## platform is narrow it is narrower too, so a person passes between it and the coping.
+const TREAD:=1.06
+const RAILS:=.09
+const DECK:=8.2          # the footbridge's floor over the track datum
+const DECK_HALF:=1.6
+const DECK_END:=1.2      # the deck goes this far past its outermost stairs, under its roof
+const STAIR_STEPS:=39
+const STAIR_GOING:=.29
+
+## Where across a face its stair stands: {lateral, half} (half a tread's width). Down the middle
+## of an island; on a side platform against the rear edge, inside the fence, the way along the
+## edge left free.
+static func stair_place(width: float,island: bool) -> Dictionary:
+	if island:return {lateral=EDGE+width,half=minf(TREAD,width-.55-RAILS)}
+	var rear:=.25 if width>=2.6 else .06   # a narrow one has another road behind it, and no fence
+	var outer:=clampf((width-.5-rear)*.5,.5,TREAD+RAILS)
+	return {lateral=EDGE+width-rear-outer,half=outer-RAILS}
 
 static var _bridge_plans:={}
 static var _bridge_lock:=Mutex.new()
@@ -595,33 +690,40 @@ static func bridge_plan(graph,station: Dictionary) -> Dictionary:
 
 static func _plan_bridge(graph,station: Dictionary) -> Dictionary:
 	var Bands:=preload("res://game/station_platform_bands.gd")
-	var faces:=Bands.faces(station).filter(func(face):return face.platform_width>=2.6 or (face.island and face.platform_width*2.0>=2.6))
+	var faces:=Bands.faces(station).filter(func(face):return face.platform_width>=STAIR_FACE or (face.island and face.platform_width*2.0>=2.6))
 	var road: String=station.platform_tracks[0]
 	var middle: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
-	var best:={}
+	var usual: Array=PLACES.get(String(station.get("code","")),[60.0,false])
 	for k in 61:
 		# 60, 64, 56, 68, 52 ... metres past the middle: nearest valid first.
-		var shift:=60.0+(4.0*ceilf(k*.5))*(1.0 if k%2==1 else -1.0)
-		var s_ref:=middle+shift
-		var p: Vector3=graph.position(road,s_ref)
-		var f: Vector3=graph.tangent(road,s_ref,1);f=Vector3(f.x,0,f.z).normalized()
-		var landings:={};var valid:=true
-		for face: Dictionary in faces:
-			if face.island and not face.primary:continue
-			var s:=Bands.closest_s(graph,face.edge,p)
-			var own: Vector3=graph.tangent(face.edge,s,1)
-			var dir:=1.0 if own.dot(f)>=0 else -1.0
-			var span:=_span(graph,face.edge)
-			# The stair runs 1.6-12.9 m along the track from the landing.
-			var lo:=s+dir*-2.0;var hi:=s+dir*14.0
-			if minf(lo,hi)<span.x+4 or maxf(lo,hi)>span.y-4:valid=false;break
-			var lateral: float=2.02+face.platform_width*(1.0 if face.island else .5)
-			landings[face.edge+"/"+str(int(face.platform_side))]={edge=face.edge,s=s,dir=dir,lateral=lateral,side=face.platform_side}
-		if valid:
-			if landings.size()<2:return {}
-			best={p=p,f=f,r=f.cross(Vector3.UP),landings=landings,windows={}}
-			break
-	return best
+		var shift: float=usual[0]+(4.0*ceilf(k*.5))*(1.0 if k%2==1 else -1.0)
+		var plan:=bridge_at(graph,faces,road,middle+shift,usual[1])
+		if not plan.is_empty():return plan if plan.landings.size()>1 else {}
+	return {}
+
+## Bridges that stand elsewhere, so that their stairs do not hide a signal from the driver
+## (tools/check_station_walk_sight.gd, docs/walking.md): {code: [metres past the middle, its
+## stairs run the other way]}.
+const PLACES:={"KDU":[-60.0,true],"MQU":[60.0,true],"PTB":[-60.0,false],"WRA":[-10.0,false],"SDN":[-20.0,false],"PGTN":[40.0,true],"CNV":[-10.0,false]}
+
+## The bridge across `road` at `s_ref`, or {} where a stair would not land on its platform.
+static func bridge_at(graph,faces: Array,road: String,s_ref: float,turned: bool) -> Dictionary:
+	var Bands:=preload("res://game/station_platform_bands.gd")
+	var p: Vector3=graph.position(road,s_ref)
+	var f: Vector3=graph.tangent(road,s_ref,-1 if turned else 1);f=Vector3(f.x,0,f.z).normalized()
+	var landings:={}
+	for face: Dictionary in faces:
+		if face.island and not face.primary:continue
+		var s:=Bands.closest_s(graph,face.edge,p)
+		var own: Vector3=graph.tangent(face.edge,s,1)
+		var dir:=1.0 if own.dot(f)>=0 else -1.0
+		var span:=_span(graph,face.edge)
+		# The stair runs 1.6-12.9 m along the track from the landing.
+		var lo:=s+dir*-2.0;var hi:=s+dir*14.0
+		if minf(lo,hi)<span.x+4 or maxf(lo,hi)>span.y-4:return {}
+		var place:=stair_place(face.platform_width,face.island)
+		landings[face.edge+"/"+str(int(face.platform_side))]={edge=face.edge,s=s,dir=dir,lateral=place.lateral,half=place.half,side=face.platform_side}
+	return {p=p,f=f,r=f.cross(Vector3.UP),landings=landings,windows={}}
 
 static func _span(graph,road: String) -> Vector2:
 	return preload("res://game/station_furniture.gd")._span_of(graph.edges[road])
@@ -650,59 +752,123 @@ static func _island_partner_of(station: Dictionary,road: String,other: String) -
 		if face.edge==road and face.island and face.partner==other:return true
 	return false
 
-static func bridge(batch,world: RailWorld,station: Dictionary,origin: Vector3,root: Node3D=null) -> void:
-	var plan:=bridge_plan(world.graph,station)
-	if plan.is_empty():return
+## The footbridge as built, in the frame of `origin`: {f, r (along and across the line), start,
+## end (the deck's ends on the crossing line, at track datum), half (of the deck), stairs:
+## [{at (the landing on the crossing line, track datum), deck (its height there over `at`), rise,
+## steps, half, along (metres from start), edge, side}]} or {}. The drawing below, the roof
+## (station_furniture.gd) and the walker's surface (station_walk.gd) all read it.
+static func bridge_shape(graph,station: Dictionary,origin: Vector3) -> Dictionary:
+	var plan:=bridge_plan(graph,station)
+	if plan.is_empty():return {}
 	var f: Vector3=plan.f
 	var r: Vector3=plan.r
 	var line_p: Vector3=plan.p-origin
-	var landings: Array[Vector3]=[]
+	var stairs:=[]
 	for landing in plan.landings.values():
-		var at:=world.graph.position_relative(landing.edge,landing.s,origin)
-		var own:=world.graph.tangent(landing.edge,landing.s,1).cross(Vector3.UP)
+		var at: Vector3=graph.position_relative(landing.edge,landing.s,origin)
+		var own: Vector3=graph.tangent(landing.edge,landing.s,1).cross(Vector3.UP)
 		at+=own*float(landing.side)*float(landing.lateral)
 		# Onto the crossing line itself, so the deck meets every stair square.
 		var across:=(at-line_p).dot(r)
 		at=Vector3(line_p.x,at.y,line_p.z)+r*across
-		var duplicate:=false
-		for previous in landings:
-			if absf((at-previous).dot(r))<2.0:duplicate=true
-		if not duplicate:landings.append(at)
-	if landings.size()<2:return
-	landings.sort_custom(func(a,b):return a.dot(r)<b.dot(r))
-	var start:=landings[0];var end:=landings[-1]
-	var deck:=8.2
-	batch.beam("concrete",start+Vector3.UP*(deck-.16),end+Vector3.UP*(deck-.16),3.2,Color.WHITE,.32)
+		if stairs.any(func(other):return absf((at-other.at).dot(r))<2.0):continue
+		stairs.append({at=at,half=landing.half,edge=landing.edge,side=landing.side})
+	if stairs.size()<2:return {}
+	stairs.sort_custom(func(a,b):return a.at.dot(r)<b.at.dot(r))
+	var start: Vector3=stairs[0].at-r*DECK_END;var end: Vector3=stairs[-1].at+r*DECK_END
+	var span:=Vector2(end.x-start.x,end.z-start.z).length()
+	for stair in stairs:
+		stair.along=(stair.at-start).dot(r)
+		stair.deck=lerpf(start.y,end.y,stair.along/span)+DECK-stair.at.y
+		stair.steps=STAIR_STEPS
+		stair.rise=(stair.deck-1.26)/STAIR_STEPS
+	return {f=f,r=r,start=start,end=end,half=DECK_HALF,stairs=stairs}
+
+## Where the footbridge's lamps shine from: under the deck's tubes, every second pair, and under
+## the two tubes of each stair's roof. Absolute (station_lighting.gd).
+static func bridge_lamps(graph,station: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3]=[]
+	var shape:=bridge_shape(graph,station,Vector3.ZERO) if has_bridge(station) else {}
+	if shape.is_empty():return out
+	var pairs:=maxi(1,ceili(shape.start.distance_to(shape.end)/4.5))
+	for i in range(0,pairs,2):
+		out.append(shape.start.lerp(shape.end,minf(i+1.0,pairs-.5)/pairs if pairs>1 else .5)+Vector3.UP*(DECK+2.45))
+	for stair in shape.stairs:
+		for t: float in Dressing.STAIR_TUBES:
+			out.append(stair.at+shape.f*(1.6+stair.steps*STAIR_GOING*t)+Vector3.UP*(lerpf(stair.deck,1.26,t)+2.3))
+	return out
+
+## Lamps under the deck over each platform: no canopy or post stands near the stairs, and the
+## platform was dark there for forty metres. Absolute.
+static func under_lamps(graph,station: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3]=[]
+	var shape:=bridge_shape(graph,station,Vector3.ZERO) if has_bridge(station) else {}
+	for stair in shape.get("stairs",[]):out.append(stair.at+Vector3.UP*(float(stair.deck)-.42))
+	return out
+
+## A step's tread and riser as one sees them: cement in the platforms' finish, which knows the light under a
+## roof (the bounce by day, dry in rain). As bare concrete, twice as dark as cement, the risers were nearly black.
+const STEP_STYLE:={id=3.0,tint=Color(.56,.55,.52)}
+static func _step_faces(batch,centre: Vector3,f: Vector3,r: Vector3,half: float,top: float,rise: float) -> void:
+	var tint:=lin(STEP_STYLE.tint);tint.a=.45   # (eaves_code() of an island, and UV.x far inside: under its roof)
+	var uv2:=[Vector2(STEP_STYLE.id,1),Vector2(STEP_STYLE.id,1),Vector2(STEP_STYLE.id,1)]
+	var side:=r*half
+	for face in [[-.101,top,-.101,top+rise-.012,f],[-.101,top+.004,.15,top+.004,Vector3.UP]]:
+		var low: Vector3=centre+f*float(face[0])+Vector3.UP*float(face[1])
+		var high: Vector3=centre+f*float(face[2])+Vector3.UP*float(face[3])
+		var span:=low.distance_to(high)
+		var uv:=[Vector2(50,.03),Vector2(50,half*2+.03),Vector2(50+span,half*2+.03),Vector2(50+span,.03)]
+		batch.triangle("platform",low-side,low+side,high+side,face[4],tint,[uv[0],uv[1],uv[2]],uv2)
+		batch.triangle("platform",low-side,high+side,high-side,face[4],tint,[uv[0],uv[2],uv[3]],uv2)
+
+static func bridge(batch,world: RailWorld,station: Dictionary,origin: Vector3,root: Node3D=null) -> void:
+	var shape:=bridge_shape(world.graph,station,origin)
+	if shape.is_empty():return
+	var f: Vector3=shape.f
+	var r: Vector3=shape.r
+	var start: Vector3=shape.start;var end: Vector3=shape.end
+	var deck:=DECK
+	batch.beam("concrete",start+Vector3.UP*(deck-.16),end+Vector3.UP*(deck-.16),DECK_HALF*2,Color.WHITE,.32)
 	# Rain drips off both edges of the deck (game/weather_drip_edges.gd).
 	for signum in [-1,1]:
 		Drips.add("bridge:"+String(station.code),start+f*signum*1.6+Vector3.UP*(deck-.32)+origin,end+f*signum*1.6+Vector3.UP*(deck-.32)+origin,f*signum,deck-.32-1.26,Drips.EDGE)
 	var dressed:=Dressing.on()
-	if dressed:Dressing.footbridge_sides(batch,start,end,f,deck)
+	# The sides are open where a stair meets the deck: [from, to] metres from its start.
+	var heads:=[]
+	for stair in shape.stairs:heads.append(Vector2(stair.along-stair.half-.05,stair.along+stair.half+.05))
+	if dressed:Dressing.footbridge_sides(batch,start,end,f,deck,heads)
 	else:
 		for signum in [-1,1]:
 			batch.beam("station_fence",start+f*signum*1.52+Vector3.UP*(deck+1.05),end+f*signum*1.52+Vector3.UP*(deck+1.05),.055)
 			for i in range(ceili(start.distance_to(end)/.32)+1):
 				var at: Vector3=start.lerp(end,minf(1,i*.32/maxf(.01,start.distance_to(end))))+f*signum*1.52
 				batch.box("station_fence",at+Vector3.UP*(deck+.52),Vector3(.026,1.05,.026))
-	for base: Vector3 in landings:
+	for stair in shape.stairs:
+		var base: Vector3=stair.at
+		var top_deck: float=stair.deck
+		var half: float=stair.half
 		var basis:=Basis.looking_at(f)
 		for signum in [-1,1]:
-			var column: Vector3=base+r*signum*.88
+			var column: Vector3=base+r*signum*(half-.18)
 			batch.box("metal",column+Vector3.UP*4.55,Vector3(.17,6.6,.17),Color.WHITE,basis)
 			batch.box("concrete",column+Vector3.UP*1.38,Vector3(.48,.24,.48),Color.WHITE,basis)
-		var steps:=39;var rise: float=(deck-1.26)/steps
+		var steps: int=stair.steps;var rise: float=stair.rise
 		for i in steps:
-			var top: float=deck-(i+1)*rise
-			var centre: Vector3=base+f*(1.6+(i+.5)*.29)
-			batch.box("concrete",centre+Vector3.UP*(top-.065),Vector3(2.12,.13,.30),Color.WHITE,basis)
-			batch.box("concrete",centre-f*.14+Vector3.UP*(top+rise*.5),Vector3(2.12,rise,.07),Color.WHITE,basis)
+			var top: float=top_deck-(i+1)*rise
+			var centre: Vector3=base+f*(1.6+(i+.5)*STAIR_GOING)
+			batch.box("concrete",centre+Vector3.UP*(top-.065),Vector3(half*2,.13,.30),Color.WHITE,basis)
+			batch.box("concrete",centre-f*.14+Vector3.UP*(top+rise*.5),Vector3(half*2,rise,.07),Color.WHITE,basis)
+			if dressed:_step_faces(batch,centre,f,r,half,top,rise)
 		if dressed:
-			Dressing.footbridge_stair(batch,base,f,r,deck,steps)
-			if root!=null:Dressing.fob_board(batch,root,base,f,r,deck,steps)
+			# The platform's lamp under the deck (under_lamps()).
+			batch.box(Dressing.UNSHADOWED,base+Vector3.UP*(top_deck-.36),Vector3(.30,.08,1.1),lin(Color(.30,.32,.33)),basis)
+			batch.box(Dressing.UNSHADOWED,base+Vector3.UP*(top_deck-.405),Vector3(.24,.012,1.04),Color(.98,.97,.92,0.0),basis)
+			Dressing.footbridge_stair(batch,base,f,r,top_deck,steps,half)
+			if root!=null:Dressing.fob_board(batch,root,base,f,r,top_deck,steps,half,station)
 			continue
 		for signum in [-1,1]:
-			var top: Vector3=base+f*1.6+r*signum*1.1+Vector3.UP*(deck+.98)
-			var bottom: Vector3=base+f*(1.6+steps*.29)+r*signum*1.1+Vector3.UP*(1.26+.98)
+			var top: Vector3=base+f*1.6+r*signum*(half+.04)+Vector3.UP*(top_deck+.98)
+			var bottom: Vector3=base+f*(1.6+steps*STAIR_GOING)+r*signum*(half+.04)+Vector3.UP*(1.26+.98)
 			batch.beam("station_fence",top,bottom,.06)
 			batch.beam("metal",top-Vector3.UP*1.2,bottom-Vector3.UP*1.2,.15,Color.WHITE,.24)
 			for i in range(0,steps,3):

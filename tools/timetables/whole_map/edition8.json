@@ -1,0 +1,13 @@
+{
+ "what": "Eighth edition, 28 December 2026: the seventh, with one start put back (docs/whole-map/planner.md).",
+ "base": "4",
+ "as": "edition7.json",
+ "last": [
+  {
+   "key": "56101",
+   "at": "15:16",
+   "within": 2,
+   "why": "With the dispatcher's new rules it is no longer held at Kollam, and from its old time it is passed at Varkala as booked; 8 min earlier it stood 22 min at Paravur"
+  }
+ ]
+}

@@ -103,10 +103,11 @@ The locomotives without a windscreen that is found (WDM-3A/3D, WAG-9) still get 
   and units: WAP-4, WAP-5, WDP-4/4B/4D, MEMU, EMU, DEMU, WAG-12B): the model's own arm and blade
   are taken off the body and turned on a pivot about the glass normal. A cab without them gets
   plain steel arms with rubber blades, one per pane. The swept arc clears, then wets again.
-- **Coach windows** (sitting or walking in a coach), and the cab's own side windows: beads at a
-  stand, the odd big drop running straight down; on the move diagonal rivulets driven back along
-  the glass, flatter the faster you go, each drop's head followed by the wet line it cut and a
-  trail of droplets.
+- **Window bars** of the open coaches: drops hang under them and fall ("Window bars" below).
+- **Coach windows** (sitting or walking in a coach), and the cab's own side windows. At a stand
+  drops grow, let go and run straight down, taking others along. On the move many streams run back
+  and down, flatter the faster you go: they start and stop, join and tremble, small drops are torn
+  off and new rain lands all the time. Fewer and slower in light rain (28 December 2026, below).
 - **Head out** in heavy rain: now and then a drop on the "lens", soft and out of focus, which
   slides a little and clears in a few seconds. Facing the way you travel catches more.
 
@@ -226,8 +227,8 @@ model), `game/wipers.gd` (switch and motion), `game/cab_glass.gd` (finding the w
    that lowers the colour buffer's alpha there; the rain's compositor pass
    (`game/weather_rain_taa.gd`) gives those pixels an off-screen motion so TAA takes the current
    frame. `--glass-taa=off` turns the marks off for comparison.
-8. **Coach windows** are procedural (`coach_window_common.gdshaderinc`): bead cells and lanes of
-   runners along the direction the air and gravity give, over the coach's side glass from inside
+8. **Coach windows** are procedural (`coach_window_common.gdshaderinc`): bead cells, runners and
+   streams along the direction the air and gravity give, over the coach's side glass from inside
    (`coach_window_rain.gd` side_windows), lens-refracting the screen. **Head out**: a CanvasLayer
    under the HUD with up to six soft lenses (`lens_drops.gd`).
 
@@ -362,3 +363,59 @@ picture itself through (the leaves are in it by then), with its own shading and 
 seen there without the film's bending and blur. A new shader that reads the screen copy needs the same.
 The headlight's milky veil lies on the glass, so it is made up in full there (24 December 2026): without it the
 shrubs beside a lit track stood black in the night's veiled glass.
+
+The copy's smaller sizes have a second fault (29 December 2026). Among those leaves they hold, on some frames, a patch of
+numbers below nothing beside very large ones. Wet glass blooms with what it reads there, so a white blot flashed in the
+side windows, in about one frame in twenty beside trees. `GLASS_CLEAN` in the same file takes such a sample for a hole.
+Anything that reads the copy blurred needs it.
+
+## Side windows on the move (28 December 2026)
+
+The user asked how rain looks to a passenger: "in AC classes, water streaks and moves in the windows?" On the move the
+side glass had a few thin lines and beads that stood for seconds.
+
+`coach_window_rain.gd` now adds up how far the water has gone (`Flow`), and the shader reads only that distance. The
+old one multiplied the clock by the speed, so the whole picture jumped whenever the speed changed. Three distances:
+runners, streams, and hits of fresh rain. Each wraps at 1024, where every pattern repeats. The slant turns about the
+middle of each window (`UV2`), so a change of speed does not swing the drops of a window far from the coach's middle.
+
+- **At a stand**: no streams. Beads grow; big drops run down in steps and leave a trail.
+- **On the move**: streams in lanes that wander, so that neighbours meet and part. Each has a thick nose, a thin wet
+  line behind it and breaks. They tremble in the wind.
+- **In heavy and stormy rain** (`pour`) there are more streams, longer and nearly half as thick again.
+- **After the rain** the glass dries in four minutes at a stand and in one and a half on the move.
+
+The rain lies on the outer pane alone (`outer_panes()`). The sealed windows of the AC coaches have two panes, both had the
+drops, and every drop was seen twice, side by side. The windows in the doors have rain too, and it turns or slides with
+the door. `game/window_panes.gd` finds all this in the models, and the build keeps it (`data/prepared/train_shapes.bin`): it used to
+be read back from the graphics card at the moment the rain began. Half the windows of the Tejas, Humsafar, Garib Rath, vistadome
+and the units had no rain, for their glass faces outwards on one side; they have it now. Drops now take the sky's light into their foot, so before dark trees they are lighter than
+the trees; streams have a line of light along their upper edge.
+
+Cost at 4K, 80 km/h, heavy rain, from a window seat of the LHB 3A: 0.61 ms, 0.11 more than the shader before it.
+
+The drops on the outside of the body (`train_body_drop.gdshader`) are drawn from outside only. Seen from a seat through the
+window they were white discs with a tail.
+
+Not modelled: water that runs along the rubber at the window's lower edge.
+
+## Window bars (28 December 2026)
+
+The user: "does water drops fall from the window grills in sleeper class?" They do: rain gathers under each bar in a row of
+drops, and they fall one by one. `game/window_bars_rain.gd` draws it in the coaches with open barred windows (sleeper,
+general and 2S coaches, MEMU, DEMU, Amrit Bharat), for the windows within two and a half metres of your eye.
+
+- **Drops** hang under every bar and under the raised pane's lower edge. They grow, neighbours run together, and one falls,
+  is drawn out by its speed and splashes on the sill. A drop lasts about four seconds in heavy rain at a stand, two at
+  speed. The wind pushes it along the bar towards the rear, braking pushes it forwards, and a falling drop is blown back.
+- **Wet**: beads and a clear film on bars, rail and sill; now and then a small ring on the sill where a drop lands, gone in a tenth of a second.
+- **After the rain** drops come ever more slowly and are gone when the glass is dry.
+
+The bars, pane edges and sills are the model's own. `tools/find_window_bars.gd` finds them in the meshes and writes
+`game/window_bars_data.gd`; run it again when a coach model changes (`tests/test_window_bars.gd` says so). The drops are not
+simulated: a counter of drops' lives is added up on the CPU and the vertex shader works out the rest, so nothing jumps
+when the speed changes. One batch for the drops, one for the film; nothing is there when it is dry.
+
+Cost at 4K, 80 km/h, heavy rain, at a window of the LHB sleeper: 0.04 ms for the bars, 0.46 ms with the glass; nothing when dry.
+
+Not modelled: water running down the bars' ends, rain blown in on seats and people, and the shutters being closed.

@@ -67,7 +67,7 @@ func _settle(first: bool) -> void:
 			while Time.get_ticks_msec() < until: await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(file.trim_suffix(".png") + "-%02d.png" % i)
-	if args.has("ab"): await _ab()
+	if args.has("ab"): await _ground_ab()
 
 ## The ground water map at every place: the old globals and GROUND's fixed-level override
 ## (wetness, standing water, rain), then the four values themselves written as
@@ -143,7 +143,7 @@ func _level(level: String) -> void:
 	driver.choice = W.canonical(level)
 	driver.snap()
 
-func _ab() -> void:
+func _ground_ab() -> void:
 	var dirs: PackedStringArray = str(args.ab).split(",")
 	var rid := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid, true)

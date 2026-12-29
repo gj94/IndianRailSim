@@ -101,6 +101,34 @@ class UnderpassTest(unittest.TestCase):
         g, Point = self.ground(dict(highway="primary"), water=[box(40, -10, 60, 10)])
         self.assertEqual(g.underpass(Point(50, 0), 9.0), 9.0)
 
+    def test_beside_water_a_road_under_the_railway_stays_dry_or_ends(self):
+        from shapely.geometry import LineString, box
+        road = [("road", dict(highway="tertiary"), LineString([(50, -200), (50, 200)]))]
+        canal, far = box(57, -50, 80, 50), box(70, -50, 80, 50)
+        g, Point = self.ground(dict(highway="tertiary"))
+        for water, level, floor in ((canal, 2.0, 3.6), (canal, 4.5, 4.8), (far, 7.0, 3.6)):
+            g.set_underpasses(road, [water], [level])
+            self.assertEqual(g.drowned, [])
+            self.assertAlmostEqual(g.underpass(Point(50, 0), 9.0), floor)
+        # it climbs at 1 in 5, and the cutting goes on along the next road
+        parts = [("road", dict(highway="tertiary"), LineString([(50, -12), (50, 12)])), ("next", dict(highway="tertiary"), LineString([(50, 12), (50, 100)]))]
+        g.set_underpasses(parts, [canal], [4.5])
+        self.assertAlmostEqual(g.underpass(Point(50, 21), 9.0), 4.8+.2*15)
+        g.set_underpasses(road, [canal], [5.4])         # 5.7 to the girders at 8.0: 2.3 m
+        self.assertEqual((g.underpass_rows, [w for w, _ in g.drowned]), ([], ["road"]))
+
+    def test_the_road_that_cannot_pass_goes_with_the_bridge_that_begins_there(self):
+        from road_surfaces import ends_by_the_water
+        from shapely.geometry import LineString, Point
+        from shapely.strtree import STRtree
+        # the town - under the railway at x = 0 - a bridge from 10 to 40 - the far bank; a footpath, and a road apart from it
+        edge = lambda way, a, b, bridge=False, kind="tertiary": dict(way=way, a=a, b=b, explicit=bridge, tags=dict(highway=kind),
+                                                                      line=LineString([(a, 0), (b, 0)]))
+        edges = [edge("r", -40, -15), edge("r", -15, -5), edge("r", -5, 5), edge("s", 5, 10), edge("b", 10, 25, True), edge("b", 25, 40, True),
+                 edge("t", 40, 60), edge("p", 5, 6, kind="footway"), edge("x", 7, 8)]
+        gone = ends_by_the_water(edges, STRtree([e["line"] for e in edges]), "r", Point(0, 0))
+        self.assertEqual([(e["way"], e["a"]) for e in gone], [("r", -15), ("r", -5), ("s", 5), ("b", 10), ("b", 25)])
+
 
 class ForkTest(unittest.TestCase):
     def fork(self, spread_deg):

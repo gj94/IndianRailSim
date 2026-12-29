@@ -256,7 +256,7 @@ the noise; whether it is under 0.4 ms is for a quiet PC to say, with the off swi
 - Floating things do not rise with a flood (the water shader lifts a river up to 2.6 m in a
   long spate). So the boats, their wakes and the duck rafts are taken off the water as the
   weather's standing water (`WeatherState.puddles`, read only) passes .3 to .6; the stakes
-  and lilies stay at the mapped level, as the land agent's barges and hyacinth do. Not seen
+  and lilies stay at the mapped level, as the land agent's barges do (the hyacinth rises with it, `docs/track-edges.md`). Not seen
   in a flood: the rule is tested, the picture is not.
 - Boats keep away from the railway, so none passes under a bridge.
 - Birds answer the camera's train only: another train passing puts nothing up.

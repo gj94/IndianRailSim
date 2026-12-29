@@ -1,5 +1,8 @@
 extends RefCounted
 ## Material-batched geometry in metres, with explicit clockwise front faces.
+## Render layer (19) of what stands in the bounced light alone (station_light_lid): the sun's shadows
+## (world_view.gd) and the rain's height field (weather_rain.gd) leave it out.
+const LIGHT_ONLY_LAYER := 1 << 18
 var surfaces := {}
 ## Packed parts of the drawn houses, by surface (game/house_mesh.gd): joined on in finish().
 var bulk := {}
@@ -73,6 +76,10 @@ func finish(parent: Node3D,materials: Dictionary,label: String) -> void:
 			node.visibility_range_end_margin=100
 			node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if kind in ["water","water_margin","bridge_lamp_light"]: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind=="station_light_lid": # for the bounced light alone (kerala_station_building.gd _lid)
+			# (Never in the picture, yet the light takes only what casts: a layer of its own, which the sun's shadows skip.)
+			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			node.layers=LIGHT_ONLY_LAYER
 		if kind=="wire_shadow":
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			node.set_meta("ohe_shadow",true)

@@ -3,7 +3,8 @@
 // Each one fails when what it is about is taken out (the words in brackets say what).
 import { Railway } from './railway.mjs'; import { Physics } from './physics.mjs'; import { Runs } from './runs.mjs';
 import { trainOf } from './trains.mjs'; import { Day } from './planner.mjs'; import { BOOK } from './settings.mjs';
-import { amend, onRoad, startsAtRisk } from './amend.mjs'; import { overnight } from './stock.mjs'; import { packOf, faults } from './pack.mjs'; import { overtakes } from './figures.mjs';
+import { amend, onRoad, safer, startsAtRisk } from './amend.mjs'; import { add, counted, fine, mend } from './mend.mjs'; import { tidy } from './tidy.mjs'; import { sides } from './sides.mjs'; import { overnight } from './stock.mjs'; import { packOf, faults, repaint } from './pack.mjs'; import { overtakes } from './figures.mjs';
+import { many } from './many.mjs'; import { grades, scarceKinds } from './grades.mjs'; import { crowd, ease, share, thin } from './crowd.mjs';
 
 const w = new Railway(process.argv[2]), runs = new Runs(w, new Physics(w), BOOK);
 let bad = 0; const ok = (what, yes, more = '') => { if (!yes) bad++; console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : ' ' + more}`); };
@@ -36,6 +37,8 @@ ok('a double and a single stretch between major stations', double && one);
   ok('the express passes the stopping train [rewards and stands]', passes.length === 1 && passes[0].by === 0, JSON.stringify(passes));
   ok('nothing runs into anything [shut()]', day.against(slow, b).size === 0 && day.against(fast, a).size === 0);
   const pack = packOf(w, plans, passes); ok('the pack is one the loader takes', faults(pack, w).length === 0, faults(pack, w).join('; '));
+  const plain = JSON.stringify(pack), one = plans[0].tr; repaint(plans.map(x => x.tr), { [one.key]: 'other' }); const other = packOf(w, plans, passes), first = other.services[0].stock; other.services[0].stock = pack.services[0].stock; delete one.shownAs;
+  ok('another colour changes the name of the kind and nothing else [repaint()]', first === 'other' && JSON.stringify(other) === plain); let none = false; try { repaint([], { x: 'other' }); } catch { none = true; } ok('and a train that is not there is an error', none);
   ok('the passer is booked at the stand', pack.services[1].stops.some(s => s.passers?.includes('S001') && s.booked_wait_minutes > 0));
   // The same trains moved together by force are seen as running into each other.
   const day2 = new Day(w, runs), c = day2.solve(train('sf', 'lhb', double, 640, [double[0], double.at(-1)])); const u = train('sf', 'lhb', double, 641, [double[0], double.at(-1)]), v = day2.solve(u, {}); day2.lay(fast, c);
@@ -116,6 +119,76 @@ ok('a double and a single stretch between major stations', double && one);
     } else ok('a start at that station', false, q.fail);
   }
 }
+{ // Trains that overtake many: an express and stopping trains before it, all where they are best for the day as a whole.
+  const was = { many: BOOK.many, manyFrom: BOOK.manyFrom }, build = () => { const day = new Day(w, runs), all = [train('sf', 'lhb', double, 700, [double[0], double.at(-1)], 2)]; for (const m of [612, 644, 688, 692, 706, 738]) all.push(train('local', 'memu3', double, m, 'all', 12)); for (const t of all) lay(day, t); return { day, all }; };
+  const made = ({ day, all }) => overtakes(w, all.map(tr => ({ tr, p: day.plans.get(tr.index) }))).filter(o => o.by === 0).length, x = build(), y = build(), before = made(x), told = ({ day, all }) => JSON.stringify(all.map(t => day.plans.get(t.index).stands));
+  const total = ({ day, all }) => overtakes(w, all.map(tr => ({ tr, p: day.plans.get(tr.index) }))).length;
+  BOOK.manyFrom = 1; BOOK.many = 50; const old = told(y), sum = total(y); many(w, y.day, y.all); ok('a day in which no train can overtake so many has no fewer overtakes for the try, or is as it was [undo]', told(y) === old || (total(y) >= sum && made(y) > before), `${sum} ${total(y)}`);
+  ok('and nothing runs into anything in it', y.all.every(t => y.day.plans.has(t.index) && y.day.against(t, y.day.plans.get(t.index)).size === 0));
+  BOOK.many = before + 1; const got = many(w, x.day, x.all); Object.assign(BOOK, was);
+  ok('a train overtakes one more when others are moved for it [many()]', got.made === 1 && made(x) >= before + 1, `${before} before, ${made(x)} after`);
+  ok('and nothing runs into anything after it', x.all.every(t => x.day.against(t, x.day.plans.get(t.index)).size === 0));
+}
+{ // A stopping train that more go by than before stands no longer in all for it.
+  const was = { many: BOOK.many, manyFrom: BOOK.manyFrom, manyTrains: BOOK.manyTrains }, day = new Day(w, runs), slow = train('local', 'memu3', double, 660, 'all', 20), all = [slow, ...[690, 705, 725, 745].map(m => train('vb', 'vb16', double, m, [double[0], double.at(-1)], 40))]; for (const t of all) lay(day, t);
+  const stood = () => day.plans.get(slow.index).stands.slice(1, -1).reduce((s, q) => s + q.dep - q.arr, 0), borne = () => overtakes(w, all.map(tr => ({ tr, p: day.plans.get(tr.index) }))).filter(o => o.held === 0).length, had = stood(), before = borne();
+  Object.assign(BOOK, { many: 4, manyFrom: 0, manyTrains: 1 }); many(w, day, all); Object.assign(BOOK, was);
+  ok('a train that is overtaken more often stands no longer for it [readier()]', borne() >= before && stood() <= had, `${before} ${borne()} ${had} ${stood()}`); console.log(`     (${before} to ${borne()} times overtaken, ${had / 60} to ${stood() / 60} min)`);
+}
+{ // A stand whose reason has gone: the express goes, the stopping train that waited for it is laid down anew.
+  const day = new Day(w, runs), slow = train('local', 'memu3', double, 660, 'all', 20), fast = [690, 705, 725, 745].map(m => train('vb', 'vb16', double, m, [double[0], double.at(-1)], 40)), all = [slow, ...fast]; for (const t of all) lay(day, t);
+  const sum = p => p.stands.slice(1, -1).reduce((s, x) => s + x.dep - x.arr, 0), stood = () => sum(day.plans.get(slow.index)); let p = day.lift(slow); for (const widen of [0, 1200, 3600]) for (const boost of [15, 30, 60]) { const q = day.solve(slow, { relax: 1, widen, boost }); if (q.stands && sum(q) > sum(p)) p = q; } day.lay(slow, p); const first = stood(); let kept = tidy(w, day, all).done; const same = stood();
+  for (const t of fast) day.lift(t); const got = tidy(w, day, all); ok('a stand whose reason has gone goes too, one that has its reason stays [tidy()]', first > 1000 && same === first && got.done === 1 && stood() < first - 300, `${kept} ${first} ${same} ${stood()}`);
+}
+{ // A start with another train soon after it on the same road: one of them takes another.
+  let done = null;
+  for (const S of w.stations) { if (done || S.kind !== 'major' || S.lead['1'] || S.lead['-1'] || S.roadIds.length < 4) continue;
+    for (const [n] of w.graph[S.index]) { const back = w.graph[S.index].map(g => g[0]).find(m => m !== n && Math.sign(w.stations[m].s - S.s) === -Math.sign(w.stations[n].s - S.s)); if (done || back === undefined) continue;
+      const path = [w.stations[back].code, S.code, w.stations[n].code], a = train('local', 'memu3', path.slice(1), 660, 'all', 5), b = train('local', 'memu3', path, 650, 'all', 20); if (a.error || b.error) continue; const day = new Day(w, runs), pa = lay(day, a); if (!pa.stands) continue;
+      for (let m = 0; m < 30 && !done; m += 1) { b.sentTo = pa.stands[0].dep - 600 + m * 60; const q = day.solve(b, { relax: 1, narrow: 60 }); if (!q.stands) continue; const same = onRoad(w, runs, day, b, q, 1, pa.stands[0].road); if (!same) continue; day.lay(b, same); if (startsAtRisk(w, day, [a, b]).length) { const n1 = safer(w, runs, day, [a, b]); done = [n1, startsAtRisk(w, day, [a, b]).length, day.against(b, day.plans.get(b.index)).size]; } day.lift(b); } } }
+  ok('a start with little room after it, or the next train, goes to another road [safer()]', done?.join() === '1,0,0', String(done));
+}
+{ // The worth of being passed by one certain train.
+  const day = new Day(w, runs), fast = train('sf', 'lhb', double, 700, [double[0], double.at(-1)], 2); lay(day, fast); let shy = 0, moved = 0;
+  for (let m = 560; m < 700; m += 10) { const t = train('local', 'memu3', double, m, 'all', 10), by = o => { const p = day.solve(t, o); return overtakes(w, [fast, t].map(tr => ({ tr, p: tr === t ? p : day.plans.get(fast.index) }))).length; }; if (by({})) continue; shy++; if (by({ star: new Map([[fast.index, 200]]) })) moved++; }
+  ok('a train that would keep clear of a faster one waits for it when that is worth enough [star]', shy > 0 && moved > 0, `${shy} ${moved}`);
+}
+{ // Who goes first when the day is full.
+  const row = (key, cls, stock, more) => { const t = train(cls, stock, double, 600, 'all'); Object.assign(t.row, { evidence: 'invented', days: 0, ...more }); t.must = 'want'; return t; };
+  const daily = row('d', 'mail', 'icf', { evidence: 'published', days: 7 }), weekly = row('w', 'mail', 'icf', { evidence: 'published', days: 1 }), rare = row('r', 'mail', 'ddeck'), many4 = Array.from({ length: BOOK.fewest }, () => row('i', 'mail', 'icf', { evidence: 'published', days: 7 })), filler = row('f', 'mail', 'icf');
+  const stop = Array.from({ length: BOOK.service + 2 }, () => row('s', 'local', 'memu3')), all = [filler, weekly, rare, daily, ...many4, ...stop], g = grades(all);
+  ok('daily trains and the few of a kind come first, then trains of some days, then fillers [grades()]', g.get(daily) === 0 && g.get(rare) === 0 && g.get(weekly) === 1 && g.get(filler) === 2);
+  ok('and the first stopping trains of a line, not the rest [service]', stop.filter(t => g.get(t) === 0).length === BOOK.service, String(stop.filter(t => g.get(t) === 0).length));
+  ok('a kind with too few trains is named [scarceKinds()]', scarceKinds(w, all, t => t !== rare).some(k => k[0] === 'ddeck' && k[1] === 0) && !scarceKinds(w, all, () => true).some(k => k[0] === 'icf'));
+}
+{ // Too many at once.
+  const day = new Day(w, runs), all = [600, 620, 640, 660, 680, 1100].map(m => train('sf', 'lhb', double, m, [double[0], double.at(-1)])); for (const t of all) lay(day, t); const g = new Map(all.map((t, i) => [t, [0, 2, 1, 2, 1, 2][i]])), was = BOOK.atOnce, most = crowd(day, all).most;
+  all[2].row.worth = 1; all[4].row.worth = 9; BOOK.atOnce = 2; const gone = thin(day, all, g).map(t => all.indexOf(t)).sort(); BOOK.atOnce = was;
+  ok('fillers give way first, then the last by worth, and only where the day is too full [thin()]', most > 2 && crowd(day, all).most <= 2 && gone.join() === '1,3,4', `${most} ${gone}`);
+}
+{ // Too many on a single line.
+  const day = new Day(w, runs), all = [500, 560, 620, 680, 740].map(m => train('mail', 'icf', one, m, [one[0], one.at(-1)])); for (const t of all) lay(day, t); const g = new Map(all.map((t, i) => [t, [0, 2, 1, 2, 1][i]])), was = BOOK.bear;
+  const most = () => Math.max(...one.slice(1).map((c, k) => [w.codeOf.get(one[k]), w.codeOf.get(c)]).filter(([a, b]) => single(a, b)).map(([a, b]) => share(day, a, b))), full = most();
+  all[1].row.worth = 1; all[3].row.worth = 9; all[4].row.worth = 9; all[3].row.pair = all[2].key;
+  BOOK.bear = full * .61; const got = ease(w, day, all, g).gone.map(x => all.indexOf(x[0])), after = most(); BOOK.bear = 0; const rest = ease(w, day, all, g); BOOK.bear = was;
+  ok('where a single line is too full the last by worth gives way with its way back, and no more than need be [ease()]', got.join() === '3,2' && after <= full * .61 && after > 0, `${got} ${full} ${after}`);
+  ok('but never one of the first grade, and that is said', rest.gone.every(x => x[0] !== all[0]) && rest.left.length > 0 && day.plans.has(all[0].index));
+}
+{ // Seats alone are not for the night.
+  const at = (stock, evidence, name = 'Test') => trainOf(w, { key: 'T' + count, name, class: 'sf', stock, evidence, from: 'A', to: 'B', route: [double[0], double.at(-1)], calls: [], times: { [double[0]]: '10:00' }, move: 45, must: 'want' }, count++);
+  ok('a made-up train with seats alone keeps its hours, others may be sent further [seatsOnly]', at('tejas', 'invented').most === BOOK.seatsMove * 60 && at('tejas', 'invented').move <= BOOK.seatsMove * 60 && at('lhb', 'invented').most > 3 * BOOK.seatsMove * 60 && at('lhb', 'invented', 'X Intercity').most === BOOK.seatsMove * 60 && at('tejas', 'published').most === BOOK.farthest.published * 60);
+}
+{ // A journey ends where its rake can leave for the yard.
+  let seen = 0, wrong = '';
+  for (const S of w.stations) for (const d of ['1', '-1']) for (const kind of ['memu3', 'lhb']) {
+    const ways = S.yard.end[d], n = w.graph[S.index].map(([m]) => m).find(m => !w.linkBetween(m, S.index) && Math.sign(S.s - w.stations[m].s) === +d); if (n === undefined || !Object.keys(ways).length) continue;
+    const t = train('local', kind, [w.stations[n].code, S.code], 640, [w.stations[n].code, S.code], 10); if (!t.nodes) continue; const x = t.nodes.at(-1);
+    const has = r => (ways[w.roads[r].id] ?? []).some(u => u.room >= t.t.length && (u.stock === 'any' || (u.stock === 'units') === t.t.change_ends)), no = x.roads.filter(r => !has(r));
+    if (no.length && no.length < x.roads.length) { seen++; for (const r of no) if (!x.second.has(r)) wrong += ` ${w.roads[r].id}`; }
+    if (x.roads.some(has) && x.roads.every(r => x.second.has(r))) wrong += ` all at ${S.code}`;
+  }
+  ok('a journey ends on a road its rake can leave for the yard [unsuited()]', seen > 0 && !wrong, `${seen} places${wrong}`);
+}
 { // Rakes overnight where there is no depot. Only what the rule reads of a plan.
   const S = w.stations.find(s => s.kind === 'major' && !s.depot), a = { st: S.index, S }, b = { st: 0, S: { depot: true } };
   const go = (i, h) => ({ tr: { index: i, cls: 'mail', t: {}, nodes: [a, b] }, p: { stands: [{ dep: h * 3600 }, { arr: h * 3600 + 9000 }] } }), come = (i, h) => ({ tr: { index: i, cls: 'mail', t: {}, nodes: [b, a] }, p: { stands: [{ dep: 0 }, { arr: h * 3600 }] } });
@@ -187,6 +260,34 @@ ok('a double and a single stretch between major stations', double && one);
   ok('no main is on the side of the other one [ownSide()]', mains.length > 50 && mains.every(s => !w.ownSide(w.roadOf.get(s.main['1']), -1) && !w.ownSide(w.roadOf.get(s.main['-1']), 1)));
   ok('a loop between the mains is on the side of both [ownSide()]', both.some(r => w.roads[r].service === 'loop'), both.length + ' roads');
 }
+{ // The train's own side of the station.
+  const day = new Day(w, runs), t = train('mail', 'icf', double, 640, double), p = day.solve(t);
+  // Where it begins, it can choose between a road on its side and one across, both with a way on.
+  const pick = (() => { for (const s of w.stations) for (const dir of [1, -1]) for (const cls of ['local', 'mail']) {
+    if (!['major', 'loop'].includes(s.kind) || s.main['1'] === s.main['-1']) continue;
+    const next = w.graph[s.index].map(g => g[0]).filter(n => !w.linkBetween(s.index, n) && Math.sign(w.stations[n].s - s.s) === dir)[0]; if (next === undefined) continue;
+    const a = train(cls, cls === 'local' ? 'memu' : 'icf', [s.code, w.stations[next].code], 640, [s.code, w.stations[next].code]); if (!a?.nodes || a.nodes.length !== 2 || a.nodes[0].dirOut !== dir) continue;
+    const use = new Day(w, runs).usable(a, 0), over = use.filter(r => day.across(a, 0, r) && !a.nodes[0].second.has(r)), own = use.filter(r => !day.across(a, 0, r) && w.roads[r].id !== s.main[String(dir)] && !a.nodes[0].second.has(r)); if (!over.length || !own.length) continue;
+    return { a, over, own };
+  } return null; })();
+  let began = null, first = null;
+  if (pick) { const day = new Day(w, runs), x = pick.a.nodes[0]; // (between two loops: the main would be cheaper anyhow)
+    x.use = [pick.over[0]]; const q = day.solve(pick.a); x.use = [...pick.over, ...pick.own]; pick.a.can = undefined; if (q.stands) { day.lay(pick.a, q); began = q.stands[0]; sides(w, runs, day, [pick.a]); first = day.plans.get(pick.a.index).stands[0]; } }
+  ok('a train that begins across the other main goes to its own side at the same minute [roadPrices(last) at the first station]', began && first.dep === began.dep && !new Day(w, runs).across(pick.a, 0, first.road));
+  // On the way: put across by hand, as if its own road had been taken when it was planned.
+  day.lay(t, p); let put = null;
+  for (const s of p.stands.slice(1, -1)) { if (put) break; for (const r of day.usable(t, s.k)) if (!put && day.across(t, s.k, r) && !day.across(t, s.k, s.road)) { const x = t.nodes[s.k], use = x.use; day.lift(t); x.use = [r]; const q = day.solve(t); x.use = use; if (q.stands) put = { k: s.k, r, q }; day.lay(t, q.stands ? q : p); } }
+  const times = s => JSON.stringify(s.map(x => x.dep)), made = put && sides(w, runs, day, [t]), after = day.plans.get(t.index);
+  ok('a train across the other main goes back to its own side when a road there is free [sides()]', put && made.moved === 1 && !day.across(t, put.k, after.stands.find(s => s.k === put.k).road) && times(after.stands.slice(0, -1)) === times(put.q.stands.slice(0, -1)), JSON.stringify(made));
+  // And stays where it is while the roads on its side are taken.
+  if (put) {
+    day.lift(t); const others = day.usable(t, put.k).filter(r => !day.across(t, put.k, r)), at = put.q.stands.find(s => s.k === put.k), lists = others.map(r => { const e = { a: at.arr - 60, b: at.dep + 60, id: 99999, stand: true }; day.road[r].push(e); return [r, e]; });
+    day.lay(t, put.q); const none = sides(w, runs, day, [t]); ok('but not onto a road where another stands [against() in sides()]', none.moved === 0 && day.plans.get(t.index).stands.find(s => s.k === put.k).road === put.r, JSON.stringify(none));
+    for (const [r, e] of lists) day.road[r].splice(day.road[r].indexOf(e), 1);
+    const most = [BOOK.minorMost, BOOK.majorMost]; BOOK.minorMost = BOOK.majorMost = (at.dep - at.arr) / 60; const held = sides(w, runs, day, [t]); [BOOK.minorMost, BOOK.majorMost] = most;
+    ok('nor where it would then stand longer than any train may [longer()]', held.moved === 0, JSON.stringify(held));
+  }
+}
 { // Too much standing, and the order of the lists.
   const day = new Day(w, runs), t = train('sf', 'lhb', double, 640, [double[0], double.at(-1)]), p = lay(day, t), before = JSON.stringify([...day.leg].map(x => x[1].length));
   day.lift(t); ok('a train taken up leaves nothing behind [lift()]', [...day.leg.values()].every(l => !l.length) && day.road.every(l => !l.length)); day.lay(t, p);
@@ -216,5 +317,24 @@ ok('a double and a single stretch between major stations', double && one);
   const risk = list => startsAtRisk(w, { plans: new Map(list.map(x => [x.t.index, x.p])), shape: t => ({ recover: [list.find(x => x.t === t).hand] }) }, list.map(x => x.t)).length, r = st.roadIds[0], o = st.roadIds[1];
   ok('a train that comes early to a road before the rake is there is seen [startsAtRisk()]', risk([at(r, true, 36000, 36000, 0), at(r, false, 36480, 36780, 240)]) === 1);
   ok('not one that comes to another road, or later', risk([at(r, true, 36000, 36000, 0), at(o, false, 36480, 36780, 240)]) === 0 && risk([at(r, true, 36000, 36000, 0), at(r, false, 37200, 37500, 240)]) === 0);
+}
+{ // After a run: fewer at once, by moving made-up trains only; and trains put in at the end.
+  const day = new Day(w, runs), ends = [double[0], double.at(-1)], made = [600, 640, 680].map(m => { const t = train('local', 'icf', double, m, ends); t.row.evidence = 'invented'; return t; }), real = train('local', 'icf', double, 720, [ends[0], double[5], ends[1]]); real.row.evidence = 'published';
+  const all = [...made, real]; for (const t of all) lay(day, t); const were = new Map(all.map(t => [t, day.plans.get(t.index).stands[0].dep]));
+  const c = counted(day, all), p = day.plans.get(made[0].index), last = Math.floor(p.stands.at(-1).arr / 60); day.lift(made[1]); day.lift(made[2]); day.lift(real);
+  ok('a train that has ended is counted until its rake is in the yard [counted()]', counted(day, all).at[last + 5] === 1 && counted(day, all).at[last + 60] === 0); for (const t of [made[1], made[2], real]) lay(day, t);
+  const m = mend({ w, day, trains: all, edition: { spread: { atOnce: c.most - 1, within: [150] } } });
+  const over = x => x.at.reduce((n, v) => n + Math.max(0, v - c.most + 1), 0);
+  ok('made-up trains are moved so that fewer are there at once [mend()]', c.most > 1 && m.moved.length > 0 && over(counted(day, all)) < over(c), `${c.most} ${JSON.stringify(m)}`);
+  ok('the real one keeps its time, nobody is left out and none runs into another', day.plans.get(real.index).stands[0].dep === were.get(real) && all.every(t => day.plans.has(t.index) && day.against(t, day.plans.get(t.index)).size === 0));
+  const more = train('local', 'icf', double, 660, ends); more.row.evidence = 'published'; const top = counted(day, all), put = add({ day, trains: [...all, more], edition: { add: [more.key], addMost: top.most } })[0];
+  ok('a train put in at the end gets a free time and does not make the fullest minute fuller [add()]', day.plans.has(more.index) && counted(day, [...all, more]).most <= top.most, JSON.stringify(put));
+  day.lift(more); const none = add({ day, trains: [...all, more], edition: { add: [more.key], addMost: 0 } })[0]; ok('and has no place where there would be too many at once', !none.at && !day.plans.has(more.index));
+}
+{ // A stopping train is not moved away from the hours people need it in, nor into the dead of night.
+  const day = new Day(w, runs), ends = [double[0], double.at(-1)], at = [360, 480, 600, 720, 840, 990, 1110, 1230], all = at.map(m => train('local', 'icf', double, m, ends)); for (const t of all) lay(day, t);
+  const may = (t, minutes, trains = all) => { const p = day.plans.get(t.index), by = minutes * 60, q = { ...p, stands: p.stands.map(s => ({ ...s, arr: s.arr + by, dep: s.dep + by })) }; day.lift(t); const yes = fine(day, trains, t, p, q); day.lay(t, p); return yes; };
+  ok('a stopping train may go some minutes', may(all[6], 20) && may(all[3], -60)); ok('but not leave a long time without one in the evening [fine()]', !may(all[6], -240) && !may(all[6], 200)); ok('nor in the morning', !may(all[1], 200));
+  const night = train('local', 'icf', double, 900, ends); lay(day, night); ok('and not go into the dead of night', !may(night, -14 * 60, [...all, night])); const fast = train('mail', 'icf', double, 1050, ends); lay(day, fast); ok('an express may', may(fast, -300, [...all, fast]));
 }
 console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);

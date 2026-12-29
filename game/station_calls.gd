@@ -27,7 +27,7 @@ static func know(world) -> void:
 	var roads := {}
 	for train in world.trains.values():
 		var timetable = train.timetable if train.timetable != null else train.completed_timetable
-		if timetable == null: continue
+		if timetable == null or preload("res://sim/stock/ported_stock.gd").light_engine(train.stock_kind): continue # an engine alone calls for nobody
 		for stop: Dictionary in timetable.stops: roads[stop.block] = true
 	if roads.is_empty(): return
 	var quiet_ones := {}

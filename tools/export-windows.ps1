@@ -42,13 +42,13 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 # The railway, the scenery and the trains' shapes laid out beforehand (docs/load-time.md): without them the game
 # works them out at every start and as trains come near. A packaged game trusts them, so they are always made anew.
 Write-Host '== Laying out the railway and the scenery (about a minute)'
-foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin')) {
+foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin', 'train_shadows.bin', 'custom_roads.bin')) {
     $old = Join-Path $root "data/prepared/$name"
     if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
 }
 & $Godot --headless --path $root --script res://tools/prepare_railway.gd
 if ($LASTEXITCODE -ne 0) { throw 'The railway could not be laid out (tools/prepare_railway.gd).' }
-foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin')) {
+foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin', 'train_shadows.bin', 'custom_roads.bin')) {
     if (-not (Test-Path -LiteralPath (Join-Path $root "data/prepared/$name"))) { throw "data/prepared/$name was not made: see the errors above (tools/prepare_railway.gd)." }
 }
 

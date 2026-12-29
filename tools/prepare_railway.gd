@@ -1,6 +1,6 @@
 extends SceneTree
 ## Makes the prepared railway and scenery the game reads at the start (docs/load-time.md):
-##   godot --headless --path . --script res://tools/prepare_railway.gd [-- --railway-only | --scenery-only | --trains-only]
+##   godot --headless --path . --script res://tools/prepare_railway.gd [-- --railway-only | --scenery-only | --trains-only | --roads-only]
 ## The build runs it before the export; tests/test_prepared_railway.gd and
 ## test_prepared_scenery.gd compare what is read back with what the game works out itself.
 const Railway := preload("res://sim/prepared_railway.gd")
@@ -12,6 +12,7 @@ func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--scenery-only" in args: scenery(); quit(); return
 	if "--trains-only" in args: trains(); quit(); return
+	if "--roads-only" in args: roads(Kerala.lay_out(true)); quit(); return
 	Railway.off = true
 	var began := Time.get_ticks_msec()
 	var w: RailWorld = Kerala.lay_out(true)
@@ -23,8 +24,16 @@ func run() -> void:
 	var failed := Railway.write(Railway.FILE, [Railway.key(true, Railway.SOURCES, true), Railway.key(true, Railway.SOURCES, false)], parts)
 	if failed != OK: printerr("PREPARE cannot write %s (%d)" % [Railway.FILE, failed]); quit(1); return
 	print("PREPARE railway: %.1f MB in %.1f s" % [FileAccess.get_size(Railway.FILE) / 1e6, (Time.get_ticks_msec() - began) / 1000.0])
-	if not "--railway-only" in args: scenery(); trains()
+	if not "--railway-only" in args: roads(w); scenery(); trains()
 	quit()
+
+## The stations' roads and the ways between them, for the checks of a custom service (docs/custom-service.md).
+func roads(w: RailWorld) -> void:
+	const Roads := preload("res://game/custom/road_model.gd")
+	var began := Time.get_ticks_msec()
+	var failed := Railway.write(Roads.FILE, [Roads.key(true), Roads.key(false)], {Roads.PART: Roads.from_world(w)})
+	if failed != OK: printerr("PREPARE cannot write %s (%d)" % [Roads.FILE, failed]); quit(1); return
+	print("PREPARE roads: %.2f MB in %.1f s" % [FileAccess.get_size(Roads.FILE) / 1e6, (Time.get_ticks_msec() - began) / 1000.0])
 
 ## The scenery's part, from a railway with the shipped day's trains on it.
 func scenery() -> void:
@@ -55,6 +64,13 @@ func trains() -> void:
 	var failed := Railway.write(Shapes.FILE, [Shapes.key(true), Shapes.key(false)], parts)
 	if failed != OK: printerr("PREPARE cannot write %s (%d)" % [Shapes.FILE, failed]); quit(1); return
 	print("PREPARE trains: %.1f MB in %.1f s" % [FileAccess.get_size(Shapes.FILE) / 1e6, (Time.get_ticks_msec() - began) / 1000.0])
+	const Shadows := preload("res://game/train_shadow_shapes.gd")
+	began = Time.get_ticks_msec()
+	var shadows := Shadows.make_all()
+	if shadows.is_empty() or holds_object(shadows): printerr("PREPARE the trains' shadows are missing or cannot be written"); quit(1); return
+	failed = Railway.write(Shadows.FILE, [Shadows.key(true), Shadows.key(false)], shadows)
+	if failed != OK: printerr("PREPARE cannot write %s (%d)" % [Shadows.FILE, failed]); quit(1); return
+	print("PREPARE train shadows: %.1f MB in %.1f s" % [FileAccess.get_size(Shadows.FILE) / 1e6, (Time.get_ticks_msec() - began) / 1000.0])
 
 static func holds_object(v) -> bool:
 	if v is Object: return true

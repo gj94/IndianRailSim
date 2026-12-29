@@ -259,6 +259,11 @@ static func face(edge: Dictionary, piece: Vector2, spans: Array) -> Dictionary:
 		if absf(piece.x-maxf(sa,sb))<.05:return {landward=1,span=span}
 	return {landward=0,span={}}
 
+## Whether a wing wall from a to b (absolute) would stand in the road of a level crossing beside the bridge.
+static func on_gate_road(a: Vector3,b: Vector3) -> bool:
+	var p:=Vector2(a.x,a.z);var q:=Vector2(b.x,b.z);var out:=(q-p).normalized().orthogonal()*.4
+	return preload("res://game/geographic_level_crossings.gd").by_gate_road(PackedVector2Array([p-out,q-out,q+out,p+out]),.4)
+
 ## What stands at an abutment's face at p, across [left, right] of the section frame (p, right): the coping, wing
 ## walls splayed back into the bank with their tops falling with it, stone pitching on the slope before it, weep holes
 ## with stains under them. `landward`: -1 when the bank lies at lower s.
@@ -271,6 +276,7 @@ static func abutment(batch, geo, p: Vector3, along: Vector3, right: Vector3, lef
 		if walled[0 if end[1]<0.0 else 1]:continue   # a long wall stands there (bridge_end_banks.gd)
 		var corner:=p+right*(float(end[0])+.6*float(end[1]))+face_out*.05
 		var far:=corner-face_out*5.0+right*float(end[1])*3.6
+		if on_gate_road(corner+origin,far+origin):continue
 		var far_top:=clampf(ground.call(far)+.7,bottom+1.0,top)
 		var foot: float=minf(ground.call(corner+face_out*2.0),ground.call(far+right*float(end[1])))
 		var out:=(far-corner).cross(Vector3.UP).normalized()

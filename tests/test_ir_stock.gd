@@ -5,7 +5,8 @@ const Stock := preload("res://sim/stock/ported_stock.gd")
 const Fleet := preload("res://sim/layouts/ported_fleet.gd")
 const Pax := preload("res://sim/passenger_service.gd")
 const NEW := ["tejas", "humsafar", "garibrath", "antyodaya", "ddeck", "memu3", "demu", "emu",
-	"lhb_wap4", "lhb_wap5", "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d"]
+	"lhb_wap4", "lhb_wap5", "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d",
+	"icf_wag9", "lhb_wag9", "wag9", "wag12"]
 
 func _json(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -87,6 +88,7 @@ func test_fixed_rakes_are_hauled_between_power_cars():
 	return true
 
 func test_passenger_models_have_seats_doors_routes_and_passages():
+	preload("res://game/cab/floors.gd").add()   # the goods engines' floors (the game does it when it builds a train, ported_train_view.gd)
 	var catalog := _json("res://assets/models/ported/manifest.json")
 	var doors := _json("res://data/interiors/exterior_doors.json")
 	var routes := _json("res://data/interiors/passenger_paths.json")
@@ -103,8 +105,9 @@ func test_passenger_models_have_seats_doors_routes_and_passages():
 		if int(Pax.CAPACITY.get(model, 0)) != seats.size(): return model + ": capacity"
 		if routes[model].unreachable != 0: return model + ": a seat cannot be reached from a door"
 	# Locomotives have no gangway; the Vistadome and the unit cars have one.
+	var known: Dictionary = preload("res://game/gangway_connection.gd").load_profiles()
 	for model in Stock.LOCOMOTIVES:
-		if not open[model].gangway_ends.is_empty(): return model + " has a gangway"
+		if not known[model].gangway_ends.is_empty(): return model + " has a gangway"
 	for model in ["ir_vistadome", "ir_emu_dmc", "ir_memu_dmc", "ir_demu_dpc"]:
 		if open[model].gangway_ends.size() != 1: return model + " has one gangway end"
 	return true

@@ -44,6 +44,7 @@ func test_all_rakes_connect_only_real_passenger_ends():
 		# A locomotive at one end (hauled rakes) or both (Amrit Bharat push-pull).
 		# Two-car units join inside the unit only: cab meets cab between units.
 		var joints: int=formation.size()/2 if Stock.IR_UNITS.has(family) else formation.size()-(3 if family=="ab2" else 2 if Stock.base(family) in ["icf","lhb"] or Stock.IR_RAKES.has(family) else 1)
+		if Stock.light_engine(family):joints=0 # an engine alone
 		if links!=2*joints:return "Missing passenger connections: "+family
 	return true
 

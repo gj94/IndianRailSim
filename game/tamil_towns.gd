@@ -367,7 +367,7 @@ static func _site(c,ring: PackedVector2Array,centre: Vector2,rail_min: float,slo
 	if c.geo.vegetation_clearance!=null:
 		var envelope:=PackedVector2Array()
 		for p in ring:envelope.append(p+Vector2(c.origin.x,c.origin.z))
-		if not c.geo.vegetation_clearance.clear_polygon(envelope,1.0):return none
+		if not preload("res://game/platform_back.gd").leaves(c.geo.vegetation_clearance,envelope,1.0):return none
 	var low:=INF;var high:=-INF
 	for p in ring:
 		var h: float=c._ground(p.x,p.y)

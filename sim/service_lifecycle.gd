@@ -98,8 +98,11 @@ static func can_enter(w, t: Train, seen = null) -> bool:
 			break
 	if not planner._can_berth(claims):return false
 	# Several lines only: a starter for a single line leaves a road for trains off it.
-	if planner._network(w) and not planner.old_coast_station(station) and not planner.keep_crossing_road(w,t,station,t.path[0].dir,[road]).is_empty():return false
-	return true
+	if not planner._network(w) or planner.old_coast_station(station):return true
+	planner.begin_kept(w) # (perf, exact: the routes set are read once for all the trains it looks at)
+	var kept: Dictionary=planner.keep_crossing_road(w,t,station,t.path[0].dir,[road])
+	planner.end_kept(w)
+	return kept.is_empty()
 
 ## Puts t, not yet on the railway, on another platform road of its origin that it can start from
 ## and that shuts nobody in; false when there is none.

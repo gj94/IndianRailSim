@@ -6,6 +6,8 @@ Every build with notes, newest first. Each number opens that build's notes.
 
 | Build | Date | What came |
 |---|---|---|
+| [R137](r137-release-notes.md) | 29 December | 733 trains, a service of your own, stations to walk through, windows with rain and mirrors |
+| [R136](r136-release-notes.md) | 28 December | Overgrown track edges, roads under and over the line, lakes in one piece |
 | [R135](r135-release-notes.md) | 28 December | Real bridges, smoother roads, and rain that comes and goes |
 | [R134](r134-release-notes.md) | 28 December | The whole map runs, and the country looks like Kerala |
 | [R133](r133-release-notes.md) | 27 December | Working cabs, lighter trains far away |

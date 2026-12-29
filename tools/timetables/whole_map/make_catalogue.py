@@ -7,6 +7,7 @@ halts.txt the halts read for a train, which go before the calls named in trains.
 locals.txt the stopping trains, one a line:
   key|pair|name|stock|days|first|last|route|times|options
 and OWN below the day's own stopping trains, from today's day.
+engines.txt the engine or unit where one was looked into, with its source; it replaces the stock above.
   days: days a week it really runs (0: no such train). first, last: the journey's ends in
   words where they lie beyond the map. calls: a set (MAIL, SF, FAST), +CODE and -CODE, or
   station codes. times: "CODE HHMM" as published: a departure, but an arrival at the last
@@ -16,9 +17,11 @@ and OWN below the day's own stopping trains, from today's day.
   out from the nearest of them with railway.py's running times.
   options: must / want / spare, move=N, why=... (last), shiftout=N / shiftback=N / shift=N
   (minutes from the published times: the row's evidence becomes "pattern"), ev=...,
-  invented, cut=<real far end off the map>, back... (the return's own route, class, name)."""
+  light (an engine alone, between two yards), evout= evback= (that way of a real train was not found and is made up), nonumber (a real train whose number was not read), a key ending in T: the other half of a real
+  train that leaves the map and comes back; invented, cut=<real far end off the map>, back... (the return's own route, class, name)."""
 import json
 import os
+import re
 
 import railway
 
@@ -59,6 +62,11 @@ OWN = [
     ("icf", "NCJ TEN", "0650 0850 1500 2030", "0830 1130 1540 2130"),
     ("memu3", "@PYM MEJ VPT MDU", "0635 1240 1810", "0610 1020 1630"),
 ]
+ENGINE = {"lhb": "WAP-7", "icf": "WAP-7", "lhb_wap4": "WAP-4", "lhb_wap5": "WAP-5", "lhb_wdp4": "WDP-4", "lhb_wdp4b": "WDP-4B", "lhb_wdp4d": "WDP-4D",
+          "lhb_vista": "WDP-4D", "icf_wdm3a": "WDM-3A", "icf_wdm3d": "WDM-3D", "demu": "DEMU", "memu3": "MEMU",
+          "ddeck": "WDP-4B", "tejas": "WAP-5", "garibrath": "WAP-4", "humsafar": "WAP-4", "antyodaya": "WDP-4D",
+          "icf_wag9": "WAG-9", "wag9": "WAG-9", "wag12": "WAG-12B"}
+LINKS = {"P": "https://www.railpictures.net/photo/", "W:": "https://en.wikipedia.org/wiki/"}
 OWN_ENDS = {"@TMP": "Tiruchirappalli", "@PYM": "Tuticorin"}
 
 
@@ -96,6 +104,37 @@ class Maker:
                 k, v = line.split(":", 1)
                 self.halts[k] = v.split()
 
+    def engines(self):
+        """engines.txt over the rows: the stock, and where it comes from."""
+        by_key = {r["key"]: r for r in self.rows}
+        for r in self.rows:
+            r["engine"] = None
+        done = set()
+        for trains, stock, when, until, source, why in self.lines("engines.txt"):
+            if trains.startswith("own:"):
+                ends = trains[4:].split()
+                rows = [r for r in self.rows if r["key"][0] == "Z" and r["route"] in (ends, ends[::-1])]
+            else:
+                rows = [by_key[k] for k in trains.split() if k in by_key]
+            if not rows or (trains[:4] != "own:" and len(rows) != len(trains.split())):
+                self.errors.append("engines.txt: %s: no such train" % trains)
+            source = re.sub(r"^(P(?=\d)|W:)", lambda m: LINKS[m[0]], source)
+            for r in rows:
+                if r["key"] in done:
+                    self.errors.append("engines.txt: %s is there twice" % r["key"])
+                done.add(r["key"])
+                r["stock"] = stock
+                r["engine"] = {"class": ENGINE[stock], "when": when, "until": until or None, "source": source or None, "why": why}
+
+    def runs(self):
+        """runs.txt and worth.txt over the rows: when the real train runs, and its place in the order of worth."""
+        when = {n: (d, s) for n, d, s, _ in self.lines("runs.txt")}
+        worth = {k: int(n) for n, k in (f[:2] for f in self.lines("worth.txt"))}
+        for r in self.rows:
+            days, season = when.get(r["real"], ("", ""))
+            r["runs"] = {"days": days or None, "season": [("-".join(reversed(d.split("-")))) for d in season.split()] or None} if r["real"] else None
+            r["worth"] = worth.get(r["key"])
+
     def mark(self, key, text):
         w = text.split()
         got = [c for c, t in zip(w[::2], w[1::2]) if t.endswith("?")]
@@ -119,6 +158,8 @@ class Maker:
 
     def add(self, key, pair, name, real, cls, stock, first, last, route, calls, times, move, must, days, evidence, why):
         halts = self.halts.get(key) or self.halts.get(pair) if evidence != "invented" else None
+        if halts and key not in self.halts and not all(w[0] == "@" or w.strip("~!") in halts for w in (route[0], route[-1])):
+            halts = None        # its pair runs elsewhere
         if halts:
             route = [w if w[0] in "@~" or i in (0, len(route) - 1) or w.endswith("!") or w in halts else "~" + w for i, w in enumerate(route)]
         seq, marks, error = self.r.expand(route)
@@ -209,8 +250,10 @@ class Maker:
             invented = bool(o.get("invented"))
             for ret in (False, True):
                 shift = int(o.get("shiftback" if ret else "shiftout", 0))
-                kind = "invented" if invented else "pattern" if shift else "published"
-                must = "must" if o.get("must") else "spare" if o.get("spare") else "want" if (invented or days < 5) else "must"
+                kind = "invented" if invented else o.get("ev") or ("pattern" if shift else "published")
+                one = o.get("evback" if ret else "evout")       # one way of a real train that was not found
+                kind = one or kind
+                must = "must" if o.get("must") else "spare" if o.get("spare") else "want" if (o.get("want") or invented or days < 5) else "must"
                 note = why or ("" if shift else "In the manner of the real Vande Bharats: no such train runs" if invented else "The real train, at its published times")
                 if shift:
                     note = (note + ". " if note else "") + "%d minutes %s than published, clear of another that shares its path on other days" % (abs(shift), "later" if shift > 0 else "earlier")
@@ -227,7 +270,7 @@ class Maker:
                 if ret:
                     pair = o.get("backpair", pair)
                 self.mark(key, tback if ret else tout)
-                self.add(key, pair, nm, None if invented else key, c, st, a, b, r, cl, times_of(tback if ret else tout, shift), move, must, days, kind, note)
+                self.add(key, pair, nm, None if invented or one or o.get("nonumber") else key.rstrip("T"), c, st, a, b, r, cl, times_of(tback if ret else tout, shift), move, must, 0 if one else days, kind, note)
 
     def stoppers(self):
         for f in self.lines("locals.txt"):
@@ -239,14 +282,20 @@ class Maker:
             why = why or "The real train, at its published times"
             if shift:
                 why += "; %d minutes later than published" % shift
+            # an engine alone stands for nobody: its calls are its two ends
+            calls = [route.split()[0], route.split()[-1]] if o.get("light") else o.get("stops", "all")
             self.mark(key, times)
-            self.add(key, pair, name, key if days else None, "local", stock, first, last, route.split(), o.get("stops", "all"),
+            self.add(key, pair, name, key if days and not o.get("nonumber") else None, "local", stock, first, last, route.split(), calls,
                      times_of(times, shift), int(o.get("move", 30 if days else 60)), must, days, kind, why)
+            if o.get("light") and self.rows[-1]["key"] == key:
+                self.rows[-1]["light"] = True
 
     def own(self):
         starts = {}
+        south = open(os.path.join(HERE, "locals.txt"), encoding="utf-8").read().split("# ==== The Tamil Nadu side")[1]
+        later = {line.split("|")[0] for line in south.splitlines()}      # added after our own were numbered: they must not renumber them
         for r in self.rows:
-            if r["class"] == "local":
+            if r["class"] == "local" and r["key"] not in later:
                 seq = self.r.expand(r["route"])[0]
                 for a, b in zip(seq, seq[1:]):
                     if a in r["times"]:
@@ -285,6 +334,8 @@ def main():
     m.expresses()
     m.stoppers()
     m.own()
+    m.engines()
+    m.runs()
     if m.errors:
         print("\n".join(m.errors))
         raise SystemExit("%d faults: nothing written" % len(m.errors))
@@ -299,6 +350,9 @@ def main():
         "times": "Published times are departures; at the last station before a portal and at the journey's end they are arrivals. Times at portals are always worked out, never published; so are those listed under worked_out (mostly a departure put a usual stand of 1 to 5 minutes after the arrival that was read).",
         "calls": "Read train by train for those in calls_read (tools/timetables/whole_map/halts.txt); the return is taken to call at the same places; the others call as their class does on the line. \"all\" is every station with a platform in use; Tirunettur (TNU) has none.",
         "calls_read": m.read,
+        "engine": "The engine or unit, for the trains looked into (engines.txt, read 2026-12-27): \"now\" as its source gives it, \"past\" with the last year it was seen, \"invented\" without a source for that train. null: not looked into, or a WAP-7 as today.",
+        "runs": "When the real train runs (runs.txt): days at the map, and the first and last day of a special's season. null: not a real train, or not read.",
+        "worth": "The order of worth of the trains added on 2026-12-27 (worth.txt, made by worth.py): 1 is worth most. null: it was there before.",
         "evidence": {"published": "a real train at its published times", "pattern": "a real train moved from its published times, joined up or cut short", "invented": "no such train", "counts": kinds},
         "worked_out": m.guessed,
         "keep_ids": {"K1": "K1", "V001": "20634", "M012": "22504", "M014": "12257"},

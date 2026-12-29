@@ -9,12 +9,12 @@ class RecordedTrack extends "res://game/track_view.gd":
 	var plain_joints := []
 	# The headless dummy renderer does not retain MultiMesh GPU transforms.
 	# Record the actual upload, then exercise the normal rendering path too.
-	func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Material, label: String, distance: float) -> void:
+	func _instances(mesh: Mesh, transforms: Array, parent: Node3D, material: Material, label: String, distance: float, colors: Array = []) -> void:
 		if label=="Sleepers" and parent.name.begins_with("plain_"):
 			for transform in transforms: plain_ties.append(parent.to_global(transform.origin).x)
 		if label=="Fishplates" and parent.name.begins_with("plain_"):
 			for transform in transforms: plain_joints.append(parent.to_global(transform.origin).x)
-		super._instances(mesh,transforms,parent,material,label,distance)
+		super._instances(mesh,transforms,parent,material,label,distance,colors)
 
 func _initialize() -> void:
 	call_deferred("check_track")

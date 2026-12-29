@@ -428,7 +428,7 @@ static func mist(c) -> void:
 				if c._inside(local - water.get("offset", Vector2.ZERO), water.geometry): return maxf(height, float(water.height))
 		return height
 	var rail := func(x: float, z: float) -> float: return c.geo.nearest_rail(x, z).distance
-	var sources := mist_sources(origin, land, ground, rail)
+	var sources := mist_sources(origin, land, ground, rail) if preload("res://game/ground_mist.gd").OFF else [] # (these sheets keep the evening's smoke)
 	var misty := sources.size()
 	if HAZE:
 		var homes := []
@@ -1050,7 +1050,7 @@ func _slow() -> void:
 	if absf(steam - _steam) >= .01:
 		_steam = steam
 		_smoke_material.set_shader_parameter(&"smoke_steam", steam)
-	var lies := mist_hour(hour, WeatherState.rain)
+	var lies := mist_hour(hour, WeatherState.rain) if preload("res://game/ground_mist.gd").OFF else 0.0 # (that mist lies there now, docs/ground-mist.md)
 	if _mist_material != null and absf(lies - _mist) >= .01:
 		_mist = lies
 		_mist_material.set_shader_parameter(&"mist_on", lies)

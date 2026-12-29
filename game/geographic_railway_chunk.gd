@@ -130,7 +130,8 @@ func build_station(index: int) -> Dictionary:
 		var start: float=span.x
 		var end: float=span.y
 		var sheds:=preload("res://game/station_platform_civil.gd").shed_runs(graph,station,face)
-		for s in range(ceili(start),floori(end),8):
+		# (To the very end: a last piece of less than a metre was left out, a crack before the ramp.)
+		for s in range(ceili(start),ceili(end),8):
 			var a:=graph.position_relative(road,s,origin)
 			var b:=graph.position_relative(road,minf(s+8,end),origin)
 			# Each end of a piece takes the track's own normal there, so curved
@@ -140,13 +141,16 @@ func build_station(index: int) -> Dictionary:
 			# An island's half narrows where its roads close in (station_platform_civil.gd width_at).
 			var piece: Dictionary=face
 			var narrow: float=preload("res://game/station_platform_civil.gd").width_at(graph,face,s,minf(s+8,end))
-			if narrow<face.platform_width:piece=face.duplicate();piece.platform_width=narrow
+			if not is_equal_approx(narrow,face.platform_width):
+				piece=face.duplicate();piece.platform_width=narrow
+				piece.mid_a=preload("res://game/station_platform_civil.gd").width_at(graph,face,s,s);piece.mid_b=preload("res://game/station_platform_civil.gd").width_at(graph,face,minf(s+8,end),minf(s+8,end))
 			preload("res://game/station_platform_civil.gd").edge(batch,geo,a,b,right,side,piece.platform_width,origin,false,false,right_b)
 			# Coping with the yellow strip over a set-back face wall, and the floor.
 			preload("res://game/station_platform_civil.gd").deck(batch,station,piece,a,b,right,right_b,s,minf(s+8,end),sheds)
 		for ramp_end in [0,1]:
-			preload("res://game/station_platform_civil.gd").ramp(batch,geo,graph,road,float(ceili(start)) if ramp_end==0 else end,-1.0 if ramp_end==0 else 1.0,side,detail.platform_width,origin,station)
+			preload("res://game/station_platform_civil.gd").ramp(batch,geo,graph,road,float(ceili(start)) if ramp_end==0 else end,-1.0 if ramp_end==0 else 1.0,side,detail.platform_width,origin,station,preload("res://game/station_walk_crossing.gd").at_end(world,station,road,-1.0 if ramp_end==0 else 1.0))
 		preload("res://game/station_platform_civil.gd").shelters(batch,graph,station,face,origin)
+		preload("res://game/platform_back.gd").draw(batch,geo,world,station,face,origin)   # the floor behind the old back edge (docs/platform-width.md)
 		if preload("res://game/station_dressing.gd").on():
 			preload("res://game/station_dressing.gd").platform_end(batch,root,world,station,face,origin)
 			preload("res://game/station_dressing.gd").stop_markers(batch,root,world,face,origin)
@@ -199,14 +203,21 @@ func build_station(index: int) -> Dictionary:
 		batch.box("architecture",position+Vector3.UP*2,Vector3(18,4,8),Color(.69,.68,.54,1.0/15.0),basis)
 		for x in range(-7,8,3):
 			batch.box("architecture",position+f*x-right*4.03+Vector3.UP*1.8,Vector3(1.3,1.8,.06),Color(.1,.16,.17,4.0/15.0),basis)
+	preload("res://game/station_apron.gd").draw(batch,world,station,origin)   # the floor up to the building's wall
+	var ringed:=[]
+	preload("res://game/station_life_kit.gd").draw(root,world,station,origin,geo,ringed)   # seats, stalls, parcels, plants, boards (docs/station-life.md)
+	# On foot from the platforms to the front of the building, and over the tracks where there is
+	# no footbridge (docs/walking.md).
+	preload("res://game/station_walk_front.gd").draw(batch,root,geo,world,station,origin)
+	preload("res://game/station_walk_crossing.gd").draw(batch,root,geo,world,station,origin)
 	if station.get("through_halt",false):
 		preload("res://game/station_precinct_view.gd").halt_boundary(batch,geo,station,origin)
+		_footbridge(root,world,station,origin)
 		preload("res://game/station_dressing.gd").finish_unshadowed(batch,root,materials)
 		batch.finish(root,materials,"Railway")
 		return {node=root,origin=origin}
 	_add_authored_annexes(station,p,f,right,right_extent)
-	preload("res://game/station_platform_civil.gd").bridge(batch,world,station,origin,root)
-	preload("res://game/station_furniture.gd").footbridge_roof(batch,world,station,origin)
+	_footbridge(root,world,station,origin)
 
 	var context:=Context.new(); context.root=root
 	var props:=Library.new(context); props.meshes=assets.meshes; props.finishes=assets.finishes;props.impostors=assets.impostors
@@ -247,6 +258,7 @@ func build_station(index: int) -> Dictionary:
 				var along:=Vector3(bf.x,0,bf.z).normalized()
 				var bag_open: bool=not preload("res://game/weather_umbrellas.gd").covered(graph,station,eid,bag.s,2.02+detail.platform_width*.5+bag.across,runs_cache)
 				luggage.append([Transform3D(Basis(along,Vector3.UP,along.cross(Vector3.UP)),bp-Vector3.UP*bag.size.y*.5),bag,bag_open])
+	preload("res://game/platform_settled.gd").seat(root,world,station,origin,luggage if not plain_bags else [])   # those on the benches, on the floor, at the stall
 	Luggage.build(root,luggage)
 	# The platforms' working life (agent platformlife): station master, sellers, porters (platform_life.gd).
 	preload("res://game/platform_life.gd").attach(root,world,station,origin)
@@ -260,12 +272,24 @@ func build_station(index: int) -> Dictionary:
 		if detail.platform_width>=4.4:
 			props.place("tea_kiosk",at+forward.cross(Vector3.UP)*side*(2.02+detail.platform_width*.6)+Vector3.UP*1.27,atan2(forward.x,forward.z))
 	preload("res://game/station_precinct_view.gd").draw(batch,geo,world,station,origin,props)
+	for at: Vector3 in ringed: # platform trees in their seats, one kind a station
+		var tree:="tree_Neem_A" if preload("res://game/station_life_kit.gd")._tamil(station)==1 else "tree_Mango_A"
+		if props.meshes.has(tree):props.place(tree,at,fposmod(at.x*3.1+at.z,TAU),Vector3.ONE*(5.1/float(preload("res://game/tree_models.gd").MODELS[tree].width))*lerpf(.86,1.0,fposmod(at.x*.37+at.z*.71,1.0)))
 	props.flush()
 	preload("res://game/station_dressing.gd").finish_unshadowed(batch,root,materials)
 	batch.finish(root,materials,"Railway")
 	return {node=root,origin=origin}
 
 
+
+## The station footbridge in meshes of its own, which the bounced light leaves out
+## (gi_participation.gd): in the platforms' meshes its deck, stairs and roof shut themselves in.
+func _footbridge(root: Node3D,world: RailWorld,station: Dictionary,origin: Vector3) -> void:
+	var over:=MeshBuilder.new()
+	preload("res://game/station_platform_civil.gd").bridge(over,world,station,origin,root)
+	preload("res://game/station_furniture.gd").footbridge_roof(over,world,station,origin)
+	preload("res://game/station_dressing.gd").finish_unshadowed(over,root,materials)
+	over.finish(root,materials,"Railway_footbridge")
 
 ## One font for every station's building name. A font made per label was a font file
 ## read and an atlas of its own for each station (and one more picture handed to the

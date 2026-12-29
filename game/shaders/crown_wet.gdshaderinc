@@ -18,6 +18,9 @@ float crown_leaf_wet(vec2 land,float open,float chance,float away) {
 }
 float crown_chance(vec3 at) { vec3 c=floor(at*1.4);return fract(sin(dot(c,vec3(12.9898,78.233,39.425)))*43758.5453); }
 float crown_shade(float film,float cloud) { return mix(mix(1.0,.74,film),mix(1.8,1.65,film),cloud); }
+// From close by one looks in between the leaves: under cloud the light there comes in from every side, and the leaves deep
+// inside (`open` low) are green, not black. Nothing beyond 100 m, where a crown is seen as a whole.
+float crown_inner_light(float share,float open,float cloud,float away) { return share*cloud*(1.0-open)*(1.0-smoothstep(25.0,100.0,away)); }
 // The pale sheen: the bright cloud on the upper leaves only. `up` the normal's share of up, `open` how free the leaf lies.
 float crown_wet_specular(float gloss,float film,float cloud,float open,float up) {
  return mix(land_leaf_specular(gloss,film),.45,film*cloud*open*open*clamp(up*1.3-.2,0.0,1.0));

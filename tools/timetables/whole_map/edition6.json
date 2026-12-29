@@ -1,0 +1,27 @@
+{
+ "what": "Sixth edition, 28 December 2026: the fifth and 18 trains of some days at other times than their own. Prepared, not decided (docs/whole-map/planner.md).",
+ "base": "4",
+ "as": "edition5.json",
+ "addMost": 131,
+ "add": [
+  "12284",
+  "22629",
+  "08539",
+  "19260",
+  "07174",
+  "06017",
+  "07113",
+  "16312",
+  "16336",
+  "12521",
+  "22646",
+  "12643",
+  "22641",
+  "01172",
+  "06084",
+  "06556",
+  "11098",
+  "12223"
+ ],
+ "why": "In the order that found room for the most of them, 16, of those tried."
+}

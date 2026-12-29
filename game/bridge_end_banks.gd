@@ -164,7 +164,7 @@ static func walled(end: Dictionary, right: Vector3) -> Array:
 	if Vector2(right.x, right.z).dot(end.r) < 0.0: has.reverse()
 	return has
 
-## `colour`: the wall's stone or concrete, as the abutment's.
+## `colour`: the wall's stone or concrete, as the abutment's. The earth behind it: backfill.gd.
 static func draw(batch, end: Dictionary, origin: Vector3, colour: Color = Mass.CONCRETE) -> void:
 	for k in 2:
 		var side = end.sides[k]
@@ -181,13 +181,3 @@ static func _stretch(batch, end: Dictionary, first: float, last: float, heights:
 		if i == 0: continue
 		var a: float = float(heights[i - 1][1]) - origin.y; var b: float = float(heights[i][1]) - origin.y
 		Mass.wall(batch, rows[i - 1], rows[i], a - .9, b - .9, front, .8, colour, minf(a, b), false, true, i == 1, i == n - 1)
-		# Earth over the metres behind the wall where the ground keeps back.
-		# Its last metre and a half goes down into the earth: no edge stands over the ground.
-		var sheet := []
-		for strip: Array in [[.3, 0.0], [BEHIND + 2.0, 0.0], [BEHIND + 3.5, .8]]:
-			var line := []
-			for m: int in [i - 1, i]:
-				var at: Vector3 = rows[m]
-				line.append(Vector3(at.x + end.u.x * strip[0], maxf(float(heights[m][0]), float(heights[m][1]) + .1) + .05 - strip[1] - origin.y, at.z + end.u.y * strip[0]))
-			sheet.append(line)
-		Mass.pitching(batch, sheet, Mass.earth(end.at))

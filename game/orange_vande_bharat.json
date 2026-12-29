@@ -1,0 +1,28 @@
+{
+	"about": "Where the orange Vande Bharat's paint and trim lie on each of the blue train's models (docs/vb-orange.md). Metres in the source frame: x forward, y across, z up. panel: the long panel's rear and front ends at the eaves, first and last glass edge; stripes: where the four stripes over the windows begin; badge: the round one in the band; cab: 1 for the driving car, its cab panel's two ends at the eaves; doors: rear and front passenger door; seats: x where the rows turn to face each other, which way the rows behind it face, the saloon's ends, the basin.",
+	"cars": {
+		"vb_dtc": {"panel": [-9.68, 0.14, -9.33, 2.78], "stripes": -3.57, "badge": -2.16, "cab": [1, 4.96, 6.48], "doors": [-10.75, 4.03], "seats": [-2.0, 1, 7.86, -8.08]},
+		"vb_mc": {"panel": [-9.55, 7.50, -7.96, 7.26], "stripes": -1.24, "badge": -0.04, "cab": [0, 0, 0], "doors": [-10.73, 10.73], "seats": [-0.35, 1, 8.23, -8.54]},
+		"vb_mc2": {"panel": [-9.55, 7.50, -7.96, 7.26], "stripes": -1.24, "badge": -0.04, "cab": [0, 0, 0], "doors": [-10.73, 10.73], "seats": [-0.35, 1, 8.23, -8.54]},
+		"vb_tc_cc": {"panel": [-9.55, 7.50, -7.96, 7.26], "stripes": -1.24, "badge": -0.04, "cab": [0, 0, 0], "doors": [-10.73, 10.73], "seats": [-0.35, 1, 8.23, -8.54]},
+		"vb_tc_ec": {"panel": [-9.55, 7.50, -7.96, 7.26], "stripes": -1.24, "badge": -0.04, "cab": [0, 0, 0], "doors": [-10.73, 10.73], "seats": [20.0, 1, 8.23, -8.54]},
+		"vb_ndtc_ec": {"panel": [-9.55, 7.50, -7.96, 7.26], "stripes": -1.24, "badge": -0.04, "cab": [0, 0, 0], "doors": [-10.73, 10.73], "seats": [20.0, 1, 8.23, -8.54]},
+		"vb_ndtc_ec2": {"panel": [-9.55, 7.50, -7.26, 7.96], "stripes": -1.24, "badge": -0.04, "cab": [0, 0, 0], "doors": [-10.73, 10.73], "seats": [20.0, -1, 8.23, 9.99]}
+	},
+	"cloth": [0.020, 0.036, 0.190],
+	"materials": {
+		"VB02_white": {"outside": 0},
+		"VB02_blue": {"outside": 1},
+		"VB02_black": {"outside": 2},
+		"VB02_alloy": {"outside": 3},
+		"VB02_brushed": {"outside": 4},
+		"VB02_rubber": {"outside": 5},
+		"VB02_INT_Royal_blue_speckled_CC": {"inside": 1},
+		"VB02_INT_Warm_grey_moulded_seat_shell": {"inside": 2},
+		"VB02_INT_White_print_and_ceramic": {"inside": 3},
+		"VB02_INT_Dark_pocket_net": {"inside": 4},
+		"VB02_INT_Charcoal_jacquard_EC": {"as": "cloth"},
+		"VB02_INT_Graphite_piping": {"colour": [0.025, 0.073, 0.280]},
+		"VB02_INT_Graphite_sewing_thread": {"colour": [0.055, 0.095, 0.240]}
+	}
+}

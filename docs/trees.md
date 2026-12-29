@@ -15,9 +15,10 @@ The palms, broad-leaved trees, bushes, bananas and bamboo beside the line are ma
 | `Neem_A`, `Neem_B`, `Thorn_A`, `Thorn_B` | `neem_tree`, `thorn_scrub` |
 | `Garden_A`, `Garden_B` about 5 m; `Bush_A`, `Bush_B` (red flowers), `Bush_C` about 2 m | `tree_small_02`, `shrub` |
 | `Banana_A`, `Banana_B`, `Bamboo_A` | `banana_clump`, `bamboo_clump` |
+| `Taro_A`, `Taro_B` (elephant-ear), `Fern_A`, `Fern_B`, `Screwpine_A`, `Screwpine_B` | the three older names of colocasia, fern and pandanus |
+| `Weed_Heap`, `Hump`, `Mat`, `Shrub`, `Broad`, `Thorn`, `Cane`, `Tuft`, `Pear`, `Palmyra`, `Cut`, `Climb` | the overgrown edge of the line (`docs/track-edges.md`); by their own names only |
 
-Still the older model: the ferns, colocasia and screwpine, and the
-tree that falls on the track (`game/chaos/tree.gd`).
+Still the older model: the tree that falls on the track (`game/chaos/tree.gd`).
 
 ## How one is chosen
 
@@ -67,6 +68,10 @@ A broad-leaved tree's shadow shape stays out of the bounced light (`gi_out`), or
 the cloud covers the sun, the lighter a crown is kept (`game/shaders/crown_wet.gdshaderinc`). With the sun behind it a crown
 glows towards the eye (`crown_forward` in `leaf_light.gdshaderinc`). Without both, shade on shade was nearly black. A leaf under cloud leans to the
 sky for its light, because the light that comes through it from above counts too: seen from below a crown is green.
+
+**Seen close under cloud** (28 December 2026) one looks in between the leaves, and those deep inside were nearly black. They now
+get more of the sky's light within 25 m, less and less out to 100 m (`crown_inner` in `tree_leaf.gdshader`, 0.6). At 1.5 small thin
+trees stood out as if lit.
 
 **A crown fills and drains.** `game/crown_water.gd` steps four numbers on the railway clock, from the rain at the camera, and
 hands them to the shaders as `crown_weather` (all 0 on a dry sunny day). After a jump of the clock it goes through the rain of
@@ -119,6 +124,29 @@ still drips. It ends 42 m from the camera.
 - The billboards are pictures of the near model in the game's own light-free pass, 16 to 64 views round.
 - Wind: palms as before (`tree_wind.gdshaderinc`), other crowns sway as one (`tree_crown.gdshaderinc`).
 
+## Plants of damp ground
+
+Taro, ferns and screwpine, the plants closest to the track (28 December 2026). `game/damp_plants.gd` says where they stand.
+`TRAIN_GAME_DAMP=0` gives the old even spread, to compare.
+
+- **Where.** Taro: along mapped ditches, streams and pond edges, and in the wet ground past the path beside the line (the same
+  field that paints the verge wet, `verge_growth.gd`). Ferns: shade, steep banks and ditch sides. Screwpine: low ground by water,
+  so mostly the coast and the backwaters. All three fade out with the dryness of the country. Within 900 m of Dindigul station
+  36 plants are left; near Alappuzha there are 1,132.
+- **How.** In groups of different size: taro in strips of 3 to 9 and dense strips along a ditch, ferns 2 to 5, screwpine 1 to 3. Where a place suits
+  none of them the ground growth stays alone; a hedge gets a bush there, so that it has no gap.
+- **Where never.** Nearer than 7.4 m to a track, on a road, in a station, in the water itself, or where the line's view is kept clear.
+- **How drawn.** As the trees, with shorter distances (`DAMP` in `tree_models.gd`): levels at 15, 34 and 64 m, billboard from 90 m to
+  420 m, shadow to 70 m. Wind, wet leaves and cloud light are the bushes'. The back of a taro leaf is paler (`pale_back`).
+  Low plants and bushes glow less against the sun than trees (`crown_forward`): other crowns shade them.
+- **Cost.** Triangles at the nearest level: taro 1,170 and 630, ferns 800 and 1,152, screwpine 3,680 and 3,528. The older models had
+  8,190, 20,076 and 10,944 and one level only. All plants of these kinds within reach of an eye at the line, counted headless with
+  the old models and places and with the new: KYJ-OCR 725,058 and 20,126; CGV-KTYM 420,438 and 6,566. On the card at 4K, two runs
+  each at two places in two views: the new places cost the same as the old even spread of the same models (within 0.2 ms, which is
+  no more than two runs of one differ). Eight tiles at Cherthala took 8.96 s to build and 8.81 s before, on the workers.
+- **Where it falls short.** From the train they are mostly half hidden: the ditches lie behind the first trees. The far pictures are
+  up to a fifth darker than their models at noon (ferns). No flowers or fruit, and no taro in standing water.
+
 ## Making them again
 
 1. Pictures: Blender's own Python runs `tools/blender/trees/palm_maps.py`, `twig_maps.py`, `garden_maps.py`.
@@ -127,5 +155,9 @@ still drips. It ends 42 m from the camera.
    `MODELS` in `game/tree_models.gd`; `tests/test_trees.gd` compares them.
 4. `<godot> --path . --script res://tools/bake_tree_cards.gd -- --only=<file or broad>` (needs a window), then `cards.py`,
    then the import.
+
+The damp plants: `damp_maps.py`, `damp_plants.py`, then `cpu_cards.py [name start]` (draws the billboards without a graphics card)
+and `cards.py`, all in Blender's own Python in `tools/blender/trees/`; then `build_trees.gd -- --only=Taro` (or `Fern`, `Screwpine`)
+and the import. `picture.py` draws a model without a graphics card.
 
 To look at them alone: `tools/tree_stand.gd` (its header has the options).

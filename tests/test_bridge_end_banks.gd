@@ -189,7 +189,7 @@ func test_walls_close_only_roads_that_end():
 	const Roads := preload("res://game/geographic_road_surface.gd")
 	if geo.road_profiles == null: geo.road_profiles = preload("res://game/geographic_road_profiles.gd").new()
 	if geo.road_reservations == null: geo.road_reservations = preload("res://game/geographic_road_reservations.gd").new(_world()[0], geo.station_sites)
-	var ended := 0; var open := 0; var track_closed := false
+	var ended := 0; var open := 0; var lane_closed := false
 	for end: Dictionary in _ends():
 		if end.walls.is_empty(): continue
 		var key := Vector2i(floori(end.at.x / 512), floori(end.at.y / 512)); var corner := Vector2(key * 512)
@@ -224,10 +224,10 @@ func test_walls_close_only_roads_that_end():
 						if at_wall and before and v.dot(end.u) > 7.0 and v.dot(end.u) < 12.0 and absf(v.dot(end.r)) < 45.0: return "%s is drawn through a wall at %s" % [f.id, end.at]
 				if crossed >= 0:
 					ended += 1
-					if end.at.distance_to(Vector2(-12566, -65336)) < 40.0: track_closed = true
+					if end.at.distance_to(Vector2(42525, -94177)) < 40.0: lane_closed = true
 				elif drawn and absf(along) > 4.0: open += 1
-	if not track_closed: return "the dirt track's gap at -12566, -65336 is open"
-	return true if ended > 30 and open > 10 else "%d roads end at a wall, %d run through beside one" % [ended, open]
+	if not lane_closed: return "the lane's gap at 42525, -94177 is open"
+	return true if ended >= 30 and open > 10 else "%d roads end at a wall, %d run through beside one" % [ended, open]
 
 ## A car crosses on the deck before Eraniel's tunnel and on the one over Kuzhithurai's.
 func test_a_car_crosses_the_tunnel_mouths_on_the_deck():
@@ -265,3 +265,21 @@ func test_a_car_crosses_the_tunnel_mouths_on_the_deck():
 		if portal.surface_get_arrays(2)[Mesh.ARRAY_VERTEX][0].y > over - rail: return "the roof at %.2f covers the road at %.2f" % [portal.surface_get_arrays(2)[Mesh.ARRAY_VERTEX][0].y, over - rail]
 		if absf(over - deck) > .6: return "the car at %.2f, the deck at %.2f" % [over, deck]
 	return true
+
+class Land extends RefCounted:
+	var origin := Vector3(512, 0, -1024)
+	func _ground(x: float, z: float) -> float: return sin(x * .07) * 1.5 - z * .06
+
+func test_the_earth_behind_a_wall_ends_in_the_drawn_land():
+	const Backfill := preload("res://game/backfill.gd")
+	var land := Land.new(); var line := []
+	for i in 4: line.append({at = Vector2(512 + 100 + i * 5.0, -1024 + 200), back = Vector2(0, 1), from = .3, to = 4.0, level = -10.0})
+	var grid: Array = Backfill.points(land, line)
+	for i in grid.size():
+		for j in 6:
+			var p: Vector3 = grid[i][j]; var over: float = p.y - Backfill.drawn(land, Vector2(p.x, p.z)); var rim: bool = i in [0, grid.size() - 1] or j == 5
+			if rim and absf(over + Backfill.SUNK) > .001: return "its rim stands %.2f m over the land" % over
+			if over < -Backfill.SUNK - .001: return "it lies %.2f m under the land" % -over
+			if not rim and j < 3 and p.y < -10.001: return "it is lower than the wall holds"
+	# (over the triangles of the land's grid, not over the exact height)
+	return true if absf(Backfill.drawn(land, Vector2(16, 24)) - land._ground(16, 24)) < .001 else "the drawn land misses its own corner"

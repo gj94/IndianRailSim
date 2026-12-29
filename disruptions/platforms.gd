@@ -36,7 +36,7 @@ static func _call(t: Train, code: String) -> Dictionary:
 	var tt = t.timetable
 	var next: int = tt.index + (1 if tt.at_stop else 0)
 	for i in range(next, mini(next + 2, tt.stops.size())):
-		if str(tt.stops[i].block).get_slice("_P", 0) == code: return tt.stops[i]
+		if preload("res://sim/line_frames.gd").call_code(tt.stops[i]) == code: return tt.stops[i]
 	return {}
 
 static func named(t: Train) -> String: return t.service_name if not t.service_name.is_empty() else t.id

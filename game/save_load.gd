@@ -62,7 +62,7 @@ func capture_session() -> Dictionary:
 func save(slot: String) -> Dictionary:
 	var was_paused: bool=game.paused
 	game._set_paused(true)
-	var checkpoint:=Snapshot.capture(game.world,capture_session(),game.journey_tools.capture_cache() if game.journey_tools!=null else null)
+	var checkpoint: Dictionary=game.journey_tools.checkpoint() if game.journey_tools!=null else Snapshot.capture(game.world,capture_session())
 	var summary:=preload("res://game/save_summary.gd").capture(game)
 	var result:=store.write_slot(slot,checkpoint,summary)
 	if not was_paused:game._set_paused(false)
@@ -183,7 +183,7 @@ func restore_view(session: Dictionary) -> void:
 		walk.platform.outside=session.walk.outside
 		if walk.platform.outside:
 			walk.platform.surface=preload("res://game/platform_navigation.gd").new(game.world,session.walk.road,session.walk.side)
-			walk.platform.position=session.walk.platform_position;game.tv.walk_car=-1
+			walk.platform.position=walk.platform.surface.nearest_allowed(session.walk.platform_position);game.tv.walk_car=-1
 			game.cam.set_meta("on_platform",true)
 		else:
 			game.tv.walk_car=walk.car

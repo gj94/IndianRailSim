@@ -33,9 +33,13 @@ export function figures(w, plans, passes) {
     }
   }
   let peak = 0, when = 0; running.forEach((v, m) => { if (v > peak) { peak = v; when = m; } });
-  const data = { trains: Object.fromEntries(CLASSES.map(c => [c, plans.filter(x => x.tr.cls === c).length])), km: Math.round(km), peak, when, overtakes: passes.length, by_class: count, by_line: lines, stands: hold, ladder: steps };
+  // id -> [overtakes, is overtaken]
+  const each = {}; for (const o of passes) { (each[plans[o.by].id] ??= [0, 0])[0]++; (each[plans[o.held].id] ??= [0, 0])[1]++; }
+  const most = i => Object.entries(each).filter(e => e[1][i] >= 8).sort((a, b) => b[1][i] - a[1][i] || (a[0] < b[0] ? -1 : 1)).map(e => `${e[0]} ${e[1][i]}`).join(', ') || 'none';
+  const data = { trains: Object.fromEntries(CLASSES.map(c => [c, plans.filter(x => x.tr.cls === c).length])), km: Math.round(km), peak, when, overtakes: passes.length, per_train: each, by_class: count, by_line: lines, stands: hold, ladder: steps };
   const text = [`trains ${CLASSES.map(c => `${c} ${data.trains[c]}`).join(', ')}; ${data.km} train-km; most at once ${peak} at ${String(Math.floor(when / 60) % 24).padStart(2, '0')}:${String(when % 60).padStart(2, '0')}`,
     `overtakes ${passes.length}: ${Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`, `  by line: ${Object.entries(lines).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v} (${(v / (lineKm[k] || 1) * 1000).toFixed(1)} in 1,000 train-km)`).join(', ')}; all ${(passes.length / km * 1000).toFixed(1)}`,
+    `  overtake eight or more: ${most(0)}; overtaken so often: ${most(1)}`,
     `booked waits ${hold.n}, ${((hold.minor + hold.major) / 60).toFixed(1)} h, ${Math.round(100 * hold.major / (hold.minor + hold.major || 1))} % at major stations; over 15 min at small ones ${hold.longMinor}, over 20 at major ones ${hold.longMajor}`,
     `placed at each step of the ladder ${JSON.stringify(steps)}`].join('\n');
   return { data, text };

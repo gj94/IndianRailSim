@@ -220,6 +220,9 @@ void vertex() {
 			}
 		}
 	}
+	// Only from outside: through a window of the coach you sit in they were white discs, for the lens looks at the picture behind it
+	// as if that were the paint (the water on the window itself is coach_window_rain.gdshader).
+	if (dot(qz, CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) < 0.0) VERTEX = vec3(0.0);
 }
 
 // The lamp a crown point mirrors, as the eye sees it: a lobe a little over a pixel wide on the

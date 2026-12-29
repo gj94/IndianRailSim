@@ -93,6 +93,24 @@ func test_waiting_age_never_outranks_a_higher_category():
 	e._wait_since.T1=0.0;w.time=preload("res://sim/precedence.gd").hold_budget(30) # within its budget
 	return e._effective_priority(w,w.trains.T1)<e._effective_priority(w,w.trains.T5)
 
+## Rule longer_first: of two at the top of their category the one that has waited longer is
+## decided first, whatever its id; of two that have waited alike, the lower id.
+func test_among_equals_the_longer_waiter_is_decided_first():
+	var w:=Traffic.build();var e=w.dispatcher()
+	w.trains.T1.dispatch_priority=30;w.trains.T5.dispatch_priority=30
+	w.time=1200;e._wait_since.T1=600.0;e._wait_since.T5=0.0
+	if e._effective_priority(w,w.trains.T1)!=e._effective_priority(w,w.trains.T5):return "not equal: rework this test"
+	var first:=func() -> String:
+		e._cycle={stage=1.5,route=false,index=0,ids=[],states={}}
+		e._cycle_slice(w,false)
+		return "T5" if e._cycle.ids.find("T5")<e._cycle.ids.find("T1") else "T1"
+	e.rules.longer_first=false
+	if first.call()!="T1":return "it is so without the rule too: rework this test"
+	e.rules.longer_first=true
+	if first.call()!="T5":return "T1 is decided first, though T5 has waited longer"
+	e._wait_since.T1=0.0
+	return true if first.call()=="T1" else "waited alike, the order is not by id"
+
 func test_decisions_are_deterministic():
 	var a:=Traffic.build();var b:=Traffic.build()
 	a.dispatcher().set_enabled(true);b.dispatcher().set_enabled(true)

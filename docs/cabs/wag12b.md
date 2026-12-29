@@ -16,8 +16,8 @@ photograph of this cab was on the PC, and nothing was downloaded. What is known 
 - One can stand up and walk from the seat between the seats to both side doors. The floor is in `assets/models/cabs/floors.json` (see `docs/cabs/wag9.md`), baked from
   the exported models. The machine room is not modelled: its door stays shut.
 
-**The player cannot reach it yet** (28 December 2026): neither the list of formations (F9, `--fleet=`) nor the timetable has a WAG. Both read `CHOICES` in
-`sim/stock/ported_stock.gd`, which comes with the timetable of goods trains. Until then: `tools/look_cab.gd` and the tests (`tests/freight_view.gd`).
+**The player reaches it since the day of 733 trains** (29 December 2026): as a light engine of the timetable and in the list of formations (F9);
+`docs/light-engines.md`. Before that: `tools/look_cab.gd` and the tests (`tests/freight_view.gd`).
 
 **The boards under the lid** have a trace of light of their own (`LIFT` in the builder, a ninth of their colour): by day none of the game's light reaches them,
 where in a real cab the pale walls throw some back. It is no lit lettering.

@@ -65,6 +65,18 @@ static func prepare_native(network: Dictionary) -> void:
 	if network.has("native_forecast") or not RailWorld.native_core or not NativeCore.available() or not ClassDB.class_exists(&"RailForecast"):return
 	network.native_forecast=_build_native(network)
 
+## Other limits on some tracks of a prepared map: {edge: m/s}. The lists it was made of are kept
+## with it, so nothing is walked again.
+static func limits_changed(network: Dictionary,changed: Dictionary) -> void:
+	if not network.has("native_forecast"):return
+	var lists: Array=network.native_lists
+	var limits: PackedFloat64Array=lists[2]
+	for id: String in changed:limits[network.native_at[id]]=changed[id]
+	lists[2]=limits
+	var made: RefCounted=ClassDB.instantiate(&"RailForecast")
+	made.setup(lists[0],lists[1],lists[2],lists[3],lists[4])
+	network.native_forecast=made
+
 ## The native forecast for this topology, or null on the script path.
 func _native_forecast() -> RefCounted:
 	if not RailWorld.native_core or not NativeCore.available() or not ClassDB.class_exists(&"RailForecast"):return null
@@ -88,6 +100,7 @@ static func _build_native(topology: Dictionary) -> RefCounted:
 			offsets.append(states.size())
 	var built: RefCounted=ClassDB.instantiate(&"RailForecast")
 	built.setup(ids,lengths,limits,offsets,states)
+	topology.native_lists=[ids,lengths,limits,offsets,states];topology.native_at=at
 	return built
 
 ## Test aid (RailWorld.verify_native): the script's answer for one native leg.

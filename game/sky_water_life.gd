@@ -534,6 +534,9 @@ static func _boats(c, counts: Dictionary) -> void:
 	for kind: String in sets:
 		var spec: Dictionary = Meshes.BOATS[kind]
 		var set: Dictionary = sets[kind]
+		for i in set.transforms.size(): # what drifting hyacinth keeps off (game/water_drift.gd): the beat, and how far to its sides
+			var t: Transform3D = set.transforms[i]; var run := Vector2(t.basis.z.x, t.basis.z.z).normalized() * (float(set.customs[i].g) * 500.0 + float(spec.length) * .5)
+			c.root.set_meta("water_beats", c.root.get_meta("water_beats", []) + [[Vector2(t.origin.x, t.origin.z) - run, Vector2(t.origin.x, t.origin.z) + run, float(spec.turn) + float(spec.length) * .4 + .5]])
 		var box := _box_of(set.points, Vector3(1, 0, 1) * (float(spec.turn) + float(spec.length) * 3.0) + Vector3(0, 6, 0))
 		for part: String in (["", "_wake"] if spec.get("wake", true) else [""]):
 			var mm := MultiMesh.new()
@@ -569,6 +572,7 @@ const MAST_BIRDS := 24        # crows a stretch of overhead line at most
 ## more from the track centre; a crow leaving it flies along the line and out over the
 ## land, never over the track (its kind's `spread` is 0, tests/test_sky_water_life.gd).
 static func mast(chunk, plan: Dictionary) -> void:
+	(load("res://game/track_edges.gd") as GDScript).mast(chunk, plan) # creepers up its foot (docs/track-edges.md)
 	if OFF or not ready or plan.get("portal", false) or plan.get("soffit", false): return
 	var posts: Array = plan.get("posts", [])
 	for i in posts.size():

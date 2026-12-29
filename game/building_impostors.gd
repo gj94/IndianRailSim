@@ -22,7 +22,7 @@ static func prepare(library) -> void:
 		var data: Dictionary=catalog[kind]
 		var quad:=QuadMesh.new();quad.size=Vector2.ONE*float(data.width)
 		quad.center_offset=Vector3(0,data.centre[1],0)
-		var material:=ShaderMaterial.new();material.shader=load("res://game/shaders/scenery_impostor.gdshader")
+		var material:=ShaderMaterial.new();material.shader=load("res://game/shaders/scenery_impostor.gdshader");material.render_priority=-2 # (before the mist: docs/ground-mist.md)
 		material.set_shader_parameter("centre_y",0.0);material.set_shader_parameter("palettes",6.0)
 		material.set_shader_parameter("building_wear",preload("res://game/house_wear.gd").strength())
 		material.set_shader_parameter("colour_atlas",load(ROOT+kind+"_albedo.png"))

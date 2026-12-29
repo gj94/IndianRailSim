@@ -49,7 +49,7 @@ static func prepare(library) -> void:
 		var entry: Dictionary=atlases[kind]
 		var mesh:=QuadMesh.new();mesh.size=Vector2.ONE*float(entry.width)
 		mesh.center_offset=Vector3(0,float(entry.centre[1]),0)
-		var mat:=ShaderMaterial.new();mat.shader=load("res://game/shaders/scenery_impostor.gdshader")
+		var mat:=ShaderMaterial.new();mat.shader=load("res://game/shaders/scenery_impostor.gdshader");mat.render_priority=-2 # (before the mist: docs/ground-mist.md)
 		mat.set_shader_parameter("centre_y",0.0)
 		mat.set_shader_parameter("view_count",float(entry.get("views",8)))
 		mat.set_shader_parameter("atlas_columns",float(entry.get("columns",4)))
@@ -92,11 +92,12 @@ const SHADOW_STEPS:=[{name="shadow",from=0.0},{name="shadow_far",from=45.0},{nam
 const SHADOW_END:=300.0
 static func casters(library,kind: String,otherwise: Array) -> Array:
 	var out:=[]
+	var last: float=Models.shadow_end(kind) if Models.shadow_end(kind)>0.0 else SHADOW_END
 	for step in SHADOW_STEPS:
 		var parts: Array=library.meshes.get(step.name+":"+kind,otherwise if step.from==0.0 else [])
 		if parts.is_empty():continue
 		if not out.is_empty():out[-1].end=step.from
-		out.append({parts=parts,begin=step.from,end=SHADOW_END})
+		out.append({parts=parts,begin=step.from,end=last})
 	return out
 static func dress_caster(node: GeometryInstance3D,kind: String,step: Dictionary,last: bool) -> void:
 	node.name="TreeShadow_"+kind;node.set_meta("scenery_shadow",true)
@@ -110,14 +111,15 @@ static func dress_near(node: MultiMeshInstance3D,kind: String,part: Dictionary,l
 	node.name="Trackside_"+kind
 	node.set_meta("scenery_kind",kind);node.set_meta("impostor",false)
 	if part.get("shadow",false):
-		dress_caster(node,kind,part,part.end==SHADOW_END)
-		Lod.joined(node,part.begin,part.end,part.end==SHADOW_END)
-		if part.end==SHADOW_END:node.visibility_range_end_margin=40.0
+		var small: float=Models.shadow_end(kind);var final: bool=part.end==(small if small>0.0 else SHADOW_END)
+		dress_caster(node,kind,part,final)
+		Lod.joined(node,part.begin,part.end,final)
+		if final and small==0.0:node.visibility_range_end_margin=40.0
 		# A crown's shadow is a solid shape: in the bounced light it kept the sky from all that stands under the tree,
 		# and the ground there was black. Broad-leaved trees were never in it (gi_participation.gd); a palm's is slight.
 		if Models.MODELS[kind].look!="palm":node.set_meta("gi_out",true)
 	else:
-		var ends: bool=part.end==Models.MODEL_END
+		var ends: bool=part.end==Models.model_end(kind)
 		Lod.joined(node,part.begin,last if ends else part.end,ends)
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -133,7 +135,7 @@ static func flush(library,kind: String) -> void:
 	if atlases.has(kind) and library.impostors.has(kind):
 		var centre: Array=atlases[kind].centre
 		parts.append({mesh=library.impostors[kind],transform=Transform3D(Basis.IDENTITY,Vector3(centre[0],0,centre[2])),
-			begin=chain[-1].end,end=1800.0 if kind.contains("BLD_") else (2700.0 if tree else 420.0),impostor=true})
+			begin=chain[-1].end,end=1800.0 if kind.contains("BLD_") else ((Models.card_end(kind) if Models.has(kind) else 2700.0) if tree else 420.0),impostor=true})
 	if tree:
 		# One inexpensive, stable caster survives the visual LOD transitions.
 		# This replaces the expensive near-tree shadows rather than adding them.

@@ -21,6 +21,7 @@ const VIEWS := {seat = [Vector3.ZERO, Vector3(0, -.06, 1)], desk = [Vector3(.10,
 
 class Seat extends RefCounted:
 	var mode := 1
+	var _blend := 1.0
 	var global_position := Vector3.ZERO
 class Platform_ extends RefCounted:
 	var outside := false
@@ -44,6 +45,8 @@ class Game extends Node:
 	var benchmarking := false
 	var hud = null
 	var player_tied := true
+	var geographic_drive := true
+	var passenger_crowd = null
 var play: Game
 var view
 var works
@@ -54,7 +57,7 @@ func _make(place: Dictionary) -> void:
 	var train := Train.new("CAB", 20.0); train.lifecycle = "active"
 	var freight: bool = Freight.RAKES.has(stock)
 	if freight: Freight.make(train, stock, 2000.0)
-	else: Fleet.configure(train, stock)
+	else: Fleet.configure(train, stock, str(args.get("rake", "")))
 	# A train with a cab at each end (a push-pull, two sections) is driven from its last vehicle; a locomotive from its other cab.
 	# (Said before the view is built: the path here may be shorter than the train, and what cannot be placed stays where it was.)
 	var two_ended := stock in ["ab2", "wag12"]

@@ -12,7 +12,7 @@ static var _material: ShaderMaterial
 ## On the main thread before the tile builders start (verge_growth.gd prepare).
 static func prepare(sprigs: Texture2D,noise: Texture2D) -> void:
 	if _mesh==null:
-		_material=ShaderMaterial.new();_material.shader=RiceShader
+		_material=ShaderMaterial.new();_material.shader=RiceShader;_material.render_priority=-2 # (before the mist: docs/ground-mist.md)
 		_material.set_shader_parameter("sprigs",sprigs)
 		preload("res://game/world_motion.gd").opt_in(_material,true)
 		_mesh=_rows()

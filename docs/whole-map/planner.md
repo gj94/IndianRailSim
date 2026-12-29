@@ -126,6 +126,7 @@ It needs Node on the path besides Godot, and TRAIN_GAME_NATIVE_CORE=1. In `.loca
 | `runs.mjs`, `physics.mjs` | one run from stand to stand: its time, signals, single lines, junctions, roads. The timetable checks' own physics |
 | `settings.mjs` | every margin, limit and price, by class. No station, line or train is named |
 | `trains.mjs`, `pack.mjs`, `figures.mjs` | rows to trains; the plan to the game's file, with what the loader refuses; counts |
+| `sides.mjs` | the last look: stands across the other main go to the own side where that is free |
 | `test_plan.mjs`, `selftest.mjs` | tests (seconds): `node test_plan.mjs <model.json>`, `node selftest.mjs <model.json>` |
 | `carried_out.py`, `run_events.mjs` | what a day run did other than booked: overtakes and crossings, by class and place |
 | `stays.json`, `stays.mjs` | how long an ended rake keeps its platform, measured, and what makes the table |
@@ -339,3 +340,213 @@ second edition: M044 leaves Palakkad for Tiruchendur at 07:05, not 07:13.** All 
 - **Checks:** accepted by the game, 582 services; `--edition=3 --check` says REPRODUCED; instant checks no error, the same 3 warnings; station survey the same 27 gaps; `day_quality.py` 0 fail, 4 to
   look at, as before; tests of the planner and of the checks pass.
 - **Not run with the dispatcher:** the calm day of the acceptance is its trial. To look at there: M044 away from Palakkad at 07:05, and its meetings with L030 and S039.
+
+## For the next plan
+- **Loops across the other main without need** (list from `dispatch`, 27 Dec 2026, on the 582-train pack; nothing is changed in the third edition for it). Booked road > road of the train's own side,
+  empty in the day2 recording from 5 min before the train until it left:
+  L128 PUK 3>4, OLR 3>4 | L014, L119 TMP 4>5 | L074, L168 TRTR 4>3 | M033 TRTR 3>4 | L122 ERN 3>4 | M119 ERN 4>3, AFK 4>3 | L134 VAK 4>3 | L150 HAD 4>3 | L184 NCJ 6>5, TVCN 4>3 |
+  L201 IPL 4>3 | L238 IPL 4>3, AFK 4>3 | L226 AFK 4>3 | M021, M036 CBE 5>4 | S042 CBE 6>4, PGT 3>4 | M028 MDU 5>4 | M059 OTP 4>3 | M081 KPY 4>3 | M114 KVU, PVU, TRVL 4>3, STKT 3>4 |
+  M146 SDN 3>4 | M148, S052 CLT 3>4 | M151 PGT 5>3. Own road left under 5 min before: L013, M033, M043 ERN 3>4, M059 CBE 5>4, M145 ERN 4>3.
+  To leave as they are: Shoranur 5 southbound (own loops too short), Palghat 4 and Podanur 4 (the own loop does not lead on), Madurai 3 and 4 southbound, Kayamkulam 3 and 4.
+- **Cause.** The side was priced all along (`acrossRoad`, 3) and the exporter has it right. Of the 38 calls, by the third edition's plan:
+  - 15: the own road was taken when the train was laid down; the train on it later went to another time, and nobody looked again. Solved anew at the same minute, most of them choose their own road by themselves.
+  - 6: the own road was free, but at a train's **first** station the side was not priced (L014, L119, L184, M021, M036, S042 at Coimbatore).
+  - 17: another train stands on the own road or comes within the margin in the plan (L168: 14 s later). In the day2 run it was gone. S042 at Palakkad is among them; it was put on 3 by the list of the second edition.
+- **Mend** (`sides.mjs`, called by `plan.mjs` when all trains are laid down): each stand across the other main goes to a road on the train's own side where one is free now. Every departure and every other road stays.
+  Not where the train would then stand longer than any may (the straighter way in brings it there sooner), nor onto a road a start needs soon after. The first station counts here too.
+- **What it does.** The full plan with today's catalogue: 580 trains and 537 overtakes as before, 54 stands moved (406 across the other main before, 352 after), booked waits 67.9 h instead of 67.1:
+  the trains come in sooner and leave as booked. Tried on the third edition: 59 stands, among them 20 of the 21 calls of the list whose own road is free; L184 at Nagercoil stays, 22658 starts from there soon after.
+- **The 352 that stay:** 189 have another train in the way, 96 cannot make the times by the own road, 33 would take a road others have no choice but to use, 31 have no usable road on their side, 3 are held by the two limits above.
+- **Tried and left:** pricing the first station while the day is laid down. 309 stands across and 64 h of waits, but 498 to 514 overtakes at three prices, and no train more.
+- **On this branch `--check` no longer says REPRODUCED for the first three editions:** they were planned without the last look. They reproduce on `next/wm-planner`. `plan.mjs --from=<plan> --sides=1` does the look on a kept plan in seconds.
+- Nothing of this has run with the dispatcher.
+- **Also for the next plan:** the exporter's `ends` asked of the yard itself (see the second edition).
+- **Empty trains across the ladder** (from `checks`, acceptance round 2). M063 is booked away from Ernakulam (road 4) at 13:23:42; the empty train for S081 (road 5, away 13:42) may come out of the yard from 13:22 and
+  holds the south ladder. In the calm day2 run too M063 left only at 13:28. It then came to Aroor 3 min after M066 instead of 1.5 min before it and still caught up. In two days of round 2 it left 1 to 2 min later still, lost
+  its place in the meetings with M066 and S062, was 16 min late from Cherthala, and L143 stood 20.3 min at Sasthankotta for it and V014.
+  - Cause: the planner keeps the platform for an empty train, not its way there from the yard. Over the whole of day2 such waits come to 1.8 h at most, in 55 places (Kollam 26 min, Ernakulam 21, Tirunelveli 12); counted by
+    the names in the reasons, so roughly.
+  - Cheapest for this case: M063 leaves Ernakulam 3 min earlier, 13:20:42, before the empty may come. Tried in the planner: no other train changes, no overtake lost; but it stands 16.6 min at Aroor, over the 15 for a small
+    station. S081 at 13:45, 13:46 or 13:47 has no place (M066, 12201 and others).
+  - As a rule: the exporter gives the ways from yard to platform, and a departure or arrival over them in the minutes an empty train may be on them costs something. Not begun.
+
+## The next timetable (branch `next/tt4-planner`, 27 and 28 Dec 2026)
+### What counts as an overtake
+- **The table in the game was wrong, and older than this day.** `tools/lib/traffic-encounters.mjs` works out the line from the chainage. North of about Angamaly the chainage of the coast line is below -20 km, which gave
+  the number that means "cannot be compared", so everything between there and Kozhikode was left out. The recorded third edition has **555 overtakes and 4,830 meetings, not 397 and 3,307**. Mended in a0c70d97, with a test.
+- **Three numbers.** 555: the game's count from the recorded positions. 549: the same day by the station recording; 547 events are the same in both. 520 of 524: how many of the *booked* overtakes took place, as `undone.py` counts them.
+- **The plan foretells the game's count.** 536 planned against 555; for 526 of 582 trains the count is the same, for the others nearly always one apart.
+  `node counts.mjs <report.json> [<day folder>]` gives both for each train; `plan.mjs` prints the trains with eight or more.
+- **What reads the table** (`starts/traffic.json` and `service-traffic.json`): the numbers and the three sortings "traffic met", "overtakes", "overtaken" in the browser (`game/launch.gd`, `persistence/service_facts.gd`);
+  the choice of short drives "Overtaking", "Let the express by" and "Crossings on single line" (`persistence/drive_finder.gd`). The benchmark's arrival does not use it.
+  So with the mend the numbers go up north of Ernakulam, and drives are found there that were not before: the list must be made and proved again.
+- The third edition as handed over still has the wrong numbers. The day's files hold a checksum of the tool, so the mend and new traffic files belong together.
+- **L150's ten:** 72 min of booked waiting in 476 min, about 7 min for each; no stand over 11.4 min. A train needs some 6.5 hours on a busy line, or 40 min of waits in 3 hours, to be passed so often.
+
+### What is new in the planner
+- **Ways between platform and yard** are exported by the game's own rules (`yard` of each station: which yard road, how long a rake, by which track; by the headshunt and with a change of ends too). A journey starts and ends
+  on a road its rake has a way from or to. In the third edition 14 ended on one without: Shoranur 1, 6 and 8, Kollam 6.
+- **Not planned for: empties in the way of booked trains.** Tried on the third edition: by the plan's times 252 trains meet an empty's way, 46 waited for one in the calm run (107 min in the whole day), and only 18 of these
+  were among the 252. When an empty goes is the dispatcher's choice at the moment. Told to `dispatch`.
+- **Trains that overtake ten and trains that are overtaken ten times** (`many.mjs`, after the day is laid down): the trains nearest to it, not two of a sort the same way at the same hours; others about them are moved, within
+  their rows and the limits for standing. A move that costs the day overtakes is taken back, and a train that does not get there leaves the day as it was.
+  On the third edition: five overtake ten, three are overtaken ten times, 554 overtakes instead of 536, waits 69.8 h instead of 67.9.
+- **Who goes first when the day is full** (`grades.mjs`): the real daily trains, four of every kind of rake (the goods engines count by engine), five stopping trains each way on every piece of line; then real trains of some days or a season,
+  by `worth`; then fillers. They are laid down in that order too, each part from the fastest class to the slowest, and before the fillers come room is made for the real ones without a place, all in turn. The made-up Vande Bharats come
+  with the first part: the user's choice of 28 Dec 2026. It saves ten of them and costs two to four weekly trains.
+- **A limit for single line** (`crowd.mjs`): no piece in use for more than 60 % of the day, both ways together (the usual figure for lines with trains of many speeds). Beyond it the last by worth gives way, with its way back.
+- **At most 135 at once**, standing rakes counted (`thin()`); and no more rakes overnight than a station without a yard has room for.
+- **A train that is overtaken ten times stands no longer in all for it** than it did before the look for tens.
+- **Engines alone** run as stopping trains with two stops. Their platform is kept from 16 minutes before the start, as `game` measured; they are no service to anyone and no overtake counts that is made on them.
+- **Where there is room:** `node room.mjs --model= --catalogue= --plan= [--ways=NCJ-TEN-VPT-MDU,...]` lists the trains a day on each line, how full its fullest piece is, and how many more trains could be laid down there, by the hour.
+- Made-up trains with seats alone keep within 60 min of their hours. No journey is ever shortened. `day_quality.py` fails a day with fewer than four of any kind (not the suburban EMU: too wide).
+
+### The day (edition 4, order (b), seed 20261226)
+`art/timetables/kerala-whole-map-4.json`; `author_whole_map_day.gd --edition=4`, `--check` for the repeat. **Plan only: nothing of it has run with the dispatcher.**
+
+| | edition 3 | edition 4 |
+|---|---|---|
+| Trains (Vande Bharat / superfast / mail / stopping) | 582 | 733 (26 / 190 / 236 / 281) |
+| Overtakes planned | 536 | 732 |
+| Booked waits | 67.3 h | 112 h, a third at major stations |
+| Longest stand, small / major station | 15 / 20 min | 15 / 20 min |
+| Most at once, standing rakes counted | 112 | 133 |
+
+- **What more trains cost** (planned, overtakes, waits, most at once): 440, 294, 35 h, 89; 511, 405, 47 h, 99; 578, 537, 67 h, 114; 658, 662, 98 h, 132; 721, 720, 111 h, 132; 733, 732, 112 h, 133. The limit of 135 at once and the junctions by
+  day are what ends it, not the open line.
+- **Seeds.** Six days were planned with this code, differing only in `seed` (7, 5, 1, 2, 3 and this one). 732 to 735 trains each; they differ in the trains at ten, in 56608 and 56611, and in stands without visible reason. This is the one with three trains
+  that overtake ten, three that are overtaken ten times, both Nilambur trains and no failed check.
+- **Overtake ten:** S058 12081 Kannur Jan Shatabdi, S074 12202 Garib Rath to Mumbai, V017 Vande Bharat Mangaluru - Madurai. **Overtaken ten times:** L031 Nagercoil - Coimbatore Passenger (14), L077 Kozhikode - Nagercoil
+  Passenger (13), L177 66316 Kollam - Nilambur (11). The first three have no booked wait at all; the others stand 137, 145 and 85 min in 13.2, 12.8 and 8.5 hours, no single stand over 16.2 min.
+- **56608 Nilambur - Palakkad** leaves at 17:09, 49 min after its published 16:20; **56611** leaves Shoranur at 17:28, 32 min before 18:00. In edition 3 only 56611 ran. They share the single line and at Shoranur the one road that
+  is long enough. The made-up Vistadome back from Nilambur gave way (X-VISQLN), so its train out (X-VISNIL) has no way back in the plan.
+- **56721 and 56722** have no way at Maniyachchi: no track joins the Tuticorin road with the line to Tirunelveli. A crossover is needed.
+- **Light engines:** L001, L009, L017, L279 (WAG-12B), L005, L024 (WAG-9).
+- **To watch in a trial:** the throats of Kollam (104 starts and ends a day, 9 in the hour from 10:43) and Thiruvananthapuram Central (97, 10 from 05:42); five rakes overnight at Palakkad Town for three roads, three at Guruvayur for
+  one; Kottayam road 1 at 18:35 (66315 starts 5.6 min before a Vande Bharat may want the road); Nilambur from 17:00 to 19:00.
+
+**Weekly and seasonal trains left out** (the last column is the nearest path that is free in this day; nothing of it is applied):
+
+  | number | train | days | wanted | some that have its path | nearest free path |
+  |---|---|---|---|---|---|
+  | 12660 | Gurudev Superfast Express, Shalimar - Nagercoil | Fr | 12:09 | 16649 (daily), X-CLTNCJ (ours), 06082 (We), 07237 (Th) | no path at any hour |
+  | 12511 | Raptisagar Express, Gorakhpur - Thiruvananthapuram North | Tu Sa Su | 08:05 | 20631 (Mo Tu Th Fr Sa Su), X-CBENCJ (ours), X-CLTNCJ (ours), 66609 (Mo We Th Fr Sa Su) | no path at any hour |
+  | 15608 | Aronai Express, Silchar - Thiruvananthapuram Central | Su | 13:05 | 07237 (Th), Z33A (ours), 56317 (daily), 66624 (Mo Th Fr Sa Su) | no path at any hour |
+  | 12217 | Kerala Sampark Kranti Express, Thiruvananthapuram North - Chandigarh | Mo Sa | 10:00 | V-MDUMAQ (ours), 16650 (daily), 10216 (Mo), Z34B (ours) | no path at any hour |
+  | 12218 | Kerala Sampark Kranti Express, Chandigarh - Thiruvananthapuram North | Fr Su | 05:06 | K1 (ours), X-SRRQLN (ours), Z31A (ours), 66319 (daily) | no path at any hour |
+  | 22660 | Rishikesh Superfast Express, Yog Nagari Rishikesh - Thiruvananthapuram North | We | 07:11 | 12081 (Mo Tu Th Fr Sa), X-CBENCJ (ours), 07313 (Mo), Z32A (ours) | no path at any hour |
+  | 22659 | Rishikesh Superfast Express, Thiruvananthapuram North - Yog Nagari Rishikesh | Fr | 10:36 | 16346 (daily), 12202 (Th Su), 16650 (daily), X-NCJCBE (ours) | no path at any hour |
+  | 20910 | Porbandar Superfast Express, Porbandar - Thiruvananthapuram North | Sa | 07:46 | X-CLTNCJ (ours), 16308 (daily), 17041 (We), Z32A (ours) | no path at any hour |
+  | 12284 | Nizamuddin Duronto Express, Hazrat Nizamuddin - Ernakulam Junction | Mo | 11:00 | 22644 (Sa Su), 06083 (Tu), X-CLTCBE (ours), 56624 (daily) | -8:33 h, 02:28 to 05:05 |
+  | 12223 | Lokmanya Tilak Duronto Express, Mumbai LTT - Ernakulam Junction | We Su | 15:27 | V-CBETVC (ours), 07331 (Tu), 16324 (daily), 16650 (daily) | -13:00 h, 02:28 to 05:05 |
+  | 12643 | Swarna Jayanti Express, Thiruvananthapuram Central - Hazrat Nizamuddin | Tu | 15:38 | 20632 (Mo Tu Th Fr Sa Su), 12624 (daily), 06524 (Tu), 66316 (daily) | -14:54 h, 00:44 to 07:09 |
+  | 22641 | Shalimar Express, Thiruvananthapuram Central - Shalimar | Fr Su | 18:10 | 16316 (daily), 16342 (daily), 12696 (daily), 16334 (Mo) | -17:25 h, 00:45 to 07:09 |
+  | 22642 | Shalimar Express, Shalimar - Thiruvananthapuram Central | Tu Th | 12:25 | 22504 (daily), X-CLTNCJ (ours), 16311 (Fr), 07237 (Th) | no path at any hour |
+  | 12484 | Amritsar Superfast Express, Amritsar - Thiruvananthapuram North | Tu | 06:50 | V-CANTEN (ours), 22639 (daily), X-SRRQLN (ours), 07313 (Mo) | no path at any hour |
+  | 20932 | Indore Superfast Express, Indore - Thiruvananthapuram North | Th | 09:45 | 20631 (Mo Tu Th Fr Sa Su), X-CLTNCJ (ours), 16308 (daily), 22647 (Mo Fr) | no path at any hour |
+  | 22634 | Nizamuddin Superfast Express, Hazrat Nizamuddin - Thiruvananthapuram Central | Su | 12:00 | X-CLTNCJ (ours), 16311 (Fr), 22504 (daily), 07237 (Th) | no path at any hour |
+  | 12483 | Amritsar Superfast Express, Thiruvananthapuram North - Amritsar | We | 11:05 | 20923 (Th), 16382 (daily), X-NCJCBE (ours), 17422 (Th Sa) | no path at any hour |
+  | 12521 | Raptisagar Express, Barauni - Ernakulam Junction | Th | 07:20 | 66609 (Mo We Th Fr Sa Su), 17041 (We), X-CBENCJ (ours), Z32A (ours) | -5:29 h, 01:52 to 05:11 |
+  | 06084 | Sabarimala Special, Kollam Junction - Chennai Central | Tu | 20:18 | 18568 (Fr), 07240 (Tu), 22838 (Th), 56304 (daily) | -18:32 h, 01:46 to 07:18 |
+  | 22645 | Ahilyanagari Superfast Express, Indore - Thiruvananthapuram North | We | 08:22 | 20631 (Mo Tu Th Fr Sa Su), X-CBENCJ (ours), X-CLTNCJ (ours), 66609 (Mo We Th Fr Sa Su) | no path at any hour |
+  | 22646 | Ahilyanagari Superfast Express, Thiruvananthapuram North - Indore | Sa | 07:42 | 12512 (Tu We Su), X-NCJCBE (ours), V-TVCCBE (ours), 16650 (daily) | -6:55 h, 00:47 to 07:37 |
+  | 16336 | Gandhidham Express, Nagercoil Junction - Gandhidham | Tu | 16:22 | 16313 (Mo), 12696 (daily), 15607 (Tu), 12431 (Tu Th Fr) | +5:42 h, 22:04 to 06:36 |
+  | 16707 | Mangaluru Express, Mangaluru Junction - Tirunelveli Junction | Fr | 20:41 | S-CBENCJ (ours), 16528 (daily), S-CBERMM (ours), 07314 (Mo) | no path at any hour |
+  | 16312 | Sri Ganganagar Express, Thiruvananthapuram North - Sri Ganganagar | Sa | 17:10 | 12624 (daily), 20632 (Mo Tu Th Fr Sa Su), 66316 (daily), 16366 (daily) | +3:55 h, 21:05 to 04:11 |
+  | 01171 | Lokmanya Tilak Special, Mumbai LTT - Thiruvananthapuram North | Fr | 15:26 | 16301 (daily), V-CBETVC (ours), 12075 (daily), 07231 (Sa) | no path at any hour |
+  | 01172 | Lokmanya Tilak Special, Thiruvananthapuram North - Mumbai LTT | Sa | 16:02 | 12624 (daily), 20632 (Mo Tu Th Fr Sa Su), 66316 (daily), 16366 (daily) | +5:05 h, 21:07 to 04:11 |
+  | 19260 | Bhavnagar Express, Thiruvananthapuram North - Bhavnagar | Th | 16:17 | 12624 (daily), 20632 (Mo Tu Th Fr Sa Su), 66316 (daily), 16366 (daily) | +4:51 h, 21:08 to 04:11 |
+  | 07113 | Sabarimala Special, Charlapalli - Kollam Junction | We | 14:21 | 12626 (daily), 07231 (Sa), 16605 (daily) | -11:21 h, 03:00 to 09:03 |
+  | 06556 | Bengaluru Special, Thiruvananthapuram North - SMVT Bengaluru | Su | 14:56 | 12778 (Th), 16329 (Tu), 66316 (daily), 22633 (We) | +5:45 h, 20:41 to 04:33 |
+  | 06547 | Bengaluru Special, SMVT Bengaluru - Thiruvananthapuram North | Th | 05:12 | 12257 (Mo We Fr), V-CANTEN (ours), 18567 (Fr), Z05A (ours) | no path at any hour |
+  | 06018 | Bengaluru Special, Bengaluru Cantt - Nagercoil Junction | Tu | 03:09 | 16526 (daily), 12623 (daily), K1 (ours), Z31A (ours) | no path at any hour |
+  | 16331 | Mumbai Express, Mumbai CSMT - Thiruvananthapuram Central | Mo | 00:10 | 22207 (Tu Fr), 12695 (daily), 06119 (Th), 12685 (daily) | no path at any hour |
+  | 08539 | Srikakulam Special, Srikakulam Road - Kollam Junction | Mo | 13:37 | 12626 (daily), 16318 (Fr), 22113 (Th Su), 16605 (daily) | +9:24 h, 23:02 to 06:11 |
+  | 22629 | Lokmanya Tilak Superfast Express, Mumbai LTT - Coimbatore Junction | Fr | 16:05 | 16324 (daily), 20924 (Tu), X-NCJCBE (ours), S-NCJKOV (ours) | -11:20 h, 04:46 to 07:14 |
+  | 07233 | Sabarimala Special, Kakinada Town - Kollam Junction | Fr | 13:19 | 12626 (daily), 07231 (Sa), 16318 (Fr), 16605 (daily) | no path at any hour |
+  | 07174 | Sabarimala Special, Kollam Junction - Hyderabad | Sa | 20:37 | 15607 (Tu), 18568 (Fr), 16319 (Fr Su), 06118 (Fr) | +1:35 h, 22:12 to 04:31 WITHIN 3 H |
+  | 06555 | Bengaluru Special, SMVT Bengaluru - Thiruvananthapuram North | Sa | 06:38 | 17041 (We), X-CBENCJ (ours), 12081 (Mo Tu Th Fr Sa), 66327 (Mo Tu We Th Fr) | no path at any hour |
+  | 06017 | Bengaluru Special, Nagercoil Junction - Bengaluru Cantt | Mo | 16:48 | 16316 (daily), 16342 (daily), 12696 (daily), 15607 (Tu) | +5:15 h, 22:03 to 06:55 |
+  | 11098 | Poorna Express, Ernakulam Junction - Pune | Mo | 19:42 | 20632 (Mo Tu Th Fr Sa Su), 12082 (Mo We Th Fr Su), 22815 (Tu), 16337 (Tu Su) | -15:24 h, 04:18 to 07:16 |
+
+- **In edition 3 and not in this one:** 12217, 12218, 12483, 12484, 12511, 12521, 12643, 12660, 15608, 16312, 16336, 16707, 20932, 22634, 22641, 22642, 66320, 66326, Z66B, Z66A, Z35B, Z50A, Z65A, Z65B, 07113. 66320 and 66326 run joined, as 66316 in the catalogue; Z65 and Z66 are no longer in it.
+- **The first three editions** are reproduced at 4863a065 only.
+- **Checks passed (28 Dec 2026):** accepted by the game here and on `next/tt4-join` (e0f9f718) with 733 services; `--check` says REPRODUCED; `check_day_pack` no error, two warnings (a start whose road is soon wanted); the survey has
+  the same 27 gaps as edition 3; `day_quality.py` 0 fail, 9 look, 18 pass; `test_plan.mjs` and `test_checks.py` passed.
+- **Not looked at by `check_day_pack`:** S066 and S140 (20683 and 20684). The catalogue has them only between Tirunelveli and the edge of the map, one station each, and that check leaves out trains with a single call: it counts 731.
+
+### Editions 5 and 6 (28 Dec 2026): repairs after the two trial days
+
+Edition 4 finished both trial days (`checks.md`, last section). **Edition 5** is the same 733 trains with repairs; **edition 6** is edition 5 with 16 of the 18 weekly and
+seasonal trains put in, and is only prepared: the owner has not decided. Lists: `edition5.json`, `edition6.json`; packs `kerala-whole-map-5.json`, `-6.json`. Both begin with
+edition 4 planned again (`"base": "4"`), so they are reproduced from the same seed. Neither has been run with the dispatcher.
+
+**How many are there at once.** A run showed 140 where the plan had counted 133. Three things were missing: the rake is out of its yard 21 min before its start, a train from beyond the map is there
+2 min before its time, and one that has ended is there for 23 min more, until its rake is in the yard. `counted()` in `mend.mjs` counts so. The three times were fitted on the calm and the
+evening day (root mean square 1.9 and 2.0 trains; at single marks the run was up to 6 higher, at its peak about 3), so it is not yet tried on a day it was not fitted on. The old count in
+`many` stays as it was, or edition 4 would not come out again.
+
+**What was repaired.**
+
+| | edition 4 | edition 5 |
+|---|---|---|
+| L146 at Madukkarai | booked away 22:49, 12697 comes the other way at 22:51:53, then three more | 12697 comes at 22:42:49; the next after L146 is 8 min behind |
+| 12697 (real) from Coimbatore, published 22:20 | 22:40 | 22:29 |
+| L178 (56101) from Kollam | 15:16 | 15:08 |
+| L127 | 11:29 | 11:11 |
+| M104 (06004), published 08:55 | 09:52 | 09:38 |
+| L180 (66608) from Palakkad Town, published 15:13 | 15:22 | 15:07 |
+
+12697 runs the way faster here than in life: 8 to 20 min late at Coimbatore, Palakkad and Thrissur, 26 min early at Ernakulam, 111 min early at the end.
+For 16362, X-NCJTEN, Z23B, Z07A and Z52B another minute was found; 20636, 16730, Z22A, 66624, 17422, 56302, 06118 and 06122 found nothing better and stay as they are.
+The other half of the late starts is the dispatcher's (`sim/depot_starts.gd` brings the rake 12 min before the start, its way took 8 to 15 min at Kollam).
+
+**Fewer at once.** Made-up trains are moved, one at a time, by up to 150 min; nobody is left out. The first version did only that: 132 at once, but it took evening trains away from several
+lines (Tirunelveli to Madurai 178 min without a stopping train became 339). So `fine()` is asked: between two stopping trains no gap that touches 06-10 or 16-20 may grow beyond
+150 min (`BOOK.commuterGap`), or at all where it was longer, and none may go into 00:45-04:15. That gives **136, for 3 minutes at 18:30**, against 139-140. What is left at 18:30 are through trains
+with no other path, and stopping trains whose move would open a gap of 2 to nearly 10 hours. A limit of 120 min gives 137, and moves of up to 240 min change nothing.
+
+**V017** makes ten: all ten took place on the calm day. `trial_board` counts a pair only where both come from the same station before; V017 comes to Kayamkulam by Alappuzha, two of the ten by
+Kottayam. The list in the pack names nine, for the tenth waits less than its threshold.
+
+**Edition 6.** Each of the 18 gets the free time nearest its own at which nobody else is moved and nowhere more than 131 are there because of it. 12521 and 22641 have no free path at any hour.
+Fifteen of the sixteen run more than 3 h from their real time, and most by night. That is what "where they fit" costs on a day as full as this.
+
+**A fault of the tool, found by `--check`.** The first check of edition 5 said DIFFERENT. Edition 4 had come out again in full, but the repairs that followed it in the same process moved other trains than
+when they start from the plan as written (which inner state does it was not looked for). Now the repairs always start from the written plan: without `--keep`, edition 4 is planned
+and written to `plan4-again.json` first. A check also writes its own plan and passing times (`plan5-check.json`), where it used to write over those beside the pack.
+
+Both editions come out again to the byte: edition 5 from the seed, with edition 4 planned again on the way (the same plan as before, to the byte), edition 6 from that plan.
+
+### Edition 7 (28 Dec 2026): edition 5 with the orange Vande Bharat
+
+The owner wants the orange train on the services to Kasaragod and Mangaluru: V001 (20634), V024 (20633), V023 (20632), V010 (20631). All four ran as `vb16`, so they are now `vb16o` and no
+length changes. Each two are a pair of their own (V010 comes to Thiruvananthapuram at 14:26 and V023 leaves at 16:29; V024 comes at 22:09 and V001 leaves at 05:43), so a rake keeps its colour
+all day; the other six `vb16` services stay blue. In the game every service has a rake of its own anyway.
+
+`edition7.json` is edition 5 with a list `kinds`. `repaint()` in `pack.mjs` changes the name of the kind in the pack only: the four are planned as `vb16`, and the catalogue keeps that. So the plan
+and the passing times are those of edition 5 to the byte, and the pack is too, but for the four names. That the two kinds run alike was measured on `next/tt4-join`: every value of the two
+trains is the same but the name of the kind and the shown name.
+
+**The pack needs a game that has `vb16o`** (`next/tt4-join` from 4b3e6577). On this branch alone the game refuses it, and so `author_whole_map_day.gd --edition=7` cannot write it here;
+`--check --keep` works.
+
+### Edition 8 (28 Dec 2026): edition 7 with L178's old start
+
+`dispatch` ran edition 5 to 16:30: L178 (56101), started 8 min earlier for edition 5, stood 21.7 min at Paravur for V013 (limit 20). The earlier start had been a way round its long hold at Kollam, which the
+rule `ends_anywhere` (2f254f1a) has now done away with. In the runs of edition 4 with that rule it left Kollam at 15:21, V013 passed it at Varkala as booked, and it waited 3.6 min at most. So
+`edition8.json` puts its start back to 15:16, as a change after everything else (`last` in the list), and no other train moves: the pack differs from edition 7 in L178 alone, the passing times too.
+**Without those rules L178 stands about 27 min at Kollam again:** this pack belongs with 2f254f1a or later. From reading `priority_dispatch.gd`, not traced: a Vande Bharat more than
+15 min away (`VB_HOLD_AHEAD`) does not hold a stopping train; V013 came within that while L178 stood its booked 5 min at Paravur.
+
+L111 stands 19.0 min at Paravur for V006, 1 min inside the limit. It stays: 2 min later already brings it too near V006 at Varkala, and no other start between 10:03 and 10:36 has a path.
+
+**Can an ending train be shut out for ever?** `dispatch` found that a train bound to platforms none of which the game takes for a last call waits outside for good. The game's own question
+(`terminal_road_compatible`, and the platform's length) was asked for all 451 last calls of this pack: 31 are bound to named platforms, and each has at least one it may use. 26 trains are *booked* on a road
+it refuses; they are not left without one, and on both trial days of edition 4 they came to another and all their rakes were stored. It costs nothing in the running, but their end platform in the timetable is not the one they
+use. For the next plan: `leading()` in `pack.mjs` and the choice of the last road should ask that question. The ways into the yard (`yard.end` of the model) leave out 15 trains at Shoranur whose rakes did get to the yard
+on both days, so that list is too strict there.
+
+**The run** (`dispatch`, 28 December, from its saved 14:00 state to 17:15, with the three rules, without the orange trains; edition 5 beside it): V013 passes L178 at Varkala at 16:01 as booked; L178's longest wait
+2.0 min instead of 21.7, 2.0 min late from Kollam, 0.6 early at Thiruvananthapuram North. No events. 18 of 1,450 arrivals and starts change, 7 min earlier in sum; one train is more than 3 min later: L175, 4.6 min
+at Perunguzhi. The longest wait in both runs is M103's, 18.2 min at Kollam for V017.

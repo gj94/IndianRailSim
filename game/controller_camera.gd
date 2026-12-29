@@ -29,8 +29,9 @@ static func select(g, preset: String) -> void:
 	g.cam.follow_preset=preset
 	g.cam.distance=55 if preset=="follow_far" else (23 if preset=="follow_tail" else 16)
 	g.cam.pitch=-.23
-	g.cam.yaw=.65
+	g.cam.yaw=heading(g)+.65 # (seen from behind and beside, whichever way the line runs)
 	g.traffic_presentation.followed_service=""
+	g.cam.follow_heading=heading.bind(g)
 	anchor(g)
 	g._set_cab_visuals(false);g.dispatcher.set_open(false)
 
@@ -59,6 +60,15 @@ static func release(g) -> void:
 	g.cam.release_tether()
 	g.train.automatic=true
 	g.hud.toast("Free camera where it was · AI driving · LS move · RS look · R3 back inside")
+
+## The way the train under the chase camera points, as the camera's yaw. With an angle of the compass alone (before
+## 29 Dec 2026) the camera stood inside the next coach wherever the line happened to run that way.
+static func heading(g) -> float:
+	var view=g.tv
+	if g.traffic_presentation!=null and g.train_views.has(g.traffic_presentation.followed_service):view=g.train_views[g.traffic_presentation.followed_service]
+	var middle: float=view.train.length*.5
+	var way: Vector3=view._point(middle-10.0)-view._point(middle+10.0)
+	return atan2(-way.x,-way.z) if Vector2(way.x,way.z).length()>1.0 else 0.0
 
 static func anchor(g) -> void:
 	if g.cam.follow_preset=="follow_tail":

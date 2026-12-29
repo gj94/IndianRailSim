@@ -61,7 +61,7 @@ static func out_direction(t: Train, st: Dictionary, direction: int) -> int:
 	var code: String = str(st.get("code", ""))
 	for i in range(tt.index, tt.stops.size()):
 		var stop: Dictionary = tt.stops[i]
-		if str(stop.block).get_slice("_P", 0) == code: return -direction if is_reversal(stop) else direction
+		if preload("res://sim/line_frames.gd").call_code(stop) == code: return -direction if is_reversal(stop) else direction
 	return direction
 
 ## A road a train arriving in `dir` can reverse on towards `following` (a stop):

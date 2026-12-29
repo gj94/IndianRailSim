@@ -17,14 +17,33 @@ import railway
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.join(railway.ROOT, "art", "timetables")
-FIELDS = {"key", "pair", "name", "real", "class", "stock", "from", "to", "route", "calls", "times", "move", "must", "days", "evidence", "why"}
+FIELDS = {"key", "pair", "name", "real", "class", "stock", "from", "to", "route", "calls", "times", "move", "must", "days", "evidence", "why", "engine", "runs", "worth"}
 CLASSES = ["vb", "sf", "mail", "local"]
 STOCK = {"lhb", "icf", "vb8", "vb16", "ab2", "tejas", "humsafar", "garibrath", "antyodaya", "ddeck", "memu3", "demu", "emu", "lhb_wap4", "lhb_wap5",
-         "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d"}
+         "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d", "icf_wag9", "wag9", "wag12", "vb8o", "vb16o"}
+COLOURS = {"vb8o": "vb8", "vb16o": "vb16"}      # the orange Vande Bharat: another dress of the same kind
+LIGHT = {"wag9", "wag12"}        # engines alone: no passengers, from yard to yard, so none of the rules for trains
+YARDS = {"CLT", "SRR", "TCR", "ERS", "ALLP", "KYJ", "QLN", "TVC", "NCJ", "NIL", "TEN", "MDU", "CBE"}    # where the game keeps an engine
 # A stretch may be this much quicker than the model (which is good to a few minutes only).
 QUICK_SHARE, QUICK_MINUTES = 0.10, 4.0
 # Where a train may end though no rake can stable there: it runs empty to a depot near by, as today.
 EMPTY_AWAY = {"PGT": "CBE or SRR", "KTYM": "ERS or KYJ"}
+# A made-up train must be believable (the coordinator's rule of 27 December 2026): long enough from end to end, not a mere
+# hundred kilometres here unless it goes on beyond the map, between places where real trains start or end, chair cars by
+# day and sleeping cars by night, with speed and calls as real trains of its class. Stopping trains are free of it.
+LEAST_KM = {"vb": 300, "sf": 300, "mail": 200}
+LEAST_ON_MAP = 100
+CHAIR_CARS, DAY_TRAINS = {"vb8", "vb16", "vb8o", "vb16o", "tejas", "ddeck"}, {"lhb_vista"}
+DAY_HOURS = (5 * 60, 23 * 60 + 30)
+INTERCITY_KM = 550      # an Intercity has seats only whatever its coaches: by day, no longer than the real ones (16321 506 km, 12635 493 km)
+# Kilometres beyond the last large station of the map, by the usual line; the time there is taken at BEYOND_KMH.
+BEYOND = {("@N", "Mangaluru Central"): 221, ("@N", "Kannur"): 89, ("@C", "KSR Bengaluru"): 419, ("@C", "Chennai Central"): 497,
+          ("@KUTR", "Coimbatore"): 240, ("@TMP", "Chennai Egmore"): 430,
+          ("@TMP", "Tambaram"): 405, ("@TMP", "Tiruchirappalli"): 94, ("@TMP", "Puducherry"): 310, ("@TMP", "Kacheguda"): 1210, ("@TMP", "Howrah"): 2090,
+          ("@C", "Hazrat Nizamuddin"): 2610, ("@KUTR", "SMVT Bengaluru"): 375, ("@MES", "Rameswaram"): 161, ("@PCO", "Tiruchendur"): 61, ("@PYM", "Tuticorin"): 29}
+BEYOND_KMH = 72
+FEWEST = 4      # trains a day that every kind of engine or unit should have
+UNFIT = {"emu"}  # too wide for these lines, and a test forbids it
 GAPS = [("Kozhikode - Shoranur", "CLT", "KUL"), ("Shoranur - Thrissur", "WKI", "MGK"), ("Thrissur - Ernakulam", "AWY", "KLMR"),
         ("Ernakulam - Kottayam", "ETM", "KFQ"), ("Kottayam - Kayamkulam", "CGV", "CGY"), ("Ernakulam - Alappuzha *", "TNU", "KUMM"),
         ("Alappuzha - Ambalappuzha *", "PUPR", "AMPA"), ("Kayamkulam - Kollam", "OCR", "KPY"), ("Kollam - Thiruvananthapuram", "IRP", "MYY"),
@@ -52,6 +71,74 @@ def pack_flow(r, name):
     return flow, len(services)
 
 
+def believable(r, rows, runs):
+    """The faults of the made-up trains, by the rule above."""
+    faults, figures = [], {}
+    ends = {n for x in rows if x["real"] for n in (x["from"], x["to"])}
+    for x in rows:
+        if x["key"] not in runs or x["class"] == "local":
+            continue
+        seq = r.expand(x["route"])[0]
+        km = r.km(seq)
+        km = km / 1000 if km > 3000 else km
+        called = [c for c, _ in runs[x["key"]] if c in r.called(x, seq)]
+        t = [m for _, m in runs[x["key"]]]
+        figures[x["key"]] = (km, km / ((t[-1] - t[0]) / 60), km / max(1, len(called) - 1), t[0], t[-1])
+    span = {}
+    for x in rows:
+        if x["real"] and x["key"] in figures and figures[x["key"]][0] >= 60:
+            span.setdefault(x["class"], []).append(figures[x["key"]])
+    for x in rows:
+        if x["real"] or x["key"] not in figures or x["evidence"] != "invented":
+            continue
+        km, speed, apart, start, end = figures[x["key"]]
+        def bad(text):
+            faults.append("%s: not believable: %s" % (x["key"], text))
+        whole = km
+        for i, place in ((0, x["from"]), (-1, x["to"])):
+            p = x["route"][i]
+            if place not in ends:
+                bad("no real train starts or ends at %s" % place)
+            if p.startswith("@"):
+                more = BEYOND.get((p, place))
+                if more is None:
+                    more = 0 if x["key"].endswith("R") else None    # the other way of a real train: its length is real
+                if more is None:
+                    bad("no distance known from %s to %s" % (p, place))
+                    continue
+                whole += more
+                start, end = (start - more / BEYOND_KMH * 60, end) if i == 0 else (start, end + more / BEYOND_KMH * 60)
+        real_return = x["key"][-1] in "RU"
+        if whole < LEAST_KM[x["class"]] and not real_return:
+            bad("%d km from end to end, at least %d" % (whole, LEAST_KM[x["class"]]))
+        if whole == km and km < LEAST_ON_MAP and not real_return:
+            bad("only %d km" % km)
+        if x["pair"] not in runs:
+            bad("no return")
+        shift = 1440 * (start // 1440)
+        by_day = DAY_HOURS[0] <= start - shift and end - shift <= DAY_HOURS[1]
+        seats = x["stock"] in CHAIR_CARS | DAY_TRAINS or "Intercity" in x["name"]
+        if "Intercity" in x["name"] and whole > INTERCITY_KM:
+            bad("an Intercity over %d km" % whole)
+        if seats and not by_day:
+            bad("seats only, but from %02d:%02d to %02d:%02d" % (*divmod(int(start) % 1440, 60), *divmod(int(end) % 1440, 60)))
+        if not seats and by_day and not real_return:
+            bad("sleeping cars by day only")
+        speeds, spaces = (sorted(f[i] for f in span[x["class"]]) for i in (1, 2))
+        few = len(speeds) // 20     # the odd ones at either end do not count
+        low, high, near = speeds[few], speeds[-1 - few], spaces[few]
+        if not low <= speed <= high:
+            bad("%d km/h over the map, real ones %d to %d" % (speed, low, high))
+        if apart < near:
+            bad("a call every %d km, real ones %d at least" % (apart, near))
+    if "--believable" in sys.argv:
+        for x in rows:
+            if not x["real"] and x["evidence"] == "invented" and x["key"] in figures:
+                print(x["key"], x["stock"], "%d km here, %d km/h, a call every %d km" % figures[x["key"]][:3])
+        print({c: (len(v), "%d-%d km/h" % (min(f[1] for f in v), max(f[1] for f in v))) for c, v in span.items()})
+    return faults
+
+
 def main():
     r = railway.Railway()
     data = railway.load(os.path.join(HERE, "catalogue.json"))
@@ -65,11 +152,20 @@ def main():
         k = x["key"]
         def bad(text):
             faults.append("%s: %s" % (k, text))
-        if set(x) != FIELDS:
-            bad("fields missing or unknown: %s" % sorted(set(x) ^ FIELDS))
+        if set(x) - {"light"} != FIELDS:
+            bad("fields missing or unknown: %s" % sorted((set(x) - {"light"}) ^ FIELDS))
+        if (x["stock"] in LIGHT) != (x.get("light") is True) or x.get("light") and (x["class"] != "local" or not {x["route"][0], x["route"][-1]} <= YARDS or x["calls"] != [x["route"][0], x["route"][-1]]):
+            bad("a light engine is of class local, from yard to yard, calls there only, and says so")
             continue
         if x["class"] not in CLASSES or x["must"] not in ("must", "want", "spare") or x["evidence"] not in ("published", "pattern", "invented"):
             bad("class, must or evidence is not one of the agreed words")
+        e = x["engine"]
+        if e is not None and (set(e) != {"class", "when", "until", "source", "why"} or e["when"] not in ("now", "past", "invented") or not e["why"] or not e["class"]
+                              or (e["until"] and e["when"] != "past") or (not e["source"] and e["when"] != "invented")
+                              or (e["source"] and not e["source"].startswith("https://"))):
+            bad("its engine entry is not in the agreed form")
+        if e is not None and x["pair"] in by_key and by_key[x["pair"]]["pair"] == k and by_key[x["pair"]]["stock"] != x["stock"]:
+            bad("another stock than its pair")
         if x["stock"] not in STOCK:
             bad("no stock " + x["stock"])
         if (x["evidence"] == "invented") != (x["real"] is None) and x["evidence"] != "pattern":
@@ -122,6 +218,10 @@ def main():
             if have < need * (1 - QUICK_SHARE) - QUICK_MINUTES:
                 bad("%s - %s in %d minutes: the model needs %d" % (a, b, have, need))
             legs_out.append((have - need, have / max(need, 1), k, a, b, have, need))
+    faults += believable(r, rows, runs)
+    kinds = collections.Counter(COLOURS.get(x["stock"], x["stock"]) for x in rows)
+    faults += ["only %d trains of the kind %s" % (kinds[s], s) for s in sorted(STOCK - UNFIT - LIGHT - set(COLOURS)) if kinds[s] < FEWEST]
+    faults += ["%d trains of the kind %s, which does not fit" % (kinds[s], s) for s in UNFIT if kinds[s]]
     same = collections.defaultdict(list)
     for x in rows:
         if x["class"] != "local" and x["must"] != "spare":

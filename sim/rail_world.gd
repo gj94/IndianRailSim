@@ -69,6 +69,8 @@ var _signals_on := {}    # "edge|dir" -> [signal ids]
 var _next_auto_update := 0.0
 var _route_distances
 var _route_options_cache := {}
+## The signals in it with a route over a track with a limit by the hour (_forget_timed_routes).
+var _timed_routes := {}
 var _route_topology_size := -1
 ## Automatic signals whose single route moves no points, by the route options
 ## they were judged from (Job D: judged once, not twice a second).
@@ -165,6 +167,9 @@ static var native_moves := 0 # trains moved by the native step (test aid)
 var _native_distances := {}
 var _core: RefCounted
 var _native_live := false
+## True while services enter: the mirror is out of use but still shows the railway as it was
+## just before (DispatchPlanner._through_at_entry).
+var _entering := false
 var _native_topology := -1
 var _native_resync := true
 var _native_signal_ids := PackedStringArray()
@@ -536,6 +541,7 @@ func apply_timed_limits() -> bool:
 		if state[i]<0:continue
 		var limit: float=timed_limits[i].variants[state[i]].limit
 		for id: String in timed_limits[i].edges:graph.edges[id].speed_limit=minf(graph.edges[id].speed_limit,limit)
+	_forget_timed_routes()
 	# The mirror is told the new limits (26 Dec 2026: it used to be dropped and built
 	# again, 24 ms in the first step of every journey and at each change of a limit).
 	# Its signals are still copied again in this step, as they were into the new one.
@@ -546,6 +552,12 @@ func apply_timed_limits() -> bool:
 		_core.set_limits(ids,limits)
 		_native_resync=true
 	return true
+
+## The routes kept for a signal hold their costs, and a cost goes by the limits: those over a track
+## with a limit by the hour are worked out again when next asked for.
+func _forget_timed_routes() -> void:
+	for sid: String in _timed_routes:_route_options_cache.erase(sid)
+	_timed_routes.clear()
 
 ## The variant of a timed zone in force now ("" when none), for views and tests.
 func timed_variant(zone_id: String) -> String:
@@ -707,6 +719,7 @@ func route_options(sig_id: String) -> Array:
 		var cost := 0.0
 		for r in option.edges:
 			var e: Dictionary = graph.edges[r.edge]
+			if e.has("base_limit"):_timed_routes[sig_id]=true
 			var scale: float = ROUTE_REFERENCE_SPEED / clampf(float(e.speed_limit), 1.0, ROUTE_REFERENCE_SPEED) if route_cost_by_time else 1.0
 			cost += float(e.length) * scale + (50.0 if r.reversed else 0.0)
 		option.cost = cost
@@ -1075,7 +1088,10 @@ func step(dt: float) -> void:
 			_cache_occupancy = false
 			var native_running:=_native_live
 			_native_live=false
+			_entering=native_running and not verify_native
+			if _entering:_memo_writes+=1 # what the mirror kept of the trains' ways is from before they moved
 			preload("res://sim/service_lifecycle.gd").update(self)
+			_entering=false
 			if profile_enabled: stamp = _profile_phase("service_entry", stamp)
 			var entry_synced := false
 			if native_running and not verify_native:

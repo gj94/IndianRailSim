@@ -2,6 +2,12 @@
 
 Every third-party asset must be listed here before it is committed. CC0 preferred.
 
+2026-12-28: the platform kit (`assets/models/stations/station_kit.res`, `assets/textures/station_kit.png`) is original:
+93 models made in code by `tools/blender/station_kit.py` and one picture drawn by `tools/make_station_kit_atlas.gd`.
+No photograph, scan or outside model is in it; photographs on Wikimedia Commons were looked at for what
+to make (`docs/station-life-plan.md`). The lettering is drawn with Nirmala UI and stored only as pixels. All words
+are generic; no company's name or mark is used.
+
 2026-10-19: signal heads, visors, backing plates, lens optics and rear ladders in
 `game/signal_asset.gd` / `signal_lens.gdshader` are original procedural artwork,
 not copied meshes or photograph pixels. Static head/metal geometry and materials
@@ -303,6 +309,7 @@ generate mipmaps for stable distance rendering.
 | Stone Block Wall (2K) — masonry piers of the researched rail bridges (`game/geographic_bridge_styles.gd`) | `assets/polyhaven/stone_block_wall/` | https://polyhaven.com/a/stone_block_wall | Poly Haven (Amal Kumar) | CC0 | 2026-12-03 |
 | Roof Tiles (2K) — Mangalore-style roofs | `assets/polyhaven/roof_tiles/` | https://polyhaven.com/a/roof_tiles | Poly Haven | CC0 | 2026-09-27 |
 | Kloofendal 43d Clear (Pure Sky) HDRI 2K — sky + ambient light | `assets/polyhaven/hdri/` | https://polyhaven.com/a/kloofendal_43d_clear_puresky | Poly Haven | CC0 | 2026-09-27 |
+| Outlines of fourteen Hindi words (no font file is shipped) — lettering of the gj94 stock | `tools/blender/hindi_words.json`, and as geometry in `assets/models/ported/ab2_*.glb` and `ir_*.glb` | shaped by `tools/hindi_words.gd` in Noto Sans Devanagari, the face the masters' own Hindi is set in, read from the copy that comes with Blender 5.2 (its `license/license.md`) | The Noto Project Authors | SIL OFL 1.1 | 2026-12-29 |
 | Palm Tree (glb + atlas texture) | `assets/models/palm_quaternius*` | https://poly.pizza/m/P0tgwyXBgr | Quaternius | CC0 1.0 | 2026-09-27 |
 | MEMU cars (CabCar / TrailerCar / MotorCar) | `assets/models/memu.glb` | built by `tools/blender/build_memu.py` | this project (Claude) | own work | 2026-09-27 |
 | MEMU-inspired driving cab and original metal roughness tile | `assets/models/memu_cab*` | built by `tools/blender/build_cab.py` (no third-party reference assets incorporated) | this project (Codex) | own work | 2026-09-30 |
@@ -748,6 +755,28 @@ No downloads. Nothing bought. All of it is made by scripts in the repository.
   adverts (`game/village_signs.gd`). Nirmala UI, no font file shipped.
 
 ## Trees made here (agent trees, 2026-12-27)
-- `assets/models/scenery/trees/`: palms, broad-leaved trees, bushes, bananas and bamboo with their leaf, bark and billboard pictures.
+- `assets/models/scenery/trees/`: palms, broad-leaved trees, bushes, bananas, bamboo, taro, ferns and screwpine with their leaf, bark and billboard pictures.
   Original geometry and original pictures from `tools/blender/trees/*.py`, `tools/build_trees.gd` and `tools/bake_tree_cards.gd`. No
   downloads, no scans and no photographs in them. Films of the line were looked at for shape and colour only. See `docs/trees.md`.
+- `assets/textures/water_plants/hyacinth_col.png`, `hyacinth_nor.png`: original, rendered from `tools/blender/trees/hyacinth_tile.py`. No downloads.
+
+## Light copies of the coaches for the window mirrors (agent windows, 2026-12-28)
+- `assets/models/ported/mirror/*.res`: made here with `tools/bake_window_mirrors.gd` and `tools/blender/window_mirror_mesh.py` from the project's own
+  coaches and cabs (their models as registered above) and the game's own lamps. No downloads, no pictures from elsewhere. See `docs/window-mirrors.md`.
+
+## Plants of the line's edge (agent edges, 2026-12-28)
+- `assets/models/scenery/trees/Weed_*`, `weed_albedo.png`, `weed_normal.png`, `weeds.json`: twelve shapes in up to eight dresses each, with their leaves, flowers
+  and far pictures. Original geometry and original pictures, painted in code by `tools/blender/trees/weed_maps.py` and `weed_plants.py`. No
+  downloads, no scans, no photographs. They replace the nine plants of part one. `docs/track-edges.md`.
+
+## Sky made here (agent sky, 2026-12-28)
+- `assets/sky/cloud_map.res`, `cloud_noise.res`, `cloud_sheets.res`: original, worked out by `tools/sky/make_cloud_noise.mjs` and
+  packed by `tools/sky/pack_cloud_noise.gd`. No downloads and no photographs in them. See `docs/day-night.md`.
+
+2026-12-28: the orange Vande Bharat (docs/vb-orange.md):
+
+- `assets/models/ported/vb_orange_marks.glb`: original lettering and marks from `tools/blender/build_vb_orange_marks.py` (background
+  Blender). No downloads. The letters are outlines of the PC's Arial and Nirmala; no font file is in the game. The lion, the badges
+  and the flags are drawn from numbers, not after the official artwork. Photographs were looked at for layout and colour only.
+- `assets/models/ported/far/vb_*_orange_colour.png`: the far form's colours, from the blue train's own pictures and the orange paint
+  (`tools/blender/vb_orange_scene.py`, `tools/vb_orange_charts.gd`). The cars themselves are the owner's Vande Bharat models, unchanged.

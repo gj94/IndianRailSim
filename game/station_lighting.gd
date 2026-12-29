@@ -17,8 +17,10 @@ const STREET_HEIGHT := 6.8   # lamp head over the road
 const RADIUS := 1300.0 # fittings and posts drawn
 const GLOW_RADIUS := 2800.0
 const LIGHT_RADIUS := 210.0
+const BRIDGE_NEAR := 45.0  # the lamps of the footbridge and the way out shine for somebody this close
 const POST_SPACING := 22.0
 const POST_HEIGHT := 6.1 # lamp head above platform surface
+const FORECOURT := 9.0    # the posts before the building stand wider apart than the platform's
 const ARM := .95
 var groups: Array=[]
 var lights: Array[SpotLight3D]=[]
@@ -38,6 +40,12 @@ var _origin:=Vector3(INF,0,0)
 var _observer:=Vector3(INF,0,0)
 var _night:=-1.0
 var _parent: Node3D
+## The lamps under the sheds: [energy, fall with distance, fall towards the beam's rim (the engine takes one over
+## it: small is wide)]. With the first, which halts keep, the floor half way between two lamps, 12 m from each, had
+## a twelfth of the light under them: pools in the dark. At towns and big stations they overlap now, a quarter
+## (measured at Ernakulam, 21:00: .03 to .09 of white half way, .32 to .41 under a lamp).
+const BEAMS:={"halt":[6.0,1.0,.9],"small":[2.6,.5,.33],"town":[3.6,.5,.33],"major":[3.6,.5,.33]}
+static var canopy_beam:=[]          # for a comparison: this for all of them
 
 func _init(w: RailWorld,parent: Node3D) -> void:
 	_parent=parent
@@ -85,14 +93,18 @@ func _init(w: RailWorld,parent: Node3D) -> void:
 					if bridge.call(s) or boards.any(func(b):return absf(s-b)<5.0):continue
 					var forward:=w.graph.tangent(face.edge,s,1)
 					var right:=forward.cross(Vector3.UP)
-					var at: Vector3=w.graph.position(face.edge,s)+right*face.platform_side*(2.02+face.platform_width*.5)
+					var at: Vector3=w.graph.position(face.edge,s)+right*face.platform_side*Civil.post_lateral(w.graph,face,s)
 					at+=Vector3.UP*(1.26+POST_HEIGHT)
 					_add_site(sites,at,Basis.looking_at(forward),"post")
 		else:
 			for rect: Rect2 in station.get("platforms",[]):
 				for x in range(ceili(rect.position.x+24),floori(rect.end.x-24),24):
 					_add_site(sites,Vector3(x,station.origin.y+5.6,rect.get_center().y),Basis(Vector3.UP,PI*.5))
+		var beam: Array=BEAMS.get(preload("res://game/station_platform_civil.gd").shed_tier(station) if w.scenery.get("geographic",false) else "halt",BEAMS.halt)
+		for site: Dictionary in sites:
+			if site.kind=="canopy":site.beam=beam
 		groups.append({code=station.get("code",station.name),origin=station.origin,sites=sites})
+		if w.scenery.get("geographic",false):groups[-1].walks=[w,station]
 	var metal:=StandardMaterial3D.new();metal.albedo_color=Color(.22,.25,.27);metal.metallic=.6;metal.roughness=.6
 	var galvanised:=StandardMaterial3D.new();galvanised.albedo_color=Color(.52,.54,.53);galvanised.metallic=.75;galvanised.roughness=.48
 	preload("res://game/weather_soak.gd").add(metal,.5);preload("res://game/weather_soak.gd").add(galvanised,.5)
@@ -148,6 +160,27 @@ static func post_positions(span: Vector2,mid: float,half: float) -> Array:
 		var count:=maxi(1,ceili(length/POST_SPACING))
 		for k in count+1:result.append(lerpf(run[0],run[1],float(k)/float(count)))
 	return result
+
+## The lamps of a station's ways on foot, asked for when somebody first comes near (for the whole
+## map at once they took a sixth of a second of the start).
+func _light_ways(group: Dictionary) -> void:
+	var w: RailWorld=group.walks[0];var station: Dictionary=group.walks[1]
+	group.erase("walks")
+	# One at each side of a halt's foot crossing, where the platforms have lamps.
+	if not group.sites.is_empty():
+		for lamp: Array in preload("res://game/station_walk_crossing.gd").lamps(w,station,Vector3.ZERO):
+			_add_site(group.sites,lamp[0]+Vector3.UP*POST_HEIGHT,Basis.looking_at(lamp[1]),"post")
+	# Along the way out beside the building.
+	var Front:=preload("res://game/station_walk_front.gd")
+	for way: Dictionary in Front.ways(w,station):
+		for at: Vector3 in Front.lamps(way):_add_site(group.sites,at,way.plan.basis,"way")
+	# Before a building without a surveyed forecourt.
+	var Plans:=preload("res://game/station_precinct_plan.gd")
+	for plan: Dictionary in Plans.plans(w,station):
+		for foot: Vector3 in Plans.apron_posts(plan):group.sites.append({position=foot+Vector3.UP*POST_HEIGHT,basis=plan.basis,kind="post",energy=FORECOURT})
+	# The footbridge's tubes (drawn with it) light its floor and stairs to walk by.
+	for at: Vector3 in preload("res://game/station_platform_civil.gd").bridge_lamps(w.graph,station):_add_site(group.sites,at,Basis.IDENTITY,"bridge")
+	for at: Vector3 in preload("res://game/station_platform_civil.gd").under_lamps(w.graph,station):_add_site(group.sites,at,Basis.IDENTITY,"under")
 
 static func _add_site(sites: Array,position: Vector3,basis: Basis,kind: String="canopy") -> void:
 	# Opposite faces of an island platform must not double the fixtures.
@@ -281,7 +314,10 @@ func update(observer: Vector3,origin: Vector3,night: float,available: Callable=C
 	_last_wall=now;_origin=origin;_night=night;_observer=observer
 	var candidates:=[]
 	var far:=[]
+	var asked:=false
 	for group in groups:
+		if group.has("walks") and (force or not asked) and group.origin.distance_squared_to(observer)<(RADIUS+700)*(RADIUS+700):
+			asked=true;_light_ways(group) # one station a time
 		if group.origin.distance_squared_to(observer)>(GLOW_RADIUS+900)*(GLOW_RADIUS+900):continue
 		if available.is_valid() and not str(group.code).is_empty() and not available.call(group.code):continue
 		for site in group.sites:
@@ -297,7 +333,13 @@ func update(observer: Vector3,origin: Vector3,night: float,available: Callable=C
 		if site.get("kind","")=="street":
 			_glow(pose.origin,site.colour);continue
 		var post: bool=site.get("kind","canopy")=="post"
-		if post:
+		var bridge: bool=site.get("kind","")=="bridge"
+		# Only for who is near the bridge: elsewhere they would take a place in the pool.
+		if bridge and candidates[i].distance>BRIDGE_NEAR*BRIDGE_NEAR:continue
+		var way: bool=site.get("kind","")=="way"
+		var under: bool=site.get("kind","")=="under"
+		if bridge or under:pass
+		elif post:
 			posts.multimesh.set_instance_transform(visible_posts,pose)
 			post_lenses.multimesh.set_instance_transform(visible_posts,pose)
 			visible_posts+=1
@@ -307,7 +349,7 @@ func update(observer: Vector3,origin: Vector3,night: float,available: Callable=C
 			pose.origin.y-=.07;lenses.multimesh.set_instance_transform(visible_fixtures,pose)
 			visible_fixtures+=1
 			_glow(pose.origin-Vector3.UP*.05)
-		if active_lights<MAX_LIGHTS and night>.001 and candidates[i].distance<LIGHT_RADIUS*LIGHT_RADIUS:
+		if active_lights<MAX_LIGHTS and night>.001 and candidates[i].distance<(BRIDGE_NEAR*BRIDGE_NEAR if way else LIGHT_RADIUS*LIGHT_RADIUS):
 			var light: SpotLight3D=lights[active_lights]
 			light.position=pose.origin-Vector3.UP*(.35 if post else .18)
 			# A pool on the platform floor under each fitting (about 4.8 m below a
@@ -319,12 +361,22 @@ func update(observer: Vector3,origin: Vector3,night: float,available: Callable=C
 			light.spot_angle=88.0 if facade else 84.0
 			# The open platform beyond the shed is dimmer than under it, as on any
 			# Indian Railways platform at night (posts were the brightest at 8).
-			light.light_energy=(4.5 if post else (7.0 if facade else 6.0))*_lamp_level(night);light.visible=true
+			var shed: bool=site.get("kind","canopy")=="canopy"
+			var beam: Array=canopy_beam if shed and not canopy_beam.is_empty() else site.get("beam",BEAMS.halt)
+			light.spot_attenuation=beam[1] if shed else 1.0;light.spot_angle_attenuation=beam[2] if shed else .9
+			light.light_energy=(float(site.get("energy",4.5)) if post else (7.0 if facade else float(beam[0])))*_lamp_level(night);light.visible=true
+			if bridge:light.spot_range=7.0;light.light_energy=2.2*_lamp_level(night)
+			elif way:light.spot_range=9.0;light.light_energy=3.0*_lamp_level(night)
+			elif under:light.spot_range=20.0;light.light_energy=4.0*_lamp_level(night)
+			# Those that shine only near by come in softly.
+			light.distance_fade_begin=BRIDGE_NEAR-20.0 if bridge or way else LIGHT_RADIUS-60
+			light.distance_fade_length=18.0 if bridge or way else 55.0
 			active_lights+=1
 	for site in far:
 		if visible_glows>=MAX_GLOWS:break
 		var kind: String=site.get("kind","canopy")
 		if kind=="street":_glow(site.position-origin,site.colour)
+		elif kind=="bridge":continue
 		elif kind=="post":
 			for x in [-ARM,ARM]:_glow(site.position-origin+site.basis.x*x)
 		else:_glow(site.position-origin-Vector3.UP*.12)

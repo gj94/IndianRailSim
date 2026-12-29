@@ -43,6 +43,7 @@ func build(world,geo) -> void:
 	_earthworks(world,geo)
 	for cell: Vector2i in preload("res://game/flyover_works.gd").cells():fine_cells[cell]=true;earth_cells[cell]=true
 	for cell: Vector2i in preload("res://game/bridge_end_banks.gd").cells():fine_cells[cell]=true;earth_cells[cell]=true
+	for cell: Vector2i in preload("res://game/subway_works.gd").cells():fine_cells[cell]=true;earth_cells[cell]=true
 	earthworks_ms=(Time.get_ticks_usec()-began)*.001
 
 ## Mark 8 m terrain cells along cuttings and embankments for 2 m geometry, so

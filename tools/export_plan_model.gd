@@ -21,11 +21,12 @@ const Depots := preload("res://sim/depot_workings.gd")
 const Starts := preload("res://sim/depot_starts.gd")
 const Reversal := preload("res://sim/reversal.gd")
 const Names := preload("res://sim/timetables/kerala_network.gd")
+const Berth := preload("res://sim/berth_clearance.gd")
 const Auto := preload("res://sim/automatic_control.gd")
 ## Where two trains on two tracks would touch: the list the interlocking keeps.
 const Fouling := preload("res://sim/track_fouling.gd")
-## Speed caps of the classes (kerala_overtakes.gd SPEED_CAP).
-const CAPS := [130.0, 110.0]
+## Speed caps of the classes (kerala_overtakes.gd SPEED_CAP), and of the goods engines (settings.mjs CAP_OF).
+const CAPS := [130.0, 110.0, 100.0]
 
 func _initialize() -> void:call_deferred("run")
 
@@ -64,7 +65,7 @@ func run() -> void:
 			early[str(d)] = float(Starts.leads(w, exits)[1]) if not exits.is_empty() else 0.0
 		stations.append({code=str(st.code), name=str(st.name), shown=Names.station_name(w, st.code), line=str(st.get("line", "")), s=float(st.s), kind=kind,
 			pass_loop=bool(row.pass_loop), single_both=preload("res://sim/priority_dispatch.gd")._single_both(w, st), cabin=bool(st.get("cabin", false)), halt=bool(st.get("halt", false)), through_halt=bool(st.get("through_halt", false)),
-			open=bool(st.passenger_open), depot=Starts.depot_station(w, st.code), ends=ends, lead=lead, early=early, main={"1": Gen._main_road(st, 1), "-1": Gen._main_road(st, -1)},
+			open=bool(st.passenger_open), depot=Starts.depot_station(w, st.code), ends=ends, yard=_yard(w, st), lead=lead, early=early, main={"1": Gen._main_road(st, 1), "-1": Gen._main_road(st, -1)},
 			beyond={"1": Frames.tracks_beyond(w, st, 1), "-1": Frames.tracks_beyond(w, st, -1)}, roads=Array(st.platform_tracks),
 			serves=Array(st.platform_tracks).map(func(r):return st.platform_details[r].get("serves", null)),
 			storage=Array(st.platform_tracks).map(func(r):return bool(st.platform_details[r].get("storage", false)))})
@@ -113,9 +114,97 @@ func run() -> void:
 	print("EXPORTED %s: %d stations, %d roads, %d samples in %.1f s" % [out_path, stations.size(), m.roads.size(), samples.size(), (Time.get_ticks_msec() - began) * .001])
 	quit()
 
+## The ways of empty rakes between a station's platforms and the roads its rakes stand on: {start, end}, each
+## {way: {platform road: [{at, room, stock, edges}]}}, the one the game takes first in front. `at` is the depot or yard
+## road, `room` the longest rake it holds, `stock` "any", "hauled" or "units", `edges` the track between
+## [[edge, way], ...]. As depot_starts.gd, depot_workings.gd, yard_turn.gd and shunt.gd choose them, on an empty railway.
+func _yard(w: RailWorld, st: Dictionary) -> Dictionary:
+	var code := str(st.code)
+	var start := {"1": {}, "-1": {}}
+	var end := {"1": {}, "-1": {}}
+	if not Starts.depot_station(w, code) and not bool(st.get("stable_in_place", false)):return {start=start, end=end}
+	var neck: Dictionary = w.scenery.get("shunt_yards", {}).get(code, {})
+	var turn: Array = w.scenery.get("turn_yards", {}).get(code, [])
+	var turn_from: Array = w.scenery.get("turn_from", {}).get(code, [])
+	var room := func(road: String) -> float:return Berth.capacity(w, road, false)
+	for r: String in st.platform_tracks:
+		if float(st.platform_details[r].platform_width) <= 0.0:continue
+		for d: int in [1, -1]:
+			if not w.graph.allows(r, d):continue
+			var out := []
+			var into := []
+			if not neck.is_empty():
+				var nd := int(neck.neck_direction)
+				var from_neck := _way(w, str(neck.neck), -nd, r, -nd)
+				var to_neck := _way(w, r, d, str(neck.neck), nd)
+				for yard: String in neck.roads:
+					var away := _way(w, yard, int(w.signals[yard + "-X"].dir), str(neck.neck), nd)
+					# A unit comes out by the neck only where it goes on the way it is set back.
+					if not from_neck.is_empty() and not away.is_empty() and (d == -nd or str(neck.get("stock", "any")) == "hauled"):
+						out.append({at=yard, room=minf(room.call(yard), room.call(str(neck.neck))), stock=str(neck.get("stock", "any")), edges=away + from_neck})
+					var back := _way(w, str(neck.neck), -nd, yard, int(w.depots[yard].direction))
+					if not to_neck.is_empty() and not back.is_empty():
+						into.append({at=yard, room=minf(room.call(yard), room.call(str(neck.neck))), stock=str(neck.get("stock", "any")), edges=to_neck + back})
+			var ahead := []
+			for depot: String in w.depots:
+				var entry: Dictionary = w.depots[depot]
+				if entry.station != code or entry.get("shunt", false):continue
+				var way := _way(w, r, d, depot, int(entry.direction))
+				if not way.is_empty():ahead.append({at=depot, room=room.call(depot), stock="any", edges=way})
+			if not turn.is_empty() and (turn_from.is_empty() or r in turn_from):
+				for yard: String in turn:
+					var way := _way(w, r, -d, yard, int(w.depots[yard].direction))
+					if not way.is_empty() and w.graph.allows(r, -d):into.append({at=yard, room=room.call(yard), stock="any", edges=way})
+			into.append_array(_nearest(w, ahead))
+			var starts := []
+			for depot: String in Starts.exits(w, code, d):
+				for option: Dictionary in w.route_options(depot + "-X"):
+					if option.edges[-1].edge == r and int(option.edges[-1].dir) == d:
+						starts.append({at=depot, room=room.call(depot), stock="any", edges=option.edges.map(func(e):return [e.edge, int(e.dir)])})
+			out.append_array(_nearest(w, starts))
+			if bool(st.get("stable_in_place", false)):into.push_front({at=r, room=1e5, stock="any", edges=[]})
+			if not out.is_empty():start[str(d)][r] = out
+			if not into.is_empty():end[str(d)][r] = into
+	for part: Dictionary in [start, end]:
+		for d: String in part:
+			for r: String in part[d]:
+				for x: Dictionary in part[d][r]:x.metres = _metres(w, x.edges)
+	return {start=start, end=end}
+
+func _metres(w: RailWorld, way: Array) -> float:return way.reduce(func(sum, e):return sum + float(w.graph.edges[e[0]].length), 0.0)
+func _nearest(w: RailWorld, ways: Array) -> Array:
+	ways.sort_custom(func(a, b):
+		var x := _metres(w, a.edges)
+		var y := _metres(w, b.edges)
+		return x < y if x != y else str(a.at) < str(b.at))
+	return ways
+
+## The track from one road, running `d`, to another run `to_d`: from signal to signal, the least cost. [] where there is
+## none within the station (WAY_MOST).
+const WAY_MOST := 12000.0
+func _way(w: RailWorld, from: String, d: int, to: String, to_d: int) -> Array:
+	var cost := {"%s|%d" % [from, d]: 0.0}
+	var ways := {"%s|%d" % [from, d]: []}
+	var done := {}
+	while true:
+		var at := ""
+		for key: String in cost:
+			if not done.has(key) and (at.is_empty() or cost[key] < cost[at]):at = key
+		if at.is_empty() or cost[at] > WAY_MOST:return []
+		if at == "%s|%d" % [to, to_d]:return ways[at]
+		done[at] = true
+		for sig: String in w._signals_on.get(at, []):
+			for option: Dictionary in w.route_options(sig):
+				var last: Dictionary = option.edges[-1]
+				var key := "%s|%d" % [last.edge, int(last.dir)]
+				var c: float = cost[at] + option.cost
+				if cost.has(key) and cost[key] <= c:continue
+				cost[key] = c
+				ways[key] = ways[at] + option.edges.map(func(e):return [e.edge, int(e.dir)])
+	return []
+
 ## A portal: the station beside it, the way out, and its two roads as _portal_node reads them.
 func _portal(w: RailWorld, at: Array) -> Dictionary:
-	const Berth := preload("res://sim/berth_clearance.gd")
 	var out := {station=at[0], out=int(at[1]), gate=More.GATES.has(at[0]), roads={}}
 	for d in [1, -1]:
 		var road := "%s_PORTAL_%s" % [at[0], "D" if d > 0 else "U"]

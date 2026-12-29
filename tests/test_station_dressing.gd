@@ -175,3 +175,45 @@ func test_stop_marker_formula_matches_the_sim():
 	if not is_equal_approx(Lhb.LOCO_LENGTH,20.562) or not is_equal_approx(Lhb.COACH_LENGTH,24.0):
 		return "LHB lengths changed: station_dressing.stop_markers needs updating"
 	return true
+
+## The wall to the platform is marked for the daylight thrown in under the roof; roofs and the street side are not.
+func test_the_platform_wall_is_marked_as_under_the_roof():
+	var Building:=preload("res://game/kerala_station_building.gd")
+	for category in 10:
+		for covered in [false,true]:
+			var a: float=roundi(Building.Drawer.paint(Color.WHITE,category,covered).a*255.0)/255.0
+			if floori(a*15.0+.5)!=category or (a*255.0-category*17.0>=3.0)!=covered:return "category %d reads differently with %s"%[category,covered]
+	for kind: String in ["large","halt","roadside","heritage","cabin"]:
+		var seen:=Faces.new()
+		var d:=Building.Drawer.new(seen,Transform3D.IDENTITY)
+		var size: Vector2=Vector2(84,Building._depth(kind)) if kind in ["large","heritage"] else Vector2(28,Building._depth(kind) if kind!="cabin" else 5.4)
+		var root:=Node3D.new();Building.draw_building(d,root,{code="T",name="T",platform_tracks=["a"]},kind,size,1.0,1);root.free()
+		if kind=="cabin":
+			if seen.covered.size()>0:return "a cabin has no platform wall"
+			continue
+		if seen.covered.size()<20:return "%s: only %d faces under the roof"%[kind,seen.covered.size()]
+		for face: Array in seen.covered:
+			if face[0].z<size.y*.5-2.6 or face[1].z<-.5:return "%s: a face of the street side at %s"%[kind,face[0]]
+			if face[1].y>.3 and face[0].y>2.6:return "%s: the top of a roof at %s"%[kind,face[0]]
+	return true
+
+class Faces:
+	var covered:=[]
+	func quad(_k,a,_b,_c,_e,n,colour,_uv) -> void:_note(a,n,colour)
+	func triangle(_k,a,_b,_c,n,colour,_uv) -> void:_note(a,n,colour)
+	func _note(a: Vector3,n: Vector3,colour: Color) -> void:
+		if roundi(colour.a*255.0)%17>2:covered.append([a,n])
+
+## A stair's steps are seen in the platforms' finish, as under a roof (the shade in UV2.y): as bare concrete
+## the risers were nearly black. Two triangles for the riser, two for the tread, facing out and up.
+func test_a_footbridge_step_knows_the_light_under_its_roof():
+	var Civil:=preload("res://game/station_platform_civil.gd")
+	var batch:=preload("res://game/geographic_mesh.gd").new()
+	Civil._step_faces(batch,Vector3.ZERO,Vector3.FORWARD,Vector3.RIGHT,1.06,5.0,.18)
+	var arrays: Array=batch.surface("platform").commit_to_arrays()
+	var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+	if normals.size()!=12:return "%d corners, not 12" % normals.size()
+	for i in 12:
+		if normals[i].distance_to(Vector3.FORWARD if i<6 else Vector3.UP)>.01:return "corner %d faces %s" % [i,normals[i]]
+		if arrays[Mesh.ARRAY_TEX_UV2][i].y<.99:return "a step lies in the open"
+	return true

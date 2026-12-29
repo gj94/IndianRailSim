@@ -109,7 +109,7 @@ func check_view(view, train: Train, world: RailWorld, tolerance: float = .003) -
 			check(head.global_basis.y.dot(Vector3.UP) > .999, choice + " level pantograph head")
 			check(head.global_position.y < 6.101 and head.global_position.y > 4.0, choice + " pantograph range")
 	check(view.cab_transform().origin.is_finite(), choice + " cab camera")
-	if choice in ["icf", "lhb", "vb8", "vb16", "ab2"]:
+	if choice in ["icf", "lhb", "vb8", "vb16", "vb8o", "vb16o", "ab2"]:
 		for i in view.cars.size():
 			if view.specs[i].passengers.is_empty(): continue
 			view.passenger_coach = i

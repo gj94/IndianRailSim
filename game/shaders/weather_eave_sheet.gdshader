@@ -20,6 +20,7 @@ shader_type spatial;
 // into the streaks a camera sees, the threads remain.
 render_mode blend_mix, depth_draw_never, cull_disabled, world_vertex_coords, shadows_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 const float GRAVITY = 9.81;
+const float ROPE_WHITE = .7;         // the clots of water a spout's rope breaks into: how white
 uniform vec2 wind = vec2(0.0);       // world x, z, metres a second
 uniform float gust = 0.0;            // 0..1, the gust now
 uniform float brightness = 1.0;      // 0 hides everything
@@ -84,7 +85,8 @@ void vertex() {
 	if (kind > 1.5 && kind < 2.5) {
 		vec3 to_eye = CAMERA_POSITION_WORLD-start; to_eye.y = 0.0;
 		vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), normalize(to_eye+vec3(1e-4, 0.0, 0.0))));
-		len = mix(.07, .16, amount);
+		// (Near the eye at its own size, a few fingers; the wider one is for reading from across the tracks.)
+		len = mix(.07, .16, amount)*mix(.45, 1.0, smoothstep(3.0, 14.0, length(CAMERA_POSITION_WORLD-start-vec3(0.0, -fall*.5, 0.0))));
 		along = across*len;
 		start -= along*.5;
 	}
@@ -146,6 +148,8 @@ void vertex() {
 	float dist = length(CAMERA_POSITION_WORLD-at);
 	far_fade = 1.0-smoothstep(reach*.7, reach, dist);
 	near_fade = smoothstep(1.2, 4.5, dist);
+	// (A rope is a hand wide: faded like the curtain, one 3 m off lost its top and began in the open sky.)
+	if (kind > 1.5 && kind < 2.5) near_fade = smoothstep(.4, 1.4, dist);
 	eye_m = dist;
 	// Far away the spray is a few pixels and the bed hardly more: not drawn (cost, review 9 Dec).
 	if ((part > 1.5 && dist > 45.0) || (part > .5 && part < 1.5 && dist > 90.0)) at = start;
@@ -220,12 +224,18 @@ void fragment() {
 		float heavy = smoothstep(.62, .85, run);
 		vec3 t;
 		float which = 0.0, apart = 0.0; // apart: 1 where single threads can be told from one another
+		float clots = 0.0;
 		if (rope) {
 			// Across the rope: UV.x runs 0..1 over its width (the strip is the rope).
 			float s = (UV.x-.5)*2.0;
 			float wobble = .25*sin(y_m*4.0-TIME*9.0+seed)*smoothstep(.1, .8, y_m);
 			float d = (s-wobble)/mix(.55, .95, amount);
 			t = vec3(max(0.0, 1.0-d*d), clamp(d, -1.0, 1.0), 4.0);
+			// Close to it is strands and gaps running down, not one smooth strip.
+			t.x *= mix(1.0, smoothstep(.2, .8, sh_noise(vec2(UV.x*7.0+seed, y_m*1.3-TIME*6.5))), .6*(1.0-smoothstep(7.0, 18.0, eye_m)));
+			// A metre or two down it breaks up: clots of water with air between them, thinner towards the foot.
+			clots = smoothstep(.34, .62, sh_noise(vec2(UV.x*2.6+seed*3.0, y_m*2.1-TIME*8.5)))*smoothstep(.7, 2.0, y_m);
+			t.x *= mix(1.0, .12+clots*mix(1.0, .6, smoothstep(2.0, 5.0, y_m)), smoothstep(.7, 2.0, y_m));
 		} else if (eye_m > 40.0) {
 			// Far: the threads are finer than a pixel apart; their mean coverage alone.
 			// (Brighter than the threads' bare coverage: at 20-60 m a real curtain reads as a line of
@@ -269,7 +279,7 @@ void fragment() {
 		single = apart*smoothstep(sheet_fill*.5, sheet_fill+.05, t.x);
 		cov *= smoothstep(0.0, .04, y)*(1.0-smoothstep(.9, 1.0, y));
 		// (A rope's aerated foot at .55 read as an opaque white bar: never whiter than the sky.)
-		aerated = smoothstep(.35, 1.0, y)*smoothstep(.55, 1.0, amount)*(rope ? .25 : .4)+torn*smoothstep(.15, .7, y)*.35;
+		aerated = min(1.0, smoothstep(.35, 1.0, y)*smoothstep(.55, 1.0, amount)*(rope ? .25 : .4)+clots*ROPE_WHITE+torn*smoothstep(.15, .7, y)*.35);
 		a = cov;
 		// The thread's round normal: its rims face across the view, so they mirror the sky.
 		vec3 along_w = normalize(cross(vec3(0.0, 1.0, 0.0), plane_normal));
@@ -326,7 +336,8 @@ void fragment() {
 		// water's cover), emission what is mirrored over it.
 		a *= near_fade;
 		// (Darkening capped: edge-on along a building the stacked curtain laid a dark band over the wall.)
-		float dark = min(a*.5, .32);
+		// (A spout's rope more, being thinner and full of gaps: whole and a hand wide it was a dark pillar standing in the sky, 29 Dec 2026.)
+		float dark = kind > 1.5 && kind < 2.5 ? min(a*.9, .32) : min(a*.5, .32);
 		float alpha = clamp(max(dark, a*aerated), 0.0, .72);
 		ALPHA = alpha;
 		EMISSION = alpha > .004 ? colour*a*rim_light*(1.0-aerated)/alpha : vec3(0.0);

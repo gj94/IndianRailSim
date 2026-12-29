@@ -56,6 +56,23 @@ anti_aliasing/quality/screen_space_aa=1.0
 
 [shader_globals]
 
+sky_cloud_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_cloud_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_cloud_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_cloud_air={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
 detail_hand_over={
 "type": "vec4",
 "value": Vector4(1, 1, 2, 12)
@@ -87,6 +104,10 @@ chaos_water={
 train_night_glow={
 "type": "float",
 "value": 0.0
+}
+train_roof_bounce={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
 }
 
 extreme_detail={

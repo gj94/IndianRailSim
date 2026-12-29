@@ -41,7 +41,7 @@ func test_plan_is_the_same_every_time():
 func test_a_big_station_has_its_people():
 	var st := _station("ERS")
 	var roles := _roles(Plan.plan(_world(), st, _origin(st)))
-	for role in ["master", "tea", "snack", "drinks", "stray", "porter", "waver", "stroller", "keeper", "customer", "stall", "tap", "sleeper", "dog", "crow", "trolley", "hand", "fan", "moths"]:
+	for role in ["master", "tea", "snack", "drinks", "stray", "porter", "waver", "stroller", "sweeper", "keeper", "customer", "stall", "tap", "sleeper", "dog", "crow", "trolley", "hand", "fan", "moths"]:
 		if roles.get(role, 0) < 1: return "Ernakulam Junction has no %s: %s" % [role, roles]
 	if roles.master != 1: return "one station master, not %d" % roles.master
 	return true
@@ -266,14 +266,14 @@ func test_everybody_comes_to_rest_without_trains():
 	_run(node, 0.0, 20.0, func(_t: float) -> Array: return [])
 	var busy := 0
 	for a in node.actors:
-		if a.busy and not a.role in ["tea", "snack", "drinks", "stroller", "stray"]: busy += 1
+		if a.busy and not a.role in ["tea", "snack", "drinks", "stroller", "stray", "sweeper"]: busy += 1
 	# A seller waiting at the end of the beat costs nothing either.
 	var resting := 0
 	var sellers := 0
 	for k in 600:
 		_run(node, 20.0 + k * .2, .2, func(_t: float) -> Array: return [])
 		for a in node.actors:
-			if a.role in ["tea", "snack", "drinks", "stroller", "stray"]:
+			if a.role in ["tea", "snack", "drinks", "stroller", "stray", "sweeper"]:
 				sellers += 1
 				if not a.busy: resting += 1
 	node.free()
@@ -404,7 +404,7 @@ func test_nobody_stands_where_a_player_on_foot_is_put_down():
 			var road: String = spot.road
 			var at: Vector2 = spot.point
 			for a: Dictionary in plan.actors:
-				if a.road != road or a.role in ["tea", "snack", "drinks", "stroller", "stray"]: continue
+				if a.road != road or a.role in ["tea", "snack", "drinks", "stroller", "stray", "sweeper"]: continue
 				var where: Vector2 = a.spots[0] if not a.role in ["master", "pointsman"] else a.spots[-1]
 				if absf(where.x - at.x) < 2.0: return "%s of %s stands %.1f m from where a player on foot is put down on %s" % [a.role, code, absf(where.x - at.x), road]
 	return true

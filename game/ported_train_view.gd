@@ -4,6 +4,7 @@ const Stock := preload("res://sim/stock/ported_stock.gd")
 const CabViewPrefs := preload("res://game/cab_view_preferences.gd")
 const FarTrain := preload("res://game/far_train.gd")
 const CabClasses := preload("res://game/cab/classes.gd")
+const Orange := preload("res://game/orange_vande_bharat.gd")
 const RAIL_TOP := .5
 const CONTACT_HEIGHT := 5.6
 var train: Train
@@ -115,23 +116,27 @@ static func apply_materials(model: Node3D,model_name: String,spec: Dictionary) -
 ## The door and gangway cut-outs go with it (passenger_portals.gd keeps their shader
 ## variants and materials by model): the first coach of a type spent 25-50 ms on them,
 ## and up to 0.8 s when the renderer was busy.
-static func prepare_materials(scene: PackedScene,model_name: String,spec: Dictionary) -> void:
+static func prepare_materials(scene: PackedScene,model_name: String,spec: Dictionary,dress: String="") -> void:
 	var model: Node3D=scene.instantiate()
 	apply_materials(model,model_name,spec)
+	if dress=="orange":Orange.letter(model,model_name)
 	if Stock.gj94(model_name): preload("res://game/stone_guards.gd").apply(model)
 	preload("res://game/passenger_portals.gd").new(model,model_name,spec,[])
+	if dress=="orange":Orange.paint(model,model_name)
 	# Where its route boards are (coach_route_boards.gd reads the side meshes' triangles for them:
 	# 120-230 ms a model, which was a frame of that length the first time an LHB coach of each
 	# class came into view; found 13 Dec 2026 on a night arrival at Ernakulam Junction).
 	preload("res://game/coach_route_boards.gd").boards(model,model_name)
-	FarTrain.form(model_name)
+	FarTrain.form(model_name,dress)
+	preload("res://game/turned_panes.gd").add(model,model_name)
+	if not preload("res://game/train_shapes.gd").off: preload("res://game/train_shadow_shapes.gd").ready(model_name)
 	# The unlit copies of its lamps too (dark_lamp), for the cars that do not lead.
 	for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		for surface in mesh.mesh.get_surface_count():
 			var material: Material=mesh.get_active_material(surface)
 			if is_head_lamp(mesh.mesh.surface_get_material(surface)):dark_lamp(material)
 			# And its windows as seen from inside: copying a glass asks the renderer for its settings.
-			if seen_through(material,model_name,spec):clear_glass(material)
+			if seen_through(material,model_name,spec):clear_glass(material);preload("res://game/fleet_surface.gd").with_lamps(material)
 	model.free()
 
 func begin_build(t: Train,g: TrackGraph,parent: Node3D) -> void:
@@ -164,8 +169,14 @@ func build_next_car() -> bool:
 	if Stock.gj94(entry.model): preload("res://game/stone_guards.gd").apply(model)
 	var _t3:=Time.get_ticks_usec()
 	models.append(model)
+	var orange: bool=entry.get("dress","")=="orange"
+	if orange:Orange.letter(model,entry.model)
 	var outside:=model.find_children("*","MeshInstance3D",true,false).filter(FarTrain.replaced)
 	passenger_portals.append(preload("res://game/passenger_portals.gd").new(model,entry.model,spec,preload("res://game/gangway_connection.gd").connected_ends(formation,cars.size()-1)))
+	if orange:Orange.paint(model,entry.model)
+	var turned:=preload("res://game/turned_panes.gd").add(model,entry.model)
+	if turned!=null:outside.append(turned);passenger_portals[-1].meshes.append(turned)
+	preload("res://game/train_shadow_shapes.gd").dress(model,entry.model,passenger_portals[-1])
 	preload("res://game/coach_ends.gd").dress(model,entry.model,formation,cars.size()-1)
 	preload("res://game/coach_route_boards.gd").dress(model,entry.model,t)
 	# Its own service wear (docs/stock-weathering.md): a seed per car, no material copied.
@@ -204,6 +215,7 @@ func build_next_car() -> bool:
 			mesh.layers |= 2
 		if entry.model=="wap7" and part_name.begins_with("Visual_CAB_") and "INTERIOR" in part_name:
 			mesh.material_overlay=cab_wear(mesh,car)
+		if in_the_way(part_name):mesh.layers |= IN_THE_WAY
 		car_shadows.append({node=mesh,mode=mesh.cast_shadow})
 		if far_part(mesh):
 			mesh.visibility_range_end = FAR_PARTS_RANGE
@@ -219,7 +231,7 @@ func build_next_car() -> bool:
 			if is_head_lamp(mesh.mesh.surface_get_material(surface)):
 				car_heads.append({node=mesh,surface=surface,lit=material,dark=dark_lamp(material)})
 			if seen_through(material,entry.model,spec):
-				car_glass.append({node=mesh,surface=surface,clear=clear_glass(material),exterior=material})
+				car_glass.append({node=mesh,surface=surface,clear=clear_glass(material),exterior=material,lit=preload("res://game/fleet_surface.gd").with_lamps(material)})
 	var _t5:=Time.get_ticks_usec()
 	glass.append(car_glass)
 	head_lamps.append(car_heads)
@@ -233,7 +245,7 @@ func build_next_car() -> bool:
 	proxy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	proxy.visible=false;proxy.visibility_range_end=400.0
 	car.add_child(proxy);shadow_proxies.append(proxy)
-	far_forms.append(FarTrain.dress(car,model,entry.model,outside))
+	far_forms.append(FarTrain.dress(car,model,entry.model,outside,entry.get("dress","")))
 	var _t6:=Time.get_ticks_usec()
 	var NightLights:=preload("res://game/train_night_lights.gd")
 	var sides: Dictionary=lamp_sides(entry.model,car_heads,car) if entry.model.begins_with("vb_") else {}
@@ -278,17 +290,35 @@ func finish_build() -> void:
 ## copying a material asks the renderer for its shader's parameters, and with the
 ## renderer on its own thread every question waits for it.)
 static var _clear_glass := {}
+
+## What can stand between a lamp in a car and what it lights: the shell, doors, insides and people. A lamp that lights
+## nothing but insides drew everything in reach into its shadow, for six sides: wheels, underframe, ballast, rails,
+## platform and road (29 December 2026; docs/performance.md).
+const IN_THE_WAY := 1 << 10
+static func in_the_way(part: String) -> bool:
+	for below in ["BOGIE","AXLE","PANTO","COUPL","CBC_","SCREW_","ALTERNATOR","UNDERF","PMICRO"]:
+		if below in part.to_upper():return false
+	return true
 static func seen_through(material: Material,model_name: String,spec: Dictionary) -> bool:
 	if material is ShaderMaterial and material.get_meta("optical_glass",false):
 		var role := material.resource_name.to_lower()
 		return (model_name != "wap7" and spec.get("detailed_materials",false)) or "laminated_cab_glass" in role or "windscreen" in role
+	# (Plain glass in a body whose doorways are cut is a shader material by now, passenger_portals.gd.)
+	if material is ShaderMaterial and material.has_meta("plain_glass"): return true
 	return material is StandardMaterial3D and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 
 static func clear_glass(material: Material) -> Material:
 	var found: Material = _clear_glass.get(material)
 	if found != null: return found
-	var clear: Material = material.duplicate()
-	if clear is ShaderMaterial: (clear as ShaderMaterial).set_shader_parameter("onboard_glass",true)
+	var clear: Material = preload("res://game/material_copy.gd").of(material)
+	if clear.has_meta("plain_glass") and clear is ShaderMaterial:
+		var pane := clear as ShaderMaterial
+		var tone: Color = pane.get_shader_parameter("albedo")
+		# From inside its night glow is off; a toilet's frosted pane stays frosted.
+		if not "frost" in pane.resource_name.to_lower(): tone.a = 0
+		pane.set_shader_parameter("albedo", tone)
+		pane.set_shader_parameter("emission_energy", 0.0)
+	elif clear is ShaderMaterial: (clear as ShaderMaterial).set_shader_parameter("onboard_glass",true)
 	elif clear is StandardMaterial3D: (clear as StandardMaterial3D).albedo_color.a = 0
 	_clear_glass[material] = clear
 	return clear
@@ -352,7 +382,7 @@ static func dark_lamp(material: Material) -> Material:
 		(dark as StandardMaterial3D).emission_enabled = false
 		(dark as StandardMaterial3D).albedo_color = (dark as StandardMaterial3D).albedo_color.darkened(.35)
 	elif material is ShaderMaterial and (material as ShaderMaterial).shader != null and "uniform vec4 emission" in (material as ShaderMaterial).shader.code:
-		dark = material.duplicate()
+		dark = preload("res://game/material_copy.gd").of(material)
 		(dark as ShaderMaterial).set_shader_parameter("emission", Color.BLACK)
 		(dark as ShaderMaterial).set_shader_parameter("emission_energy", 0.0)
 	else:
@@ -413,6 +443,7 @@ func _interior_setup(parent: Node3D) -> void:
 		fixture.shadow_bias=.03;fixture.shadow_normal_bias=1.2
 		fixture.omni_attenuation=1.0
 		fixture.light_cull_mask=2
+		if not preload("res://game/train_shadow_shapes.gd").OLD:fixture.shadow_caster_mask=2|IN_THE_WAY
 		_interior_light.add_child(fixture)
 		_interior_fixtures.append(fixture)
 	# A locomotive cab is lit by day mostly through its big windscreen. One
@@ -449,6 +480,35 @@ func _interior_setup(parent: Node3D) -> void:
 		_interior_light.add_child(desk)
 		_instrument_lamps.append(desk)
 
+	# What the floor and the seats throw back of the light in a coach: the undersides of the berths
+	# face neither a lamp nor a window and were pure black. A light from below without shadow, the
+	# same all along the rake, so nothing changes when one walks into the next coach.
+	_returned=DirectionalLight3D.new()
+	_returned.name="ReturnedLight"
+	_returned.light_color=Color(1.0,.965,.90)
+	# (With a sheen: the undersides of the LHB berths are satin steel, which shows nothing else of a light.)
+	_returned.light_specular=1.5;_returned.light_volumetric_fog_energy=0.0
+	_returned.shadow_enabled=false;_returned.light_bake_mode=Light3D.BAKE_DISABLED
+	_returned.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_returned.light_cull_mask=2;_returned.visible=false
+	_returned.rotation.x=PI*.5
+	_interior_light.add_child(_returned)
+
+## Light thrown back from floor and seats onto the undersides of berths (docs/coach-detail.md): by day, and
+## under the lamps at night. The units (MEMU, EMU, Vande Bharat) have no berths and are right without it.
+var _returned: DirectionalLight3D
+static var returned_day:=.22
+static var returned_night:=.10
+## How dark a shadow the ceiling lamps throw where there are berths: walls and berths throw light into it. With a full
+## shadow the bays of the LHB coaches were black from the top berth down, at night and in heavy rain.
+static var berth_shadow:=.6
+static func lamp_shadow(key: String) -> float:return berth_shadow if _berths_overhead(key) else 1.0
+static func _berths_overhead(key: String) -> bool:
+	if key.is_empty() or _cab_only(key):return false
+	for unit in ["vb_","ir_memu","ir_emu","ir_demu","memu"]:
+		if key.begins_with(unit):return false
+	return true
+
 ## Lit as a locomotive: a cab at an end and a machine room, no saloon. (The WAGs are not in the simulation's list of
 ## locomotives yet; until they are, they were lit as a coach is, without the daylight of the windscreens.)
 static func _cab_only(key: String) -> bool:return key in Stock.LOCOMOTIVES or key.begins_with("wag")
@@ -476,6 +536,8 @@ func update_interior_lighting() -> void:
 			fixture.position=Vector3(0,(3.15 if key.begins_with("icf_") else 3.42)-.28,[-8.1,-2.7,2.7,8.1][i])
 			fixture.omni_range=6.6;fixture.light_energy=.95
 		fixture.set_meta("base_energy",fixture.light_energy)
+	_returned.visible=_berths_overhead(key)
+	for i in [1,2]:_interior_fixtures[i].shadow_opacity=lamp_shadow(key)
 	for i in _window_fills.size():
 		var fill:=_window_fills[i]
 		fill.visible=_cab_only(key)
@@ -563,11 +625,14 @@ func _light_neighbours(active: int, on: bool) -> void:
 ## Daylight through the windows dominates by day; the tube lights take over at
 ## dusk. Called every update while an interior is shown.
 func tune_interior_lighting() -> void:
-	var night: float=preload("res://game/train_night_lights.gd")._night
+	# In a tunnel by day the lamps are what is left, as at night.
+	var night: float=maxf(NightLightsScript._night,Weather.shelter)
+	# In dark weather the saloon's lamps do what the windows no longer do.
+	var saloon:=saloon_lamps(night,Weather.darkness)
 	var cab: bool=not _window_fills.is_empty() and _window_fills[0].visible
 	for fixture in _interior_fixtures:
 		# Cab lamps are barely used by day; saloon tubes stay on but faint.
-		fixture.light_energy=float(fixture.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if cab else lerpf(.4,1.15,night))
+		fixture.light_energy=float(fixture.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if cab else saloon)
 		# The locomotive's lamps switched off: the cab ones and the machine room's behind them.
 		if cab and not cab_lamp:fixture.light_energy=0.0
 	# In a unit's driving cab it is the first lamp of the car, just behind the driver (its other three light the saloon).
@@ -580,12 +645,20 @@ func tune_interior_lighting() -> void:
 		if not rig.visible:continue
 		var in_cab: bool=rig.get_meta("cab",false)
 		for lamp in rig.get_children():
-			(lamp as OmniLight3D).light_energy=float(lamp.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if in_cab else lerpf(.4,1.15,night))
+			(lamp as OmniLight3D).light_energy=float(lamp.get_meta("base_energy",.95))*(lerpf(.15,1.0,night) if in_cab else saloon)
+	_returned.light_energy=lerpf(returned_day,returned_night,night)
 	for fill in _window_fills:
 		fill.light_energy=2.0*(1.0-night)
 	for bounce in _cab_bounce:
 		bounce.light_energy=.9*(1.0-night)
 
+
+const Weather := preload("res://game/weather_state.gd")
+## The saloon's lamps, times their own strength: faint by a bright day, full at night, in a tunnel and under rain
+## cloud (`darkness`: overcast .08, light rain .2, medium .36, heavy .54). They went by the hour alone, and an AC
+## coach was nearly black in heavy rain at 10:20.
+static func saloon_lamps(night: float,darkness: float) -> float:
+	return lerpf(.4,1.15,maxf(night,smoothstep(.05,.5,darkness)))
 
 ## The player is in the driving cab of a unit, or looks at that car from outside: not in its saloon.
 func _in_unit_cab() -> bool:
@@ -605,7 +678,10 @@ func _lamps_near() -> void:
 		if camera==null:continue
 		var reach:=NightLightsScript.SHADOW_REACH-10.0
 		preload("res://game/train_night_lights.gd").set_near(lamp,camera.global_position.distance_squared_to(lamp.global_position)<reach*reach)
+		var origin: Vector3=motion.coordinate_origin if motion!=null else Vector3.ZERO
+		NightLightsScript.set_bore(lamp,Tunnels.depth(lamp.global_position+origin,-lamp.global_basis.z))
 
+const Tunnels := preload("res://game/geographic_tunnels.gd")
 const NightLightsScript := preload("res://game/train_night_lights.gd")
 
 func _point(back: float) -> Vector3:
@@ -1087,7 +1163,7 @@ func _apply_glass() -> void:
 	var see_out := cab_on or passenger_on or walk_car>=0 or (camera_car>=0 and camera_inside)
 	for i in glass.size():
 		for pane in glass[i]:
-			pane.node.set_surface_override_material(pane.surface, pane.clear if i == active and see_out else pane.exterior)
+			pane.node.set_surface_override_material(pane.surface, pane.clear if i == active and see_out else (pane.lit if inside and absi(i - active) <= 2 else pane.exterior))
 	_interior_light.visible = inside
 	if inside: _light_neighbours(active, true)
 	else: _light_neighbours(0, false)

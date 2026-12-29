@@ -1,16 +1,25 @@
 // The catalogue's rows as trains on the railway: every station on the way with the direction in
 // and out, where it calls and how long, and what each time given for it means.
-import { BOOK, CAP, RANK } from './settings.mjs';
+import { LIGHT, BOOK, CAP, CAP_OF, RANK } from './settings.mjs';
 
 export const clock = s => { const m = Math.round(s / 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const parse = text => { const [h, m] = String(text).split(':').map(Number); return (h * 60 + m) * 60; };
+
+// The roads where a rake would start or end its journey without a way out of or into the yard, or on the other running
+// line's side; where no road has both a way and the right side, the way counts.
+function unsuited(w, S, t, kind, way, roads) {
+  const stock = t.change_ends ? 'units' : 'hauled', side = roads.filter(r => S.ends[way].includes(w.roads[r].id));
+  const reach = roads.filter(r => (S.yard[kind][way][w.roads[r].id] ?? []).some(u => u.room >= t.length - .01 && (u.stock === 'any' || u.stock === stock)));
+  const both = side.filter(r => reach.includes(r)), good = both.length ? both : reach.length ? reach : side;
+  return roads.filter(r => !good.includes(r));
+}
 
 export function trainOf(w, row, index) {
   const fail = why => ({ row, key: row.key, cls: row.class, index, error: why });
   const cls = row.class; if (!(cls in RANK)) return fail(`class ${cls}`);
   let [stock, rake] = Array.isArray(row.stock) ? row.stock : typeof row.stock === 'object' ? [row.stock.stock, row.stock.rake] : String(row.stock).split(/[\/|]/);
   let t = null;
-  for (const r of [rake, cls === 'local' ? 'passenger' : 'express', 'fixed', 'express']) if (r && !t) t = w.fleet.get(`${stock}|${r}|${CAP[cls]}`);
+  for (const r of [rake, cls === 'local' ? 'passenger' : 'express', 'fixed', 'express']) if (r && !t) t = w.fleet.get(`${stock}|${r}|${Math.min(CAP[cls], CAP_OF[stock] ?? Infinity)}`);
   if (!t) return fail(`no such train ${row.stock}`);
   const wps = [];
   for (const raw of row.route) {
@@ -44,7 +53,7 @@ export function trainOf(w, row, index) {
     const forced = first || last || (wp && wp.call);
     const roads = S.roadIds.filter(r => { const R = w.roads[r]; return R.face && !R.storage && R.room >= t.length - .01 && w.allows(r, dirIn) && w.allows(r, dirOut); });
     // A journey starts and ends on a road that suits its rake's way out of or into the depot; on another only when none of those leads on.
-    const second = new Set(roads.filter(r => (first && !S.ends[dirOut].includes(w.roads[r].id)) || (last && !S.ends[dirIn].includes(w.roads[r].id))));
+    const second = new Set([...(first ? unsuited(w, S, t, 'start', dirOut, roads) : []), ...(last ? unsuited(w, S, t, 'end', dirIn, roads) : [])]);
     // A stand for another train needs a platform too: the game takes no booked stop on a road without one (sim/timetable.gd).
     const holdRoads = S.roadIds.filter(r => { const R = w.roads[r]; return R.face && !R.storage && R.room >= t.length - .01 && w.allows(r, dirIn) && w.allows(r, dirOut); });
     let call = forced || (!(wp && wp.pass) && S.open && (all || wanted.has(S.code)));
@@ -80,7 +89,8 @@ export function trainOf(w, row, index) {
   nodes.forEach((n, k) => take(n.S.code, k));
   if (exit) { const n = portalTime(exit); if (n) take(n, nodes.length); }
   if (!anchors.length) return fail('no times');
-  const tr = { row, key: row.key, index, cls, rank: RANK[cls], t, nodes, notes, anchors, move: Math.max(row.move ?? 20, BOOK.freeMove[row.evidence] ?? 0) * 60, must: row.must ?? 'want', most: (BOOK.farthest[row.evidence] ?? BOOK.farthest.published) * 60 };
+  const seats = row.evidence === 'invented' && (BOOK.seatsOnly.includes(row.stock) || BOOK.seatsNames.some(n => row.name.includes(n))) ? BOOK.seatsMove : Infinity;
+  const tr = { row, key: row.key, index, cls, rank: RANK[cls], light: LIGHT.includes(row.stock), t, nodes, notes, anchors, move: Math.min(seats, Math.max(row.move ?? 20, BOOK.freeMove[row.evidence] ?? 0)) * 60, must: row.must ?? 'want', most: Math.min(seats, BOOK.farthest[row.evidence] ?? BOOK.farthest.published) * 60 };
   if (entry) tr.entry = portalLeg(w, entry, t, nodes[0].dirIn, true);
   if (exit) tr.exit = portalLeg(w, exit, t, nodes.at(-1).dirOut, false);
   if ((entry && !tr.entry) || (exit && !tr.exit)) return fail('the portal has no road that way');

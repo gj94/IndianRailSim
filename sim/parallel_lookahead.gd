@@ -29,7 +29,7 @@ func prepare(w: RailWorld, active: Array, workers: int, trace: bool=false, secon
 
 static func useful_work(t: Train) -> bool:
 	if t.automatic and not t.emergency and t.speed>.01:return true
-	if t.passengers.is_empty():return t.stock_kind.begins_with("ported:")
+	if t.passengers.is_empty():return t.stock_kind.begins_with("ported:") and not preload("res://sim/stock/ported_stock.gd").light_engine(t.stock_kind)
 	if t.passengers.phase in ["opening","exchange","closing"]:return true
 	var tt=t.completed_timetable if t.completed_timetable!=null else t.timetable
 	return tt!=null and tt.at_stop and tt.index!=t.passengers.visit and t.speed<=.001

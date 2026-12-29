@@ -20,7 +20,8 @@ extends SceneTree
 ## Options:
 ##   --views=aerial,low,cab    which pictures (also: wide, top, side, road, cab-far = 450 m back,
 ##                             cab@<m> = the cab view <m> metres before the place,
-##                             coach-l, coach-r = out of a coach window at the place, left or right)
+##                             coach-l, coach-r = out of a coach window at the place, left or right;
+##                             head-l, head-r = head out of a door there, looking ahead along the train)
 ##   --time=HH:MM              railway clock (default 12:00; 22:00 for night)
 ##   --lamp=<model>            whose headlight is lit (default wap7), --dim for its dim beam
 ##   --dir=1|-1                which way along the track the cab views face (default 1)
@@ -34,6 +35,8 @@ extends SceneTree
 ##                             LOOKGPU line: GPU and CPU render ms (median, p95), draw calls,
 ##                             primitives. Draw calls and primitives are exact; the ms are noisy
 ##                             when other programs use the GPU, so compare back-to-back runs.
+##   --ab=<names>              after each picture, the nodes of these names (GroundMist, WaterRafts,WaterRaftLeaves) shown and
+##                             hidden in turn, 12 times 50 frames each: what they cost the card in this very picture
 ##   --parts                   after each picture, hide one kind of scenery at a time and print what the
 ##                             picture costs without it: a LOOKPART line for each kind, dearest first
 ##   --aa                      the game's default anti-aliasing (TAA, 2x MSAA, FXAA); without it none
@@ -47,6 +50,7 @@ extends SceneTree
 ##                             how it is sited (docs/signal-siting.md: left, tall, right, gantry,
 ##                             bracket), where its head stands across (+ left, - right of its road)
 ##                             and along from the signal, and whether it is built
+##   --textures                at the end, how much video memory the pictures and the shapes take
 ##   --stay                    keep the window open after the pictures with a free camera:
 ##                             right mouse drag looks, WASD moves, Q/E down/up, Shift fast, Esc quits
 ## Prints one LOOK line per picture with the file it wrote and what stands nearest.
@@ -143,7 +147,8 @@ func run() -> void:
 	print("LOOK scenery set up in %d ms" % (Time.get_ticks_msec()-began))
 	if args.has("aa"):
 		root.use_taa=true;root.msaa_3d=Viewport.MSAA_2X;root.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
-	if args.has("gpu"):
+		preload("res://game/scenery_lod.gd").set_distance(1.0,1.0) # tells the shaders that a temporal one runs: their patterns then move
+	if args.has("gpu") or args.has("ab"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 	var first:=true
@@ -161,12 +166,15 @@ func run() -> void:
 			var file:="%s/%s-%s-%s.png" % [out,place.tag,str(args.get("time","12:00")).replace(":",""),view.replace("@","")]
 			root.get_texture().get_image().save_png(file)
 			print("LOOK %s %s -> %s  (%d ms)" % [place.tag,view,ProjectSettings.globalize_path(file),Time.get_ticks_msec()-began])
+			if args.has("ab"):await _ab("%s %s" % [place.tag,view])
 			if args.has("gpu"):await _measure("%s %s" % [place.tag,view])
 			if args.has("parts"):await _parts("%s %s" % [place.tag,view])
 			if args.has("stages"):await _stages("%s %s" % [place.tag,view])
 			if args.has("drive") and view.begins_with("cab"):await _drive(place,stand_in)
 			if args.has("film") and view.begins_with("cab"):await _film(place,view,out)
 		if args.has("signals"):_report_signals(place)
+	if args.has("textures"): # what lies in the video memory, the largest first
+		print("LOOKMEM textures %.0f MB, buffers %.0f MB, all %.0f MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.0,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)/1048576.0,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.0])
 	if args.has("stay"):
 		cam.flying=true
 		print("LOOK staying: right drag looks, WASD/QE moves, Shift fast, Esc quits")
@@ -431,6 +439,21 @@ func _cost(count: int) -> Array:
 	return [gpu[gpu.size()/2],prims]
 
 ## Renders 120 frames where the picture was taken and prints what they cost.
+func _ab(label: String) -> void:
+	var nodes:=[]
+	for name in str(args.ab).split(","):nodes.append_array(root.find_children(name+"*","GeometryInstance3D",true,false))
+	var was:=[];for node in nodes:was.append(node.visible)
+	var shown:=[];var hidden:=[];var rid:=root.get_viewport_rid()
+	for node in nodes:node.set_process(false)
+	for turn in 24:
+		for i in nodes.size():nodes[i].visible=was[i] and turn%2==0
+		for i in 50:
+			await RenderingServer.frame_post_draw
+			if i>=10:(shown if turn%2==0 else hidden).append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+	for i in nodes.size():nodes[i].visible=was[i];nodes[i].set_process(true)
+	shown.sort();hidden.sort();var m: int=shown.size()/2
+	print("LOOKAB %s %s: %d nodes, shown %.3f ms, hidden %.3f ms, so %+.3f ms at the median" % [label,args.ab,was.count(true),shown[m],hidden[m],shown[m]-hidden[m]])
+
 func _measure(label: String) -> void:
 	var rid:=root.get_viewport_rid()
 	var gpu:=[];var cpu:=[];var calls:=0;var prims:=0
@@ -471,6 +494,10 @@ func _place(text: String) -> Dictionary:
 		if job.is_empty():return {}
 		var near:=_nearest(job.point)
 		return {tag=text.replace(":","_").replace("#","_"),point=job.point,edge=near.edge,s=near.s,road=Vector3(job.road.x,0,job.road.y)}
+	if text.begins_with("sid:"): # sid:<id>: that signal, as the train it is for comes to it
+		var one: Dictionary=world.signals.get(text.trim_prefix("sid:"),{})
+		if one.is_empty():return {}
+		return {tag=text.replace(":","_").replace("#","_"),point=g.position(one.edge,one.s),edge=one.edge,s=one.s,dir=int(one.get("dir",1))}
 	if text.begins_with("signal:"):
 		# signal:<CODE>#<n>: the n-th nearest signal to a station that faces trains running along the edge.
 		var station:=_place(text.trim_prefix("signal:").get_slice("#",0))
@@ -587,6 +614,10 @@ func _frame(place: Dictionary, view: String) -> bool:
 			var left_or_right:=-1.0 if view=="coach-l" else 1.0
 			eye=g.position(place.edge,place.s)+Vector3.UP*(RAIL_TOP+2.45)+side*left_or_right*1.45
 			target=eye+side*left_or_right*10.0+f*4.0-Vector3.UP*.35
+		"head-l","head-r":
+			var out_side:=-1.0 if view=="head-l" else 1.0
+			eye=g.position(place.edge,place.s)+Vector3.UP*(RAIL_TOP+2.75)+side*out_side*1.95
+			target=eye+f*10.0+side*out_side*3.6-Vector3.UP*.7
 		"road":
 			if not place.has("road"):return false
 			var r: Vector3=place.road

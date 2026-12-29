@@ -29,6 +29,8 @@ the Service Designer and `-- --fleet=<key>`.
 | `lhb_wap4`, `lhb_wap5`, `lhb_wdp4`, `lhb_wdp4b`, `lhb_wdp4d` | that locomotive on the LHB rake | 546–551 m | 140 |
 | `lhb_vista` | WDP-4D on the LHB rake, Vistadome in place of the last coach | 551 m | 140 |
 | `icf_wdm3a`, `icf_wdm3d` | that locomotive on the ICF rake | 508–509 m | 110 |
+| `icf_wag9`, `lhb_wag9` | WAG-9 goods locomotive on the ICF or LHB rake ([light engines](light-engines.md)) | 511, 549 m | 110, 140; book 100 |
+| `wag9`, `wag12` | the goods locomotive alone, nobody aboard | 21, 39 m | 100, 120 |
 
 - **Another locomotive, same booking:** the `lhb_*` and `icf_*` families take the mass,
   acceleration and speed of the WAP-7 rake they replace (`LOCO_VARIANTS`). Timetables do

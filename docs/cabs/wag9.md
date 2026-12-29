@@ -20,8 +20,8 @@ says what is built, what differs, and how sure each point is. Nothing new was lo
 
 What moves and what stands still is the WAP7's list (`wap7.md`, section 0). No reading is invented: hotel load, oil and the like rest at zero.
 
-**The player cannot reach it yet** (28 December 2026): neither the list of formations (F9, `--fleet=`) nor the timetable has a WAG. Both read `CHOICES` in
-`sim/stock/ported_stock.gd`, which comes with the timetable of goods trains. Until then: `tools/look_cab.gd` and the tests (`tests/freight_view.gd`).
+**The player reaches it since the day of 733 trains** (29 December 2026): as a light engine of the timetable and in the list of formations (F9);
+`docs/light-engines.md`. Before that: `tools/look_cab.gd` and the tests (`tests/freight_view.gd`).
 
 ## Other than on the WAP7
 

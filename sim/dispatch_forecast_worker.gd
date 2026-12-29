@@ -54,6 +54,15 @@ func _init(topology: Dictionary) -> void:
 	# One native forecast for every solver made from this copy (native core only).
 	preload("res://sim/dispatch_forecast.gd").prepare_native(_topology)
 
+## The limits of the tracks in the zones by the hour have changed. Not while a forecast is being made.
+func limits_changed(w: RailWorld) -> void:
+	var changed:={}
+	for zone: Dictionary in w.timed_limits:
+		for id: String in zone.edges:
+			if _topology.edges.has(id):changed[id]=float(w.graph.edges[id].speed_limit)
+	for id: String in changed:_topology.edges[id].limit=w.graph.edges[id].speed_limit
+	preload("res://sim/dispatch_forecast.gd").limits_changed(_topology,changed)
+
 ## `handed_over`: the caller never reads or writes `frame` again (see Job).
 func submit(frame: Dictionary,threads: int=2,handed_over: bool=false) -> bool:
 	if _group>=0 or frame.trains.is_empty():return false

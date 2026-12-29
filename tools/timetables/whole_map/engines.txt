@@ -1,0 +1,111 @@
+# The engine or unit of a train (make_catalogue.py reads this, after trains.txt and locals.txt).
+# trains|stock|when|until|source|why
+#   trains: keys that share it, both of a pair; "own:QLN TVC" = the day's own stopping trains of that line
+#   stock: the game's kind (sim/stock/ported_stock.gd); the class is read from it
+#   when: now, past or invented. until: the last year it was seen or, for a line, the last before the wires; empty = the source gives none
+#   source: a link, or P<number> = https://www.railpictures.net/photo/<number>, W:<title> = https://en.wikipedia.org/wiki/<title>
+# Read on 27 December 2026. A photograph proves one day's engine, not a roster. Trains not here keep
+# the kind of trains.txt / locals.txt and have no engine entry: not looked into, or a WAP-7 as today.
+#
+# ---- WAP-4
+16302 16301|lhb_wap4|now||W:Venad_Express|A WAP-7 or a WAP-4 of Royapuram or Erode, says its article; seen with a WAP-4 in February 2018
+16650 16649|lhb_wap4|now||W:Parasuram_Express|An Arakkonam WAP-4 all the way; LHB coaches since 23 September 2026
+12617 12618|lhb_wap4|now||W:Mangala_Lakshadweep_Express|A WAP-7 or a WAP-4 of Royapuram or Erode; WAP-4s photographed at Shoranur in December 2019 and January 2020, a WDP-4D at Kannur in July 2015
+19567 19568|lhb_wap4|now||W:Vivek_Express|The article gives WAP-4, WAP-5 and WAP-7 for the Vivek Expresses together, not for this one alone
+16791 16792|lhb_wap4|past|2022|P802082|WAP-4 at Palakkad in May 2022; the article on the train shows one too and gives LHB coaches
+16525 16526|lhb_wap4|past|2018|P649786|WAP-4 at Kollam in February 2018; a WAP-7 of Krishnarajapuram since
+16382 16381|lhb_wap4|past|2019|P721115|WAP-4 at Shoranur in December 2019, when it still ran to Mumbai; a WAP-7 since
+16316 16315|lhb_wap4|past|2018|P662512|WAP-4 at Kollam in February 2018, as the Bengaluru - Kochuveli Express; a WAP-7 by 2021
+16127 16128|lhb_wap4|past|2023|P838667|An Arakkonam WAP-4 below Nagercoil in August 2023
+17235 17236|lhb_wap4|past|2023|P838801|An Erode WAP-4 near Nagercoil in August 2023
+22627 22628|lhb_wap4|past|2024|P857371|An Erode WAP-4 near Nagercoil in April 2024
+12643 12644|lhb_wap4|past|2022|P819068|WAP-4 at Thiruvananthapuram in October 2022
+22648 22647|lhb_wap4|past|2022|P813306|WAP-4 at Thiruvananthapuram in September 2022
+12082 12081|lhb_wap4|past|2023|P822472|WAP-4 at Thiruvananthapuram in January 2023; a WAP-7 in 2025
+22641 22642|lhb_wap4|past|2020|P727767|WAP-4 at Thrissur in February 2020
+16347 16348|lhb_wap4|invented||W:Diesel_Loco_Shed,_Erode|No report of this train found; Erode still had 86 WAP-4s in November 2026 and they work the trains of this line
+16159 16160|lhb_wap4|invented||W:Electric_Loco_Shed,_Arakkonam|No report of this train found; Arakkonam still had 83 WAP-4s or more in October 2026
+16779 16780|lhb_wap4|invented||W:Electric_Loco_Shed,_Arakkonam|No report of this train found; Arakkonam still had 83 WAP-4s or more in October 2026
+# ---- WAP-5
+16346 16345|lhb_wap5|now||W:Netravati_Express|A Vadodara WAP-5 since the wires were finished on 30 March 2022 (WAP-7s of Royapuram and Erode too); a WDP-4D as late as March 2020
+12431 12432|lhb_wap5|now||W:Thiruvananthapuram_Rajdhani_Express|A WAP-7 or a WAP-5 of Ghaziabad, Tuglakabad or Vadodara; a WAP-5 photographed in August 2019, WDP-4Ds until September 2022
+19577 19578|lhb_wap5|now||W:Tirunelveli%E2%80%93Jamnagar_Express|A Vadodara WAP-5 or WAP-7; WDP-4Ds in 2015 and 2016, WDM-3As and 3Ds in 2018 and 2019
+20909 20910|lhb_wap5|past|2024|P855472|WAP-5 near Kollam in April 2024
+22632 22631|lhb_wap5|past|2017|P644610|WAP-5 at Chennai in August 2017
+# ---- Diesels over the Konkan line, under wires throughout since 28 March 2022
+22114 22113|lhb_wdp4d|past|2019|P684537|WDP-4D at Ernakulam in January 2019 as 22113
+22653 22654|lhb_wdp4d|past|2019|P684536|WDP-4D at Kottayam in January 2019
+12217 12218|lhb_wdp4d|past|2019|P683370|WDP-4D at Ernakulam in January 2019 as 12218
+10216 10215|lhb_wdp4d|past|2020|P728099|WDP-4D at Shoranur in February 2020; a WAP-7 today
+11098 11097|lhb_wdp4d|now||W:Poorna_Express|The article still gives a WDP-4D of Pune, with LHB coaches since July 2025, though the whole line has wires: to be taken with care
+16334 16333|lhb_wdp4b|past|2022|P821944|WDP-4B in Goa in December 2022 and a WDP-4D in January 2023; a WAP-4 or WAP-7 of Erode today
+22633 22634|lhb_wdp4b|past|2019|P718026|WDP-4B at Kollam in November 2019
+12977 12978|lhb_wdp4|past|2018|P650255|WDP-4 at Chiplun in January 2018, and a WDP-4B as late as December 2022; WAP-5 and WAP-7 today
+22476 22475|lhb_wdp4|past|2019|P804331|WDP-4 in Goa in December 2019
+22149 22150|icf_wdm3a|past|2020|P727552|WDM-3A at Shoranur in February 2020
+16338 16337|icf_wdm3a|past||W:Ernakulam%E2%80%93Okha_Express|Two Ernakulam WDM-3As with ICF coaches before the wires; WAP-7 and LHB coaches today
+20931 20932|icf_wdm3d|past|2019|P689598|WDM-3D at Mararikulam in January 2019, then numbered 19332; a WAP-7 since 2022
+12483 12484|icf_wdm3d|past|2018|P675203|WDM-3D at Mararikulam in October 2018; LHB coaches from June 2019, a WAP-7 in 2023
+12283 12284|lhb_wdp4b|past|2019|P688816|WDP-4B at Kalamassery in February 2019; a WAP-7 of Erode or Royapuram today
+22630 22629|lhb_wdp4b|past|2023|P821749|WDP-4B near Bhatkal in January 2023, as the Dadar - Tirunelveli Express
+# ---- Diesels under the wires of Kerala and Karnataka
+16378 16377|lhb_wdp4d|past|2022|P802023|WDP-4Ds of Krishnarajapuram from 2015 to May 2022, then numbered 12677 and 12678
+18190 18189|lhb_wdp4b|past||W:Tatanagar%E2%80%93Ernakulam_Express|A WDM-3A or a WDP-4B earlier, says its article without a date; a Tatanagar WAP-7 today
+16236 16235|lhb_wdp4d|past||W:Mysore%E2%80%93Tuticorin_Express|A WDP-4D earlier, says its article without a date; electric today
+# ---- Diesels from the ghat line of Punalur and Sengottai
+16327 16328|lhb_vista|now||https://www.onmanorama.com/travel/travel-news/2026/10/22/madurai-guruvayur-express-kerala-vistadome-coach.html|Kerala's first Vistadome coach, one on this very train from 22 October 2026 until mid-January, Thursday to Sunday; a WDP-4D on it at Sengottai in July 2025 (railpictures.net 888085). Its other coaches are ICF
+16362 16361|icf_wdm3d|past|2025|P876868|WDM-3D at Kottayam in January 2025
+16729 16730|icf_wdm3a|past|2022|P796862|WDM-3A near Kollam in February 2022
+16101 16102|icf_wdm3a|past|2022|P808964|WDG-3A near Kollam in July 2022, the goods sister of the WDM-3A, which stands for it here
+56705 56706|icf_wdm3d|past|2018|P653553|WDM-3D near Nagercoil in March 2018, as the Punalur - Kanniyakumari passenger
+# ---- Diesels of the Pollachi lines, under wires since September 2022
+16343 16344|icf_wdm3a|past|2019|P693231|WDM-3A at Palakkad in April 2019; WAP-7 to Palakkad today; LHB coaches ordered in autumn 2026
+22652 22651|icf_wdm3d|past|2022|P802853|WDM-3D at Palakkad in May 2022; an Arakkonam WAP-4 since, with ICF coaches still
+16731 16732|icf_wdm3a|past|2021|W:Palakkad%E2%80%93Pollachi_line|The article on the line gives the WDM-3A for 2016 to 2021, not train by train
+16722 16721|icf_wdm3d|past|2022|W:Coimbatore%E2%80%93Pollachi_line|The article on the line gives the WDM-3 family, not train by train
+16765 16766|icf_wdm3a|past|2022|W:Coimbatore%E2%80%93Pollachi_line|The article on the line gives the WDM-3 family, not train by train
+X-CBETCN X-TCNCBE|icf_wdm3a|past|2021|W:Palakkad%E2%80%93Pollachi_line|As the passengers of the line until its wires; the train itself is ours
+# ---- Diesels of the Nilambur line, until electric engines took over on 1 January 2025
+16349 16350|icf_wdm3d|past|2024|P535324|WDM-3D at Nilambur in June 2015, a WDG-3A in July 2022; electric since 1 January 2025
+16326 16325|icf_wdm3d|past|2024|P691934|WDM-3D at Thrissur in March 2019, a WDG-3A on the branch in July 2022; electric since 1 January 2025
+56607 56608|icf_wdm3a|past|2024|W:Nilambur%E2%80%93Shoranur_line|The line's engines were WDM-3A, WDM-3D, WDG-3A and WDP-4D; a WDG-3A on the Palakkad passenger in July 2018
+56323 56322|icf_wdm3a|past|2024|P808850|WDM-3A on a Nilambur - Shoranur train in July 2022
+56609 56610|icf_wdm3a|past|2024|W:Nilambur%E2%80%93Shoranur_line|The line's engines were WDM-3A, WDM-3D, WDG-3A and WDP-4D
+56611 56612|icf_wdm3d|past|2024|W:Nilambur%E2%80%93Shoranur_line|The line's engines were WDM-3A, WDM-3D, WDG-3A and WDP-4D
+56613 56614|icf_wdm3a|past|2024|P678853|WDG-3A on 56613 in December 2017; the WDM-3A stands for it here
+# ---- Diesels on other stopping trains
+16366 56311|icf_wdm3d|past|2017|P627900|WDM-3D at Thiruvananthapuram in August 2017, on the Nagercoil - Kottayam passenger
+56101|icf_wdm3d|past|2018|P646452|Brings the rake of 16366; WDM-3D near Nagercoil in January 2018 on a passenger from Thiruvananthapuram
+56005 56006|icf_wdm3a|past|2019|P684660|WDG-3A at Kottayam in January 2019 on the Ernakulam - Kottayam passenger; the WDM-3A stands for it here
+56603 56604|icf_wdm3d|past|2019|P686486|WDM-3D at Palakkad in February 2019 on the Shoranur - Coimbatore passenger
+56601 56602|icf_wdm3a|past|2019|P686588|WDM-3A at Shoranur in February 2019 on the Kozhikode - Thrissur passenger
+56741 56736|icf_wdm3a|past|2022|P817588|WDG-3A at Tirunelveli in November 2022, WDP-4D in September 2023, WAP-4 since 2025; the WDM-3A stands for the first
+56743 56738|icf_wdm3a|past|2022|P811923|WDG-3A at Tirunelveli in September 2022; the WDM-3A stands for it here
+X-VISNIL X-VISQLN X-VISPLNI X-VISCBE|lhb_vista|invented||https://www.onmanorama.com/news/kerala/2026/10/26/immense-potential-for-vistadome-tourism-but-shorter-platforms-pose-a-bottleneck.html|No such train: more Vistadome coaches are asked for, on the line of Punalur; the WDP-4D is the game's engine for the coach
+# ---- DEMU: none runs on the map's lines. A three-coach DEMU ran from Ernakulam to the Harbour Terminus until 2018
+56316 56315|demu|invented||https://www.deccanchronicle.com/nation/current-affairs/251018/kerala-loses-its-only-demu-rake-to-tn.html|Passengers asked for the idle DEMU of Ernakulam on Thrissur - Guruvayur in 2018; it went to Tamil Nadu instead
+56115 56116|demu|invented||https://www.deccanchronicle.com/nation/current-affairs/251018/kerala-loses-its-only-demu-rake-to-tn.html|Passengers asked for the idle DEMU of Ernakulam on Thrissur - Guruvayur in 2018; it went to Tamil Nadu instead
+56711 56712|demu|invented||https://www.platform7.in/2022/05/virudhunagar-to-manamadurai-demu.html|As the DEMU of Tiruchirappalli that ran Virudhunagar - Manamadurai - Karaikudi in January 2022
+56713 56714|demu|invented||https://www.platform7.in/2022/05/virudhunagar-to-manamadurai-demu.html|As the DEMU of Tiruchirappalli that ran Virudhunagar - Manamadurai - Karaikudi in January 2022
+own:NCJ TEN|demu|invented||https://www.platform7.in/2022/05/virudhunagar-to-manamadurai-demu.html|Our own trains; a DEMU of the kind Tiruchirappalli keeps for the small lines of Tamil Nadu
+# ---- Rakes with an engine of their own in the game
+D-UDAYPGT D-UDAYSBC|ddeck|invented||https://www.onmanorama.com/travel/travel-news/2024/04/17/kerala-first-double-decker-train-trial-succeeds-pollachi-palakkad-route.html|The extension was tried on 17 April 2024 and not started; the real Uday Express has a WAP-7, the game's double-decker a WDP-4B
+D-MASMDU D-MDUMAS|ddeck|invented|||No such train; the game's double-decker has a WDP-4B
+T-MAQCBE T-CBEMAQ|tejas|invented||https://onmanorama.com/travel/travel-news/2020/03/02/kerala-first-tejas-express-mangaluru-coimbatore.html|A real plan of 2020, never started; the game's Tejas has a WAP-5
+# ---- The Tamil Nadu side: made-up trains, so the engines too
+S-NCJCBE S-CBENCJ S-NCJMAS S-MASNCJ S-TENSBC S-SBCTEN|garibrath|invented|||No such train; the game's Garib Rath has a WAP-4
+S-TENKCG S-KCGTEN S-TVCMAS S-MASTVC|humsafar|invented|||No such train; the game's Humsafar has a WAP-4
+S-NCJHWH S-HWHNCJ|antyodaya|invented|||No such train; the game's Antyodaya has a WDP-4D
+T-TENCBE T-CBETEN|tejas|invented|||No such train; the game's Tejas has a WAP-5
+D-SBCMDU D-MDUSBC|ddeck|invented|||No such train; the game's double-decker has a WDP-4B
+S-CBETCN S-TCNCBE S-TENCAL S-CALTEN|lhb_wdp4|invented|||No such train; for the number of its kind
+S-NCJKOV S-KOVNCJ S-TPJPLK S-PLKTPJ S-TCNTPJ S-TPJTCN|icf_wdm3d|invented|||No such train; for the number of its kind
+S-MTPMDU S-MDUMTP|icf_wdm3a|invented|||No such train; for the number of its kind
+0634 0634R|icf_wdm3a|invented|||Its engine was not read. The line Thiruvananthapuram - Nagercoil - Madurai had no wires in 2006, so a diesel is certain, the WDM-3A a guess
+S-MDUPLK S-PLKMDU S-TENMAS S-MASTEN S-MDUPDY S-PDYMDU|lhb_wap5|invented|||No such train; for the number of its kind
+S-RMMCBE S-CBERMM S-TCNTBM S-TBMTCN|lhb_wap4|invented|||No such train; Erode and Arakkonam still have WAP-4s for the trains of this line
+# ---- Goods engines
+16321 16322|icf_wag9|past|2023|P838666|A WAG-9H at Thovalai on 16 August 2023 with the Nagercoil - Coimbatore Express
+B-MDUNZM B-NZMMDU|icf_wag9|invented||P716282|The train is made up; a WAG-9 had a Bharat Darshan special at Kazhakuttam on 14 November 2019
+L-ERSSRR L-SRRERS L-CBESRR L-SRRCBE|wag12|invented||W:WAG-12|No report of one on these lines
+L-MDUTEN L-TENMDU|wag9|invented||W:Indian_locomotive_class_WAG-9|No report of this run; the class has goods work all over the south

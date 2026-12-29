@@ -16,6 +16,7 @@ const FIGURES := {
 	"ddeck": [[527, 626, 847], [359, 426, 575]],  # 309 m, air brake
 	"icf": [[557, 659, 885], [377, 446, 599]],    # 511 m, air brake
 	"memu3": [[482, 576, 789], [318, 381, 523]],  # 178 m, electro-pneumatic
+	"vb16o": [[404, 485, 669], [313, 376, 519]],
 	"vb16": [[404, 485, 669], [313, 376, 519]]}   # 384 m, electric and electro-pneumatic
 
 func _stop(choice: String, kmh: float, emergency: bool) -> Dictionary:

@@ -198,3 +198,64 @@ func test_a_lamp_pointing_away_does_not_glint_in_the_wet():
 	if head_out > .01: return "Your own lamp, from head out: %.2f" % head_out
 	if side_on > .5: return "Side on: %.2f" % side_on
 	return true
+
+## By day a headlight lights a tunnel as at night, and none of it falls on the land beyond the mouth.
+func test_in_a_tunnel_by_day_the_beam_is_the_nights():
+	var Tunnels := preload("res://game/geographic_tunnels.gd")
+	var kept: Dictionary = Tunnels.bores
+	Tunnels.bores = {"t": {box = Rect2(-10, -210, 20, 220), half = 3.4, line = PackedVector3Array([Vector3(0, 5, 0), Vector3(0, 5, -100), Vector3(0, 5, -200)])}}
+	var ahead := Vector3(0, 0, -1)
+	var way: Vector2 = Tunnels.depth(Vector3(0, 7, -60), ahead)
+	var back: Vector2 = Tunnels.depth(Vector3(0, 7, -60), -ahead)
+	var ok := way.is_equal_approx(Vector2(60, 140)) and back.is_equal_approx(Vector2(140, 60))
+	for outside in [Vector3(0, 7, 5), Vector3(0, 7, -205), Vector3(8, 7, -60), Vector3(0, 40, -60)]:
+		ok = ok and Tunnels.depth(outside, ahead).x < 0.0
+	Tunnels.bores = kept
+	if not ok: return "where a lamp is in a bore: %s %s" % [way, back]
+	var was: float = NightLights._night
+	NightLights.set_night(1.0)
+	var made := _lamp()
+	var lamp: SpotLight3D = made[1]; var flood: SpotLight3D = made[2]
+	var night := lamp.light_energy; var night_flood := flood.light_energy
+	NightLights.set_bore(lamp, Vector2(60, 140))
+	var same := lamp.light_energy == night and lamp.spot_range == NightLights.BEAM_RANGE
+	NightLights.set_night(0.0)
+	var day := lamp.light_energy
+	NightLights.set_bore(lamp, Vector2(60, 140))
+	var bore := is_equal_approx(lamp.light_energy, night * NightLights.BORE_BEAM) and is_equal_approx(flood.light_energy, night_flood * NightLights.BORE_FLOOD)
+	# No projector and no shadow map come on at the mouth: they would build new shaders there.
+	bore = bore and not lamp.shadow_enabled and lamp.light_projector == null
+	var short := lamp.spot_range <= 140.0 and flood.spot_range <= 75.0
+	NightLights.set_mode(lamp, 1)
+	var dim := is_equal_approx(lamp.light_energy, night * NightLights.BORE_BEAM * .33)
+	NightLights.set_mode(lamp, 0)
+	var off := lamp.light_energy == 0.0 and flood.light_energy == 0.0
+	NightLights.set_mode(lamp, 2)
+	# From mouth to mouth: no step, and by day again on the way out with its light ended at the mouth.
+	var last := 0.0; var smooth := true
+	for i in 401:
+		var s := i * .5
+		var dark: float = NightLights.bore_dark(Vector2(s, 200.0 - s))
+		smooth = smooth and absf(dark - last) < .06; last = dark
+	NightLights.set_bore(lamp, Vector2(-1, -1))
+	var out := is_equal_approx(lamp.light_energy, day) and lamp.spot_range == NightLights.BEAM_RANGE and lamp.spot_angle == 7.0
+	NightLights.set_night(was)
+	made[0].free()
+	if not same: return "the night's beam changed in a tunnel"
+	if not bore or not short: return "in the bore: energy %.0f of %.0f, reach %.0f" % [day, night, 140.0]
+	if not dim or not off: return "dim or off does nothing in a bore"
+	return smooth and out or "the beam jumps at a mouth, or stays on after it"
+
+func test_coach_lamps_come_up_under_rain_cloud():
+	var View := preload("res://game/ported_train_view.gd")
+	var clear: float = View.saloon_lamps(0.0, 0.0); var overcast: float = View.saloon_lamps(0.0, .08)
+	var light: float = View.saloon_lamps(0.0, .2); var heavy: float = View.saloon_lamps(0.0, .54); var night: float = View.saloon_lamps(1.0, 0.0)
+	return (is_equal_approx(clear, .4) and overcast < .42 and light > overcast and light < heavy and is_equal_approx(heavy, night) and is_equal_approx(View.saloon_lamps(1.0, .54), night)) or "%s" % [[clear, overcast, light, heavy, night]]
+
+func test_only_coaches_with_berths_have_lighter_lamp_shadows():
+	var View := preload("res://game/ported_train_view.gd")
+	for key: String in ["lhb_3a", "lhb_sl", "icf_sl"]:
+		if View.lamp_shadow(key) > .8 or View.lamp_shadow(key) < .3: return "%s: %.2f" % [key, View.lamp_shadow(key)]
+	for key: String in ["ir_memu_dmc", "ir_demu_dpc", "wap7", ""]:
+		if View.lamp_shadow(key) != 1.0: return "%s has no berths, its lamps throw %.2f" % [key, View.lamp_shadow(key)]
+	return true

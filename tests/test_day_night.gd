@@ -128,3 +128,30 @@ func test_moon_has_phases_and_moonlight_follows_them():
 	s.root.free()
 	if full_light<.08 or full_light>.12:return "Full moonlight %.3f outside .08-.12" % full_light
 	return true if thin_light<full_light*.5 else "Moonlight ignores the phase"
+
+func test_towns_light_the_cloud_and_open_country_keeps_a_little():
+	var Cycle:=preload("res://game/day_night.gd")
+	if Cycle.town_weight(2)>=Cycle.town_weight(6):return "a large station gives more light than a halt"
+	var root:=Node3D.new()
+	var env:=Environment.new();env.sky=Sky.new();env.sky.sky_material=ShaderMaterial.new()
+	var sun:=DirectionalLight3D.new();root.add_child(sun)
+	var cycle=Cycle.new(env,sun,root)
+	cycle.towns.append(Vector3(1000,2000,1.0))
+	var over: float=cycle.town_light(Vector3(1000,0,2000));var far: float=cycle.town_light(Vector3(90000,0,2000))
+	root.free()
+	if absf(over-1.0)>.001:return "full light over a large station: %f"%over
+	return true if far>0.0 and far<.5 else "some light in open country: %f"%far
+
+## What the sunlit ground throws in under the station roofs: by day only, weaker under cloud, nothing in rain, at dusk
+## and at night (those hours stay as dark as they were).
+func test_the_ground_lights_the_shade_by_day_only():
+	var Cycle:=preload("res://game/day_night.gd");var Weather:=preload("res://game/weather.gd")
+	var root:=Node3D.new();var env:=Environment.new();env.sky=Sky.new();env.sky.sky_material=ShaderMaterial.new()
+	var sun:=DirectionalLight3D.new();root.add_child(sun);var cycle=Cycle.new(env,sun,root);var got:={}
+	for row: Array in [["noon",12.5,"clear"],["morning",9.0,"clear"],["cloud",12.5,"overcast"],["rain",12.5,"heavy"],["dusk",18.4,"clear"],["night",22.0,"clear"]]:
+		cycle.weather=Weather.preset(row[2]);cycle.update(row[1]*3600.0,true);got[row[0]]=cycle._thrown
+	root.free()
+	print("  bounce ",got)
+	if got.noon<.08 or got.morning<=0.0 or got.morning>=got.noon:return "by day: %s"%got
+	if got.cloud>got.noon*.6:return "as light under cloud as in the sun: %s"%got
+	return true if got.rain<.002 and got.dusk<.004 and got.night<.0005 else "lighter than it was in rain, at dusk or at night: %s"%got

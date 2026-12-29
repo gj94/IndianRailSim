@@ -12,6 +12,12 @@ export function packOf(w, plans, passes) {
     services: plans.map(({ tr, p, id }, i) => serviceOf(w, tr, p, id, k => held.get(i + '|' + k))) };
 }
 
+// Trains that run as another kind of the same length and performance, in other colours: { "<catalogue key>": "<kind>" }. Only the name of the
+// kind in the pack changes; they are planned as what they were, so no time does. That the two kinds run alike is the game's to say, not known here.
+export function repaint(trains, kinds) {
+  for (const [key, kind] of Object.entries(kinds)) { const t = trains.find(t => t.key === key); if (!t) throw new Error(`edition: no train ${key} to be a ${kind}`); t.shownAs = kind; }
+}
+
 // What the loader, the browser and the announcements refuse (sim/service_pack.gd; the names have the
 // form "Origin–Destination Kind").
 export function faults(pack, w) {
@@ -46,7 +52,7 @@ function serviceOf(w, tr, p, id, passers) {
     stops.push(stop);
   });
   if (tr.exit) stops.push(portal(tr.exit, p.stands.at(-1).dep + tr.exit.secs, 'Continues beyond', 'exit'));
-  return { id, name: `${row.from}–${row.to} ${row.name}`.slice(0, 100), day: 1, departure: clock(first), stock: t.stock, rake: t.rake, priority: PRIORITY[tr.cls], speed_limit_kmh: Math.min(CAP[tr.cls], Math.round(t.max_speed * 3.6)), scheduled_entry: true,
+  return { id, name: `${row.from}–${row.to} ${row.name}`.slice(0, 100), day: 1, departure: clock(first), stock: tr.shownAs ?? t.stock, rake: t.rake, priority: PRIORITY[tr.cls], speed_limit_kmh: Math.min(CAP[tr.cls], Math.round(t.max_speed * 3.6)), scheduled_entry: true,
     journey: { origin: String(row.from), destination: String(row.to), category: CATEGORY[tr.cls], representative: true }, stops };
 }
 

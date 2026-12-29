@@ -251,7 +251,6 @@ static func try_start(w, t: Train, st: Dictionary, dir: int, seen: Dictionary) -
 		var from_neck: float = w._stop_distance(neck, int(call.depart_direction), float(call.depart_s), {block = platform, direction = approach, s = s}, [])
 		if is_inf(from_neck) or w._only_round(neck, int(call.depart_direction), {block = platform, direction = approach, s = s}): continue
 		if not w._reaches(platform, dir, w.graph.entry_s(platform, dir), following): continue
-		if not w.dispatcher()._planner.way_out.shut_in(w, w.dispatcher()._planner, t, platform).is_empty(): continue
 		for road: String in yard.roads:
 			if occupied.has(road) or w.depot_reservations.has(road) or not future.owner(road).is_empty(): continue
 			if Berth.capacity(w, road, false) < t.length or Life.reserved(w, seen, road): continue
@@ -259,6 +258,9 @@ static func try_start(w, t: Train, st: Dictionary, dir: int, seen: Dictionary) -
 			var at: float = float(sig.s) - int(sig.dir) * Berth.SIGNAL_MARGIN
 			var to_neck: float = w._stop_distance(road, int(sig.dir), at, call, [])
 			if is_inf(to_neck) or w._only_round(road, int(sig.dir), call): continue
+			# Asked last, for it is the dear one (28 Dec 2026: asked before the roads, it was made every
+			# second for minutes while no road was free). It does not ask which road: the same for all.
+			if not w.dispatcher()._planner.way_out.shut_in(w, w.dispatcher()._planner, t, platform).is_empty(): break
 			_start_out(w, t, {road = road, at = at, dir = int(sig.dir), neck = neck, call = call, to_neck = to_neck, platform = platform, s = s, from_neck = from_neck, direction = approach, turn = turn})
 			return true
 	return false

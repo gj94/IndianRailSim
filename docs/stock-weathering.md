@@ -42,7 +42,7 @@ does not change colour as it comes closer.
 | Vande Bharat | .12 |
 | Tejas chair cars | .15 |
 | Amrit Bharat coaches | .28 (its WAP-5 .45) |
-| LHB coaches | .55; Humsafar, Garib Rath, Antyodaya, Double Decker, Vistadome .55; pantry .6 |
+| LHB coaches | .55; Humsafar, Garib Rath, Antyodaya, Double Decker, Vistadome .55; pantry .6. The Humsafar's printed side film counts as .29: from .3 on the shader paints fresher "repainted" rectangles, and nobody repaints a film |
 | ICF coaches | .8 |
 | MEMU, DEMU, EMU | .8 |
 | WAP-7, WAP-4 | .72; WAP-5 .55 |

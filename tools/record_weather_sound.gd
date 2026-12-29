@@ -4,7 +4,7 @@ extends SceneTree
 ## weather buses to WAVs, and ten times a second what the train, the weather and the weather
 ## sound were doing to JSON. For sound work with nobody at the PC. As tools/record_dev_sound.gd:
 ##   Godot --path . --audio-driver Dummy --fixed-fps 30 --write-movie <scratch>/m.avi --resolution 480x270
-##     --script res://tools/record_weather_sound.gd -- --dev-service=V011 --dev-time=21:30 --dev-view=cab
+##     --script res://tools/record_weather_sound.gd -- --dev-service=L009 --dev-time=01:35 --dev-view=cab
 ##     --dev-weather=heavy --dev-shot=<scratch>/shot.png --dev-shot-after=<s> --record=<file.wav>
 ##     [--record-seconds=40] [--wipers=fast|slow|intermittent|off] [--strike=near@4,far@20]
 ##     [--under-shed] [--weather-hold=<level>] [--trackside-ahead=<m>]

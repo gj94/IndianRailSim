@@ -4,16 +4,25 @@ extends RefCounted
 
 const CHOICES := ["lhb", "icf", "vb8", "vb16", "ab2",
 	"tejas", "humsafar", "garibrath", "antyodaya", "ddeck", "memu3", "demu", "emu",
-	"lhb_wap4", "lhb_wap5", "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d"]
+	"lhb_wap4", "lhb_wap5", "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d",
+	"icf_wag9", "lhb_wag9", "wag9", "wag12", "vb8o", "vb16o"]
+## The Vande Bharat in its orange and grey dress (docs/vb-orange.md): the same cars, order and
+## performance; every vehicle of its formation carries `dress` (game/orange_vande_bharat.gd).
+const ORANGE := {"vb8o": "vb8", "vb16o": "vb16"}
+## An engine alone, with nobody aboard. A service of this stock is a light engine run: it opens no
+## doors, waits for no passengers, and is on no board and in no announcement (docs/light-engines.md).
+const LIGHT_ENGINES := ["wag9", "wag12"]
 ## Locomotive models: cabs, machine or engine room, no passenger saloon.
-const LOCOMOTIVES := ["wap7", "ab2_wap5", "ir_wap4", "ir_wap5", "ir_wdm3a", "ir_wdm3d", "ir_wdp4", "ir_wdp4b", "ir_wdp4d"]
+const LOCOMOTIVES := ["wap7", "ab2_wap5", "ir_wap4", "ir_wap5", "ir_wdm3a", "ir_wdm3d", "ir_wdp4", "ir_wdp4b", "ir_wdp4d",
+	"wag9", "wag12b_a", "wag12b_b"]
 const DIESELS := ["ir_wdm3a", "ir_wdm3d", "ir_wdp4", "ir_wdp4b", "ir_wdp4d"]
 ## The gj94 passenger stock (R72): the same ICF or LHB rake behind another
 ## locomotive. Booked and driven with the performance of the base family.
 const LOCO_VARIANTS := {
 	"lhb_wap4": ["lhb", "ir_wap4"], "lhb_wap5": ["lhb", "ir_wap5"], "lhb_wdp4": ["lhb", "ir_wdp4"],
 	"lhb_wdp4b": ["lhb", "ir_wdp4b"], "lhb_wdp4d": ["lhb", "ir_wdp4d"], "lhb_vista": ["lhb", "ir_wdp4d"],
-	"icf_wdm3a": ["icf", "ir_wdm3a"], "icf_wdm3d": ["icf", "ir_wdm3d"]}
+	"icf_wdm3a": ["icf", "ir_wdm3a"], "icf_wdm3d": ["icf", "ir_wdm3d"],
+	"icf_wag9": ["icf", "wag9"], "lhb_wag9": ["lhb", "wag9"]}
 ## Fixed rakes of that stock: [locomotive, [[coach, count], ...]]. A power car
 ## at each end; the rear one and multiple-unit cabs face outward.
 const IR_RAKES := {
@@ -42,6 +51,10 @@ const IR_GEOMETRY := {
 static func base(choice: String) -> String:
 	return LOCO_VARIANTS[choice][0] if LOCO_VARIANTS.has(choice) else choice
 
+## Whether a train of this kind (with or without "ported:") is an engine alone.
+static func light_engine(choice: String) -> bool:
+	return choice.trim_prefix("ported:") in LIGHT_ENGINES
+
 ## Vehicles from gj94/Amrit-Bharat share one build: materials, pivots, sealed gangways.
 static func gj94(model: String) -> bool:
 	return model.begins_with("ab2_") or model.begins_with("ir_")
@@ -51,16 +64,20 @@ static func top_speed_kmh(choice: String) -> float:
 	if base(choice) == "icf":return 110.0
 	if base(choice) == "lhb":return 140.0
 	if choice == "tejas":return 160.0
+	if choice == "wag9":return 100.0
+	if choice == "wag12":return 120.0
 	if IR_UNITS.has(choice):return 110.0
 	return 130.0 if choice == "ab2" or IR_RAKES.has(choice) else 180.0
 const LABELS := {
 	"wap7": "WAP-7 · imported light engine",
 	"wag9": "WAG-9 · light engine",
-	"wag12": "WAG-12B · twin section",
+	"wag12": "WAG-12B · light engine",
 	"icf": "WAP-7 + ICF · blue rake",
 	"lhb": "WAP-7 + LHB · red / grey rake",
 	"vb8": "Vande Bharat · detailed 8 cars · 192 m",
 	"vb16": "Vande Bharat · detailed 16 cars · 384 m",
+	"vb8o": "Vande Bharat · orange · 8 cars · 192 m",
+	"vb16o": "Vande Bharat · orange · 16 cars · 384 m",
 	"ab2": "Amrit Bharat 2.0 · WAP-5 push-pull · 22 coaches",
 	"tejas": "Tejas Express · WAP-5 + 12 chair cars",
 	"humsafar": "Humsafar Express · WAP-4 + 16 AC 3-tier + pantry",
@@ -78,6 +95,8 @@ const LABELS := {
 	"lhb_vista": "WDP-4D + LHB with Vistadome",
 	"icf_wdm3a": "WDM-3A + ICF · blue rake",
 	"icf_wdm3d": "WDM-3D + ICF · blue rake",
+	"icf_wag9": "WAG-9 + ICF · blue rake",
+	"lhb_wag9": "WAG-9 + LHB · red / grey rake",
 }
 const CLASSES := ["1a", "2a", "3a", "2s", "cc", "sl", "gs"]
 const RAKE_LABELS := {"express": "22-coach express", "passenger": "20-coach seated passenger", "fixed": "Fixed Vande Bharat formation"}
@@ -135,7 +154,7 @@ static func formation(choice: String, profile: String = "") -> Array:
 			ids = ["wap7"]
 			for group in RAKES[profile]:
 				for _i in int(group[1]): ids.append(choice + "_" + str(group[0]))
-		"vb8":
+		"vb8", "vb8o":
 			ids = ["vb_dtc", "vb_mc", "vb_tc_ec", "vb_mc2", "vb_mc2", "vb_tc_cc", "vb_mc", "vb_dtc"]
 		"ab2":
 			ids = ["ab2_wap5"]
@@ -147,7 +166,7 @@ static func formation(choice: String, profile: String = "") -> Array:
 			for i in ids.size(): flips.append(i >= ids.size() / 2)
 			flips[1] = true
 			flips[ids.size() - 2] = false
-		"vb16":
+		"vb16", "vb16o":
 			ids = ["vb_dtc", "vb_mc", "vb_tc_cc", "vb_mc2", "vb_mc", "vb_tc_cc", "vb_mc2", "vb_ndtc_ec", "vb_ndtc_ec2", "vb_mc2", "vb_tc_cc", "vb_mc", "vb_mc2", "vb_tc_cc", "vb_mc", "vb_dtc"]
 		_:
 			if LOCO_VARIANTS.has(choice):
@@ -175,6 +194,7 @@ static func formation(choice: String, profile: String = "") -> Array:
 	for i in ids.size():
 		var spec := geometry(ids[i])
 		result.append({model = ids[i], reverse = flips[i], center = distance + lead(spec, flips[i]), pitch = spec.pitch})
+		if ORANGE.has(choice): result[-1].dress = "orange"
 		distance += spec.pitch
 	return result
 
@@ -197,7 +217,7 @@ const DRAG_VB := .6
 const DRAG_AB2 := .9  # streamlined WAP-5 noses at both ends, sealed gangways
 
 static func drag_for(choice: String) -> float:
-	return DRAG_VB if choice in ["vb8", "vb16"] else (DRAG_AB2 if choice == "ab2" else 1.0)
+	return DRAG_VB if ORANGE.get(choice, choice) in ["vb8", "vb16"] else (DRAG_AB2 if choice == "ab2" else 1.0)
 
 static func configure(train: Train, choice: String, profile: String = "") -> void:
 	train.stock_kind = "ported:" + choice
@@ -205,15 +225,18 @@ static func configure(train: Train, choice: String, profile: String = "") -> voi
 	train.length = length_of(choice, train.rake_profile)
 	train.service_name = LABELS[choice]
 	train.can_change_ends = base(choice) not in ["icf", "lhb"] and not IR_RAKES.has(choice)
-	train.max_speed = (110.0 if choice == "icf" else (120.0 if choice in ["wag9", "wag12"] else 180.0)) / 3.6
+	train.max_speed = (110.0 if choice == "icf" else (top_speed_kmh(choice) if light_engine(choice) else 180.0)) / 3.6
 	train.mass = 108000.0
 	train.max_power = 4500000.0
 	train.max_accel = 1.0
 	train.service_decel = .85
 	train.drag_factor = 1.0
 	match choice:
-		"wag9": train.mass = 123000.0
+		"wag9":
+			train.mass = 123000.0
+			train.max_accel = .6
 		"wag12":
+			train.max_accel = .6
 			train.mass = 180000.0
 			train.max_power = 9000000.0
 		"icf", "lhb":
@@ -230,8 +253,8 @@ static func configure(train: Train, choice: String, profile: String = "") -> voi
 			train.max_accel = minf(.6, 2 * 258000.0 / train.mass)
 			train.max_speed = 130.0 / 3.6
 			train.drag_factor = DRAG_AB2
-		"vb8", "vb16":
-			var count := 8 if choice == "vb8" else 16
+		"vb8", "vb16", "vb8o", "vb16o":
+			var count := 8 if choice in ["vb8", "vb8o"] else 16
 			train.mass = count * 48000.0
 			train.max_power = count * 750000.0
 			train.max_accel = .65

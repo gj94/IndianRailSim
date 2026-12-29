@@ -94,10 +94,19 @@ func test_the_shipped_bank_says_every_service_of_the_day_in_each_language():
 	var rows=catalogue.services.values() if catalogue.services is Dictionary else catalogue.services
 	for language: String in bank.languages:
 		for r in rows:
+			if preload("res://sim/stock/ported_stock.gd").light_engine(str(r.stock)):continue # an engine alone calls for nobody (game/station_calls.gd)
 			for kind in ["arriving","arrived","departing","late"]:
 				var item:={kind=kind,id=str(r.id),name=str(r.name),platform=3,late=30}
 				var seq: Array=Notes.clips(bank,language,item)
 				if seq.size()!=4:return "%s %s in %s is %s" % [item.id,kind,language,str(seq)]
 				for c in seq:
 					if not FileAccess.file_exists(str(bank.root)+c+".ogg") and not FileAccess.file_exists(str(bank.root)+c+".ogg.import"):return "Missing clip "+c
+	return true
+
+## A custom service has no number in the bank: "A special train", in each of the bank's languages.
+func test_a_train_without_a_number_is_a_special_train():
+	var bank: Dictionary = Notes.load_bank()
+	for language in ["ml", "ta", "hi", "en"]:
+		var said: Array = Notes.clips(bank, language, {id = "MY001", name = "Evening run", kind = "arriving", platform = 1, late = 0})
+		if said != [language + "/attn", language + "/id_SPECIAL", language + "/arriving_1"]: return "%s says %s" % [language, said]
 	return true

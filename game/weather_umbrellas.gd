@@ -66,9 +66,16 @@ func _multimesh(mesh: Mesh, count: int, label: String, material: Material) -> Mu
 	node.multimesh = mm
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	node.custom_aabb = AABB(Vector3(-1e5, -1e4, -1e5), Vector3(2e5, 2e4, 2e5))
+	node.custom_aabb = box_about(Vector3.ZERO)
 	add_child(node)
 	return mm
+
+## Where the umbrellas can be: about the camera, no wider. A box of the whole map was in reach of every lamp there is.
+const BOX_STEP := 10.0
+const BOX_HALF := REACH + BOX_STEP + 25.0 # (the people are read again every 0.4 s, from a train at speed too)
+var _box_at := Vector3.ZERO
+static func box_about(at: Vector3) -> AABB:
+	return AABB(at - Vector3(BOX_HALF, 1000.0, BOX_HALF), Vector3(2.0 * BOX_HALF, 2000.0, 2.0 * BOX_HALF))
 
 ## An open umbrella in the hand's frame (origin at the hand, y up): eight gores of a shallow
 ## dome, the ribs' tips dipping, and the shaft down to the handle.
@@ -155,6 +162,9 @@ func update(delta: float, rain: float) -> void:
 	if camera == null: return
 	var origin: Vector3 = wv.coordinate_origin
 	var eye := camera.global_position + origin
+	if _box_at.distance_to(camera.global_position) > BOX_STEP:
+		_box_at = camera.global_position
+		for n in get_children(): (n as MultiMeshInstance3D).custom_aabb = box_about(_box_at)
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = .4
@@ -214,7 +224,8 @@ func update(delta: float, rain: float) -> void:
 		var xf: Transform3D = w[0]
 		var id: int = int(w[1]) * 31 + 7
 		var abs_at := xf.origin + origin
-		var cov := _roof_over(id, abs_at, t0)
+		_on_face = String(w[2]) if w.size() > 2 else ""; _on_point = w[3] if w.size() > 3 else Vector2.ZERO
+		var cov := _on_face == "-" or _roof_over(id, abs_at, t0)   # ("-": still within a coach)
 		var res := _hold(id, xf.origin, atan2(xf.basis.z.x, xf.basis.z.z), rain, cov, delta, false, nu, nt, Figures.STYLE[posmod(int(w[1]), Figures.STYLE.size())], int(w[1]))
 		nu = res.x; nt = res.y
 		_walker_ids[id] = true
@@ -226,8 +237,11 @@ func update(delta: float, rain: float) -> void:
 	# waits on the renderer).
 	if _pushed_round or not walkers.is_empty() or not _walking.is_empty() or nu != umbrella_mm.visible_instance_count or nt != towel_mm.visible_instance_count:
 		_pushed_round = false
-		if nu > 0: umbrella_mm.buffer = _ubuf
-		if nt > 0: towel_mm.buffer = _tbuf
+		# (The same places are not sent again: every writing makes the lamps near draw their shadows anew.)
+		var now := [hash(_ubuf) if nu > 0 else _sent[0], hash(_tbuf) if nt > 0 else _sent[1]]
+		if now[0] != _sent[0]: umbrella_mm.buffer = _ubuf
+		if now[1] != _sent[1]: towel_mm.buffer = _tbuf
+		_sent = now
 		if umbrella_mm.visible_instance_count != nu: umbrella_mm.visible_instance_count = nu
 		if towel_mm.visible_instance_count != nt: towel_mm.visible_instance_count = nt
 		for n in get_children():
@@ -252,11 +266,14 @@ var _sheds := {}             # station code -> its faces' shed runs (they never 
 var _walker_ids := {}
 var _ubuf := PackedFloat32Array()
 var _pushed_round := false
+var _sent := [0, 0]          # what the two batches hold
 var _tbuf := PackedFloat32Array()       # walkers seen since the last round of the waiting crowd
 var _static_wait := 0.0
 var _static_dt := 0.0
 var _static_nu := 0
 var _static_nt := 0
+var _up := {}               # id -> [figure, seated, person, the open umbrella in their own frame, its colour]
+const NONE := []
 var _since := {}            # id -> when the rain over them passed their mark (real seconds)
 var _near_stations: Array = []
 const ASK_AGAIN := 1000000   # microseconds a walker's answer holds (a step or two)
@@ -277,13 +294,25 @@ func _roof_over(id: int, abs_at: Vector3, frame: int) -> bool:
 		_waiting = mini(_waiting, asked)
 		return known.is_empty() or known[0]
 	var began := Time.get_ticks_usec()
-	_on_face = known[2] if not known.is_empty() else ""
-	var cov := _walker_covered(abs_at)
+	var cov := false
+	if _on_face != "" and _on_point != Vector2.ZERO: cov = _covered_there(_on_face, _on_point)
+	else:
+		_on_face = known[2] if not known.is_empty() else ""
+		cov = _walker_covered(abs_at)
 	_walker_cache[id] = [cov, frame, _on_face]
 	_asking += Time.get_ticks_usec() - began
 	return cov
 
 var _on_face := ""           # the platform road that walker was last on: looked at first (in), found (out)
+var _on_point := Vector2.ZERO   # where on it, when whoever moves that walker says so (metres along the road, metres from its centre)
+## The same for a walker whose platform and place on it are known: no road is searched for them (0.2 ms each at Shoranur).
+func _covered_there(road: String, point: Vector2) -> bool:
+	for st in _near_stations:
+		if road not in st.platform_tracks: continue
+		if not _sheds.has(st.code): _sheds[st.code] = {}
+		return covered(wv.world.graph, st, road, point.x, point.y, _sheds[st.code])
+	return false
+
 ## A walking passenger's place: under a roof if a station's shed is over it.
 func _walker_covered(abs_at: Vector3) -> bool:
 	var graph = wv.world.graph
@@ -310,10 +339,13 @@ func _walker_covered(abs_at: Vector3) -> bool:
 func _put(umbrella: bool, i: int, xf: Transform3D, c: Color) -> void:
 	var o := i * 16
 	var b := xf.basis
-	var v := [b.x.x, b.y.x, b.z.x, xf.origin.x, b.x.y, b.y.y, b.z.y, xf.origin.y, b.x.z, b.y.z, b.z.z, xf.origin.z, c.r, c.g, c.b, c.a]
 	if umbrella:
-		for k in 16: _ubuf[o + k] = v[k]
+		_ubuf[o] = b.x.x; _ubuf[o + 1] = b.y.x; _ubuf[o + 2] = b.z.x; _ubuf[o + 3] = xf.origin.x
+		_ubuf[o + 4] = b.x.y; _ubuf[o + 5] = b.y.y; _ubuf[o + 6] = b.z.y; _ubuf[o + 7] = xf.origin.y
+		_ubuf[o + 8] = b.x.z; _ubuf[o + 9] = b.y.z; _ubuf[o + 10] = b.z.z; _ubuf[o + 11] = xf.origin.z
+		_ubuf[o + 12] = c.r; _ubuf[o + 13] = c.g; _ubuf[o + 14] = c.b; _ubuf[o + 15] = c.a
 	else:
+		var v := [b.x.x, b.y.x, b.z.x, xf.origin.x, b.x.y, b.y.y, b.z.y, xf.origin.y, b.x.z, b.y.z, b.z.z, xf.origin.z, c.r, c.g, c.b, c.a]
 		for k in 16: _tbuf[o + k] = v[k]
 
 ## The arm comes up when the umbrella is far enough open to be worth holding, and goes down after.
@@ -339,6 +371,12 @@ func _hold(id: int, at: Vector3, angle: float, rain_here: float, is_covered: boo
 	# Not all at once: each notices the rain, finds the umbrella in the bag and opens it in their own
 	# time, from a couple of seconds to half a minute after the rain over them passes their mark.
 	var now := Time.get_ticks_msec() * .001
+	if raining and nu < MAX_UMBRELLAS and _open.get(id, 0.0) >= 1.0:
+		# Fully up, and it stays up: the same umbrella in the same hand as the frame before.
+		var up_now: Array = _up.get(id, NONE)
+		if not up_now.is_empty() and up_now[0] == figure and up_now[1] == seated and up_now[2] == person:
+			_put(true, nu, Transform3D(Basis(Vector3.UP, angle), at) * (up_now[3] as Transform3D), up_now[4])
+			return Vector2i(nu + 1, nt)
 	if raining:
 		if not _since.has(id): _since[id] = now
 	else: _since.erase(id)
@@ -377,6 +415,9 @@ func _hold(id: int, at: Vector3, angle: float, rain_here: float, is_covered: boo
 		var reach: float = clampf(shaft.length() / .98, .4, 1.15)
 		var scale := Vector3(maxf(opening, .08), reach * lerpf(.85, 1.0, opening), maxf(opening, .08))
 		_put(true, nu, Transform3D(basis * tilt * Basis.from_scale(scale), hand), COLOURS[h % COLOURS.size()])
+		if open >= 1.0:
+			if _up.size() > 2000: _up.clear()
+			_up[id] = [figure, seated, person, Transform3D(tilt * Basis.from_scale(scale), (grip.down as Vector3).lerp(grip.hand, raised)), COLOURS[h % COLOURS.size()]]
 		return Vector2i(nu + 1, nt)
 	_let_go(id)
 	if carries == 1 and nt < MAX_TOWELS:

@@ -21,6 +21,18 @@ var render_budget:=1.0
 var visible_count:=0
 var seated_count:=0
 var moving_count:=0
+var _sitting:=[];var _afoot:=[]   # those drawn now
+## Those drawn now who sit in this car ("at": where in it), and those afoot, for its dark windows (game/night_mirror_people.gd).
+## The seated are placed once and carried with their car, so their "pose" in the world is of the moment they were chosen. The
+## same list comes back until they are chosen anew.
+var _aboard:=[[],null,[]]
+func aboard(model: Node3D) -> Array:
+	if is_same(_aboard[0],_sitting) and _aboard[1]==model:return _aboard[2]
+	var here:=[]
+	for i in _near_cars.size():
+		if _near_cars[i][1].models[_near_cars[i][2]]==model:here=_sitting.filter(func(p):return p.car==i)
+	_aboard=[_sitting,model,here];return here
+func afoot() -> Array:return _afoot
 
 var _clock:=0.0
 var platforms:=preload("res://game/passenger_platform.gd").new()
@@ -35,16 +47,18 @@ func setup(owner) -> void:
 		var standing: bool=i<PEOPLE.size()
 		var levels:=[]
 		# Full mesh, mid, low, and (standing people only) the low mesh once more as the
-		# shadow of everyone within the mid distance: a shadow needs no fingers.
-		for level in 4 if standing else 3:
+		# shadow of everyone within the mid distance: a shadow needs no fingers. Those inside a car are a
+		# batch of their own: a car's lamps look at them alone, for they draw their shadow anew whenever a
+		# batch in their reach is written, and one batch of the whole platform is in reach of them all.
+		for level in 5 if standing else 3:
 			var instance:=MultiMeshInstance3D.new()
 			var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true
-			mm.mesh=figure.meshes[2 if level==3 else level];mm.instance_count=MAX_SEATED+MAX_MOVING;mm.visible_instance_count=0
-			instance.multimesh=mm;instance.name=KINDS[i]+["","_mid","_low","_shadow"][level]
-			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level==3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			instance.layers |= 2 # Occupied-car ceiling lamps also illuminate its passengers.
+			mm.mesh=figure.meshes[mini(level,2)];mm.instance_count=MAX_SEATED+MAX_MOVING;mm.visible_instance_count=0
+			instance.multimesh=mm;instance.name=KINDS[i]+["","_mid","_low","_shadow","_shadow_inside"][level]
+			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level>=3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if level!=3:instance.layers |= 2 # Occupied-car ceiling lamps also illuminate its passengers.
 			add_child(instance)
-			levels.append({node=instance,mm=mm,count=0})
+			levels.append({node=instance,mm=mm,count=0,seated=0,sent=[]})
 		batches.append({levels=levels,material=figure.material,asset_pose=figure.pose,skirt=Figures.wears_skirt(PEOPLE[i%PEOPLE.size()])})
 
 func update() -> void:
@@ -52,65 +66,74 @@ func update() -> void:
 	_clock=game.world.time
 	for id in _events.keys():
 		if not game.world.trains.has(id):_events.erase(id)
-	var seated:=[];var moving:=[]
+	var moving:=[]
+	var eye: Vector3=game.cam.global_position
+	var policy:=preload("res://game/train_visibility.gd")
+	var detail_factor: float=game.graphics_options.values.train_detail if game.get("graphics_options")!=null else 1.0
+	# The train the player is in (on foot, none: docs/on-foot.md).
+	var own_id: String=game.own_train_id() if game.has_method("own_train_id") else game.train.id
+	var occupied: int=policy.occupied_car(game)
+	Figures.detail=clampf(render_budget,.5,1.5)
+	var origin: Vector3=game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
+	var near_cars:=[] # [train, view, car, where it stands, its seats' hash, the player's own]
 	for id in game.train_views:
 		if not game.world.trains.has(id) or game.world.trains[id].lifecycle!="active":continue
 		var t: Train=game.world.trains[id];var view=game.train_views[id]
 		var p:=t.passengers
 		if p.is_empty():continue
+		var own: bool=id==own_id
 		for car in view.cars.size():
 			var transform: Transform3D=view.cars[car].global_transform
-			var near: bool=transform.origin.distance_squared_to(game.cam.global_position)<(RANGE+15)*(RANGE+15)
+			var near: bool=transform.origin.distance_squared_to(eye)<(RANGE+15)*(RANGE+15)
 			var side:=roundi(p.side*t.path[0].dir*view._direction(car))
 			if car<view.passenger_portals.size():view.passenger_portals[car].update(side,p.door_open if near else 0.0)
 			if not near or p.cars[car].seats.is_empty():continue
-			var policy:=preload("res://game/train_visibility.gd")
-			# The train the player is in (on foot, none: docs/on-foot.md).
-			var own: bool=id==(game.own_train_id() if game.has_method("own_train_id") else game.train.id)
-			var occupied: int=policy.occupied_car(game) if own else -100
-			var detail_factor: float=game.graphics_options.values.train_detail if game.get("graphics_options")!=null else 1.0
-			if not policy.seated_allowed(game.cam.mode,own,car,occupied,transform.origin.distance_to(game.cam.global_position)/detail_factor,game.cam._blend<1.0):continue
-			var c: Dictionary=p.cars[car]
-			var poses: Array=_seats(c.model,view.specs[car].passengers)
-			for seat in c.seats.size():
-				if c.seats[seat]<0:continue
-				if own and view.passenger_on and view.passenger_seat and view.passenger_coach==car and seat==(maxi(0,view.passenger_seat_index) if view.passenger_seat_index>=0 else mini(view.passenger_bay*maxi(1,c.seats.size()/9),c.seats.size()-1)):continue
-				var pose: Transform3D=transform*poses[seat]
-				var d:=pose.origin.distance_squared_to(game.cam.global_position)
-				if d>RANGE*RANGE or d<.36:continue
-				seated.append({pose=pose,id=c.ids[seat],distance=d,walk=0.0,seated=true})
+			if not policy.seated_allowed(game.cam.mode,own,car,occupied if own else -100,transform.origin.distance_to(eye)/detail_factor,game.cam._blend<1.0):continue
+			near_cars.append([t,view,car,transform,p.cars[car].seats.hash(),own])
 		if not p.get("left",[]).is_empty() and t.path[0].edge==p.road and t.speed<.1:_left_behind(t,view)
 		if p.phase not in ["opening","exchange","closing"]:
 			_events.erase(id)
 			continue
 		if not _events.has(id) or _events[id].visit!=p.visit or _events[id].road!=p.road:
 			_events[id]={visit=p.visit,road=p.road,routes={}}
-		for event in p.events:
-			var car: int=event.car
-			if view.cars[car].global_position.distance_squared_to(game.cam.global_position)>RANGE*RANGE:continue
-			if event.state==2:
-				if event.kind=="alight" and p.elapsed-event.end<35:_event_pose(t,view,event)
-				continue
-			# Waiting boarders stand off the edge until their individual slot.
-			if event.kind=="alight" and event.state==0:continue
-			var actor:=_event_pose(t,view,event)
-			if actor.is_empty():continue
-			actor.distance=actor.pose.origin.distance_squared_to(game.cam.global_position)
-			if actor.distance<RANGE*RANGE and actor.distance>.36:moving.append(actor)
-	var origin: Vector3=game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
-	moving.append_array(platforms.actors(_clock,origin,game.cam.global_position))
-	seated.sort_custom(func(a,b):return a.distance<b.distance)
-	moving.sort_custom(func(a,b):return a.distance<b.distance)
+		var open: Dictionary=_events[id]
+		if not is_same(open.get("of"),p.events) or open.size!=p.events.size():
+			open.of=p.events;open.size=p.events.size();open.cars={}
+			for event in p.events:open.cars.get_or_add(event.car,[]).append(event)
+		for car: int in open.cars:
+			if view.cars[car].global_position.distance_squared_to(eye)>RANGE*RANGE:continue
+			var events: Array=open.cars[car];var over:=false
+			for event: Dictionary in events:
+				var state: int=event.state;var alights: bool=event.kind=="alight"
+				if state==2:
+					if not alights or p.elapsed-event.end>=35 or _hand_over(t,view,event):over=true
+					continue
+				# Waiting boarders stand off the edge until their individual slot.
+				if alights and state==0:continue
+				var known: Dictionary=open.routes.get(event.id*2+int(not alights),NOWHERE)
+				if known.has("apart") and known.apart-(known.eye as Vector3).distance_to(eye+origin)-2.5*absf(_clock-known.asked)>_worth:continue
+				var actor:=_event_pose(t,view,event)
+				if actor.is_empty():continue
+				actor.distance=actor.pose.origin.distance_squared_to(eye)
+				known=open.routes[event.id*2+int(not alights)]
+				known.apart=sqrt(actor.distance);known.eye=eye+origin;known.asked=_clock
+				if actor.distance<RANGE*RANGE and not in_the_eye(actor.pose.origin,eye,STANDING_HIGH):moving.append(actor)
+			# Who is through with it is not looked at again (2,300 of a train's 2,350 at the end of its call).
+			if over:open.cars[car]=events.filter(func(e):return e.state!=2 or (e.kind=="alight" and p.elapsed-e.end<35 and not open.routes.get(e.id*2,NOWHERE).has("gone")))
+	moving.append_array(platforms.actors(_clock,origin,eye,_worth))
+	Figures.game_clock=true;Figures.set_time(_clock)
+	_seat_people(near_cars,eye)
+	var most:=floori(MAX_MOVING*render_budget);var asked:=moving.size()
+	moving=_nearest(moving,mini(most,asked))
+	moving_count=moving.size()
+	_worth=INF if all_asked else (minf(RANGE,_worth+5.0) if asked<most+4 else sqrt(moving[-1].distance)+2.0)
 	for b in batches:
-		for level in b.levels:level.count=0
-	Figures.game_clock=true;Figures.detail=clampf(render_budget,.5,1.5);Figures.set_time(_clock)
-	seated_count=mini(floori(MAX_SEATED*render_budget),seated.size())
-	moving_count=mini(floori(MAX_MOVING*render_budget),moving.size())
-	for i in seated_count:_draw(seated[i])
+		for level in b.levels:level.count=level.seated
 	for i in moving_count:_draw(moving[i])
+	_afoot=moving
 	# People walking in the open put umbrellas up in the rain (game/weather_umbrellas.gd; presentation only).
 	var walking:=[]
-	for i in moving_count:walking.append([moving[i].pose,moving[i].id])
+	for i in moving_count:walking.append([moving[i].pose,moving[i].id,"-" if _inside(moving[i]) else moving[i].get("road",""),moving[i].get("point",Vector2.ZERO)])
 	preload("res://game/weather_umbrellas.gd").walkers=walking
 	visible_count=seated_count+moving_count
 	for b in batches:
@@ -118,12 +141,114 @@ func update() -> void:
 			if level.mm.visible_instance_count!=level.count:level.mm.visible_instance_count=level.count
 	if _levels.size()>4000:_levels.clear()
 
+## Only the MAX_MOVING nearest people on their feet are drawn, but where all the others are was worked out as well: 10 ms a
+## frame at Shoranur while an express empties (29 December 2026). Beyond `_worth` metres (the last one drawn, and two)
+## nobody is asked for until the way they and the camera have gone since could have brought them nearer.
+static var all_asked:=false # (tests compare)
+var _worth:=INF
+const NOWHERE:={}
+
+## Somebody who has got off walks away along the platform (passenger_platform.gd): told once, then true.
+func _hand_over(t: Train, view, e: Dictionary) -> bool:
+	var route: Dictionary=_events[t.id].routes.get(e.id*2,NOWHERE)
+	if route.is_empty():
+		_event_pose(t,view,e) # (their way was never made: the car was too far off)
+		return false
+	if route.has("gone"):return true
+	var key:=t.id+":"+str(t.passengers.visit)+":"+str(e.id);var since: float=t.passengers.elapsed-e.end
+	platforms.remember(key,e.id,route.berth,_clock-since,_clock,float(route.get("apart",INF))<45.0)
+	if since>30.0 or platforms.departures.has(key):route.gone=true
+	return route.has("gone")
+
+## Nobody is drawn this near your eye, metres from the middle of their body: a face there fills the picture, or you see it from
+## within. The next seat on a bench of a general coach or in a chair car (.43 to .50 m) stays empty while you sit.
+const TOO_NEAR:=.51
+const SEATED_HIGH:=1.25   # from the seat's mark, or the ground, to the top of the head
+const STANDING_HIGH:=1.7
+static func in_the_eye(at: Vector3,eye: Vector3,high: float) -> bool:
+	return Vector3(eye.x-at.x,eye.y-clampf(eye.y,at.y,at.y+high),eye.z-at.z).length_squared()<TOO_NEAR*TOO_NEAR
+
+## The `count` nearest of these people, nearest first. (The numbers are sorted, not the people:
+## a comparison written in script for each pair cost half a millisecond a frame.)
+static func _nearest(people: Array, count: int) -> Array:
+	var keys:=PackedFloat64Array();keys.resize(people.size())
+	for i in people.size():keys[i]=floorf(people[i].distance*1024.0)*65536.0+i
+	keys.sort()
+	var result:=[]
+	for i in count:result.append(people[int(fmod(keys[i],65536.0))])
+	return result
+
+## The people in their seats. They sit still, so who is drawn is chosen anew only when somebody
+## sat down or got up, a car came near or went, or the camera moved among them; between, a car
+## that moves takes its people along, and for a standing one nothing is written at all.
+const RENEW_MSEC:=250
+const RENEW_MOVED:=.5
+var _near_cars:=[]
+var _near_eyes:=PackedVector3Array() # the camera in each car's own space when they were chosen
+var _drawn_seated:=[]                # [multimesh, instance, pose in the car, index in _near_cars]
+var _chosen_for:=[]
+var _chosen_at:=-RENEW_MSEC
+const BESIDE:=2.5
+var _beside:=[]                      # who sits this near: [seat, index in _near_cars, too near to be drawn]
+func _seat_people(near_cars: Array, eye: Vector3) -> void:
+	var wanted:=[near_cars.size(),render_budget,game.tv,game.tv.passenger_on,game.tv.passenger_seat,game.tv.passenger_coach,game.tv.passenger_seat_index,game.tv.passenger_bay]
+	var stale: bool=wanted!=_chosen_for
+	var moved:=0.0;var carried:=false
+	if not stale:
+		for i in near_cars.size():
+			var now: Array=near_cars[i];var before: Array=_near_cars[i]
+			if now[2]!=before[2] or now[4]!=before[4] or now[5]!=before[5] or not is_same(now[1],before[1]):stale=true;break
+			if now[3]!=before[3]:carried=true
+			moved=maxf(moved,(now[3].affine_inverse()*eye).distance_squared_to(_near_eyes[i]))
+	if not stale and moved>.0001:stale=moved>RENEW_MOVED*RENEW_MOVED or Time.get_ticks_msec()-_chosen_at>=RENEW_MSEC
+	# Who is too near the eye to be drawn is asked again in every frame in which it moves.
+	if not stale and moved>0.0:
+		for near: Array in _beside:
+			if in_the_eye(near_cars[near[1]][3]*near[0],eye,SEATED_HIGH)!=near[2]:stale=true;break
+	if not stale:
+		if carried:
+			for d: Array in _drawn_seated:d[0].set_instance_transform(d[1],near_cars[d[3]][3]*d[2])
+			_near_cars=near_cars
+		return
+	_chosen_for=wanted;_near_cars=near_cars;_chosen_at=Time.get_ticks_msec()
+	_near_eyes.resize(near_cars.size());_drawn_seated.clear();_beside.clear()
+	var seated:=[]
+	for i in near_cars.size():
+		var entry: Array=near_cars[i];var view=entry[1];var car: int=entry[2];var transform: Transform3D=entry[3];var own: bool=entry[5]
+		_near_eyes[i]=transform.affine_inverse()*eye
+		var c: Dictionary=entry[0].passengers.cars[car]
+		var poses: Array=_seats(c.model,view.specs[car].passengers)
+		var places: PackedVector3Array=transform*_seat_places[c.model]
+		for seat in c.seats.size():
+			if c.seats[seat]<0:continue
+			var d:=places[seat].distance_squared_to(eye)
+			if d>RANGE*RANGE:continue
+			if own and view.passenger_on and view.passenger_seat and view.passenger_coach==car and seat==(maxi(0,view.passenger_seat_index) if view.passenger_seat_index>=0 else mini(view.passenger_bay*maxi(1,c.seats.size()/9),c.seats.size()-1)):continue
+			if d<BESIDE*BESIDE:
+				var hidden:=in_the_eye(places[seat],eye,SEATED_HIGH)
+				_beside.append([poses[seat].origin,i,hidden])
+				if hidden:continue
+			seated.append({pose=transform*poses[seat],id=c.ids[seat],distance=d,walk=0.0,seated=true,at=poses[seat],car=i})
+	seated=_nearest(seated,mini(floori(MAX_SEATED*render_budget),seated.size()))
+	seated_count=seated.size();_sitting=seated
+	for b in batches:
+		for level in b.levels:level.count=0
+	for b in batches:
+		for level in b.levels:level.sent.clear() # (those on their feet come after the seated ones)
+	for person in seated:_draw(person)
+	for b in batches:
+		for level in b.levels:level.seated=level.count
+
+var _seat_places:={} # model -> where its seats are, to be moved all at once
 func _seats(model: String, seats: Array) -> Array:
 	if not _seat_poses.has(model):
 		var poses:=[]
 		for s in seats:
 			poses.append(Transform3D(Basis.looking_at(Vector3(s.forward[0],0,s.forward[2]).normalized()),Vector3(s.position[0],s.position[1],s.position[2])))
 		_seat_poses[model]=poses
+		var places:=PackedVector3Array()
+		for pose: Transform3D in poses:places.append(pose.origin)
+		_seat_places[model]=places
 	return _seat_poses[model]
 
 func _draw(actor: Dictionary) -> void:
@@ -137,12 +262,27 @@ func _draw(actor: Dictionary) -> void:
 	var person_seed:=Figures.seed_of(actor.id)
 	var data:=Figures.custom(person_seed,actor.get("step",0.0),actor.walk,actor.get("cycles",0.0),actor.get("fade",1.0),actor.get("attends",false),0 if actor.seated else Figures.holding.get(actor.id*31+7,0))
 	var pose: Transform3D=actor.pose*b.asset_pose
-	for index in ([lod,3] if lod<=1 and not actor.seated else [lod]):
+	for index in ([lod,4 if _inside(actor) else 3] if lod<=1 and not actor.seated else [lod]):
 		var level: Dictionary=b.levels[index]
 		if level.count>=level.mm.instance_count:continue
+		# Who stands still is not written again: every writing makes the lamps near draw their shadows anew.
+		if not actor.seated:
+			var place: int=level.count-level.seated
+			if place<level.sent.size():
+				if level.sent[place][0]==pose and level.sent[place][1]==data:level.count+=1;continue
+				level.sent[place]=[pose,data]
+			else:level.sent.append([pose,data])
 		level.mm.set_instance_transform(level.count,pose)
 		level.mm.set_instance_custom_data(level.count,data)
+		if actor.seated:_drawn_seated.append([level.mm,level.count,actor.at*b.asset_pose,actor.car])
 		level.count+=1
+
+## Whether somebody on their feet is within the walls of the car they get on or off.
+static func _inside(actor: Dictionary) -> bool:
+	var car=actor.get("car")
+	if car==null or not is_instance_valid(car):return false
+	var at: Vector3=(car as Node3D).global_transform.affine_inverse()*(actor.pose as Transform3D).origin
+	return absf(at.x)<1.75 and absf(at.z)<13.0
 
 ## Boarders the player's doors closed on (sim/passenger_service.gd close_doors):
 ## they turn from where they queued and walk off along the platform, as people
@@ -157,13 +297,13 @@ func _left_behind(t: Train, view) -> void:
 		if view.cars[e.car].global_position.distance_squared_to(game.cam.global_position)>RANGE*RANGE:continue
 		_left_seen[key]=true
 		if _event_pose(t,view,e).is_empty():continue
-		var route: Dictionary=_events[t.id].routes.get(str(e.id)+":board",{})
+		var route: Dictionary=_events[t.id].routes.get(e.id*2+1,{})
 		if not route.is_empty():platforms.remember(key,e.id,route.berth,_clock,_clock)
 	if _left_seen.size()>2000:_left_seen.clear()
 
 func _event_pose(t: Train, view, e: Dictionary) -> Dictionary:
 	var p:=t.passengers;var car: int=e.car
-	var key: String=str(e.id)+":"+e.kind
+	var key: int=e.id*2+int(e.kind=="board")
 	var cached: Dictionary=_events[t.id].routes
 	if cached.has(key):return _sample_event(t,e,cached[key])
 	var model: String=view.formation[car].model
@@ -190,16 +330,20 @@ func _event_pose(t: Train, view, e: Dictionary) -> Dictionary:
 	if berth.is_empty():return {}
 	points.append(berth.nav.point(berth.entry,origin))
 	points.append(berth.nav.point(berth.queue,origin))
-	cached[key]={points=points,inside_count=inside_count,berth=berth,origin=origin,forward=-transform.basis.z}
+	cached[key]={car=view.cars[car],points=points,inside_count=inside_count,berth=berth,origin=origin,forward=-transform.basis.z,way=_prepare(points,inside_count,e.kind=="board")}
 	return _sample_event(t,e,cached[key])
 
 func _sample_event(t: Train, e: Dictionary, route: Dictionary) -> Dictionary:
 	var p:=t.passengers
+	var here: Vector3=game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
+	# Who waits their turn stands still: worked out once (and again when the origin moves).
+	var waits: bool=e.state==0 and p.elapsed<=e.begin
+	if waits and route.has("still") and route.still_origin==here:return route.still
 	if e.kind=="alight" and e.state==2:
 		platforms.remember(t.id+":"+str(p.visit)+":"+str(e.id),e.id,route.berth,_clock-p.elapsed+e.end,_clock)
 	var ratio:=clampf((p.elapsed-e.begin)/(e.end-e.begin),0,1)
 	var style: int=STYLE[posmod(e.id,STYLE.size())]
-	var direction: Vector3;var origin: Vector3=game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
+	var direction: Vector3
 	var sample: Dictionary;var gait: Dictionary;var walk:=0.0
 	if Figures.legacy_gait:
 		sample=_walk_path(route.points,route.inside_count,ratio,e.kind=="board")
@@ -211,13 +355,15 @@ func _sample_event(t: Train, e: Dictionary, route: Dictionary) -> Dictionary:
 		# grow and shrink together: the feet stay planted, and the heading turns through
 		# each corner of the path instead of snapping round.
 		var eased:=ease_ends(ratio,e.end-e.begin)
-		sample=_walk_route(route.points,route.inside_count,eased.x,e.kind=="board")
-		gait=route_gait(route.points,route.inside_count,ratio,e.kind=="board",e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
+		sample=_walk_way(route.way,eased.x)
+		gait=_way_gait(route.way,ratio,e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
 		walk=eased.y if e.state==1 else 0.0
 	direction=sample.direction
-	var pose:=Transform3D(Basis.looking_at(direction if direction.length_squared()>.001 else route.forward),sample.point+route.origin-origin)
+	var pose:=Transform3D(Basis.looking_at(direction if direction.length_squared()>.001 else route.forward),sample.point+route.origin-here)
 	# Someone waiting their turn at the door watches the door, not the scenery.
-	return {pose=pose,id=e.id,walk=walk,step=gait.step,cycles=gait.cycles,attends=e.state==0,seated=false}
+	var actor:={pose=pose,id=e.id,walk=walk,step=gait.step,cycles=gait.cycles,attends=e.state==0,seated=false,car=route.get("car")}
+	if waits:route.still=actor;route.still_origin=here
+	return actor
 
 ## The way covered (x, 0..1) and the pace as a share of the steady pace (y) after `ratio`
 ## of a walk lasting `duration` seconds that sets off and arrives over a moment each.
@@ -237,27 +383,40 @@ static func _legs(count: int, inside_count: int, boarding: bool) -> Array:
 	if boarding:return [[0,count-inside_count-2],[count-inside_count-2,count-inside_count],[count-inside_count,count-1]]
 	return [[0,inside_count-1],[inside_count-1,inside_count+1],[inside_count+1,count-1]]
 
+## A boarding or alighting path with what does not change along it: its points in the order
+## walked, its three legs, their shares of the way and lengths, and each step from point to point.
+static func _prepare(points: Array[Vector3], inside_count: int, boarding: bool) -> Dictionary:
+	var ordered: Array[Vector3]=points.duplicate()
+	if boarding:ordered.reverse()
+	var apart:=PackedFloat64Array();var lengths:=[]
+	for i in ordered.size()-1:apart.append(ordered[i].distance_to(ordered[i+1]))
+	var legs:=_legs(ordered.size(),inside_count,boarding)
+	for leg in legs:
+		var length:=0.0
+		for i in range(leg[0],leg[1]):length+=apart[i]
+		lengths.append(length)
+	return {ordered=ordered,apart=apart,legs=legs,lengths=lengths,weights=[.25,.1,.65] if boarding else [.65,.1,.25]}
+
 ## Where somebody is after `way` (0..1, from ease_ends) of a boarding or alighting path and
 ## which way they face: along the path, turning through each corner over a short step
 ## either side of it.
 static func _walk_route(points: Array[Vector3], inside_count: int, way: float, boarding: bool) -> Dictionary:
-	var ordered: Array[Vector3]=points.duplicate()
-	if boarding:ordered.reverse()
-	var legs:=_legs(ordered.size(),inside_count,boarding)
-	var weights:=[.25,.1,.65] if boarding else [.65,.1,.25]
+	return _walk_way(_prepare(points,inside_count,boarding),way)
+
+static func _walk_way(path: Dictionary, way: float) -> Dictionary:
+	var ordered: Array[Vector3]=path.ordered;var apart: PackedFloat64Array=path.apart
+	var legs: Array=path.legs;var weights: Array=path.weights
 	var leg:=2
 	for i in 3:
 		if way<=weights[i] or i==2:leg=i;break
 		way-=weights[i]
 	var first: int=legs[leg][0];var last: int=maxi(legs[leg][1],first)
-	var length:=0.0
-	for i in range(first+1,last+1):length+=ordered[i-1].distance_to(ordered[i])
-	var remaining:=length*clampf(way/weights[leg],0,1)
+	var remaining: float=path.lengths[leg]*clampf(way/weights[leg],0,1)
 	var at:=first
-	while at<last-1 and remaining>ordered[at].distance_to(ordered[at+1]):
-		remaining-=ordered[at].distance_to(ordered[at+1]);at+=1
+	while at<last-1 and remaining>apart[at]:
+		remaining-=apart[at];at+=1
 	if last<=first:return {point=ordered[first],direction=Vector3.ZERO}
-	var segment:=ordered[at].distance_to(ordered[at+1])
+	var segment:=apart[at]
 	var point:=ordered[at].lerp(ordered[at+1],clampf(remaining/maxf(.001,segment),0,1))
 	var heading:=_flat(ordered[at+1]-ordered[at])
 	var turn:=minf(.4,segment*.5)
@@ -278,16 +437,15 @@ static func _flat(v: Vector3) -> Vector3:
 ## arriving, pace and stride change together (the shader's stride is step x walk), so the
 ## cycles go with the time spent on each leg and the foot on the ground stays where it is.
 static func route_gait(points: Array[Vector3], inside_count: int, ratio: float, boarding: bool, duration: float, person_seed: float, skirt: bool) -> Dictionary:
-	var ordered: Array[Vector3]=points.duplicate()
-	if boarding:ordered.reverse()
-	var legs:=_legs(ordered.size(),inside_count,boarding)
-	var weights:=[.25,.1,.65] if boarding else [.65,.1,.25]
+	return _way_gait(_prepare(points,inside_count,boarding),ratio,duration,person_seed,skirt)
+
+static func _way_gait(path: Dictionary, ratio: float, duration: float, person_seed: float, skirt: bool) -> Dictionary:
+	var weights: Array=path.weights
 	var r:=minf(.5,duration*.25)/maxf(duration,.01)
 	var k:=1.0/(1.0-r)
 	var cycles:=0.0;var step:=.5;var begun:=0.0;var covered:=0.0
 	for i in 3:
-		var length:=0.0
-		for j in range(legs[i][0]+1,legs[i][1]+1):length+=ordered[j-1].distance_to(ordered[j])
+		var length: float=path.lengths[i]
 		covered+=weights[i]
 		# The share of the time at which this leg ends (the legs meet outside the eased ends).
 		var ends:=1.0 if i==2 else covered/k+.5*r

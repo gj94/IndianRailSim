@@ -108,7 +108,9 @@ func build(key: Vector2i, far_tile: bool=false, holes: Array=[], detailed: bool=
 			water_levels.append({geometry=feature.geometry,height=feature.get("water_height",0.0)})
 	_index_shores();_stage("read")
 	# Shared 8 m edge samples keep landscape/detail tile seams watertight.
-	_terrain(512,64,false);_stage("terrain")
+	_terrain(512,64,false)
+	preload("res://game/backfill.gd").draw(self,detailed) # the earth behind the walls at bridge ends and sunk roads
+	_stage("terrain")
 	preload("res://game/industry_view.gd").add(self) # built: ghat.json industry, before homes take the plots
 	if not detailed:
 		# Preserve mapped backwaters and land cover without off-route objects.
@@ -273,7 +275,7 @@ func _ground(x: float,z: float) -> float:
 			# Most tile samples have no nearby bank; avoid another formation
 			# projection unless grading can actually affect this dry sample.
 			if distance<10:
-				var rail_distance: float=geo.nearest_rail(origin.x+x,origin.z+z).distance
+				var rail: Dictionary=geo.nearest_rail(origin.x+x,origin.z+z);var rail_distance: float=rail.distance
 				if height>level and rail_distance>32:
 					height=lerpf(level,height,smoothstep(0,10,distance))
 				elif height<level:
@@ -281,8 +283,12 @@ func _ground(x: float,z: float) -> float:
 					# Build its dry bank up, without moving the formation or station.
 					# Include the actual running roads, not only route/depot centrelines.
 					var support=geo.get("formation_support")
-					if support!=null:rail_distance=minf(rail_distance,support.nearest(key+Vector2(origin.x,origin.z)).distance)
-					var amount: float=(1.0-smoothstep(0,10,distance))*smoothstep(16,28,rail_distance)
+					var track: float=rail.get("height",-INF) if rail_distance<28 else INF
+					if support!=null:
+						var near: Dictionary=support.nearest(key+Vector2(origin.x,origin.z));rail_distance=minf(rail_distance,near.distance)
+						if near.distance<28:track=minf(track,near.get("height",-INF))
+					# Beside a track that lies well over the water the bank comes up too: it stays below the track's bed.
+					var amount: float=(1.0-smoothstep(0,10,distance))*(1.0 if level<=track-.5 else smoothstep(16,28,rail_distance))
 					height=lerpf(height,level,amount)
 	ground_samples[key]=height
 	return height
@@ -585,6 +591,7 @@ func _stream(feature: Dictionary) -> void:
 
 func _building(feature: Dictionary) -> void:
 	if feature.tags.get("building","") in ["train_station","station"]: return
+	if str(feature.get("id","")) in preload("res://game/station_walk_links.gd").BUILDINGS_IN_THE_WAY:return
 	var geometry: Dictionary=feature.geometry
 	var polygons: Array=geometry.coordinates if geometry.type=="MultiPolygon" else [geometry.coordinates]
 	var seed_value:=absi(hash(feature.id))
@@ -613,13 +620,13 @@ func _building(feature: Dictionary) -> void:
 		if geo.vegetation_clearance!=null and not surveyed:
 			var envelope:=PackedVector2Array()
 			for p in ring:envelope.append(centre+(p-centre)*1.06+Vector2(origin.x,origin.z))
-			if not geo.vegetation_clearance.clear_polygon(envelope,.8):continue
+			if not preload("res://game/platform_back.gd").leaves(geo.vegetation_clearance,envelope,.8):continue
 		var levels:=clampi(int(feature.tags.get("building:levels","2" if seed_value%4==0 else "1")),1,18)
 		var height:=maxf(2.8,float(feature.tags.get("height",str(levels*3.1)).trim_suffix(" m")))
 		var footing:=Foundations.outline(ring,_ground)
 		if _over_earthwork(footing):continue
 		var y: float=maxf(Foundations.surface_height(_ground,centre.x,centre.y),footing.map(func(p):return p.y).max())
-		Foundations.skirt(batch,footing,y)
+		Foundations.skirt(batch,Foundations.let_down(self,footing),y)
 		var front:=Kerala.frontage(self,centre,tile_features)
 		var detail_tags: Dictionary=feature.tags
 		# Sparse roadside commerce only for otherwise unclassified OSM buildings.
@@ -1106,13 +1113,16 @@ func _boundary_hedges() -> void:
 		if not occupancy.clear(Vector2(p.x,p.z),1.6):continue
 		p.y=preload("res://game/geographic_planting_site.gd").height(self,Vector2(p.x,p.z),.4)
 		if not is_finite(p.y):continue
+		var screwpine:=i%4==0 and (Damp.OFF or Damp.hedge(self,p)) # (by water and in the low country)
 		if not flora.is_empty():
-			var pick:={kind="tf3_KL_LS_Pandanus_Clump",scale=Vector3.ONE*rng.randf_range(.9,1.4)} if i%4==0 else {kind="shrub",scale=Vector3(rng.randf_range(1.5,2.4),rng.randf_range(.9,1.5),rng.randf_range(1.5,2.4))}
+			var pick:={kind="tf3_KL_LS_Pandanus_Clump",scale=Vector3.ONE*rng.randf_range(.9,1.4)} if screwpine else {kind="shrub",scale=Vector3(rng.randf_range(1.5,2.4),rng.randf_range(.9,1.5),rng.randf_range(1.5,2.4))}
 			pick=Flora.swap(flora,rng,p,pick,"hedge",rail.distance,kind)
 			if not pick.is_empty():library.place(pick.kind,p,rng.randf()*TAU,_bush(pick))
 			continue
-		if i%4==0:library.place("tf3_KL_LS_Pandanus_Clump",p,rng.randf()*TAU,Vector3.ONE*rng.randf_range(.9,1.4))
+		if screwpine:library.place("tf3_KL_LS_Pandanus_Clump",p,rng.randf()*TAU,Vector3.ONE*rng.randf_range(.9,1.4))
 		else:library.place("shrub",p,rng.randf()*TAU,_bush({kind="shrub",scale=Vector3(rng.randf_range(1.5,2.4),rng.randf_range(.9,1.5),rng.randf_range(1.5,2.4))}))
+
+const Damp := preload("res://game/damp_plants.gd")
 
 ## The bush model is 1.8 m; pulled much wider its leaves are the size of a door (seen from a coach window, 27 Dec 2026).
 static func _bush(pick: Dictionary) -> Vector3:
@@ -1178,6 +1188,7 @@ func _planting() -> void:
 		library.place(choice,p,rng.randf()*TAU,scale)
 	if open.is_empty():_corridor_groves()
 	_boundary_hedges()
+	Damp.banks(self);Damp.side_drains(self) # taro, screwpine and ferns along ditches and ponds and in wet ground by the line
 	if open.is_empty():_outer_canopy(CORRIDOR_CANOPY_ATTEMPTS,UNDERSTOREY_RAIL)
 	# (Woods, plantations and avenues stand in the data as single trees with their kinds.)
 	if not flora.is_empty() and not _kinds_known():Flora.forest_fill(self,flora);Flora.avenues(self,flora)
@@ -1198,6 +1209,9 @@ func _planting() -> void:
 		p.y=preload("res://game/geographic_planting_site.gd").height(self,Vector2(p.x,p.z),.35)
 		if not is_finite(p.y):continue
 		var choice: String=["shrub","tf3_KL_LS_Fern_Clump","tf3_KL_LS_Colocasia_Clump","reeds","tf3_KL_LS_Pandanus_Clump"][i%5]
+		if choice in Damp.KINDS and not Damp.OFF:
+			Damp.undergrowth(self,p,choice,rail) # (where none of them likes the ground, the ground growth alone)
+			continue
 		if not flora.is_empty():
 			var pick:=Flora.swap(flora,rng,p,{kind=choice,scale=Vector3.ONE*rng.randf_range(.7,1.25)},"under",rail.distance,kind)
 			if not pick.is_empty():library.place(pick.kind,p,rng.randf()*TAU,pick.scale)

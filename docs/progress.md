@@ -1,3 +1,45 @@
+## 29 December 2026 - R137: the day of 733 trains, a service of your own, stations on foot
+
+- **Asked** (the user): R137 waits until everything is in and comes on the evening of 29 December; "Play a custom service" on the journey page with a quick check only; the slowness at Shoranur; no stop overnight.
+- **R137** is out locally and in the work repo: `docs/r137-release-notes.md`, `docs/builds.md`. Saves from R134 to R136 load with their own day.
+- **The user should playtest:** a custom service from the journey page; a walk through Ernakulam, Shoranur or Thrissur over the footbridge and out to the front; a sleeper and an AC coach in rain, by day and at night; the orange Vande Bharat; a Humsafar beside the platform at 18:30.
+- **Public repo** `gj94/IndianRailSim`: still R135; newer only on the user's word.
+- **For the next build:** thinning the platforms by the hour (02:30 is too busy), the renderer's 1 to 3 ms while trains move, the search of `gather-shader-cache.mjs --check` made stricter, `docs/walking.md` "Known".
+- **Newer than R136:** the timetable PC's day of 733 trains (merge 18f961fad of 68681b789, with both patches), announcements for it (5,285 clips), stations on foot and their furniture, sky and light, rain at the windows, custom service (`docs/custom-service.md`).
+- **The new day's checks** (`docs/whole-map/main-pc-733.md`), done: full suite (3,284 passed; the one failure was the missing voices, since spoken), seal, states in place; ten stretches that once stopped every second, step by step (`docs/performance.md`);
+  V and Page Down in WAG-9, WAG-12B and the orange train without a freeze; their cabs, outside and far form; plan map at 18:30; names in the service browser. Three starts more for the shader cache (`orange-rain`, `wag9-dawn`, `wag12-night`).
+  In the finished package: frame rate at 18:30 and 10:20, the orange train and a game saved in R136, all looked at.
+- **Mended on the way:** the outside camera stood inside the next coach on some headings (`game/controller_camera.gd` `heading`); light engines offered a ride and an empty rake; a train without a number of its own is announced as "a special train".
+- **Windows** (29 Dec): at night coach and cab windows mirror the lit inside, with the people in it. By day the glass of AC coaches is dark and mirroring from outside, near and far. The orange Vande Bharat no longer changes the blue one's headrests. `docs/window-mirrors.md`.
+- **Glass of the gj94 stock** (Humsafar, Tejas, Garib Rath, Vistadome and others): one sees into the lit coach at dusk and at night, glass on both sides (`game/turned_panes.gd`, made by `tools/bake_turned_panes.gd`; bake again when a model changes). `docs/window-mirrors.md`.
+- **Also joined on 29 December:** stations (wider outer platforms, walls, people, light under the roofs, roof steel), lamps' shadows and hidden parts of trains, an autosave without a halt (`docs/performance.md`, "The five-minute save"), signs in the coaches turned the right way, Hindi shaped as it is written (`tools/hindi_words.gd`), roofs that follow their island. All agents' work is in.
+- **For the timetable PC:** what is left over 60 ms in a step is `service_entry` (66 to 127 ms, a train entering the railway) and now and then `e.candidates`. `tools/tt_builder/check` has copies in `game/custom/` (routing, running): `test_custom_service.gd` fails when they drift apart, so a change there is made in both.
+  WAG-9 trains run with the WAP-7's performance. After a last stop at Pollachi an empty train stood for 80 minutes: its yard is at Madurai. L001 and other trains of the first minutes come out of the depot after their departure (spawned 00:00:02). Still open from before: overtakes not in `passers`;
+  the autosave's capture belongs in `sim/world_snapshot.gd` `capture()`; it stands in `game/autosave_capture.gd` for now, and a new saved field must be added there too (`docs/performance.md`);
+  guessed bridges in cuttings (217287, 230428, 232771, 237171, 258246) and two in tunnels; four roads that end where the railway has no bridge.
+- **Open to the user:** the list of 21 trains of the custom service (`game/custom/consists.gd`); the guessed widths of outer platforms (`docs/platform-width.md`, once joined); standing water between the tracks after long rain (off).
+
+## 28 December 2026, evening - for R137: stations on foot, sky and light, track edges, windows (under way)
+
+- **Asked** (the user): collect more before R137, in this order: footbridges so that all stations can be walked from end to end; sky and light; track edges; windows.
+- **Joined and tested on `next/real-scenery`** (feature tests; the full run comes before the build): roads by the water (15 more gates), stations on foot (`docs/walking.md`, `game/station_walk*.gd`), clouds, eyes that adapt, headlight in tunnels, glow of towns (`docs/day-night.md`, `docs/headlights.md`), twelve plant shapes in 76 dresses (`docs/track-edges.md`), far sleepers, red cuttings.
+- **Still with the agents:** ground mist and drifting hyacinth (`next/edges2`), the lit inside mirrored in night windows and rain on ICF windows (`next/windows`), frame and load time of the stations on foot.
+- **The user on the 30 guessed halts** (bridge or foot crossing, `docs/walking.md`): keep the guesses for now.
+- **Draft notes:** `docs/r137-release-notes.md`. The overhead wire's masts moved at the halts: the build makes the prepared railway again by itself.
+
+## 28 December 2026, afternoon - R136: overgrown track edges, roads under and over the line, lakes in one piece
+
+- **R136**: `docs/r136-release-notes.md`, `docs/builds.md`. Saves from R134 and R135 load. `sim/`, the route data and the native library are untouched.
+- **Merged for it:** track edges (`docs/track-edges.md`: `game/track_edges.gd`, `water_mat.gd`, `sight_lines.gd`), the 25 crossings on or beside railway bridges and every wide road that crossed without gate or bridge, round corners of raised roads, one level for each lake (`docs/road-shifts.md`), damp plants, cloudy nights, light and windows of coaches.
+- **The user should playtest:** the coast line by day (plants at the edge, water hyacinth), the dry side beyond Palakkad, the roads at Trivandrum and Shoranur, a lake such as Paravur, a cloudy night from the cab; whether the edges are too thick or too thin.
+- **Under way for the build after it** (`real/roads2`, rebuilding): 15 more gates of the map; roads under the railway that lay below water (13 end, 1 goes through at 941,2724); 20 roads under bridges dug to their proper depth.
+- **After R136, for the next build:** far sleepers no longer light up as a bright slab in the headlight from 125 m on (the user's question; `docs/headlights.md`). Red cuttings no longer show a checked cloth (`geographic_ground.gdshaderinc`: layers wander and are faint, water stains only in places).
+- **For the timetable PC:** WAG-9 and WAG-12B stand in neither `CHOICES` nor `LOCOMOTIVES` of `sim/stock/ported_stock.gd`: their cabs are ready; the first simulation step after a start at a time takes up to about 240 ms (L217 at 21:10).
+- **Public repo** `gj94/IndianRailSim`: R135 with `showcase/` (28 December, the user's word). R136 only when the user says so.
+- **To watch:** `Invalid Task ID` (`worker_thread_pool.cpp:408`), two lines once while a journey loaded; no harm seen, cause not traced.
+- **For later:** plants at the edges repeat (nine kinds), hyacinth that drifts, ground mist, far land too bright a green from high up, flyovers in towns, Uppidamood's bridge on its hill, `structure_field.gd` (sound) does not know the new road decks.
+- **Open to the user:** standing water between the tracks after long rain (off); `C:/.local/tex`, eight stray test pictures.
+
 ## 28 December 2026, morning - R135: real bridges, smoother roads, rain that comes and goes
 
 - **R135**: `docs/r135-release-notes.md`, `docs/builds.md`. Saves from R134 load. `sim/`, the route data and the native library are untouched.
@@ -40,6 +82,14 @@
 - **Headlights** (the user, 28 December: do the lights stand where the lamps are; brightness, reach and angles as in real life): they stood at one place on every train. Now at the lamps of each model,
   with a beam from RDSO's own figure, 3.2 lux at 305 m (`docs/headlights.md`, `game/headlamp_places.gd`). Playtest: a night run in a WAP-7, a MEMU and a Vande Bharat; dim and bright; an oncoming train.
 - **Public IndianRailSim** is at R133 (4b8c18d3), tried from a copy first. **Ideas** for later: `docs/ideas-after-r133.md` (a trip with a ticket is the first pick; not begun).
+
+## 28 December 2026 - the orange Vande Bharat, on next/vb-orange. Not seen on a screen yet
+
+- **Asked** (the owner): an orange Vande Bharat in the same detail as the blue one, to ship after the timetable.
+- **Made:** `vb8o` and `vb16o`: the blue train's cars with orange and grey paint, lettering and changed seats and toilets put on as they are built. How it looks, how sure that is, where it runs in Kerala and what was guessed: `docs/vb-orange.md`.
+- No timetable uses it. For the main PC: `docs/vb-orange-main-pc.patch` (names in the service list), and a reseal of the day by replay, because `sim/stock/ported_stock.gd` changed.
+- **Playtest:** section 6 of `docs/vb-orange.md`; first the nose and the cab side by day, then the change to the far form at 200 m.
+- **Next:** book it on the Kottayam, Alappuzha and Bengaluru services when the timetable is next made; the silver-nosed first train, if wanted.
 
 ## 27 December 2026 - R133: working cabs for every train, lighter trains far away
 

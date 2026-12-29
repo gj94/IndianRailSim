@@ -319,6 +319,12 @@ func write_time(w: RailWorld, timeline: Dictionary) -> bool:
 	timeline.states.append(row)
 	return true
 
+## The place a wait is written down for: "STKT_P3" -> "STKT"; a block of the line keeps its
+## name ("PLL_PGT_D6" was cut to "PLL", the station behind, wherever the next one begins with P).
+static func place_of(edge: String) -> String:
+	var at := edge.rfind("_P")
+	return edge.left(at) if at>0 and edge.substr(at+2).is_valid_int() else edge
+
 func observe_station_waits(w: RailWorld, held_id: String) -> void:
 	# Accumulate by booked call or signal, including multiple blockers/brief
 	# creeps. Exclude scheduled dwell, passenger exchange and injected pauses.
@@ -330,7 +336,7 @@ func observe_station_waits(w: RailWorld, held_id: String) -> void:
 		var signal_id: String=w.next_signal(t).get("id",t.path[0].edge)
 		var key:="%s:call:%d" % [t.id,t.timetable.index] if booked else t.id+":signal:"+signal_id
 		var rows: Dictionary=call_waits if booked else signal_waits
-		if not rows.has(key):rows[key]={id=t.id,call=t.timetable.index,station=t.path[0].edge.get_slice("_P",0),signal_id="" if booked else signal_id,seconds=0.0,reasons={}}
+		if not rows.has(key):rows[key]={id=t.id,call=t.timetable.index,station=place_of(t.path[0].edge),signal_id="" if booked else signal_id,seconds=0.0,reasons={}}
 		var row: Dictionary=rows[key]
 		var reason: String=w.dispatcher().states.get(t.id,{}).get("reason",t.status)
 		row.seconds+=2

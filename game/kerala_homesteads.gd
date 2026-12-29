@@ -136,7 +136,7 @@ static func _plot(c, catalog: Dictionary, abs_at: Vector2, at: Vector2, along: V
 	if c.geo.vegetation_clearance!=null:
 		var envelope:=PackedVector2Array()
 		for p in ring:envelope.append(p+Vector2(c.origin.x,c.origin.z))
-		if not c.geo.vegetation_clearance.clear_polygon(envelope,2.0):return {}
+		if not preload("res://game/platform_back.gd").leaves(c.geo.vegetation_clearance,envelope,2.0):return {}
 	# Steep ground would need a retaining plinth taller than a homestead has.
 	var heights:=[]
 	for p in ring:heights.append(c._ground(p.x,p.y))

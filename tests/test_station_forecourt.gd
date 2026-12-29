@@ -202,3 +202,18 @@ func test_off_switch_and_every_kind_preloaded():
 		if not assets.has(kind):return "%s is not preloaded (docs/thread-audit.md)" % kind
 	if not FileAccess.file_exists("res://assets/models/scenery/%s.glb" % Forecourt.KINDS.keys()[0]):return "Models not built"
 	return true
+
+## A stand-in building's paved apron has lamp posts along its outer edge, inside it and clear of the tea shop
+## (station_precinct_view.gd standin_forecourt()): 104 stations had none.
+func test_an_apron_has_lamp_posts_clear_of_the_tea_shop():
+	var Plan:=preload("res://game/station_precinct_plan.gd")
+	for half: float in [16.0,20.0,44.0]:
+		var plan:={standin=true,halt=false,half=half,outer=-17.0,building=Vector3(100,5,200),basis=Basis(Vector3.UP,.7)}
+		var posts: Array[Vector3]=Plan.apron_posts(plan)
+		if posts.size()<2:return "%d posts on an apron %.0f m wide" % [posts.size(),half*2]
+		for at in posts:
+			var local: Vector3=plan.basis.inverse()*(at-plan.building)
+			if absf(local.x)>half-1.0 or local.z<-17.0 or local.z>-16.0:return "a post stands at %s" % local
+			if absf(local.x-minf(15.0,half-1.8))<2.0:return "a post stands in the tea shop"
+	if not Plan.apron_posts({standin=true,halt=true}).is_empty():return "a halt has forecourt lamps"
+	return true

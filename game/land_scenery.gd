@@ -45,6 +45,7 @@ const HOLDING_REACH := 170.0
 const ROW := 6.4            # rubber: between rows
 const ALONG := 3.4          # rubber: along a row
 const ARECA_STEP := 2.7
+const Mats := preload("res://game/water_mat.gd")
 const HYACINTH := 120       # hyacinth mats a tile at most
 
 static var OFF := OS.get_environment("TRAIN_GAME_LAND_OFF") == "1"
@@ -472,7 +473,8 @@ static func _waters(c, out: Dictionary, counts: Dictionary) -> void:
 		if (small_pond or kind == WaterSurface.KIND_CANAL) and not polys.is_empty() and not polys[0].is_empty():
 			var first: Array = polys[0][0]
 			var key := Vector2(first[0][0], first[0][1]) + o
-			if _h(key, 173) < (.45 if small_pond else .5):
+			if not Mats.OFF and (kind == WaterSurface.KIND_CANAL or _h(key, 173) < .45): pass # game/water_mat.gd grows it over
+			elif _h(key, 173) < (.45 if small_pond else .5):
 				_carpet(c, out, counts, polys[0][0], geometry, level)
 				continue
 		for poly: Array in polys:
@@ -504,14 +506,20 @@ static func _waters(c, out: Dictionary, counts: Dictionary) -> void:
 						if _barge(c, out, p, n, t, geometry, level): counts.barges += 1; continue
 					# Hyacinth drifts: clumped along still banks.
 					# (A fringe along the bank: each mat's long side to the shore, overlapping the next.)
-					if counts.hyacinth < HYACINTH and kind != WaterSurface.KIND_RIVER and _clump(ap) > .52:
+					if Mats.OFF and counts.hyacinth < HYACINTH and kind != WaterSurface.KIND_RIVER and _clump(ap) > .52:
 						var scale := lerpf(.75, 1.25, _h(ap, 191))
 						var at := p + n * lerpf(1.3, 2.0, _h(ap, 193)) * scale
 						if _afloat(c, at, 1.4 * scale, geometry):
 							_put(out, "land_hyacinth_mat", Vector3(at.x, level + WaterSurface.LIFT - .02, at.y), atan2(-t.y, t.x) + (_h(ap, 197) - .5) * .5, Vector3(scale, 1.0, scale))
 							counts.hyacinth += 1
 
-	_canal_lines(c, out, counts)
+	if Mats.OFF: _canal_lines(c, out, counts)
+	# What the mats keep off (game/water_mat.gd): each net's and barge's water, tile-local x, z, radius.
+	var things := []
+	for t: Transform3D in out.get("land_cheena_vala", []): things.append(Vector3(t.origin.x - t.basis.z.x * 10.0, t.origin.z - t.basis.z.z * 10.0, 12.0))
+	for t: Transform3D in out.get("land_kettuvallam", []):
+		for k in [-6.0, 0.0, 6.0]: things.append(Vector3(t.origin.x + t.basis.z.x * k, t.origin.z + t.basis.z.z * k, 5.0))
+	if not things.is_empty(): c.root.set_meta("water_things", things)
 
 ## Hyacinth on the canals, drains and ditches mapped as lines (drawn as a ribbon about
 ## 2.4 m wide on the ground): long narrow mats along them where it has drifted in.

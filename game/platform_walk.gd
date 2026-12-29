@@ -3,7 +3,20 @@ extends RefCounted
 ## Any stopped train standing at the walker's platform can be boarded, not only the
 ## session's (docs/on-foot.md): boarding another train makes it the session's train, with
 ## the player its passenger (main.gd `_board_train`); stepping off unties (`_untie`).
+##
+## At a station whose surface is worked out (station_walk.gd, on a thread of its own, from the
+## moment the player is on foot there) the walker is on that: islands from edge to edge, ramps,
+## the footbridge, the way to the station's front. `spot` is then where they stand; `surface`
+## and `position` stay the nearest place on a platform's face, which is what the rest of the
+## game reads and a saved game can say (docs/walking.md). Whoever sets those two (a train left,
+## a game loaded, a door offered) moves the walker there.
 const Surface := preload("res://game/platform_navigation.gd")
+const Walk := preload("res://game/station_walk.gd")
+const Steps := preload("res://game/station_walk_steps.gd")
+const Threads := preload("res://game/own_thread.gd")
+const STAIR_UP := .68        # of the pace on the level
+const STAIR_DOWN := .8
+const SETTLE := 12.0         # how fast the eyes follow the floor's height, a second
 static var _doors := {}
 var walk
 var game
@@ -14,16 +27,126 @@ var _surfaces := {}
 var _entry_points := {}
 var _target := {}
 var _refresh := 0.0
+var net                      # the station's surface once it is there, else null
+var spot := Vector3.INF      # the feet, in the net's frame; INF while the net is not in use
+var ground := {}             # what is underfoot (station_walk.gd under())
+var steps := Steps.new()
+var _eye_floor := 0.0
+var _job := 0
+var _job_code := ""
+var _made := {}              # code -> net, the last few
+var _seen_surface
+var _seen_position := Vector2.INF
+var _tell := 0.0
+var _look := 0.0
 
 func _init(owner) -> void:
 	walk=owner;game=walk.game
+	_back_prompt.call_deferred()
 	if _doors.is_empty():_doors=JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/exterior_doors.json"))
+
+func _back_prompt() -> void:
+	if is_instance_valid(walk):preload("res://game/prompt_backing.gd").put(walk._prompt)
 
 func origin() -> Vector3:
 	return game.wv.coordinate_origin if game.geographic_drive else Vector3.ZERO
 
 func camera_transform() -> Transform3D:
+	if on_net():return Transform3D(Basis.IDENTITY,net.origin-origin()+Vector3(spot.x,_eye_floor+walk.eye_height,spot.z))
 	return Transform3D(Basis.IDENTITY,surface.point(position,origin())+Vector3.UP*walk.eye_height)
+
+## Whether the walker is on the station's worked-out surface, and nobody has put them elsewhere.
+func on_net() -> bool:
+	return net!=null and spot.is_finite() and surface==_seen_surface and position==_seen_position
+
+## The feet, in the picture's coordinates.
+func here() -> Vector3:
+	return net.origin-origin()+spot if on_net() else surface.point(position,origin())
+
+## Which part of the station: "platform", "ramp", "stair", "bridge", "crossing", "front" or "path".
+func part() -> String:
+	return String(ground.get("kind","platform")) if on_net() else "platform"
+
+## The surface of the station the walker is at: asked for, waited for without waiting, taken.
+func _keep_net() -> void:
+	if not game.geographic_drive or surface==null or str(surface.edge).is_empty() or game.wv==null or not game.wv.has_method("_worker_data") or game.wv.geo==null:return
+	if _job!=0:
+		if not Threads.is_task_completed(_job):return
+		Threads.wait_for_task_completion(_job);_job=0
+	if net==null or net.code!=surface.code:
+		spot=Vector3.INF
+		net=_made.get(surface.code)
+		if net==null:
+			for station in game.world.stations:
+				if String(station.get("code",""))!=surface.code:continue
+				preload("res://game/station_calls.gd").know(game.world)
+				_job_code=surface.code
+				_job=Threads.add_task(_make.bind(game.world,station,game.wv._worker_data(),_made),false,"Station surface")
+			return
+	if surface!=_seen_surface or position!=_seen_position:_seat()
+
+static func _make(world,station: Dictionary,geo,into: Dictionary) -> void:
+	Steps.read()
+	var made=Walk.build(world,station,geo)
+	(func():
+		if into.size()>3:into.clear()
+		into[String(station.code)]=made).call_deferred()
+
+## Onto the net where `surface` and `position` say.
+func _seat() -> void:
+	_seen_surface=surface;_seen_position=position
+	spot=net.from_face(surface,position)
+	if spot.is_finite():_eye_floor=spot.y;ground=net.under(spot);_tell=0.0
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_PREDELETE and _job!=0:Threads.wait_for_task_completion(_job)
+
+## One frame on the net: `by` metres in the plan. `surface` and `position` follow.
+func _go(by: Vector2,delta: float,running: bool) -> void:
+	var before:=spot
+	if by!=Vector2.ZERO:
+		if ground.get("kind","")=="stair":
+			# Up is slower than down; across it, as on the level.
+			var f: Vector3=net.stair_line.f
+			var down:=by.normalized().dot(Vector2(f.x,f.z))
+			by*=lerpf(1.0,STAIR_DOWN if down>0 else STAIR_UP,absf(down))
+		spot=net.move(spot,by)
+	if not net.links.is_empty():
+		_look-=delta
+		if _look<=0:
+			_look=.25
+			if net.by_crossing(spot,40.0):net.look_out(preload("res://game/level_crossing_view.gd").trains_of(game.world))
+			else:net.dues.clear()
+		# Nobody is run over: they step off the track as the train comes.
+		var off: Vector3=net.off_track(spot)
+		if off!=Vector3.ZERO:
+			for i in ceili(2.6*minf(delta,.1)/.08):spot=_stepped(spot,off*minf(.08,2.6*minf(delta,.1)))
+	if spot!=before or ground.is_empty():ground=net.under(spot)
+	_eye_floor=lerpf(_eye_floor,spot.y,1.0-exp(-SETTLE*delta))
+	_eye_floor=clampf(_eye_floor,spot.y-.3,spot.y+.3)
+	steps.walked(walk,Vector2(spot.x-before.x,spot.z-before.z).length(),ground.get("sound","platform"),ground.get("kind","")=="stair",running)
+	_tell-=delta
+	if ground.get("nav")!=null and ground.nav.allowed(ground.place):
+		if ground.nav.edge!=surface.edge or not is_equal_approx(ground.nav.side,surface.side):surface=ground.nav
+		position=ground.place
+	elif spot!=before and _tell<=0:
+		_tell=.4
+		var near: Dictionary=net.nearest_face(spot)
+		if not near.is_empty():surface=near.nav;position=near.place
+	_seen_surface=surface;_seen_position=position
+
+func _stepped(from: Vector3,by: Vector3) -> Vector3:
+	var to: Vector3=net.stand(from.x+by.x,from.z+by.z,from.y,false)
+	return to if to.is_finite() else from
+
+## What the foot crossing says to somebody at it, or "".
+func _crossing_text() -> String:
+	if net.dues.is_empty() or not net.by_crossing(spot,9.0):return ""
+	var due: float=net.dues.min()
+	if due<=0:return "A train is on the foot crossing · wait until it has gone"
+	if due<net.Crossing.HOLD:return "Train coming · keep off the track"
+	if due<net.Crossing.WARN:return "A train is near · look both ways"
+	return "Foot crossing · look both ways"
 
 ## The train view a door belongs to: the session's unless another is given.
 func _view(view):
@@ -92,8 +215,18 @@ func _door_label(view,car: int) -> String:
 	if t.service_complete:return "Board %s · %s, terminated here" % [name,t.id]
 	return "Board %s · %s to %s" % [name,t.id,str(t.journey.get("destination",t.destination))]
 
+## A face the walker can step to a door from: their own, and across an island its other one.
+func _reaches(other) -> bool:
+	if other.edge==surface.edge:return is_equal_approx(float(other.side),float(surface.side)) or not on_net()
+	return on_net() and net.navs.any(func(nav):return nav.edge==other.edge and is_equal_approx(nav.side,other.side)) and _same_island(other)
+
+func _same_island(other) -> bool:
+	var station: Dictionary=net.station
+	return preload("res://game/station_platform_bands.gd").face(station,surface.edge,surface.side).get("partner","")==other.edge
+
 func boarding_target() -> Dictionary:
-	var here: Vector3=surface.point(position,origin())
+	var here:=here()
+	if on_net() and part() not in ["platform","ramp"]:return {}
 	var forward:=Basis(Vector3.UP,game.cam._look.x)*Vector3.FORWARD
 	if game.station_boards!=null:
 		var screen: Dictionary=game.station_boards.target(game.get_viewport().get_camera_3d().global_transform)
@@ -103,7 +236,7 @@ func boarding_target() -> Dictionary:
 			if view.cars[car].global_position.distance_squared_to(here)>400: continue
 			for door in doors(car,view):
 				var berth:=dock(car,door,view)
-				if berth.is_empty() or berth.surface.edge!=surface.edge: continue
+				if berth.is_empty() or not _reaches(berth.surface): continue
 				var local:=Vector3(door.point[0],1.3,door.point[1])
 				var delta: Vector3=view.cars[car].to_global(local)-here
 				delta.y=0
@@ -117,22 +250,23 @@ func boarding_target() -> Dictionary:
 ## {view, car, door, point (on this surface), distance}.
 func nearest_door(reach: float=450.0) -> Dictionary:
 	if surface==null or str(surface.edge).is_empty():return {}
-	var here: Vector3=surface.point(position,origin())
+	var here:=here()
 	var best:={}
 	for view in _standing_views():
 		for car in view.cars.size():
 			if view.cars[car].global_position.distance_to(here)>reach: continue
 			for door in doors(car,view):
 				var berth:=dock(car,door,view)
-				if berth.is_empty() or berth.surface.edge!=surface.edge or not is_equal_approx(float(berth.surface.side),float(surface.side)): continue
-				if not surface.allowed(berth.point) or entry_point(car,door,view).is_empty(): continue
-				var d: float=position.distance_to(berth.point)
-				if best.is_empty() or d<best.distance:best={view=view,car=car,door=door,point=berth.point,distance=d}
+				if berth.is_empty() or not _reaches(berth.surface): continue
+				if not berth.surface.allowed(berth.point) or entry_point(car,door,view).is_empty(): continue
+				var there: Vector3=berth.surface.point(berth.point,origin())
+				var d:=Vector2(there.x-here.x,there.z-here.z).length()
+				if best.is_empty() or d<best.distance:best={view=view,car=car,door=door,point=berth.point,distance=d,surface=berth.surface}
 	return best
 
 ## The walker steps to a door found by `nearest_door`, facing it.
 func step_to(found: Dictionary) -> void:
-	position=found.point
+	surface=found.get("surface",surface);position=found.point
 	var here: Vector3=surface.point(position,origin())
 	var target: Vector3=found.view.cars[found.car].to_global(Vector3(found.door.point[0],1.3,found.door.point[1]))
 	var to:=target-here
@@ -171,7 +305,9 @@ func board(berth: Dictionary) -> bool:
 	var view=berth.get("view",game.tv)
 	if view.train.speed>.05: return false
 	var fresh:=dock(berth.car,berth.door,view)
-	if fresh.is_empty() or fresh.surface.edge!=surface.edge or position.distance_to(fresh.point)>2.4: return false
+	if fresh.is_empty() or not _reaches(fresh.surface): return false
+	var apart: Vector3=fresh.surface.point(fresh.point,origin())-here()
+	if Vector2(apart.x,apart.z).length()>2.4 or absf(apart.y)>.6: return false
 	var found:=entry_point(berth.car,berth.door,view)
 	if found.is_empty(): return false
 	var forward: Vector3=-game.cam._target().basis.z
@@ -196,6 +332,8 @@ func board(berth: Dictionary) -> bool:
 	return true
 
 func update(delta: float) -> void:
+	_keep_net()
+	if walk._prompt.get_child_count()==0:_back_prompt()
 	var pad: Vector2=game.controller.walk_input() if game.controller!=null else Vector2.ZERO
 	var keys: Vector2=walk._keyboard_move()
 	if game.station_boards!=null and game.station_boards.panel_open():
@@ -205,10 +343,13 @@ func update(delta: float) -> void:
 	else:
 		var input: Vector2=(keys+pad).limit_length()
 		var direction:=Basis(Vector3.UP,game.cam._look.x)*Vector3(input.x,0,input.y)
-		var tangent: Vector3=game.world.graph.tangent(surface.edge,position.x,1)
-		var right: Vector3=tangent.cross(Vector3.UP)*surface.side
-		var speed:=.65 if walk.crouched else (2.8 if Input.is_physical_key_pressed(KEY_SHIFT) or (game.controller!=null and game.controller.walk_running()) else 1.4)
-		position=surface.move(position,Vector2(direction.dot(tangent),direction.dot(right))*speed*minf(delta,.1))
+		var running: bool=not walk.crouched and (Input.is_physical_key_pressed(KEY_SHIFT) or (game.controller!=null and game.controller.walk_running()))
+		var speed:=.65 if walk.crouched else (2.8 if running else 1.4)
+		if on_net():_go(Vector2(direction.x,direction.z)*speed*minf(delta,.1),delta,running)
+		else:
+			var tangent: Vector3=game.world.graph.tangent(surface.edge,position.x,1)
+			var right: Vector3=tangent.cross(Vector3.UP)*surface.side
+			position=surface.move(position,Vector2(direction.dot(tangent),direction.dot(right))*speed*minf(delta,.1))
 	walk.eye_height=move_toward(walk.eye_height,.94 if walk.crouched else 1.58,delta*3.6)
 	walk._fade_time=maxf(0,walk._fade_time-delta)
 	walk._fade.color.a=clampf(walk._fade_time/.22,0,1)
@@ -218,6 +359,7 @@ func update(delta: float) -> void:
 	var pad_on: bool=game.hud.controller_active
 	var control: String="A" if pad_on else "Left click"
 	if not _target.is_empty():walk._prompt.text=control+" · "+_target.label
+	elif on_net() and not _crossing_text().is_empty():walk._prompt.text=_crossing_text()
 	elif game.get("player_tied")==false:
 		walk._prompt.text="On foot · walk to a door of a train standing here to board it · "+("hold View" if pad_on else "F12")+" departure boards"
 	else:

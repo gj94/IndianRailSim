@@ -15,6 +15,7 @@ static func _next(tt) -> int: return tt.index + (1 if tt.at_stop else 0)
 func pick(w: RailWorld, ctx: Dictionary) -> Dictionary:
 	var now := w.clock_seconds()
 	var trains := Places.running(w, ctx.get("train", "")).filter(func(t):
+		if preload("res://sim/stock/ported_stock.gd").light_engine(t.stock_kind): return false # nobody aboard
 		var tt = t.timetable
 		var i := _next(tt)
 		# Not its last call, where it stands anyway, nor one where the driver has to change ends.

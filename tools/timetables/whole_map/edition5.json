@@ -1,0 +1,62 @@
+{
+ "what": "Fifth edition, 28 December 2026: the fourth after its trial days (docs/whole-map/planner.md). No train left out.",
+ "base": "4",
+ "changes": [
+  {
+   "key": "12697",
+   "at": "22:29",
+   "within": 3,
+   "why": "L146 could not leave Madukkarai at 22:49: this one was coming the other way across its road 2.5 min behind. 11 min earlier, nearer its published 22:20 from Coimbatore"
+  },
+  {
+   "key": "06004",
+   "at": "09:38",
+   "within": 3,
+   "why": "held at Kollam for a Vande Bharat it was to be passed by with 8 min to spare; it goes ahead of it now, nearer its own time"
+  },
+  {
+   "key": "Z03A",
+   "at": "11:11",
+   "within": 3,
+   "why": "held at Kollam while two trains that end there came in; it goes well before them"
+  },
+  {
+   "key": "56101",
+   "at": "15:08",
+   "within": 3,
+   "why": "its rake came 3 min after its time and it no longer reached Varkala before the Vande Bharat: 5 min more to spare there"
+  },
+  {
+   "key": "66608",
+   "at": "15:07",
+   "within": 3,
+   "why": "its road at Palakkad Town was still taken when it was to start, 10 min late; another road, and 6 min before its published time"
+  }
+ ],
+ "starts": [
+  "16362",
+  "20636",
+  "X-NCJTEN",
+  "56609",
+  "Z23B",
+  "16730",
+  "Z22A",
+  "Z07A",
+  "Z05A",
+  "Z52B",
+  "66624",
+  "17422",
+  "56302",
+  "56307",
+  "06118",
+  "06122"
+ ],
+ "within": 60,
+ "spread": {
+  "atOnce": 131,
+  "within": [
+   150
+  ]
+ },
+ "many": true
+}

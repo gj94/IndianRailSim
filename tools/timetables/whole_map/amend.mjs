@@ -76,3 +76,16 @@ export function startsAtRisk(w, day, trains, least = 360) {
   for (const [r, l] of on) { l.sort((a, b) => a.arr - b.arr || a.t.index - b.t.index); l.forEach((s, i) => { const q = l[i + 1]; if (s.start && !s.lead && q && !q.start && q.arr - q.hand - s.dep < least) out.push({ key: s.t.key, road: w.roads[r].id, at: s.dep, next: q.t.key, room: q.arr - q.hand - s.dep }); }); }
   return out.sort((a, b) => a.room - b.room);
 }
+
+// For each such start: the train itself, or the one that comes next, on another road, all times kept, where that takes the risk away and
+// brings no other.
+export function safer(w, runs, day, trains, say = () => {}) {
+  const by = new Map(trains.map(t => [t.key, t])), risk = () => startsAtRisk(w, day, trains), sum = l => l.reduce((s, x) => s + 360 - x.room, 0); let done = 0;
+  for (const s of risk()) for (const key of [s.key, s.next]) {
+    const t = by.get(key), p = day.plans.get(t.index), before = sum(risk()), at = p.stands.find(x => w.roads[x.road].id === s.road); if (!at || !risk().some(x => x.key === s.key)) continue;
+    day.lift(t); let q = null;
+    for (const r of day.usable(t, at.k).filter(r => r !== at.road).sort((a, b) => day.across(t, at.k, a) - day.across(t, at.k, b) || a - b)) { q = onRoad(w, runs, day, t, p, at.k, r); if (!q) continue; day.lay(t, q); if (sum(risk()) < before) break; day.lift(t); q = null; }
+    if (q) { done++; say(`  start at less risk: ${key} on ${w.roads[q.stands.find(x => x.k === at.k).road].id}, not ${s.road}`); } else day.lay(t, p);
+  }
+  return done;
+}

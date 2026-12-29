@@ -1,7 +1,7 @@
 extends RefCounted
 ## Local browsing preferences only. Never writes authored services or railway state.
-const STOCK_KEYS:=["","icf","lhb","vb8","vb16","ab2","named","unit","diesel"]
-const STOCK_LABELS:=["All trains","ICF rakes","LHB rakes","Vande Bharat · 8","Vande Bharat · 16","Amrit Bharat 2.0","Tejas, Humsafar and other named rakes","MEMU, DEMU and EMU","Diesel-hauled"]
+const STOCK_KEYS:=["","icf","lhb","vb8","vb16","ab2","named","unit","diesel","goods"]
+const STOCK_LABELS:=["All trains","ICF rakes","LHB rakes","Vande Bharat · 8","Vande Bharat · 16","Amrit Bharat 2.0","Tejas, Humsafar and other named rakes","MEMU, DEMU and EMU","Diesel-hauled","Goods locomotives and light engines"]
 const Stock:=preload("res://sim/stock/ported_stock.gd")
 const Days:=preload("res://persistence/operating_days.gd")
 var favourites: Array[String]=[]
@@ -48,7 +48,7 @@ func accepts(row: Dictionary, day: String, query: String) -> bool:
 	if through_only and not covers_full_route(row):return false
 	var haystack: String=(row.get("name","")+" "+row.id+" "+row.get("origin","")+" "+row.get("destination","")+" "+row.get("stock","")).to_lower()
 	# Match visible stock names and station calls as independent search words.
-	if row.get("stock","") in ["vb8","vb16"]:haystack+=" vande bharat"
+	if row.get("stock","") in ["vb8","vb16","vb8o","vb16o"]:haystack+=" vande bharat"
 	elif row.get("stock","")=="ab2":haystack+=" amrit bharat wap-5 wap5 push-pull"
 	# Every family is searchable by its label: "tejas", "wdp-4d", "memu", "diesel"...
 	var label: String=str(preload("res://sim/stock/ported_stock.gd").LABELS.get(row.get("stock",""),"")).to_lower()
@@ -61,14 +61,16 @@ func accepts(row: Dictionary, day: String, query: String) -> bool:
 	return true
 
 ## Browser groups: a rake family whichever locomotive hauls it, the named
-## fixed rakes, the multiple units, and anything behind a diesel.
+## fixed rakes, the multiple units, anything behind a diesel, and the goods locomotives.
 static func in_group(group: String, family: String) -> bool:
 	match group:
 		"icf","lhb":return Stock.base(family)==group
+		"vb8","vb16":return Stock.ORANGE.get(family,family)==group # in either colour
 		"named":return Stock.IR_RAKES.has(family)
 		"unit":return Stock.IR_UNITS.has(family)
-		"diesel":
+		"diesel","goods":
 			var loco: String=Stock.LOCO_VARIANTS[family][1] if Stock.LOCO_VARIANTS.has(family) else (Stock.IR_RAKES[family][0] if Stock.IR_RAKES.has(family) else "")
+			if group=="goods":return loco.begins_with("wag") or Stock.light_engine(family)
 			return loco in Stock.DIESELS or family=="demu"
 	return family==group
 

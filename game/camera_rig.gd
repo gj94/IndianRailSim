@@ -45,6 +45,8 @@ var free_speed := 8.0
 var cab_transform: Callable     # () -> Transform3D
 var passenger_transform: Callable
 var follow_point: Callable      # () -> Vector3
+var follow_heading: Callable    # () -> float: the followed train's yaw; the chase camera turns with it on a curve
+var _follow_heading_last := 0.0
 
 var _blend := 1.0
 var _from := Transform3D()
@@ -214,6 +216,21 @@ func _target() -> Transform3D:
 	return Transform3D(Basis.looking_at(target - pos, Vector3.UP), pos)
 
 
+## One step of the camera that follows a train: carried with it, and turned with it on a curve.
+func follow_step(delta: float) -> void:
+	var anchor: Vector3 = follow_point.call()
+	if _follow_anchor_valid:
+		pivot += anchor - _follow_anchor
+	pivot = pivot.lerp(anchor, 1.0 - exp(-4.0 * delta))
+	if follow_heading.is_valid():
+		var way: float = follow_heading.call()
+		var turned := wrapf(way - _follow_heading_last, -PI, PI)
+		if _follow_anchor_valid and absf(turned) < .2: yaw += turned # (more than that is another train)
+		_follow_heading_last = way
+	_follow_anchor = anchor
+	_follow_anchor_valid = true
+
+
 func _process(delta: float) -> void:
 	if mode == Mode.WALKING and walking_transform.is_valid():
 		pivot=(walking_transform.call() as Transform3D).origin
@@ -223,13 +240,7 @@ func _process(delta: float) -> void:
 		pivot = (passenger_transform.call() as Transform3D).origin
 	if mode == Mode.CAB and cab_transform.is_valid():
 		pivot = (cab_transform.call() as Transform3D).origin
-	if mode == Mode.OVERVIEW and follow and follow_point.is_valid():
-		var anchor: Vector3 = follow_point.call()
-		if _follow_anchor_valid:
-			pivot += anchor - _follow_anchor
-		pivot = pivot.lerp(anchor, 1.0 - exp(-4.0 * delta))
-		_follow_anchor = anchor
-		_follow_anchor_valid = true
+	if mode == Mode.OVERVIEW and follow and follow_point.is_valid(): follow_step(delta)
 	else:
 		_follow_anchor_valid = false
 	if mode == Mode.OVERVIEW and free_flight and tethered and tether_transform.is_valid():

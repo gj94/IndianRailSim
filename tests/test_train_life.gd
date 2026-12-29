@@ -393,7 +393,7 @@ func test_the_manager_peoples_a_train_near_the_camera_and_lets_it_go_far_away():
 		camera.global_position = (view.cars[-1] as Node3D).global_position + Vector3(0, 2.5, -8)
 		for i in 260: manager._process(.05)
 		# (His people are made on the pool: with every core busy they can be later than that.)
-		for i in 300:
+		for i in 3000:
 			var tail = entry.rigs[entry.rigs.size() - 1]
 			if manager.jobs.is_empty() and tail != null and tail.group != null and tail.group.guard != null and (tail.group.guard.flag as Node3D).visible: break
 			OS.delay_msec(10)

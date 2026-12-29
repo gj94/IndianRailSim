@@ -35,9 +35,12 @@ func run() -> void:
 		elif arg.begins_with("--save-at="):
 			for clock in arg.trim_prefix("--save-at=").split(","): save_at.append(parse_clock(clock))
 	lively = true; network = true; predictive = true
+	var record := {}
 	if resume:
 		from_state = last_saved(output + "/at")
 		if from_state.is_empty(): printerr("Nothing saved to resume from in " + output); quit(1); return
+		record = bytes_to_var(FileAccess.get_file_as_bytes(from_state.trim_suffix(".bin") + ".record"))
+		plan = record.plan # before the slow sections are laid, or they are missing when --plan is not given again
 	var w: RailWorld
 	if from_state.is_empty():
 		var decoded: Dictionary = Pack.decode(FileAccess.get_file_as_string(pack_path))
@@ -86,10 +89,8 @@ func run() -> void:
 	var passages := {}
 	var resumed := []
 	if resume:
-		var record: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes(from_state.trim_suffix(".bin") + ".record"))
 		metrics = record.metrics; call_waits = record.call_waits; signal_waits = record.signal_waits; minutes = record.minutes; on_road = record.on_road; passages = record.passages
 		maximum_wait = record.maximum_wait; peak = record.peak; began_at = record.began_at; steps = record.steps; began -= roundi(record.wall * 1000)
-		plan = record.plan; holds = plan.get("holds", [])
 		resumed = record.get("resumed", []) + [w.clock_text()]
 		while not save_at.is_empty() and float(save_at[0]) <= w.clock_seconds() + .001: save_at.pop_front()
 		print("RESUMED at %s from %s" % [w.clock_text(), from_state])
@@ -115,6 +116,10 @@ func run() -> void:
 		peak = maxi(peak, active.size())
 		for t: Train in active:
 			var m: Dictionary = metrics[t.id]
+			# An ended train that no yard road can take: how long, where, and which it was (day_facts.py tells them).
+			if t.service_complete and t.depot.get("waiting", false) and t.depot.get("phase", "") == "unloading":
+				if not m.has("no_yard"): m.no_yard = {road = t.path[0].edge, since = w.clock_seconds(), seconds = 0.0}
+				m.no_yard.seconds += 2
 			var edge: String = t.path[0].edge if not t.service_complete and t.depot.get("phase", "") != "positioning" else ""
 			if on_road.get(t.id, "") != edge:
 				if station_of.has(on_road.get(t.id, "")): passages[t.id][-1].append(roundi(w.clock_seconds()))
@@ -128,7 +133,8 @@ func run() -> void:
 			m.max_wait_seconds = maxf(m.max_wait_seconds, m.current_wait); maximum_wait = maxf(maximum_wait, m.current_wait)
 			if m.current_wait > stall_seconds(t): trial.done = true; trial.ok = false; trial.report = "Wait exceeded %d minutes: %s" % [roundi(stall_seconds(t) / 60), t.id]
 		if steps % 300 == 0:
-			minutes.append([roundi(w.clock_seconds()), active.size(), snappedf((Time.get_ticks_msec() - began) * .001, .1), roundi(slowest / 1000.0)])
+			minutes.append([roundi(w.clock_seconds()), active.size(), snappedf((Time.get_ticks_msec() - began) * .001, .1), roundi(slowest / 1000.0),
+				active.filter(func(t): return t.depot.get("phase", "") == "positioning").size(), active.filter(func(t): return t.service_complete).size()]) # rakes on their way to a start; ended trains
 			slowest = 0
 			print("%s complete=%d/%d running=%d max_wait=%.1fm wall=%.1fs" % [w.clock_text(), w.trains.values().filter(func(t): return Depot.finished(w, t)).size(), w.trains.size(), active.size(), maximum_wait / 60, (Time.get_ticks_msec() - began) * .001])
 			var waiting := active.filter(func(t): return metrics[t.id].current_wait > 180).map(func(t): return {id = t.id, road = t.path[0].edge, wait = metrics[t.id].current_wait, reason = w.dispatcher().states.get(t.id, {}).get("reason", t.status)})

@@ -48,7 +48,7 @@ func _draw() -> void:
 		for fraction in [0.0,.2,.8,1.0]: pts.append(_edge_p(id,fraction))
 		if preview.has(id): draw_polyline(pts,Color.WHITE,7,true)
 		draw_polyline(pts,RED if occupied.has(id) else (TEAL if reserved.has(id) else INK),2 if focus_index<0 else 3,true)
-		if focus_index>=0 and "_P" in id:
+		if focus_index>=0 and preload("res://game/dispatch_canvas.gd").platform_road(id):
 			_text(_edge_p(id,.5)+Vector2(-20,-8),id,INK,10)
 	for sid in world.signals:
 		if focus_index<0 and sid!=selected and sid!=destination: continue

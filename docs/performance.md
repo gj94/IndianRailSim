@@ -1,5 +1,77 @@
 # Performance and target-PC benchmark
 
+## 29 December 2026: big stations by night
+
+Measured at Shoranur (SRR), Ernakulam (ERS) and Thiruvananthapuram (TVC), mostly at 20:00 in heavy rain, High.
+
+**First ask which thread holds the frame.** The packaged game draws on a thread of its own, and that is right: at Shoranur,
+turn by turn, 17.1 / 16.4 / 12.4 ms a frame against 21.9 / 21.1 / 19.9 with drawing on the main thread (one run each). But
+the frame then lasts as long as the slower of the two. Under a full train at Shoranur that was the main thread, so fewer
+draw calls gained little there and fewer lines of script gained a lot. A tool that asks the renderer anything (counts of
+draw calls, a render time) makes the main thread wait for it, about 9 ms a question: measure frame times without asking.
+
+**The crowd.** Of 13.4 ms on the main thread, 7.5 were `passenger_crowd.gd`: 2,350 events of an emptying express looked at in
+every frame, everybody who had got off placed again for 35 seconds, and 200 people placed of whom the 80 nearest are drawn.
+Now: whoever is through is left alone, those beyond the last one drawn are asked for only when they could have come nearer,
+and the way along the platform is worked out ten times a second and drawn smoothly between.
+On foot the platform panel read the day's trains twice in one frame, twice a second (6 ms), and every 30 seconds all their
+stops again: 53 of the 111 ms of the frame at the stair head of Thrissur. Now one list a frame, the stops a share at a time,
+and lateness only for trains that are listed: the same rows, 1 to 2.3 ms a list (`station_board.gd`, `on_foot.gd`).
+The gangs beside the line asked for the place of all 131 trains, nine times, five times a second: 6 to 13 ms in one frame.
+Tried and taken back: signals are asked for their aspect all in one frame out of six; a sixth of them in every frame cost more,
+not less (Ernakulam 20:00, two runs each by turns: .51 ms a frame at once, .75 to .79 by turns, .70 to .84 by turns from a list),
+and the slowest 5 % of the frames were no quicker.
+
+After all that, heavy rain, High, 1600x900, the day of 733 trains, one run each, milliseconds a frame while time runs:
+SRR 20:00 9.7 / 9.2 / 8.6 (before: 17.1 / 16.4 / 12.4), SRR 18:30 6.7, ERS 18:30 8.0 to 9.4, ERS 20:00 10.3 to 11.2.
+
+**A lamp that never rests.** A lamp with shadows draws them once and keeps them, until something in its reach moves. One
+thing that "moves" keeps the lamp drawing everything in its reach in every frame: 294 to 1,409 calls for one lamp in a coach.
+What counts as moving, found by trying each in the engine (4.7.2):
+
+- a shader that names `TIME` in `vertex()` and writes `VERTEX`, or names `TIME` in `fragment()` and has `discard`, on
+  anything that casts a shadow. It does not matter whether it stands still. Read through a function of the shader
+  (`float clock_now() { return TIME; }`) it does not count. **Do so in every new shader for something that casts.** True for
+  the earth beside the track, the forecourts and the umbrellas until today; tarpaulins, flags and wet stock would be next.
+- a write to a MultiMesh, even of the same values. Send a batch only when it changed (`weather_umbrellas.gd` compares a hash).
+- the reach of that batch is its box. The umbrellas had one of 200 km, so they kept every lamp on the map awake. A batch
+  that follows the camera gets a box about the camera.
+
+Something that is only drawn differently and casts the same shadow should not wake the lamps; something that really walks
+through the light should, and does.
+
+**What a lamp draws.** Ceiling lamps draw shadows of what can stand in their way inside, not of the train's underside
+(`shadow_caster_mask`). Headlights leave out sleepers, clips and fishplates, which lie flat in the ballast (their render layer
+is `track_view.gd` `UNDERFOOT`). The parts of a MEMU or DEMU coach throw one joined shadow. In one view of a DEMU 1,597
+shadow calls became 1,040, and 393 with what the ceiling lamps leave out. The window panes are not in it: glass lets the light through.
+
+**The joined track does not flicker more.** Two successive frames from a moving cab, head out, High; share of the picture that
+jumps by more than 12 of 255 and comes back: night with the headlight at 57 km/h 9.56 % joined, 9.60 and 9.59 % in short pieces;
+day at 66 km/h 14.80 % joined, 15.06 and 14.75 % in short pieces. `TRAIN_GAME_OLD_TRAIN_SHADOWS=1` brings the short pieces
+back, for measuring only. Headlights at Ernakulam, 20:00: 1,530 to 1,066 shadow calls, no difference to be seen.
+
+**The biggest kinds of draw calls** (picture and shadows, 20:00, High; TVC on the day of 733 trains, before the joined track):
+
+| Kind | ERS | TVC |
+|---|---|---|
+| Track (bed, earth, rails, sleepers, clips) | 951 | 451 |
+| Tree cards (the far woods) | 776 | 852 |
+| Trains | 476 | 835 |
+| Ground tiles and small plants | 425 | 423 |
+| Overhead wires | 216 | 56 |
+| Near trees | 148 | 45 |
+| Terrain | 91 | 75 |
+| Station buildings and furniture | 66 | 50 |
+| People | 21 | 13 |
+
+Bed, earth and rails of one road are now one piece for 256 m
+instead of 64: 120 to 540 calls fewer from a cab in six places (SRR 4,101 to 3,564, ERS 3,340 to 2,901).
+
+**Tried and dropped.** Hidden parts of far coaches left where they are instead of travelling along (1,700 parts of 65 coaches):
+-0.2 and +0.2 ms, nothing. Joining a coach's parts by material: too few of a kind to be worth it.
+**Not explained:** the renderer needs 1 to 3 ms more to set up a frame once the trains move. It is on its own thread.
+**An idea for later:** the tree cards, the largest kind after the track.
+
 ## 24 December 2026: the first start, and pictures that stood still
 
 `docs/first-start.md` has the whole of it. For anyone adding to the game:
@@ -8,6 +80,9 @@
   the view's, or each one is made again at first draw with the picture standing still.
   `graphics_options.gd` keeps them equal; a tool with a viewport of its own must do so itself.
 - The render thread is one of `WorkerThreadPool`'s threads and may take any job handed to it.
+- **"Attempting to initialize the wrong RID"** (with `"mem" is null`): 1 to 12 a run from source while the scenery is built,
+  at any line that makes something for the card; none in 18 packaged drives of R134 to R136. Source runs draw on the main
+  thread, the package on a thread of its own. Not looked into further (29 Dec 2026). The kinds in a package's log: `.local/engine-errors.sh`.
   Short jobs go through `game/pool_job.gd`, long ones get a thread of their own
   (`game/own_thread.gd`).
 - After a change to a shader, run `node tools/gather-shader-cache.mjs` before a build: the package
@@ -108,10 +183,28 @@ ms on those frames).
   (it ignores visibility ranges): about 1.5 billion triangles of foliage within the
   cascades. Leaving vegetation, small things, track parts and wires out of SDFGI
   (`game/gi_participation.gd`; trees' cheap shadow proxies, buildings, terrain,
-  platforms and trains stay in) removed the spikes: "Render SDFGI" at most 0.3 ms.
+  platform walls and trains stay in) removed the spikes: "Render SDFGI" at most 0.3 ms.
 - A 0.5 m SDFGI cell was a little steadier, but let light through the thin cab walls
   (a cab interior 40% brighter, as with GI off). Kept at 0.25 m. Trains likewise stay in
   SDFGI: left out, their interiors lit up.
+- **Raised floors stay out of SDFGI too** (29 Dec 2026). The light probes stand in rows 1.33 m apart. The row just
+  below a platform's floor was shut in between floor and ground, and every wall under a station roof took its light
+  from that dark row up to the next one: black for .3 to 1.1 m above the floor, by the floor's height in the rows.
+  In a test scene (sunny ground, roof, wall) the wall 5 cm above the floor read .001 to .024 at all
+  seven floor heights tried, and .12 at all seven with the floor left out. Other y scales only move the heights; bias, bounce and longer waiting
+  do nothing; occlusion off cures it but lights the back wall of the WAP7's cab eight times brighter. The floors are the
+  meshes `Railway_platform` and `Railway_station_building_floor`; the ground 1.26 m lower does the bouncing instead, so
+  a wall behind sunlit red paving no longer glows pink.
+- **So do the station buildings' roofs, with a lid in their place** (29 Dec 2026). The same rows of probes, the other way
+  up: in the 1.33 m of height that holds the roof, the wall under it took its light from the row above the roof, which stands
+  in the open. A pale band with a hard edge ran along the top of the wall under the veranda (CNGR, SDN). A thicker roof made the
+  band black; no roof at all left the wall as light as one in the open. So the roofs are a mesh of their own
+  (`station_building_roof`, on the list in `gi_participation.gd`), and a flat sheet at the next row (`station_light_lid`,
+  `kerala_station_building.gd` `_lid()`) shades in their stead. It is never drawn. The light only takes what casts a shadow, so
+  it casts, on a render layer of its own (`LIGHT_ONLY_LAYER`, `game/geographic_mesh.gd`) that the sun's shadows and the rain's height field
+  leave out. The platform sheds are as they were.
+  Still open: at SDN at 13:00 under cloud a bright strip with a sawtooth edge stands at the very top of the wall. It was there
+  before the lid; its cause is not known.
 - A mip-map bias of +0.5 and switching SSIL off made no measurable difference to flicker.
 
 **Result, open-line cab, 4K, the user's settings** (paused frame identical to before
@@ -440,3 +533,37 @@ process every ten seconds (`tools/nature_ride.gd --watch=10 --put=none`):
 
 There is no earlier figure for a whole journey, so whether it has grown is not known. A PC with 16 GB of RAM or a
 small graphics card has not been tried.
+
+## The railway's own step on the day of 733 trains (29 December 2026)
+`tools/step_peaks.gd`, native core, without a window, other jobs running: ten stretches that once stood still every second
+(06:28, 08:00, 08:24, 12:00, 12:10, 15:05, 15:15, 17:50, 18:10, 21:20; 9 to 15 minutes each, 207,000 steps). Median 2.1 to 2.8 ms,
+p99 15 to 22 ms, 10 steps over 60 ms, none in a rhythm. The longest, 154 ms, is the third step after a state is loaded (15:05). What is left over
+60 ms is `service_entry` (a train enters the railway: 66 to 127 ms) and now and then `e.candidates`: for the timetable PC.
+
+## The five-minute save (29 December 2026)
+A drive stood still for 151, 99 and 66 ms exactly five minutes after its start: the recovery save. Taking the railway's state
+(`sim/world_snapshot.gd` `capture()`) held the main thread for 160 to 230 ms at every save, not only the first: it copied the
+passenger records (every seat, every walk through a door) of the 128 trains then running, 12 MB. The writing was on its own thread already.
+`game/autosave_capture.gd` now takes the state, the same byte for byte (`tests/test_autosave_capture.gd`):
+- A copy of a train's record is kept from save to save. It is used only if it equals the railway's own at that moment: compared value
+  by value, types and the order of keys too. No counter, time or phase decides, so there is none that a change could forget to move.
+  Kept so: the passenger records of running trains, whole records of trains at rest, the signals. All else is copied every time.
+- From 18 seconds before the save the missing copies are made ahead, half a millisecond a frame, and once more 3 seconds before it.
+  Here the passengers' `revision` and `phase` say what is worth copying again; if they are wrong the save itself copies it, a little later.
+- Comparing is shared by up to eight short threads of its own while the main thread waits: the railway stands still during it as
+  before, so the save is of one moment.
+Without a window, 12:05 on the day of 733 trains, other jobs running: 200 to 250 ms before, about 35 ms now, 70 with no copies made ahead
+(quick save, the save before a time skip or on leaving). With a window at 1440p in heavy rain (M053 08:00) the frame of the save took
+84 to 122 ms before and 33 to 38 now, the frame's own 12 ms in it. Leaving the game still waits for the file, which is read back and checked.
+
+Proof: `tools/soak_autosave_capture.gd` runs the railway at the game's step and takes both captures at the same step every 20 to 30 s,
+also with chaos, a custom service, driving and doors by hand, and straight after a load. On 29 December 2026
+twelve runs, 4 h 20 min of the day of 733 trains (from 06:25, 08:20, 12:00, 18:10 and 21:20; by hand 08:20, 17:00, 18:10; chaos 08:00 and
+12:00; a custom service 10:00): 640 captures and 121 straight after a load, no difference, and no save changed after it was taken.
+With a keeper made careless on purpose it found one stale seat among all trains at the first try.
+
+For the simulation: the same belongs into `capture()` and its `cache`; then `game/autosave_capture.gd` can go. Whoever changes how
+`sim/world_snapshot.gd` takes the state (a field of a train or timetable, a part beside `disruptions`, the function itself) gets a red
+test in `tests/test_autosave_capture.gd` that says so. Then: bring `game/autosave_capture.gd` in line, run the tool above, and note
+the new sum in the test. A new field in the lists of trains or timetables also makes the game use the old capture until then
+(`known()`): slower, but nothing is lost. New fields in `WORLD`, `DISPATCH` or `FUTURE` need nothing: those lists are read from there.

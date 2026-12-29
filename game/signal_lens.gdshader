@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
+// Its own light: the shadow of a cloud over the land leaves it alone (game/shaders/sky_cloud_shade.gdshader).
+stencil_mode write, 1;
 // Opaque since 8 December 2026 (the user, wipers off in the rain: "the green signal does not even
 // register under the water but headlight reflections do"). Drawn with blending, the lens was not
 // in the picture the wet windscreen bends and blurs (the screen is copied before anything blended

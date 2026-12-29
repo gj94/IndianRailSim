@@ -213,3 +213,40 @@ func test_approach_items_follow_the_mapped_road():
 	var across: Vector3=(item.turn as Basis)*Vector3(1,0,0)
 	if absf(Vector2(across.x,across.z).dot(Vector2(6,8)/10.0))>.01:return "Item not square to the road"
 	return deck.frame(1,50.0).is_empty() or "Placed beyond the end of the mapped road"
+
+## The ramp from the deck down to the road is laid along the road, also where that turns off right behind the gate
+## (it ran on straight across the grass), and what stands on it stands at its height.
+func test_a_ramp_follows_a_road_that_turns_off():
+	var side:=[];for k in 20:side.append([-minf(12.0,maxf(0.0,k-3)*1.2),2.0+minf(k,3)*2.0+maxf(0.0,k-3)*1.6,-1.0])
+	var straight:=[];for k in 20:straight.append([0.0,-2.0-2.0*k,-1.0])
+	var deck=Gates._deck({span=0.0,width=4.5,lodge=[],approaches=[straight,side]},Callable())
+	if deck.bends(-1) or not deck.bends(1):return "Bent: %s %s" % [deck.bends(-1),deck.bends(1)]
+	var ramp: Dictionary=deck.ramps[1]
+	var start: float=deck.on(0,float(ramp.edge)).y
+	for k in 5:
+		var at: Vector2=deck.ramp_at(1,0.0,k*.25);var want: Vector2=deck.frame(1,start+float(ramp.length)*k*.25).at
+		if at.distance_to(want)>.01:return "%.0f %% down the ramp: %s, the road at %s" % [k*25.0,at,want]
+		var y: float=deck.surface(at);var due:=lerpf(Gates.DECK_TOP,-.92,smoothstep(0.0,1.0,k*.25))
+		if absf(y-due)>.06:return "%.2f high at %.0f %% of the ramp, not %.2f" % [y,k*25.0,due]
+	if absf(deck.ramp_at(1,2.0,0.0).distance_to(deck.on(2.0,float(ramp.edge))))>.02:return "The ramp leaves the deck's edge"
+	var foot: Vector2=deck.ramp_at(1,0.0,1.0);var count:=0;var bent:=0
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(Gates.PATH)).crossings:
+		var d=Gates._deck({span=float(row.span),width=float(row.width),lodge=[],deck=row.deck,rails=row.rails,approaches=row.approaches},Callable())
+		for s in [-1,1]:
+			count+=1
+			if d.paths.get(s,[]).size()>1 and d.bends(s):bent+=1
+	print("Ramps along a bend: %d of %d" % [bent,count])
+	return absf(foot.x)>2.0 or "The foot at %s" % foot
+
+## The wing wall of a railway bridge right beside a gate does not stand in the gate's road (31543,63817 near Tirur).
+func test_no_wing_wall_stands_in_a_gates_road():
+	var dress:=preload("res://game/crossing_dressing_bridges.gd");const Sites:=preload("res://game/geographic_level_crossings.gd")
+	var site: Dictionary={}
+	for cell: Array in Sites.site_cells().values():
+		if not cell.is_empty() and cell[0].row.approaches[1].size()>8:site=cell[0];break
+	var p: Vector2=site.point-site.road*6.0;var side:=Vector2(-site.road.y,site.road.x)
+	var wall:=func(x: float)->bool:
+		var a: Vector2=p+side*x;var b: Vector2=a+side*4.0
+		return dress.on_gate_road(Vector3(a.x,0,a.y),Vector3(b.x,0,b.y))
+	if not wall.call(-2.0):return "A wall across the road stands"
+	return not wall.call(40.0) or "A wall 40 m off is taken away"

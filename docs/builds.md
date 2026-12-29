@@ -1,4 +1,53 @@
-**Play folders kept:** R130 to R135, in `export/` and `D:/Games`. R125 to R129 were deleted from both at the user's word, 27 December 2026.
+**Play folders kept:** in `export/` R133 (the last that opens games saved before R134) to R137; in `D:/Games` R135, R136 and R137. The older ones were deleted at the user's word, 27 and 28 December 2026.
+
+## R137 — a day of 733 trains, stations walked from end to end, a service of your own (local, 29 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R137-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R137-Windows` (5.5 GB, 604 files, every one compared by its SHA-256). A finished build is committed and pushed as usual.
+
+- **In it:** `docs/r137-release-notes.md`. Source `44ce925ae`, no uncommitted changes. The day is the timetable PC's (merge `18f961fad` of `68681b789`), its seal checked again before the build; nothing under `sim/` or `data/timetables/` changed after the merge.
+- **Suite** (native, on `44ce925ae`, the very source): 3,380 passed, none failed. Signals, boards and gates of the whole map looked at from the cab: 6,488, none hidden by plants. Road check: no fault (road heights made again beside the changed stations). Built with `-SkipTests`.
+- **The package**, 3840x2160, High, about 50 s of play each after the first 5 s, alone on the graphics card. The trains are the new day's, at the places of R136's drives as near as they come:
+
+| Place | median / p95 / p99 / worst, ms | over 33 ms | median in R136 |
+|---|---|---|---|
+| V009 10:20, beyond Shoranur, clear, cab | 13.5 / 15.6 / 16.7 / 30.0 | 0 | 12.8 (V005) |
+| V009 10:20, beyond Shoranur, heavy rain, cab | 17.7 / 20.3 / 21.3 / 29.8 | 0 | 17.6 (V005) |
+| K1 09:05, the coast line, clear, cab | 14.3 / 16.0 / 17.4 / 41.6 | 1 | 13.3 |
+| M168 20:51, near Madurai, light rain, head out | 11.2 / 14.7 / 17.1 / 27.8 | 0 | 10.1 (M096) |
+| Ernakulam platform 1, 08:40, heavy rain | 18.3 / 18.9 / 19.3 / 46.7 | 1 | 16.6 |
+| L243 21:12, Thiruvananthapuram, night, head out | 13.1 / 15.1 / 16.8 / 20.9 | 0 | 12.1 (L217) |
+| Ernakulam platform 1, 18:30, clear | 14.1 / 14.6 / 15.1 / 41.9 | 1 | not driven |
+| Guruvayur platform 1, 21:00, clear | 12.2 / 12.6 / 12.8 / 23.4 | 0 | not driven |
+| Shoranur platform 1, 20:00, heavy rain | 15.6 / 16.0 / 16.6 / 40.1 | 1 | not driven |
+
+  The single long frames: at the first two of the four the picture waited 30 and 38 ms for the simulation (a train entering the railway).
+- **Saved games:** one saved by the R136 package loads in R137 with its own day and runs on; R137's own autosave and a custom service under way load too.
+- **The trial build of the same day** (`da584e138` and before) found three faults, mended before this one: white window panes on the older stock at dusk (`docs/window-mirrors.md`), 26 ms once a journey while a finished thread was joined (`game/geographic_world.gd`), 380 ms once when the first other train's blower sound was read from disk (`game/train_build_queue.gd`; 34 and 58 ms in two runs now).
+- **The warning "compiled shaders are out of date" is false here:** `tools/gather-shader-cache.mjs --check` also takes `station.code ==` for shader code. No shader file or setting changed since the gathering; 522 compiled files are in the package.
+- **Not proven:** a journey driven by hand and a long drive; Home and the page "Play a custom service" clicked in the package (the page was used from source); announcements and signs read or heard by nobody who speaks Malayalam, Tamil or Hindi.
+
+## R136 — overgrown track edges, roads under and over the line, lakes in one piece (local, 28 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R136-Windows/TrainGame.exe`, copied to `D:/Games/TrainGame-Kerala-Coast-R136-Windows` (5.0 GB, 599 files, every one compared by its SHA-256). A finished build is committed and pushed as usual.
+
+- **In it:** `docs/r136-release-notes.md`. Source `4128b7edf`, no uncommitted changes. `sim/`, the route data and the native library are those of R134: its saved games load.
+- **Suite** (native, on `1e45af427`, the source without the notes and the gathered lists): 3,173 passed, none failed. Signals, boards and gates of the whole map looked at from the cab every 10 m: 6,458, none hidden by plants. Road check: no fault. Built with `-SkipTests`.
+- **The package**, 3840x2160, High, about 50 s of play each after the first 5 s, alone on the graphics card:
+
+| Place | median / p95 / p99 / worst, ms | over 33 ms | median in R135 |
+|---|---|---|---|
+| V005 07:30, Lakkiti, clear, cab | 12.8 / 15.7 / 17.3 / 31.2 | 0 | 13.5 |
+| V005 07:30, Lakkiti, heavy rain, cab | 17.6 / 20.5 / 22.0 / 26.2 | 0 | 16.6 to 17.1 |
+| K1 09:05, the coast line, clear, cab | 13.3 / 14.6 / 15.3 / 25.8 | 0 | not driven |
+| M096 20:00, near Madurai, light rain, head out | 10.1 / 11.9 / 14.7 / 33.8 | 1 | 10.7 |
+| Ernakulam platform 08:40, heavy rain | 16.6 / 17.0 / 17.2 / 27.4 | 0 | 16.9 |
+| L217 21:10, Thiruvananthapuram, night, head out | 12.1 / 14.1 / 14.9 / 19.0 | 0 | 12.0 |
+
+  The first 5 s are left out: L217's first step after the start at 21:10 held one frame for 242 ms there (231 in R135; the simulation's, for the timetable PC).
+
+- **Cost of the new work, measured from source:** track edges +0.08 to +0.25 ms (median, 4K); roads and bridges none measured (four places, 1440p, with the other work since `d48337525` in it).
+- **Engine message, new and seen once** (the coast drive, two lines): `Invalid Task ID`, `worker_thread_pool.cpp:408`, 1.5 s into loading, before the scenery is built. The drive loaded and ran as usual. None of our scripts that use the pool changed since R135; cause not traced. No script errors in any drive; the known `p_image.is_null()` and `free_rid` (rain only) are as in R135.
+- **Not proven:** a long drive, a journey driven by hand, loading an R134 or R135 save and Home, all in the package.
 
 ## R135 — real bridges, smoother roads, rain that comes and goes (local, 28 December 2026)
 

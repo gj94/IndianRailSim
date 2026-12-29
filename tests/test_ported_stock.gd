@@ -3,7 +3,7 @@ const Stock := preload("res://sim/stock/ported_stock.gd")
 const Fleet := preload("res://sim/layouts/ported_fleet.gd")
 
 func test_imported_formation_geometry():
-	var expected := {"icf": [23, 94, 511.094], "lhb": [23, 94, 548.56], "vb8": [8, 32, 192.0], "vb16": [16, 64, 384.0]}
+	var expected := {"icf": [23, 94, 511.094], "lhb": [23, 94, 548.56], "vb8": [8, 32, 192.0], "vb16": [16, 64, 384.0], "vb8o": [8, 32, 192.0], "vb16o": [16, 64, 384.0]}
 	for key in expected:
 		var formation := Stock.formation(key)
 		var data: Array = expected[key]
@@ -56,7 +56,7 @@ func test_imported_family_and_vb_handedness():
 			if cars[0].model != "wap7": return "missing locomotive"
 			for i in range(1,cars.size()):
 				if not cars[i].model.begins_with(key+"_"): return "mixed incompatible coach families"
-	for key in ["vb8", "vb16"]:
+	for key in ["vb8", "vb16", "vb8o", "vb16o"]:
 		var cars := Stock.formation(key)
 		if cars.front().reverse or not cars.back().reverse: return "outer cabs must face outward"
 	return true

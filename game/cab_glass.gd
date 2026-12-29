@@ -27,7 +27,8 @@ static func is_window_material(material: Material) -> bool:
 	if not glassy: return false
 	var label := material.resource_name.to_lower().replace("windscreen", "windshield")
 	for word in NOT_WINDOWS:
-		if word in label: return false
+		# (A light: "led" is also in "sealed", and no ICF coach had rain on its glass for it.)
+		if word in (label.replace("sealed", "") if word == "led" else label): return false
 	return "glass" in label or "glazing" in label or "windshield" in label
 
 ## Transform of `node` relative to `root` (works outside the scene tree).

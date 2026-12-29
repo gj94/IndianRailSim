@@ -1,7 +1,7 @@
 extends RefCounted
 ## What is worked out from the trains' models when a type is first used, as the build left it
 ## (docs/smooth-steps.md, "New trains"): the doorways cut out of the body, where the route
-## boards and the Vande Bharat's lamps are, the thinned stone guards.
+## boards and the Vande Bharat's lamps are, the thinned stone guards, the window glass the rain lies on.
 ##
 ## The game used to work them out in play. For that a mesh's vertices are read back from the
 ## graphics card, and the renderer finishes every frame under way before each one: the first
@@ -10,10 +10,11 @@ extends RefCounted
 ## asks once (tools/prepare_railway.gd). What the file does not hold is worked out as before.
 const Railway := preload("res://sim/prepared_railway.gd")
 const FILE := "res://data/prepared/train_shapes.bin"
-const FORMAT := 1
+const FORMAT := 2
 const MODELS := "res://assets/models/ported/"
 const SOURCES := ["res://game/train_shapes.gd", "res://game/passenger_portals.gd", "res://game/coach_route_boards.gd", "res://game/stone_guards.gd",
-	"res://game/ported_train_view.gd", "res://game/coach_side_doors.gd", "res://game/gangway_connection.gd", "res://game/passage_doors.gd"]
+	"res://game/ported_train_view.gd", "res://game/coach_side_doors.gd", "res://game/gangway_connection.gd", "res://game/passage_doors.gd",
+	"res://game/window_panes.gd", "res://game/cab_glass.gd"]
 static var off := OS.get_environment("TRAIN_GAME_PREPARED") == "0"
 static var _kept := {}
 static var _read := false
@@ -31,7 +32,7 @@ static func key(stamped: bool) -> String:
 		parts.append(Railway.stamps(["res://data/interiors"]))
 	return JSON.stringify(parts).sha256_text()
 
-## One kind of shape ("doors", "boards", "lamps", "guards"), or {}.
+## One kind of shape ("doors", "boards", "lamps", "guards", "panes"), or {}.
 static func of(kind: String) -> Dictionary:
 	if off: return {}
 	_lock.lock()
@@ -66,10 +67,11 @@ static func make() -> Dictionary:
 	var Portals = load("res://game/passenger_portals.gd")
 	var Boards = load("res://game/coach_route_boards.gd")
 	var Guards = load("res://game/stone_guards.gd")
+	var Panes = load("res://game/window_panes.gd")
 	var was := off
 	off = true
 	for table: Dictionary in [Portals._trimmed, Boards._found, Guards._thin, View._lamp_sides]: table.clear()
-	var out := {doors = {}, boards = {}, lamps = {}, guards = {}}
+	var out := {doors = {}, boards = {}, lamps = {}, guards = {}, panes = {}}
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MODELS + "manifest.json"))
 	for model: String in catalog:
 		var scene: PackedScene = load(MODELS + model + ".glb")
@@ -84,6 +86,10 @@ static func make() -> Dictionary:
 			out.lamps[model] = View.lamp_sides(model, heads, car)
 			car.free()
 		else: node.free()
+		node = scene.instantiate()
+		View.apply_materials(node, model, catalog[model])
+		out.panes[model] = Panes.make(node, Portals.new(node, model, catalog[model], []).leaves)
+		node.free()
 		out.doors[model] = {}
 		out.boards[model] = Boards.boards(null, model).map(func(b: Dictionary) -> Dictionary:
 			var row := b.duplicate(); row.erase("material"); return row)

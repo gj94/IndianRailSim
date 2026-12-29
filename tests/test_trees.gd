@@ -16,7 +16,7 @@ func test_every_model_has_its_levels_shadows_and_billboard() -> Variant:
 				var box:=mesh.get_aabb()
 				if absf(box.end.y-model.height)>.05*model.height:return "%s is %.2f m tall, the table says %.2f" % [kind,box.end.y,model.height]
 				if model.has("width") and absf((box.size.x+box.size.z)*.5-model.width)>.05*model.width:return "%s is %.2f m wide, the table says %.2f" % [kind,(box.size.x+box.size.z)*.5,model.width]
-		for step in Trees.SHADOWS:
+		for step in Trees.shadows(kind):
 			var path: String=Trees.ROOT+"%s_%s.res" % [model.file,step]
 			if not ResourceLoader.exists(path):return "%s is missing" % path
 		if not Trees.catalog().has(kind):return "%s has no billboard" % kind
@@ -49,6 +49,8 @@ func test_what_is_planted_keeps_its_height() -> Variant:
 func test_older_trees_that_are_replaced_are_not_read() -> Variant:
 	if Trees.off:return true
 	for kind in ["mango_tree","coconut_palm","tf3_KL_LS_Jackfruit_Tree_LOD2","tf3_KL_LS_Coconut_Tall_A","shrub"]:
+		if not Trees.replaces(kind):return "%s is still read" % kind
+	for kind in ["tf3_KL_LS_Fern_Clump","tf3_KL_LS_Colocasia_Clump","tf3_KL_LS_Pandanus_Clump"]:
 		if not Trees.replaces(kind):return "%s is still read" % kind
 	for kind in ["tf3_BLD_Home_Verandah_01","reeds"]:
 		if Trees.replaces(kind):return "%s has no new model" % kind

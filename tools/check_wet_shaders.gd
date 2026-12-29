@@ -20,6 +20,8 @@ const SHADERS := [
 	"res://game/shaders/road_vehicle.gdshader",
 	"res://game/shaders/weather_drip.gdshader",
 	"res://game/shaders/geographic_water.gdshader",
+	"res://game/shaders/water_mat.gdshader",
+	"res://game/shaders/water_leaf.gdshader",
 	"res://game/shaders/paddy_water.gdshader",
 	"res://game/shaders/kerala_paddy.gdshader",
 	"res://game/shaders/windshield_film.gdshader",

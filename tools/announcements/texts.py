@@ -79,6 +79,31 @@ COL = {"ml": 0, "hi": 1, "ta": 2}
 # Word by word, for the places and train names the tables above do not hold whole (the
 # long-haul day, 12 Dec 2026: trains to and from the rest of India).
 WORDS = {
+    # The day of 733 trains, 28 December 2026 (not heard yet by anyone who speaks them).
+    "Anuvrat": ("അണുവ്രത്", "अणुव्रत", "அனுவ்ரத்"),
+    "Bharat": ("ഭാരത്", "भारत", "பாரத்"),
+    "Bikaner": ("ബിക്കാനീർ", "बीकानेर", "பிகானேர்"),
+    "Darshan": ("ദർശൻ", "दर्शन", "தர்ஷன்"),
+    "Decker": ("ഡെക്കർ", "डेकर", "டெக்கர்"),
+    "Double": ("ഡബിൾ", "डबल", "டபுள்"),
+    "Duronto": ("തുരന്തോ", "दुरंतो", "துரந்தோ"),
+    "Gorakhpur": ("ഗോരഖ്പൂർ", "गोरखपुर", "கோரக்பூர்"),
+    "Guntur": ("ഗുണ്ടൂർ", "गुंटूर", "குண்டூர்"),
+    "Hills": ("ഹിൽസ്", "हिल्स", "ஹில்ஸ்"),
+    "Kakinada": ("കാക്കിനാഡ", "काकीनाडा", "காக்கிநாடா"),
+    "Kozhikode": ("കോഴിക്കോട്", "कोझिकोड", "கோழிக்கோடு"),
+    "Machilipatnam": ("മച്ചിലിപട്ടണം", "मछलीपट्टनम", "மச்சிலிப்பட்டினம்"),
+    "Mayiladuthurai": ("മയിലാടുതുറൈ", "मयिलाडुतुरै", "மயிலாடுதுறை"),
+    "Nanded": ("നാന്ദേഡ്", "नांदेड़", "நாந்தேட்"),
+    "Narasapur": ("നരസാപൂർ", "नरसापुर", "நரசாபூர்"),
+    "Raptisagar": ("രപ്തിസാഗർ", "राप्तीसागर", "ரப்திசாகர்"),
+    "Road": ("റോഡ്", "रोड", "ரோடு"),
+    "Srikakulam": ("ശ്രീകാകുളം", "श्रीकाकुलम", "ஸ்ரீகாகுளம்"),
+    "Tamirabarani": ("താമിരഭരണി", "ताम्रपर्णी", "தாமிரபரணி"),
+    "Thiruvananthapuram": ("തിരുവനന്തപുരം", "तिरुवनंतपुरम", "திருவனந்தபுரம்"),
+    "Town": ("ടൗൺ", "टाउन", "டவுன்"),
+    "Uday": ("ഉദയ്", "उदय", "உதய்"),
+    "Vistadome": ("വിസ്റ്റഡോം", "विस्टाडोम", "விஸ்டாடோம்"),
     # The day of the whole map, 26 December 2026: the Madurai and Pollachi lines' trains.
     "Aaba": ("ആബ", "आबा", "ஆபா"),
     "Alappuzha": ("ആലപ്പുഴ", "आलप्पुझा", "ஆலப்புழா"),
@@ -293,6 +318,10 @@ def number(lang, service_id):
             return None
     body = " ".join(said)
     return {"en": "Train number %s.", "ml": "ട്രെയിൻ നമ്പർ %s,", "hi": "गाड़ी संख्या %s,", "ta": "வண்டி எண் %s,"}[lang] % body
+
+def special(lang):
+    """In place of the number, for a train the bank has no number of: a custom service, a user's timetable."""
+    return {"en": "A special train,", "ml": "ഒരു സ്പെഷ്യൽ ട്രെയിൻ,", "hi": "एक विशेष गाड़ी,", "ta": "ஒரு சிறப்பு ரயில்,"}[lang]
 
 def spelled(place):
     """Station names with letters in them, letter by letter for the English voice."""

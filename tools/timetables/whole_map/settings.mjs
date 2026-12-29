@@ -6,6 +6,10 @@ export const LETTER = { vb: 'V', sf: 'S', mail: 'M', local: 'L' };
 export const PRIORITY = { vb: 95, sf: 75, mail: 55, local: 30 };
 export const CATEGORY = { vb: 'vb', sf: 'superfast', mail: 'mail', local: 'local' };
 export const CAP = { vb: 130, sf: 110, mail: 110, local: 110 };
+// Kinds of rake that may not run as fast as their class: the goods engines.
+export const CAP_OF = { icf_wag9: 100, lhb_wag9: 100, wag9: 100 };
+// Engines that run alone: no service to anyone, and no overtake to be proud of.
+export const LIGHT = ['wag9', 'wag12'];
 export const KEPT = ['K1', 'V001', 'M012', 'M014'];
 
 export const BOOK = {
@@ -25,7 +29,7 @@ export const BOOK = {
   // `lead` before departure, sim/depot_starts.gd, and is five minutes on the way; measured in a day run: at the
   // platform 4 to 9 min before with 12 min of lead, 10 to 14 with 20), or for the two minutes in which it is made
   // ready where there is no depot that way.
-  depotRun: 300, noDepot: 180,
+  depotRun: 300, lightRun: 60, noDepot: 180,
   // Where rakes come out of a depot one way onto so many roads or more, one of these is always free.
   spareFrom: 3,
   // A train that can use so many roads or fewer at a station needs its road free from when it comes into the last single-line
@@ -53,8 +57,32 @@ export const BOOK = {
   acrossRoad: 3,
   // Worth of going where nothing goes the same way for `lonely` minutes before and after, by class.
   lonely: 50, company: [2, 6, 8, 12],
+  // Real trains that run so many days a week are daily ones. Of every kind of rake at least so many trains, and on every piece of line so
+  // many stopping trains each way, go before the trains of some days and those made to fill the day (grades.mjs). What a train left out
+  // costs the day, by that order: the more the faster it is, and among those of some days and the fillers the more the higher it stands by worth; a real daily one is
+  // worth several others. `idle`: a stand at a small station so long (seconds beyond its call) with nobody going by is looked at again.
+  // Not asked of the suburban EMU (wider than these lines allow, tests/test_track_fouling.gd). The goods engines count by engine,
+  // whatever they haul.
+  unfit: ['emu'], sameEngine: { icf_wag9: 'wag9', lhb_wag9: 'wag9' }, dailyFrom: 5, fewest: 4, service: 5, missing: [1000, 500, 160], missingRank: .25, missingWorth: .5, missingVital: 4, idle: 240,
+  // The most trains on the railway at once, standing rakes counted.
+  atOnce: 135,
+  // How a run counts them (mend.mjs): a rake comes out of the yard so long before its start, a train from beyond the map is there a little
+  // before its time, an ended one until its rake is in the yard. Measured on the fourth edition's two trial days.
+  rakeOut: 1260, shownBefore: 120, rakeHome: 1380,
+  // Where a finished day is changed: minutes in which stopping trains are wanted most, the longest time between two of them then, and the dead of night.
+  commuter: [[360, 600], [960, 1200]], commuterGap: 150, dead: [[45, 255], [1485, 1695]],
+  // The most of the day a single-line piece may be in use, both ways together with the margin of a meeting: the usual figure for lines
+  // with trains of many speeds (UIC leaflet 406). Beyond it a late train finds no gap to meet the others in.
+  bear: .6,
+  // The look for trains that overtake many or are overtaken by many: how many, how many trains of either sort, from which count on a
+  // train is tried, what being passed is worth to those moved for it, how near they go by, how much further than usual they
+  // may be moved, overtakes the day may lose by one move, and how far a fast one's own start may go for it (seconds, within its row).
+  many: 10, manyTrains: 5, manyFrom: 5, manyWorth: 30, manyNear: 4800, manyWiden: 1200, manyLoss: 3, manyShift: 2700,
   // How far a train that does not exist, or runs at other times on other days, may go to fill a gap.
   freeMove: { invented: 120, pattern: 45, published: 0 },
+  // A made-up train with seats alone (these kinds, and those called so) keeps the hours it was given within so many minutes: its far end is off the map, and
+  // nobody boards it there at night.
+  seatsOnly: ['vb8', 'vb16', 'vb8o', 'vb16o', 'tejas', 'ddeck'], seatsNames: ['Intercity', 'Shatabdi'], seatsMove: 60,
   // The furthest a train may be from its own time, whatever is gained by it (minutes, by evidence): one that fits
   // only further off is left out and reported.
   farthest: { invented: 720, pattern: 90, published: 60 },

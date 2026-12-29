@@ -244,7 +244,7 @@ func _gather() -> void:
 		if train == null or train.lifecycle != "active": continue
 		var stop := ""
 		var timetable = train.timetable
-		if timetable != null and not timetable.at_stop and timetable.index < timetable.stops.size():
+		if timetable != null and not timetable.at_stop and timetable.index < timetable.stops.size() and not preload("res://sim/stock/ported_stock.gd").light_engine(train.stock_kind):
 			stop = str(timetable.stops[timetable.index].get("block", "")).get_slice("_P", 0)
 		# The track edges it stands on (head to tail): whoever works a platform road knows by
 		# its name that this train is on their road, without measuring anything.

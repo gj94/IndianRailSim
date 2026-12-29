@@ -42,6 +42,7 @@ static func draw(c,feature: Dictionary) -> void:
 	if profiles!=null and profiles.station_walkways.has(feature.id):return
 	if c.road_water==null:c.road_water=preload("res://game/geographic_road_water.gd").new(c.tile_features)
 	Corners.draw(c)
+	preload("res://game/subway_works.gd").draw(c)
 	# A platform mapped as a footpath: along the Dindigul and Pollachi lines the station's own
 	# platforms stand there, and the path lay as brick paving on the ballast between the tracks.
 	var platform_path: bool=highway in ["footway","path","pedestrian"] and c.has_method("_near_mapped_rail") and preload("res://game/scenery_regions.gd").on_extension(c.origin.x+256.0,c.origin.z+256.0)

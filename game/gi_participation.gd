@@ -10,14 +10,24 @@ extends RefCounted
 ## full detail, 1.5 billion triangles within the cascades, as SDFGI ignores visibility
 ## ranges. Left out: trees, palms, shrubs and grass (their cheap shadow proxies,
 ## TreeShadow_*, stay in and still darken the ground under a canopy), small things,
-## track parts and wires. Terrain, buildings, platforms, canopies, bridges and trains stay
+## track parts and wires, and raised floors (below). Terrain, buildings, platform walls, canopies, bridges and trains stay
 ## in (a train's own geometry keeps its cab and coach interiors dim). Spikes fell from 13 ms to 0.3 ms
 ## and the cab view's GPU 99th percentile from 27.5 to 19.6 ms (docs/performance.md).
 ## Everything still receives GI; this only changes what casts it.
 const SMALL_MESH := 1.5        # metres, largest side of a single mesh left out
 const SMALL_INSTANCE := 2.5    # metres, largest side of one instanced (MultiMesh) item
 const LEFT_OUT := ["Sleepers", "HLOD_Sleepers", "Fastenings", "HLOD_Fastenings", "Fishplates",
-	"LooseGranite", "Rails", "OHE_wire", "OHE_insulator", "OHE_furniture", "Indicator_", "Lineside_"]
+	"LooseGranite", "Rails", "OHE_wire", "OHE_insulator", "OHE_furniture", "Indicator_", "Lineside_",
+	"Railway_platform", "Railway_station_building_floor", "Railway_station_building_roof","Railway_footbridge"]
+## Raised floors (Railway_platform and the building's): with a platform's floor in, the row of light probes next below it was shut in between
+## floor and ground, and every wall under a station roof took its light from that dark row up to the next one: black for
+## .3 to 1.1 m above the floor, by the floor's height in the 1.33 m rows. No y scale or bias cures it (each only moves the
+## heights), and without occlusion the loco cab's walls leak. Left out, the ground 1.26 m lower does the bouncing and
+## the row stands in the open (docs/performance.md).
+## The station building's roofs did the same to the top of the wall below them, with light in place of dark; a flat
+## lid (Railway_station_light_lid, kerala_station_building.gd _lid) stands in for them.
+## The footbridge (the last): deck, stairs, truss and roof stand a probe row or two apart and shut each other in. At noon
+## its deck had .004 of white, .10 left out, beside .02 to .06 on a platform under its shed (Kozhikode, Kollam).
 
 static var left_out := 0       # counted for checks
 ## Trees, palms, shrubs and grass are left out, their cheap shadow proxies kept.

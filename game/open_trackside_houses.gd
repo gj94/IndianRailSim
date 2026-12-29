@@ -36,7 +36,9 @@ static func build(c,feature: Dictionary,rail: float) -> bool:
 	var footing:=Foundations.outline(ring,c._ground)
 	if c._over_earthwork(footing):return true
 	var low:=INF;var high:=-INF
-	for p: Vector3 in footing:low=minf(low,p.y);high=maxf(high,p.y)
+	for p: Vector3 in footing:high=maxf(high,p.y)
+	footing=Foundations.let_down(c,footing)
+	for p: Vector3 in footing:low=minf(low,p.y)
 	high=maxf(high,Foundations.surface_height(c._ground,centre.x,centre.y))
 	var across:=Vector2(face.y,-face.x)
 	var width: float=b.d if b.front%2==0 else b.w

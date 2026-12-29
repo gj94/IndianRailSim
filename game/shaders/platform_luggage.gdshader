@@ -5,6 +5,7 @@ shader_type spatial;
 // open darkens and shines as it wets, its top first; under a shed it stays dry.
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://game/shaders/weather_ground.gdshaderinc"
+#include "res://game/shaders/roof_bounce.gdshaderinc"
 varying float wet;
 
 void vertex() {
@@ -24,4 +25,5 @@ void fragment() {
 	ROUGHNESS = mix(UV.x, mix(.12, .35, porosity), wet);
 	METALLIC = UV.y;
 	SPECULAR = mix(.4, .5, wet);
+	EMISSION = roof_bounce(COLOR.rgb, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * step(UV2.x, .5);
 }

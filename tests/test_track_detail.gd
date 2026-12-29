@@ -7,7 +7,24 @@ func test_distant_meshes_reduce_work_and_keep_sleeper_bounds():
 	var full:=Track.new()._sleeper_mesh()
 	var near_box:=full.get_aabb();var far_box: AABB=Detail.meshes.sleeper.get_aabb()
 	var clips:=Track.new()._fastening_mesh()
-	return near_box.position.is_equal_approx(far_box.position) and near_box.size.is_equal_approx(far_box.size) and Detail.meshes.sleeper.get_faces().size()<full.get_faces().size()/4 and Detail.meshes.fastening.get_faces().size()<clips.get_faces().size()/4
+	return near_box.position.is_equal_approx(far_box.position) and near_box.size.is_equal_approx(far_box.size) and Detail.meshes.sleeper.get_faces().size()<full.get_faces().size()/2 and Detail.meshes.fastening.get_faces().size()<clips.get_faces().size()/4
+
+## The far sleeper stands no higher over the stones than the near one, anywhere across: a plain box
+## showed the headlight a whole pale face from 125 m on.
+func test_far_sleeper_has_the_near_ones_height_across():
+	Detail.prepare()
+	for pair in [[Track.new()._sleeper_mesh(),Detail.meshes.sleeper],[Track.new()._sleeper_mesh(true),Detail.meshes.bearer]]:
+		for x in [0.0,.3,.5,.8,1.0,1.2]:
+			var near_top:=_top(pair[0],x);var far_top:=_top(pair[1],x)
+			if absf(near_top-far_top)>.008:return "At %.1f m from the middle the far sleeper is %.3f high, the near one %.3f" % [x,far_top,near_top]
+	return true
+
+static func _top(mesh: Mesh,x: float) -> float:
+	var f:=mesh.get_faces();var best:=-9.0
+	for i in range(0,f.size(),3):
+		var hit: Variant=Geometry3D.ray_intersects_triangle(Vector3(x,2,.013),Vector3.DOWN,f[i],f[i+1],f[i+2])
+		if hit!=null:best=maxf(best,(hit as Vector3).y)
+	return best
 
 func test_track_reference_switch_restores_full_distance_and_far_replacement():
 	Detail.prepare()

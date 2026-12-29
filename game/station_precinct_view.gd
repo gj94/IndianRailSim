@@ -70,8 +70,10 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,
 			elif absf(local.x-half)<.1:right_gates.append(local.z)
 			else:gates.append(local.x)
 		_fence(batch,p,basis,Vector2(-half,outer),Vector2(half,outer),gates,plan.major)
+		left_gates.append_array(preload("res://game/station_walk_front.gd").side_gate(world,station,plan,-1.0))
+		right_gates.append_array(preload("res://game/station_walk_front.gd").side_gate(world,station,plan,1.0))
 		for side in [-1,1]:
-			_fence(batch,p,basis,Vector2(side*half,outer),Vector2(side*half,plan.back),left_gates if side<0 else right_gates,plan.major)
+			_fence(batch,p,basis,Vector2(side*half,outer),Vector2(side*half,_back(world,station,plan,side*half)),left_gates if side<0 else right_gates,plan.major)
 		# A tea shop inside the wall, its back 1.2 m off it, clear of the gates,
 		# the corner lamps and the planting pocket, facing the station.
 		if lively:
@@ -111,15 +113,9 @@ static func standin_forecourt(batch,geo,world: RailWorld,station: Dictionary,ori
 		var width: float=plan.half*2
 		var apron: float=plan.apron
 		var face: float=-plan.footprint.y*.5
-		var centre: Vector3=p+basis*Vector3(0,0,face-apron*.5)
 		# The site is not graded: lay the apron on the highest ground under it, but
 		# never above the building's floor; the foundation skirts the rest.
-		var top: float=p.y
-		for u in [-.5,0.0,.5]:
-			for v in [-.5,0.0,.5]:
-				var q: Vector3=centre+basis*Vector3(u*width,0,v*apron)
-				top=maxf(top,geo.ground_at(q.x+origin.x,q.z+origin.z)+.03)
-		centre.y=minf(top,p.y+1.0)
+		var centre: Vector3=preload("res://game/station_walk_front.gd").apron(geo,plan)-origin
 		Foundation.draw(batch,geo,centre-Vector3.UP*.035,basis,Vector2(width,apron),origin)
 		batch.box("forecourt",centre-Vector3.UP*.015,Vector3(width,.10,apron),Color.WHITE,basis)
 		var at:=func(x: float,z: float)->Vector3:
@@ -160,6 +156,23 @@ static func halt_boundary(batch,geo,station: Dictionary,origin: Vector3) -> void
 	for plan: Dictionary in Plans.entries(geo.station_sites,station):
 		var p: Vector3=plan.building-origin
 		_fence(batch,p,plan.basis,Vector2(-plan.half,plan.front-.25),Vector2(plan.half,plan.front-.25),[0.0],false)
+
+## How far back a side fence runs: to the platform's rear, never onto it (the line curves away
+## from a wide forecourt: Kannur's stood across platform 1).
+static func _back(world: RailWorld,station: Dictionary,plan: Dictionary,x: float) -> float:
+	const Bands:=preload("res://game/station_platform_bands.gd")
+	var back: float=plan.back
+	for face: Dictionary in Bands.faces(station):
+		if not Bands.usable(face):continue
+		while back>0.0:
+			var q: Vector3=plan.building+plan.basis*Vector3(x,0,back)
+			var s:=Bands.closest_s(world.graph,face.edge,q)
+			var rail: Vector3=world.graph.position(face.edge,s)
+			var out: float=(q-rail).dot(world.graph.tangent(face.edge,s,1).cross(Vector3.UP))*float(face.platform_side)
+			const Back:=preload("res://game/platform_back.gd")
+			if out>2.02+float(face.platform_width)+Back.deep(Back.strip(station,face.edge,face.platform_side),s)+.35 or out<-1.0:break
+			back-=.25
+	return back
 
 static func _slab(batch,p: Vector3,basis: Basis,x: float,z: float,width: float,depth: float,top: float,kind: String) -> void:
 	batch.box(kind,p+basis*Vector3(x,top-.035,z),Vector3(width,.07,depth),Color.WHITE,basis)

@@ -90,6 +90,7 @@ renderer finishes every frame under way and waits, 10 to 20 ms each time, whiche
 | Each new stretch with kit houses, once for every group of them | The same: `building_impostors.gd` did not say its batch was a billboard, so `scenery_lod.gd` wrote it one by one | Sent whole; the slow branch is gone |
 | Every set of points: 7 in a row, at a station throat a fifth of a second of late frames | `SurfaceTool.append_from(BoxMesh)`: even a plain box is read back | Two sets of rods, made behind the loading screen, shared by all points |
 | The first train of a type to come near: 1 for a locomotive, 6 to 8 a coach type (LHB), about 50 (MEMU, Tejas, Humsafar, Garib Rath) | `surface_get_arrays` on its model, to find doorways, route boards, lamps and stone guards | The build works them out: `data/prepared/train_shapes.bin` (0.24 MB), `game/train_shapes.gd` |
+| Rain begins while you sit in a coach, or you sit down in one in the rain | `surface_get_arrays` on every window and door of the coach, then 5 to 35 ms of sorting | The build works out the panes too (`game/window_panes.gd`): 0.1 ms |
 
 The number of surfaces a type reads was counted, not timed; only a locomotive was seen doing it in play.
 

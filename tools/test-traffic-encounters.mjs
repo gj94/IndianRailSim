@@ -80,6 +80,12 @@ test('a train changing line (another chainage axis) cannot fabricate a pass or c
   s.sample([4, [row('coast', 99100), row('via', 100300)]]);
   assert.equal(s.events.length, 0);
 });
+test('trains north of Ernakulam, at negative chainage, are met and passed like any other', () => {
+  const d = new TrafficEncounters();
+  for (let i = 0; i < 40; i++) d.sample([i * 2, [row('fast', -106000 + i * 60), row('held', -105000), row('opposing', -104500 - i * 50, -1)]]);
+  assert.deepEqual(d.events.map(e => e.kind).sort(), ['crossing', 'crossing', 'overtake']);
+  assert.equal(d.events.find(e => e.kind === 'overtake').overtaker, 'fast');
+});
 test('locations between stations stay on one line', () => {
   const stations = [{code: 'NCJ', name: 'Nagercoil Junction', s: 277329, half: 600}, {code: 'TRTR', name: 'Thrippunithura', s: 409130, half: 600}];
   assert.equal(locationAt(402000, stations).location, 'Near Thrippunithura');

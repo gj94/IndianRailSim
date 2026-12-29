@@ -452,6 +452,13 @@ A standing kurta is one drape from the waist down (it ballooned when the drape b
 hip under a body shell); the sari skirt has no modelled pleats (they cut a dark groove once
 reduced) and the blouse is not reduced.
 
+Sitting, the kurta's skirt is lifted clear of the leggings and the leggings end where it
+covers them (`clear_of()`, `gone_inside()`; 28 Dec 2026). The skirt was wider than the legs
+but not higher, so the leggings came out on each thigh as a white or dark red patch, in all
+three meshes. The same is done with the shirt's tail under a mundu, which showed as two
+coloured slits at the hips. The sari has no such fault: nothing is worn under it there.
+`test_people_models.gd` checks all three meshes.
+
 Since the second pass the build also finds each face's features on its own profile (nose
 tip, foot of the nose, top of the lip, ears: `face_landmarks()`) to place the moustache,
 the pottu, the ear studs and the spectacles; repaints the stock eye texture and widens the
@@ -523,3 +530,12 @@ the front on about one waiting person in seven; now the forearms cross behind th
 from the back, and nothing shows from the front (`tools/capture_people.gd --shots=poses`, checked from the front and
 the back on `woman_churidar`, `man_trousers`, `woman_sari` and `elder_mundu`, and from the side on
 the station master).
+
+## Who sits, and who sweeps (29 December 2026)
+
+`game/platform_settled.gd` seats people on benches, on the floor against the wall, and stands them at stalls and taps
+(`docs/station-life.md`, "People who use the place"). Four figures were made for the floor (`pax_floor_man_mundu`,
+`_man_trousers`, `_woman_sari`, `_elder_mundu`). They are a second
+`platform_crowd_view.gd` with `still`: no step per person, a buffer only when somebody's level of detail changes. Cost at
+20:00 in heavy rain, 4K High: 28 to 30 draw calls, .1 ms at Shoranur (144 people), .15 ms at Ernakulam (118), measured twice. The
+sweeper is a role of `platform_life.gd` with a prop of its own, the long broom.

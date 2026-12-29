@@ -15,6 +15,7 @@ var offline_workers:=0
 var plans: Dictionary={}
 var metrics: Dictionary={}
 var _worker
+var _map_limits: Array=[] # RailWorld._timed_state when the worker's map was given its limits
 var _next_refresh: float=-INF
 var _road_owners: Dictionary={}
 var _claims_dirty:=true
@@ -35,7 +36,7 @@ func execution(async_work: bool,parallel_workers: int=0) -> void:
 func update(w: RailWorld,engine) -> void:
 	if not enabled or not w.scenery.get("geographic",false):return
 	_claims_dirty=true
-	if _worker==null:_worker=Worker.new(InputData.topology(w))
+	if _worker==null:_worker=Worker.new(InputData.topology(w));_map_limits=w._timed_state.duplicate()
 	# Every plan is checked here, and any new ones: the newcomer test of valid()
 	# from rows made once for this update (see _newcomer_rows).
 	_rows_on=true;_rows_built=false
@@ -47,6 +48,13 @@ func update(w: RailWorld,engine) -> void:
 	_rows_on=false;_rows_built=false;_rows_up=[];_rows_down=[]
 	if w.time+0.000001<_next_refresh or _worker.busy():return
 	_next_refresh=w.time+REFRESH_SECONDS
+	# The forecast's own copy of the limits follows those by the hour (the elephant sections by
+	# Walayar). It was made once, so a railway run from midnight forecast the whole day with the
+	# night's 45 km/h, and one loaded at noon with the day's 65: they chose otherwise.
+	# (Where things go wrong disruptions/control.gd does it, _tell_forecast.)
+	if _map_limits!=w._timed_state:
+		_map_limits=w._timed_state.duplicate()
+		if w.disruptions==null:_worker.limits_changed(w)
 	# Fast path: the claims a plan was just checked against, in this same call,
 	# are the ones the forecast is given (the worker takes its own copy).
 	var began:=Time.get_ticks_usec();var frame:=InputData.frame(w,_road_owners if RailWorld.native_core and not _claims_dirty else null)
@@ -272,11 +280,13 @@ func can_defer_plan(w: RailWorld,hold: Dictionary,p: Dictionary) -> bool:
 	var onward: float=(p.chainage-hold.chainage)*p.direction
 	if onward<0 or (onward==0 and p.get("action","pass")!="follow"):return false
 	var fast: Train=w.trains[hold.other]
-	if fast.path.any(func(part):return part.edge.begins_with(hold.station+"_P")):return false
+	# (By the block, not its name: PLI_PGT_D0, the line from Parli to Palakkad, begins like a road of Parli.)
+	var there:=func(part: Dictionary) -> bool:return Frames.platform_station(w,part.edge).get("code","")==hold.station
+	if fast.path.any(there):return false
 	# A committed arrival for the express fixes this pass's order. Never
 	# cancel its route or let the slower train race it out of the station.
 	var committed: Array=w.dispatcher()._planner._committed_routes(w,fast)
-	if committed.any(func(part):return part.edge.begins_with(hold.station+"_P")):return false
+	if committed.any(there):return false
 	return true
 
 func maintains(w: RailWorld,t: Train,hold: Dictionary) -> bool:

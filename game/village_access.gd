@@ -97,7 +97,7 @@ static func clear(c,ring: PackedVector2Array,building: String,road: String) -> b
 	if Sites.intersect(c.geo.station_sites,ring,c.origin):return false
 	var absolute:=PackedVector2Array()
 	for p in ring:absolute.append(p+Vector2(c.origin.x,c.origin.z))
-	if c.geo.vegetation_clearance!=null and not c.geo.vegetation_clearance.clear_polygon(absolute,1):return false
+	if c.geo.vegetation_clearance!=null and not preload("res://game/platform_back.gd").leaves(c.geo.vegetation_clearance,absolute,1.0):return false
 	var dry:=0.0
 	for part in c.road_water.clip([ring]):dry+=area(part)
 	if dry<area(ring)-.005:return false

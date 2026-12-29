@@ -1,0 +1,7 @@
+--- a/game/launch.gd
++++ b/game/launch.gd
+@@ -17,3 +17,3 @@ const SORTS:=["Departure · earliest first","Average speed · fastest first","Av
+ const COUNT_SORTS:=Briefing.COUNT_KEYS
+-const STOCK:={icf="WAP-7 + ICF",lhb="WAP-7 + LHB",vb8="Vande Bharat · 8 cars",vb16="Vande Bharat · 16 cars",ab2="Amrit Bharat 2.0 · 2 × WAP-5",
++const STOCK:={icf="WAP-7 + ICF",lhb="WAP-7 + LHB",vb8="Vande Bharat · 8 cars",vb16="Vande Bharat · 16 cars",vb8o="Vande Bharat, orange · 8 cars",vb16o="Vande Bharat, orange · 16 cars",ab2="Amrit Bharat 2.0 · 2 × WAP-5",
+ 	tejas="Tejas · WAP-5",humsafar="Humsafar · WAP-4",garibrath="Garib Rath · WAP-4",antyodaya="Antyodaya · WDP-4D",ddeck="Double Decker · WDP-4B",

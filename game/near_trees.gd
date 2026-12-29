@@ -49,7 +49,13 @@ static func plan(root: Node3D,kind: String,group: Dictionary,parts: Array,last: 
 	if holder==null:
 		holder=load("res://game/near_trees.gd").new();holder.name="NearTrees"
 		root.set_meta("near_trees",holder);root.add_child(holder)
-	holder._add({kind=kind,origin=group.origin,bounds=group.bounds,reach=float(group.get("reach",45.0)),packed=Lod.packed(group,parts[0]),parts=parts,last=last,made=[]})
+	holder._add({kind=kind,origin=group.origin,bounds=group.bounds,reach=float(group.get("reach",45.0)),packed=Lod.packed(group,parts[0]),parts=parts,last=last,shade=_shade(kind),made=[]})
+
+static var _models # (loaded, not preloaded: that script names others that name this one)
+static func _shade(kind: String) -> float:
+	if _models==null:_models=load("res://game/tree_models.gd")
+	var small: float=_models.shadow_end(kind)
+	return small if small>0.0 else SHADOW_END
 
 func _add(item: Dictionary) -> void:
 	var box:=AABB(item.origin+item.bounds.position,item.bounds.size)
@@ -65,8 +71,8 @@ func _enter_tree() -> void:_tiles.append(self)
 func _exit_tree() -> void:_tiles.erase(self)
 
 ## How far from the eye anything of a set is drawn.
-static func needed(last: float) -> float:
-	var shadows: float=SHADOW_END
+static func needed(last: float,shade: float=SHADOW_END) -> float:
+	var shadows: float=shade
 	if options!=null:shadows=minf(shadows,options.values.shadow_distance*1.2) if options.values.shadows>0 else 0.0
 	return maxf(last*Lod.distances().x+Lod.HYSTERESIS,shadows)
 
@@ -110,7 +116,7 @@ func _look(eye: Vector3,farthest: float) -> void:
 	var seen:=is_visible_in_tree()
 	if made==0 and (not seen or eye.distance_to(eye.clamp(_box.position,_box.end))>farthest):return
 	for item: Dictionary in plans:
-		var away: float=eye.distance_to(item.centre) if seen else INF;var need:=needed(item.last)
+		var away: float=eye.distance_to(item.centre) if seen else INF;var need:=needed(item.last,item.shade)
 		if item.made.is_empty():
 			if away<need+AHEAD:
 				item.need=away-need;item.away=away;item.tile=self

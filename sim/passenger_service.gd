@@ -20,7 +20,7 @@ const ALIGHT_AT_DOOR := .65
 const BOARD_AT_DOOR := .25
 
 static func setup(t: Train) -> void:
-	if not t.passengers.is_empty() or not t.stock_kind.begins_with("ported:"):return
+	if not t.passengers.is_empty() or not t.stock_kind.begins_with("ported:") or Stock.light_engine(t.stock_kind):return
 	# Free-drive formations carry riders too; only timetabled calls exchange them.
 	var calls: int=t.timetable.stops.size() if t.timetable!=null else 2
 	var rng:=RandomNumberGenerator.new();rng.seed=t.id.hash()+731

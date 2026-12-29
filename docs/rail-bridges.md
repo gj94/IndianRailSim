@@ -34,6 +34,9 @@ Before, 284 of 457 bridges were one 1.35 m plank on a wall pier, the others had 
   Beside the deck it goes over into the land, at most 44 m out. It stops before a house, another road, a track without a bridge.
 - **Stream.** Its water and flood margin lie on the ground, but under a bridge at most 0.3 m over the bed (`flood` in `rail_bridge_works.gd`):
   before, the margin stood as a green wedge against an abutment (4422976).
+- **Road and stream in one opening.** The bed lies 0.8 m deeper than the lowest road there (roads down to 6.5 m under the rails), so the water stays below it.
+  The road has ground of its own through the hollow, 0.5 m wider than it on each side (`roads` in the row's bed, `_ledge` in `rail_bridge_works.gd`).
+  A short opening's walls go down farther, for its slopes meet before they are that deep. 17 bridges on the road heights of 28 December.
 - **Box.** An opening shorter than 22 m for a road alone has upright walls from the road up.
 - **Arch.** A bridge shorter than 15 m on the older line, with no road through it, is two or three arches of dressed stone of about 5 m,
   with a ring standing out and piers of 1.1 m. The newer line beside it has a slab on wall piers in line with them.
@@ -43,7 +46,7 @@ Before, 284 of 457 bridges were one 1.35 m plank on a wall pier, the others had 
   A depot's road that crosses the river itself has its own bridge (`over` in the rows, with the water's level): Alappuzha, Kozhikode, Tirunelveli, Madurai.
 - **No earth on a deck.** The strip of laterite beside the ballast (`track_view.gd`) stops at a bridge: before, it stuck out through the girders.
 - **Roads the survey did not see.** A road without a level of its own lies on the land, and at a bridge the land was the railway's bank:
-  it seemed to run at rail level. It goes through on the hollow's floor, 4.6 m under the rails.
+  it seemed to run at rail level. It goes through on the hollow's floor, 4.6 m under the rails, or 0.3 m over the water beside it (docs/road-shifts.md).
 - **Paint.** Grey, dull grey or red oxide by bridge; the researched ones as they are. Stone and concrete: the photographs' grain on the brightness of the real thing.
 - **None.** A bridge guessed from a stream that runs over the rails (a cutting) is left out: ten of them.
 

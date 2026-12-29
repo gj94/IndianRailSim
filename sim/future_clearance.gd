@@ -226,7 +226,8 @@ func _booked_before(w,t: Train,st: Dictionary) -> float:
 	var least:=0.0
 	var frames: Array=w.scenery.get("frames",[])
 	for i in range(tt.index,tt.stops.size()):
-		var there: Dictionary=preload("res://sim/line_frames.gd").by_code(w,str(tt.stops[i].block).get_slice("_P",0))
+		if tt.stops[i].has("boundary"):continue
+		var there: Dictionary=preload("res://sim/line_frames.gd").by_code(w,preload("res://sim/line_frames.gd").call_code(tt.stops[i]))
 		if there.is_empty():break
 		# To go from there to st. (A train that does not call at st: its next call is beyond.)
 		var left: float=(float(st.s)-preload("res://sim/line_frames.gd").seen(frames,there.s,st.s))*int(tt.stops[i].direction)

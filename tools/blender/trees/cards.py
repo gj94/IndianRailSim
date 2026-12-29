@@ -24,14 +24,15 @@ detect_3d/compress_to=1
 '''
 
 
-def sheet(path, views, columns, tile, over):
+def sheet(path, views, columns, tile, over, palettes=1):
     side = tile * over
-    data = np.memmap(path, np.uint8, 'r', shape=(views, side, side, 3))
+    data = np.memmap(path, np.uint8, 'r', shape=(views * palettes, side, side, 3))
     rows = views // columns
-    out = np.zeros((rows * tile, columns * tile, 3), np.float32)
-    for i in range(views):
-        small = data[i].astype(np.float32).reshape(tile, over, tile, over, 3).mean((1, 3)) / 255
-        r, c = rows - 1 - i // columns, i % columns
+    out = np.zeros((rows * palettes * tile, columns * tile, 3), np.float32)
+    for n in range(views * palettes):
+        i, p = n % views, n // views
+        small = data[n].astype(np.float32).reshape(tile, over, tile, over, 3).mean((1, 3)) / 255
+        r, c = p * rows + rows - 1 - i // columns, i % columns
         out[r * tile:(r + 1) * tile, c * tile:(c + 1) * tile] = small
     return out
 
@@ -41,7 +42,7 @@ def main():
     cards = json.loads(book.read_text()) if book.exists() else {}
     for note in sorted(RAW.glob('*.json')):
         n = json.loads(note.read_text())
-        colour, cover, normal = (sheet(RAW / f"{n['file']}_{k}.raw", n['views'], n['columns'], n['tile'], n['over']) for k in range(3))
+        colour, cover, normal = (sheet(RAW / f"{n['file']}_{k}.raw", n['views'], n['columns'], n['tile'], n['over'], n.get('palettes', 1)) for k in range(3))
         cover = cover.mean(-1)
         k = np.maximum(cover, 1e-4)[..., None]
         colour = spread(np.clip(colour / k, 0, 1), cover)
@@ -52,7 +53,7 @@ def main():
             target = OUT / f"{n['file']}_card_{channel}.png.import"
             if not target.exists():
                 target.write_text(IMPORT, newline='\n')
-        cards[n['kind']] = dict(width=round(n['width'], 4), centre=[round(v, 4) for v in n['centre']], views=n['views'], columns=n['columns'], tile_pixels=n['tile'])
+        cards[n['kind']] = dict(width=round(n['width'], 4), centre=[round(v, 4) for v in n['centre']], views=n['views'], columns=n['columns'], tile_pixels=n['tile'], **({'palettes': n['palettes']} if 'palettes' in n else {}))
         for k in range(3):
             (RAW / f"{n['file']}_{k}.raw").unlink()
         note.unlink()

@@ -5,7 +5,7 @@ shader_type sky;
 render_mode use_half_res_pass;
 // Art-directed tropical sky driven by solar elevation: humid pale horizon,
 // blue zenith, golden glow toward a low sun, sunset reds, blue hour, night.
-// Procedural cumulus on a fixed dome, moon and stars. No TIME, POSITION or
+// Clouds with bodies that drift (game/sky_clouds.gd), moon and stars. No TIME, POSITION or
 // LIGHT uniforms: paused skies stay cached. Parameters update at a bounded
 // rate from the simulation clock.
 uniform sampler2D daylight_panorama : filter_linear_mipmap, repeat_enable; // unused, kept for compatibility
@@ -42,31 +42,28 @@ uniform float open_overcast = 1.0;
 // (the camera's own sample already darkens the light), all of it under a peak storm's gloom, so
 // a wet platform or the water under a storm wall mirrors the dark wall (day_night.gd).
 uniform float cell_cubemap_share = .5;
+// The light of towns and stations that a cloud deck sends back down at night: 0 none .. 1 over a city (day_night.gd).
+// The land's share of it is a weak light in day_night.gd: this sky alone lights the ground by 1 to 2 of 255.
+uniform float town_light = .4;
+#include "res://game/shaders/town_glow.gdshaderinc"
+
+// Clouds that drift (game/sky_clouds.gd, docs/day-night.md "Clouds with bodies"). Everything that moves
+// comes in globals, which leave this material alone: the cached cubemap is not drawn again for them.
+global uniform vec4 sky_cloud_a;    // for each picture of the sky: how far the clouds have moved against
+global uniform vec4 sky_cloud_b;    // the eye since it was made (x, z, m), and its weight (and in the first the eye's height)
+global uniform vec4 sky_cloud_c;
+global uniform vec4 sky_cloud_air;  // the eye on the map of clouds (x, z, m), cumulus shown 0..1, broken sheet 0..1
+uniform sampler2D cloud_sky_a : filter_linear, repeat_enable;
+uniform sampler2D cloud_sky_b : filter_linear, repeat_enable;
+uniform sampler2D cloud_sky_c : filter_linear, repeat_enable;
+uniform sampler2D cloud_sheets : filter_linear_mipmap_anisotropic, repeat_enable;
+const float CLOUD_TILE = 20000.0;
 
 float hash31(vec3 p) {
 	p=fract(p*vec3(.1031,.11369,.13787));
 	p+=dot(p,p.yzx+19.19);
 	return fract((p.x+p.y)*p.z);
 }
-// Integer hash: a float hash of lattice corners is not bit-identical between
-// neighbouring cells on the GPU (fused multiply-adds round differently), which
-// tore the cloud noise into hard-edged shards along cell borders.
-float hash21(vec2 p) {
-	uvec2 q = uvec2(ivec2(floor(p + .5)) + ivec2(1 << 20));
-	uint h = (q.x * 1597334677u) ^ (q.y * 3812015801u);
-	h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu; h ^= h >> 16u;
-	return float(h) * (1.0 / 4294967295.0);
-}
-float noise(vec2 p) {
-	vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-	return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);
-}
-float fbm(vec2 p) {
-	float v=0.0, a=.5;
-	for (int i=0;i<5;i++) { v+=a*noise(p); p=p*2.03+vec2(17.1,9.2); a*=.5; }
-	return v;
-}
-
 // Piecewise palette by solar elevation (degrees).
 void palette(float e, out vec3 zenith, out vec3 horizon, out vec3 toward) {
 	// Deep tropical blue overhead; a humid but not white horizon.
@@ -98,30 +95,98 @@ vec3 clear_sky(vec3 dir, vec3 sun, float e) {
 	return base * brightness;
 }
 
-// The sky without the rain cells: clear sky, cumulus, the overcast deck.
+// One picture of the clouds, read where this ray's cloud stood when it was made: first for a cloud of middling
+// height, then for the height found there (the eye may have gone a hundred metres since).
+vec4 cloud_picture(sampler2D picture, vec4 key, vec2 way, float t) {
+	float h = 1050.0 - sky_cloud_a.w;
+	vec4 f = vec4(0.0);
+	for (int i = 0; i < 2; i++) {
+		float s = sc_reach(t, h);
+		vec3 then = normalize(vec3(way.x * s + key.x, t * s, way.y * s + key.y));
+		f = textureLod(picture, vec2(atan(then.x, then.z) / TAU, clamp(sqrt(max(then.y, 0.0)), .001, .999)), 0.0);
+		if (f.a < .02 || dot(key.xy, key.xy) < 4.0) break;
+		h = 900.0 - sky_cloud_a.w + 1000.0 * f.b / f.a;
+	}
+	return f;
+}
+
+// Clouds over `colour`: high ice cloud, a broken sheet, cumulus. `hides` is how much of what is behind they hide.
+vec3 clouds_over(vec3 dir, vec3 sun, float e, vec3 colour, out float hides) {
+	hides = 0.0;
+	if (dir.y <= .002 || overcast > .995) return colour;
+	float hl = max(length(dir.xz), 1e-4), t = dir.y / hl;
+	vec2 way = dir.xz / hl;
+	float mu = max(dot(dir, sun), 0.0);
+	// The sun leaves the clouds some minutes after the land, and reddens on them last.
+	float sun_there = smoothstep(-5.0, 9.0, e) * mix(.55, 1.0, smoothstep(2.0, 30.0, e)) * brightness;
+	vec3 tint = mix(vec3(1.0, .34, .16), sun_tint, smoothstep(-3.0, 1.5, e));
+	vec3 fill = clear_sky(vec3(0.0, 1.0, 0.0), sun, e);
+	fill = mix(fill, vec3(dot(fill, vec3(.33))), .55);
+	// A low sun colours what it lights deep orange, and what it does not reach has the blue-violet of the sky left.
+	float low_sun = 1.0 - smoothstep(6.0, 26.0, e);
+	vec3 low_tint = mix(tint, tint * tint * vec3(1.12, .98, .90), low_sun);
+	vec3 low_fill = mix(fill, clear_sky(vec3(0.0, 1.0, 0.0), sun, e) * vec3(1.05, .80, .95), low_sun * .85);
+	float low_there = max(sun_there, .46 * smoothstep(-5.5, 1.0, e) * brightness);
+	vec3 night_add = vec3(.004,.006,.010) * night;
+	float day = 1.0 - .55 * night;
+	float cells_low = cell_count > 0 ? smoothstep(.06, .30, dir.y) : 1.0;
+
+	// High and thin: fibres of ice, and the sheet that breaks up and closes with the cover.
+	vec2 high = (way * sc_reach(t, 9000.0) + sky_cloud_air.xy * 1.0) / CLOUD_TILE;
+	vec4 hs = texture(cloud_sheets, high * vec2(1.0, 1.0));
+	float ice = smoothstep(.50, 1.10, hs.r * .45 + hs.g * .75) * .30 * smoothstep(.02, .22, dir.y);
+	vec2 mid = (way * sc_reach(t, 3200.0) + sky_cloud_air.xy) / CLOUD_TILE;
+	float soft = texture(cloud_sheets, mid * 2.0 + vec2(.37, .11)).g;
+	float fine = texture(cloud_sheets, mid * 5.0).b;
+	float amount = sky_cloud_air.w;
+	float body = soft * .82 + fine * .26;
+	float thick = smoothstep(.98 - .95 * amount, 1.42 - .95 * amount, body) * smoothstep(0.0, .12, amount);
+	float sheet = clamp(thick * 1.6, 0.0, .96) * smoothstep(.0, .10, dir.y) * cells_low;
+	vec3 ice_light = (tint * sun_there * (.80 + .7 * pow(mu, 10.0)) + fill * .35) * day + night_add;
+	colour = mix(colour, mix(colour * .55 + night_add, ice_light, 1.0 - night), ice * (1.0 - .5 * night));
+	vec3 sheet_light = tint * sun_there * mix(.95, .42, thick) * (.85 + .6 * pow(mu, 6.0)) + fill * mix(.55, .40, thick);
+	colour = mix(colour, mix(colour * .45 + night_add, sheet_light, 1.0 - night), sheet * mix(.86, .4, night));
+	hides = 1.0 - (1.0 - ice * .5) * (1.0 - sheet);
+
+	if (sky_cloud_air.z > .001) {
+		float s = sc_reach(t, 1050.0 - sky_cloud_a.w);
+		vec4 f = vec4(0.0);
+		if (sky_cloud_a.z > .001) f += sky_cloud_a.z * cloud_picture(cloud_sky_a, sky_cloud_a, way, t);
+		if (sky_cloud_b.z > .001) f += sky_cloud_b.z * cloud_picture(cloud_sky_b, sky_cloud_b, way, t);
+		if (sky_cloud_c.z > .001) f += sky_cloud_c.z * cloud_picture(cloud_sky_c, sky_cloud_c, way, t);
+		f *= sky_cloud_air.z * smoothstep(.002, .007, dir.y) * mix(1.0, cells_low, .5);
+		if (f.a > .002) {
+			// The picture is coarser than the window: its soft edges are broken up again here.
+			if (f.a < .995) {
+				float n = texture(cloud_sheets, (way * s + sky_cloud_air.xy) / CLOUD_TILE * 26.0).b;
+				n = n * .6 + texture(cloud_sheets, (way * s + sky_cloud_air.xy) / CLOUD_TILE * 71.0).b * .4;
+				float edge = clamp((f.a - .5 + (n - .5) * 4.2 * f.a * (1.0 - f.a)) * 1.25 + .5, 0.0, 1.0);
+				f *= mix(1.0, edge / f.a, 1.0 - smoothstep(6000.0, 14000.0, s));
+			}
+			// Thin edges let the sun through toward the eye: the bright rim of a cloud before the sun.
+			float rim = 1.0 + 1.6 * pow(mu, 9.0) * (1.0 - f.a);
+			// (Under a sheet that closes they are grey: the sun is above it.)
+			float share = f.r / max(f.a, 1e-4);
+			float light = f.a * mix(share, share * share * 1.15, low_sun); // (firmer: lit side and shade part more)
+			vec3 c = low_tint * low_there * 1.38 * rim * (1.0 - .75 * smoothstep(.4, 1.0, amount)) * light + low_fill * .80 * f.g;
+			c = mix(c, (colour * .45 + night_add) * f.a, night);
+			// The haze before it, as for the land: far cloud goes into the colour of the low sky.
+			float far = exp(-s / 21000.0);
+			colour = colour * (1.0 - f.a) + mix(colour * f.a, c, far);
+			hides = 1.0 - (1.0 - hides) * (1.0 - f.a);
+		}
+	}
+	return colour;
+}
+
+// The sky without the rain cells: clear sky, clouds, the overcast deck.
 // `open`: the deck lighter where no cell's cloud is (a loop over the cells): worked out in the
 // half-resolution pass and the cubemap only; the full-resolution sky draws the plain deck and the
 // half-resolution pass adds the difference (it changes slowly across the sky).
-vec3 background(vec3 dir, vec3 sun, float e, bool with_open) {
+vec3 background(vec3 dir, vec3 sun, float e, bool with_open, out float hides) {
 	vec3 colour = clear_sky(dir, sun, e);
 
-	// Cumulus: a fixed cloud dome (no TIME, so cached), lit by the sun.
-	if (dir.y > 0.0) {
-		vec2 uv = dir.xz / (dir.y + 0.12) * 1.5;
-		float base = fbm(uv * 1.2 + vec2(3.1, 7.7));
-		float detail = fbm(uv * 4.3 + vec2(base * 2.0));
-		float cover = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + .25, base * .78 + detail * .32);
-		cover *= smoothstep(0.0, 0.10, dir.y);
-		// With weather over the map the cells fill the low sky; this dome's texture, drawn out
-		// near the horizon, only streaks there (S-shaped swirls): it fades out lower down.
-		if (cell_count > 0) cover *= smoothstep(.06, .30, dir.y);
-		float lit = (.62 + .38 * smoothstep(-.3, .7, dot(dir, sun))) * (.62 + .38 * detail);
-		vec3 sky_fill = clear_sky(vec3(0.0, 1.0, 0.0), sun, e);
-		vec3 day_cloud = sun_tint * lit * 1.15 * daylight + sky_fill * .45;
-		vec3 night_cloud = colour * .45 + vec3(.004,.006,.010);
-		vec3 cloud = mix(day_cloud * brightness, night_cloud, night);
-		colour = mix(colour, cloud, cover * (.9 - .5 * night));
-	}
+	colour = clouds_over(dir, sun, e, colour, hides);
 
 	// Overcast deck: flat grey, brighter towards the zenith; no blue, no sun.
 	float oc = overcast, dk_deck = darkness;
@@ -135,17 +200,24 @@ vec3 background(vec3 dir, vec3 sun, float e, bool with_open) {
 	if (oc > 0.0) {
 		float lum = dot(clear_sky(vec3(0.0,1.0,0.0), sun, e), vec3(.33));
 		vec3 deck = vec3(.58,.61,.64) * clamp(lum * 1.35, .0, 1.2) * mix(.78, 1.0, smoothstep(-.05, .6, dir.y));
+		// Not one even grey: parts of it are thinner than others, and they move with the air.
+		vec2 deck_at = vec2(0.0);
+		if (dir.y > .003) {
+			float hd = max(length(dir.xz), 1e-4);
+			deck_at = (dir.xz / hd * sc_reach(dir.y / hd, 1100.0) + sky_cloud_air.xy) / CLOUD_TILE;
+			float part = texture(cloud_sheets, deck_at * 3.0).g * .75 + texture(cloud_sheets, deck_at * 11.0).b * .25 - .5;
+			deck *= 1.0 + part * .46 * smoothstep(.02, .20, dir.y);
+		}
 		if (dk_deck > 0.0) {
 			// Heavy rain and storms: a dark nimbostratus with low ragged scud under it, darkest
 			// overhead and in the scud; towards the horizon the rain itself hangs in paler,
-			// uneven shafts. Static, like the cumulus (the sky stays cached).
-			vec2 uv = dir.xz / (max(dir.y, 0.0) + .06);
-			float scud = fbm(uv * .55 + vec2(41.0, 7.0));
+			// uneven shafts.
+			float scud = texture(cloud_sheets, deck_at * 5.0 + vec2(.41, .07)).g * .8 + texture(cloud_sheets, deck_at * 17.0).b * .2;
 			float rag = smoothstep(.40, .78, scud) * smoothstep(cell_count > 0 ? .12 : .02, .30, dir.y);
 			// (Round the horizon on a circle, not by atan's angle: that wrapped from -pi to pi
 			// behind the camera's north and drew a hard vertical seam through the shafts.)
 			vec2 ring = normalize(dir.xz + vec2(1e-5)) * 7.0;
-			float shafts = fbm(ring + vec2(dir.y * 3.0 + 3.0, 11.0 - dir.y * 2.0));
+			float shafts = textureLod(cloud_sheets, (ring + vec2(dir.y * 3.0 + 3.0, 11.0 - dir.y * 2.0)) / 14.0, 0.0).b;
 			float low = 1.0 - smoothstep(.0, .25, dir.y);
 			deck *= 1.0 - dk_deck * (.66 + .26 * rag);
 			deck *= 1.0 + dk_deck * low * (.45 + .6 * shafts);
@@ -205,6 +277,9 @@ float cells_over(vec3 dir, vec3 sun, float e, inout vec3 colour) {
 
 void sky() {
 	vec3 dir = normalize(EYEDIR);
+	// From high up at night: the haze and the towns' glow at the horizon go on down to the edge of the drawn land,
+	// or a dark band lay between them.
+	if (!AT_CUBEMAP_PASS && dir.y < 0.0) dir.y *= 1.0 - night * smoothstep(20.0, 120.0, sky_cloud_a.w);
 	vec3 sun = normalize(sun_direction);
 	float e = degrees(asin(clamp(sun.y, -1.0, 1.0)));
 	if (AT_HALF_RES_PASS) {
@@ -214,15 +289,17 @@ void sky() {
 			// (The open-side deck only where it differs from the plain one: the background is worked
 			// out twice only low in the sky under a deck heavier than the field's background.)
 			bool opens = overcast > open_overcast && dir.y < .45;
-			vec3 plain = background(dir, sun, e, false);
-			vec3 behind = opens ? background(dir, sun, e, true) : plain;
+			float hid;
+			vec3 plain = background(dir, sun, e, false, hid);
+			vec3 behind = opens ? background(dir, sun, e, true, hid) : plain;
 			vec3 c = behind;
 			float a = cells_over(dir, sun, e, c);
 			COLOR = c - plain * (1.0 - a);
 			ALPHA = a;
 		}
 	} else {
-	vec3 colour = background(dir, sun, e, AT_CUBEMAP_PASS);
+	float hides = 0.0;
+	vec3 colour = background(dir, sun, e, AT_CUBEMAP_PASS, hides);
 	float cells_a = 0.0;
 	if (cell_count > 0) {
 		if (AT_CUBEMAP_PASS) {
@@ -238,18 +315,32 @@ void sky() {
 			colour = colour * (1.0 - cells_a) + half_res.rgb;
 		}
 	}
+	if (night > .001 && town_light > .001) {
+		float deck = clamp(1.0 - (1.0 - overcast) * (1.0 - cells_a), 0.0, 1.0);
+		vec3 glow = vec3(.024,.020,.016) * mix(1.25, .8, smoothstep(.0, .5, dir.y));
+		colour += glow * town_light * night * deck * deck * smoothstep(-.10, .04, dir.y);
+	}
+	// Bigger towns, each where it lies. Not in the cubemap: the land gets no more light from it.
+	if (!AT_CUBEMAP_PASS && night > .001) colour += town_glow(dir) * night * (1.0 - .8 * cells_a);
 	if (AT_CUBEMAP_PASS) {
 		vec3 ground = mix(vec3(.0015,.002,.003), ground_colour, daylight);
 		colour = mix(colour, ground, 1.0 - smoothstep(-.15, .035, dir.y));
 	}
+	// From high up one sees past the end of the land that is drawn: more of it, sinking into the haze, up to the
+	// true horizon. (In rain the haze has closed before that.)
+	else if (dir.y < 0.0 && sky_cloud_a.w > 20.0) {
+		float lost = 1.0 - exp(sky_cloud_a.w / (dir.y * 11000.0));
+		lost = mix(lost, 1.0, max(clamp(darkness * 2.5, 0.0, 1.0), overcast * .5));
+		colour *= mix(vec3(1.0), mix(vec3(.50, .58, .52), vec3(1.0), lost), smoothstep(20.0, 120.0, sky_cloud_a.w));
+	}
 	float sun_dot = dot(dir, sun);
 	float disc = smoothstep(cos(.0050), cos(.0041), sun_dot);
-	colour += sun_tint * 24.0 * disc * smoothstep(-.018, .015, sun.y) * (1.0 - overcast) * (1.0 - cells_a);
+	colour += sun_tint * 24.0 * disc * smoothstep(-.018, .015, sun.y) * (1.0 - overcast) * (1.0 - cells_a) * (1.0 - hides) * (1.0 - hides);
 	if (!AT_CUBEMAP_PASS && night > .001 && dir.y > 0.0) {
 		vec3 cell = floor(dir * 650.0);
 		float stars = step(.9988, hash31(cell)) * pow(max(0.0, 1.0 - length(fract(dir * 650.0) - .5) * 2.0), 3.0);
 		// Cloud hides the stars, and in rain the moon too.
-		float veil = (1.0 - overcast) * (1.0 - cells_a);
+		float veil = (1.0 - overcast) * (1.0 - cells_a) * (1.0 - .9 * hides);
 		colour += vec3(.40,.46,.60) * stars * night * smoothstep(.04, .3, dir.y) * veil * veil;
 		// Moon with its phase: a sphere lit from the sun's direction, so the
 		// terminator falls where it should for any elongation.

@@ -34,9 +34,9 @@ const CLASSES := [
 ]
 ## Stock kinds by family, as the shipped day books them.
 const KINDS := {
-	"vb8": "vande_bharat", "vb16": "vande_bharat",
+	"vb8": "vande_bharat", "vb16": "vande_bharat", "vb8o": "vande_bharat", "vb16o": "vande_bharat",
 	"memu3": "memu", "demu": "memu", "emu": "memu",
-	"icf": "mail", "icf_wdm3a": "mail", "icf_wdm3d": "mail",
+	"icf": "mail", "icf_wdm3a": "mail", "icf_wdm3d": "mail", "icf_wag9": "mail", "lhb_wag9": "mail",
 	"lhb_wap5": "superfast", "tejas": "superfast", "humsafar": "superfast", "garibrath": "superfast",
 }
 const KIND_CLASS := {memu = "local", mail = "mail", express = "mail", superfast = "superfast", vande_bharat = "vande_bharat"}

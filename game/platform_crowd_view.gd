@@ -47,6 +47,14 @@ const PREPARE := 150.0
 static var enabled := true
 ## How these people move about (platform_crowd_moves.gd); null: they only stand (tools).
 var moves: Moves = null
+## People who never leave their places (platform_settled.gd): no `moves`, nothing done in a frame but the look at
+## where the camera is, a shadow only within a few steps; `day` is 1 for whoever is gone in the small hours.
+var still := false
+var day := PackedByteArray()
+var _night := false
+## platform_life.gd, whose `small_hours` (half past nine at night to half past five) platform_life_manager.gd keeps.
+var _life: Script = null
+const STILL_SHADOW := 9.0
 var _index := PackedInt32Array()
 var _shadow := PackedInt32Array()
 var _trains: Array = []
@@ -76,9 +84,11 @@ func moves_at(world, station: Dictionary, origin: Vector3) -> void:
 
 ## `id` picks the person: figure, colours, pose, the timing of every glance.
 ## `spot`: {road, home: Vector2(metres along it, metres out), out, along, minds: has luggage} for people who move.
-func add(at: Transform3D, id: int, is_seated: bool, open_sky: bool = false, spot: Dictionary = {}) -> void:
-	people.append([figure_of(id, is_seated), is_seated, at, id])
-	if moves != null and not spot.is_empty(): moves.add(id, figure_of(id, is_seated), spot.road, is_seated, open_sky, spot.home, at, spot.out, spot.along, spot.get("minds", false))
+func add(at: Transform3D, id: int, is_seated: bool, open_sky: bool = false, spot: Dictionary = {}, figure := -1) -> void:
+	# (`figure`: one chosen beforehand, platform_settled.gd.)
+	if figure < 0: figure = figure_of(id, is_seated)
+	people.append([figure, is_seated, at, id])
+	if moves != null and not spot.is_empty(): moves.add(id, figure % 16, spot.road, is_seated, open_sky, spot.home, at, spot.out, spot.along, spot.get("minds", false))
 	_open.append(1 if open_sky and not dry_people else 0)
 
 ## Which of Figures.PEOPLE the waiting person `id` is.
@@ -86,6 +96,7 @@ static func figure_of(id: int, is_seated: bool) -> int:
 	return posmod(id, Figures.RIDERS) if is_seated else STANDING[posmod(id / 7, STANDING.size())]
 
 func _ready() -> void:
+	if still: _life = load("res://game/platform_life.gd")   # (in memory already; a preload would go in a circle)
 	if people.is_empty() or not enabled:
 		set_process(false)
 		return
@@ -146,8 +157,10 @@ func _process(_delta: float) -> void:
 		visible = true
 		_sorted_at = Vector3(INF, INF, INF)
 	Figures.tick()
+	if still and _life != null and _night != _life.small_hours:
+		_night = _life.small_hours; _sorted_at = Vector3(INF, INF, INF)
 	var drawn: Array = _step_moves() if moves != null else []
-	if eye.distance_squared_to(_sorted_at) < SORT_STEP * SORT_STEP and _detail == Figures.detail and _holding == Figures.holding_version and not (_walked and Time.get_ticks_msec() - _sorted_msec > 1000):
+	if eye.distance_squared_to(_sorted_at) < SORT_STEP * SORT_STEP and _detail == Figures.detail and (still or _holding == Figures.holding_version) and not (_walked and Time.get_ticks_msec() - _sorted_msec > 1000):
 		if drawn.is_empty(): return
 		var began_moves := Time.get_ticks_usec()
 		for p in drawn:
@@ -165,11 +178,14 @@ func _process(_delta: float) -> void:
 	_detail = Figures.detail
 	_holding = Figures.holding_version
 	var began := Time.get_ticks_usec()
+	if still and _built and not _changed(eye): return
 	if not _built: _build()
 	for key in _batches: _batches[key].count = 0
 	for i in people.size():
 		var person: Array = people[i]
-		var level := Figures.lod_for(eye.distance_to(moves.people[i].at if moves != null else (person[2] as Transform3D).origin), _levels[i] if _levels[i] < 3 else -1)
+		var away_from := eye.distance_to(moves.people[i].at if moves != null else (person[2] as Transform3D).origin)
+		var level := Figures.lod_for(away_from, _levels[i] if _levels[i] < 3 else -1)
+		if still and _night and day[i] != 0: level = 3
 		_levels[i] = level
 		if moves != null: moves.people[i].lod = level
 		_index[i] = -1; _shadow[i] = -1
@@ -177,7 +193,7 @@ func _process(_delta: float) -> void:
 		var base: int = person[0] * 8 + (4 if person[1] else 0)
 		var batch: Batch = _batches[base + level]
 		_index[i] = batch.count; batch.count += 1
-		if level <= 1:
+		if level <= 1 and (not still or away_from < STILL_SHADOW):
 			batch = _batches[base + 3]
 			_shadow[i] = batch.count; batch.count += 1
 		_write(i)
@@ -188,6 +204,16 @@ func _process(_delta: float) -> void:
 	_send()
 	sorts += 1
 	sort_usec += Time.get_ticks_usec() - began
+
+## Of people who keep their places: does any of them look different from here than from where the eye was last? If
+## not, nothing is written and nothing sent.
+func _changed(eye: Vector3) -> bool:
+	for i in people.size():
+		var away: float = eye.distance_to((people[i][2] as Transform3D).origin)
+		var level := Figures.lod_for(away, _levels[i] if _levels[i] < 3 else -1)
+		if _night and day[i] != 0: level = 3
+		if level != _levels[i] or (level <= 1 and (away < STILL_SHADOW) != (_shadow[i] >= 0)): return true
+	return false
 
 ## One person as they are now, into the batch they are drawn with and into the shadows'.
 func _write(i: int) -> void:
@@ -206,7 +232,7 @@ func _write(i: int) -> void:
 		if p.walk > .3 or p.gone > .0: talks = 0
 		data = Figures.custom(p.person_seed, p.step, p.walk, p.cycles if talks == 0 else person[5], 1.0, false, Figures.holding.get(who, 0), talks)
 		data.a += 256.0 * roundi(p.hunch * 15.0) + 4096.0 * roundi(p.brace * 15.0)
-	if i < _open.size() and _open[i] != 0: data.a += 128.0
+	data.a += 128.0 if i < _open.size() and _open[i] != 0 else 65536.0   # (open sky, or under a roof)
 	if _index[i] >= 0:
 		var batch: Batch = _batches[base + _levels[i]]
 		batch.put(_index[i], at * batch.pose, data)
@@ -334,7 +360,7 @@ func _make_some() -> void:
 		var next: Array = _to_make.pop_back()
 		var base: int = next[0]
 		var is_seated: bool = (base & 4) != 0
-		var figure: Dictionary = Figures.figure(Figures.kind(Figures.PEOPLE[base >> 3], is_seated))
+		var figure: Dictionary = Figures.figure(preload("res://game/platform_settled.gd").figure_name(base >> 3, is_seated))
 		# Full, mid, low, and the low mesh again as the shadow of those within the mid distance.
 		for level in 4:
 			var mm := MultiMesh.new()
@@ -346,7 +372,7 @@ func _make_some() -> void:
 			mm.custom_aabb = AABB(_box.position - Vector3(8, 1, 8), _box.size + Vector3(16, 3, 16))
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = mm
-			node.name = "%s_%d" % [Figures.PEOPLE[base >> 3], level]
+			node.name = "%s_%d" % [preload("res://game/platform_settled.gd").figure_name(base >> 3, is_seated), level]
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visible = false
 			add_child(node)

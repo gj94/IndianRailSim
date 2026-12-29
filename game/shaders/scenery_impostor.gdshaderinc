@@ -59,6 +59,9 @@ varying mat3 object_rotation;
 varying vec3 object_scale;
 #include "res://game/shaders/land_plant.gdshaderinc"
 #include "res://game/shaders/crown_wet.gdshaderinc"
+#ifdef WEED
+#include "res://game/shaders/weed.gdshaderinc"
+#endif
 varying flat float plant_wet; // the film on the crown (land_wet.gdshaderinc)
 varying flat float crown_sky; // how much lighter or darker cloud and rain make the crown (crown_wet.gdshaderinc)
 void vertex() {
@@ -87,6 +90,11 @@ void vertex() {
  view_blend=blend_views ? smoothstep(0.0,1.0,fract(frame)) : 0.0;
  palette_index=min(palettes-1.0,floor(INSTANCE_CUSTOM.x*palettes));
  home_seed=INSTANCE_CUSTOM.x;
+#ifdef WEED
+ // The pictures' rows are its dresses; as wide as its model, drawn in, is on the whole.
+ palette_index=min(palettes-1.0,float(weed_dress_of(MODEL_MATRIX)));
+ horizontal_scale*=1.0-.19*weed_warp;scale_y*=1.0-.10*weed_warp;
+#endif
  object_scale=vec3(scale_x,scale_y,scale_z);
  object_rotation=mat3(normalize(MODEL_MATRIX[0].xyz),normalize(MODEL_MATRIX[1].xyz),normalize(MODEL_MATRIX[2].xyz));
  MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(right*horizontal_scale,0),vec4(0,scale_y,0,0),vec4(to_camera*horizontal_scale,0),vec4(origin,1));
@@ -152,6 +160,9 @@ void fragment() {
   leafy=smoothstep(.0,.06,colour.g-max(colour.r,colour.b)*.92);
   // (By its hue, not by how light it is: a mango's dark leaves were taken for wood, half as light as their model.)
   if(leaf_through>0.0) leafy=smoothstep(.0,.16,1.0-max(colour.r,colour.b)*.92/max(colour.g,.0001));
+#ifdef WEED
+  leafy=1.0; // (what is brown on them is dead leaves, lit as the green ones are)
+#endif
   ALBEDO*=mix(wood_tint,albedo_tint,leafy);
   // Per-tree variety: a little lighter/darker and yellower/bluer.
   ALBEDO*=mix(.86,1.1,home_seed)*mix(vec3(1.04,1.0,.9),vec3(.94,1.0,1.06),fract(home_seed*7.31));

@@ -25,3 +25,15 @@ func test_bridge_decks_keep_fractional_endpoints_and_chunk_seams_closed():
 func test_first_two_stops_have_bridge_supports_across_mapped_backwaters():
 	var data=preload("res://game/geographic_data.gd").new()
 	return not data.bridge_at(4250).is_empty() and not data.bridge_at(6600).is_empty() and data.bridge_at(5100).is_empty()
+
+## Beside a road the ground is drawn finer than the 8 m grid: a house's base goes down to it there.
+func test_a_house_stands_on_the_ground_as_it_is_drawn():
+	var c:=Drawn.new()
+	var points:=Foundations.let_down(c,Foundations.outline(PackedVector2Array([Vector2(1,1),Vector2(6,1),Vector2(6,6),Vector2(1,6)]),c._ground))
+	var low: float=points.map(func(p):return p.y).min()
+	return absf(low+1.0)<.01 and points.map(func(p):return p.y).max()<=0.0
+class Drawn:
+	var origin:=Vector3.ZERO
+	var geo=null
+	var wet_samples:={Vector2(8,8):true}
+	func _ground(x: float,z: float) -> float:return -1.0 if x>5.0 and x<7.5 and z>5.0 and z<7.5 else 0.0

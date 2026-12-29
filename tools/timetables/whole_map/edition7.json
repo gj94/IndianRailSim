@@ -1,0 +1,12 @@
+{
+ "what": "Seventh edition, 28 December 2026: the fifth, with the orange Vande Bharat on the trains to Kasaragod and Mangaluru (docs/whole-map/planner.md).",
+ "base": "4",
+ "as": "edition5.json",
+ "kinds": {
+  "20634": "vb16o",
+  "20633": "vb16o",
+  "20632": "vb16o",
+  "20631": "vb16o"
+ },
+ "why": "The owner's wish. Each two are a pair, so a rake keeps its colour all day."
+}

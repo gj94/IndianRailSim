@@ -42,6 +42,13 @@ static func age(model: String) -> float:
 	if model == "wap7" or model == "ir_wap4": return .72
 	return .5
 
+## The Humsafar's side is a printed film, not paint: nobody repaints a rectangle of it. The shader paints those from an
+## age of .3 on (stock_wear.gdshaderinc), and through the printed pattern one read as a fault (29 December 2026). Its
+## roof, underframe and dust on the frames keep the coach's own age.
+const FILM := .29
+static func film(model: String) -> bool:
+	return model == "ir_humsafar_3a"
+
 ## What a vehicle is, for the shader: 1 passenger car, 2 electric locomotive, 3 diesel, 0 other.
 static func kind(model: String) -> int:
 	if model.begins_with("ir_wd"): return 3
@@ -143,6 +150,7 @@ static func frame(model: Node3D, model_name: String) -> Dictionary:
 static func dress(material: ShaderMaterial, model_name: String, wear_part: int, vehicle_from_source: Transform3D, box: Vector4, scale: float = -1.0) -> void:
 	if scale < 0.0: scale = strength()
 	var amount := age(model_name) * scale
+	if wear_part == PAINT and film(model_name): amount = minf(amount, FILM)
 	if wear_part == NONE or amount <= 0.0:
 		material.set_shader_parameter("stock_age", 0.0)
 		return

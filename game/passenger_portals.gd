@@ -126,7 +126,7 @@ func _init(model: Node3D, key: String, spec: Dictionary, connected: Array=[]) ->
 			if not source is ShaderMaterial:continue
 			var identity: String=key+"/"+str(mesh.name)+"/"+str(i)
 			if not _materials.has(identity):
-				var material: ShaderMaterial=source.duplicate()
+				var material: ShaderMaterial=preload("res://game/material_copy.gd").of(source)
 				material.shader=variant(source.shader)
 				material.set_shader_parameter("passenger_from_mesh",_relative(model,mesh))
 				material.set_shader_parameter("passenger_vertical",vertical)
@@ -134,6 +134,7 @@ func _init(model: Node3D, key: String, spec: Dictionary, connected: Array=[]) ->
 				material.set_shader_parameter("passage_low",passage_low)
 				material.set_shader_parameter("passage_high",passage_high)
 				material.set_shader_parameter("passage_count",boxes.size())
+				if material.has_meta("lit_window"):preload("res://game/fleet_surface.gd").keep_lit(material)
 				_materials[identity]=material
 			mesh.set_surface_override_material(i,_materials[identity])
 	# Every leaf cut out of the body, trimmed from each mesh in one pass (the build did it: train_shapes.gd).
@@ -158,6 +159,7 @@ func _init(model: Node3D, key: String, spec: Dictionary, connected: Array=[]) ->
 				var hinge: Node3D=a.node
 				var box: AABB=a.box
 				var pivot:=_relative(model,hinge).origin
+				hinge.set_meta("closed",hinge.transform)
 				leaves.append({node=hinge,side=side,index=index,kind=Side.kind_for(key,a.kind),end=end,
 					toward=1 if box.get_center().z>pivot.z else -1,travel=box.size.z+.02,rest=hinge.transform,amount=0.0,clones=[]})
 
@@ -217,9 +219,10 @@ func _baked_leaf(model: Node3D, key: String, door: AABB, at: Vector3, leaf: Dict
 			var identity: String=key+"/"+str(mesh.name)+"/"+str(i)+"/leaf"
 			if not _materials.has(identity):
 				if source is ShaderMaterial:
-					var material: ShaderMaterial=source.duplicate()
+					var material: ShaderMaterial=preload("res://game/material_copy.gd").of(source)
 					material.shader=leaf_variant(source.shader)
 					material.set_shader_parameter("passenger_from_mesh",place)
+					if material.has_meta("lit_window"):preload("res://game/fleet_surface.gd").keep_lit(material)
 					_materials[identity]=material
 				else:
 					_materials[identity]=_nothing()
@@ -229,7 +232,7 @@ func _baked_leaf(model: Node3D, key: String, door: AABB, at: Vector3, leaf: Dict
 		clone.set_instance_shader_parameter("leaf_shift",Vector4.ZERO)
 		clones.append(clone)
 	hinge.visible=false
-	leaf.node=hinge;leaf.rest=hinge.transform;leaf.amount=0.0;leaf.clones=clones
+	leaf.node=hinge;leaf.rest=hinge.transform;leaf.amount=0.0;leaf.clones=clones;leaf.box=door
 	return leaf
 
 ## A standard material as a shader material that looks the same (the features
@@ -242,6 +245,8 @@ static func as_shader_material(source: BaseMaterial3D) -> ShaderMaterial:
 	var plain:=not (source.uv1_triplanar or source.detail_enabled or source.heightmap_enabled or source.roughness_texture!=null or source.metallic_texture!=null or source.emission_texture!=null)
 	if plain and source.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED,BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS,BaseMaterial3D.TRANSPARENCY_ALPHA]:
 		out=ShaderMaterial.new();out.resource_name=source.resource_name
+		for known in ["plain_glass","lit_window","frosted","inner_pane","density_by_day"]:   # (as glass it is cleared from inside, and lit by night)
+			if source.has_meta(known):out.set_meta(known,source.get_meta(known))
 		out.shader=BODY_ALPHA if source.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED else BODY
 		out.set_shader_parameter("albedo",source.albedo_color)
 		out.set_shader_parameter("use_albedo_texture",source.albedo_texture!=null)

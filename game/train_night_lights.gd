@@ -62,6 +62,7 @@ static func headlight(car: Node3D, z: float, facing_back: bool, sides: Array = [
 	lamp.distance_fade_enabled=true;lamp.distance_fade_begin=450;lamp.distance_fade_length=150
 	lamp.distance_fade_shadow=SHADOW_REACH
 	lamp.light_cull_mask=NOT_IN_CABS
+	if not preload("res://game/train_shadow_shapes.gd").OLD:lamp.shadow_caster_mask=0xFFFFFFFF&~preload("res://game/track_view.gd").UNDERFOOT
 	car.add_child(lamp)
 	beams.append(lamp)
 	var glows:=[]
@@ -252,21 +253,60 @@ static func window_spill(car: Node3D, pitch: float) -> void:
 		decal.normal_fade=.55
 		decal.upper_fade=.15;decal.lower_fade=.35
 		decal.distance_fade_enabled=true;decal.distance_fade_begin=110;decal.distance_fade_length=50
-		decal.cull_mask=1
+		decal.cull_mask=1|preload("res://game/track_view.gd").UNDERFOOT
 		decal.visible=_night>.02
 		decal.emission_energy=_energy()
 		car.add_child(decal)
 		spills.append(decal)
 
 ## Headlights stay on by day (as in service) but daylight swamps them.
-static func beam_energy(mode: int) -> float:
-	return PEAK_CANDELA*NIGHT_EXPOSURE*MODE[mode]*_share()
+static func beam_energy(mode: int,dark: float=0.0) -> float:
+	return PEAK_CANDELA*NIGHT_EXPOSURE*MODE[mode]*_share(dark)
 
-static func flood_energy(mode: int) -> float:
-	return SPILL_CANDELA*NIGHT_EXPOSURE*MODE[mode]*_share()
+static func flood_energy(mode: int,dark: float=0.0) -> float:
+	return SPILL_CANDELA*NIGHT_EXPOSURE*MODE[mode]*_share(dark)
 
-static func _share() -> float:
-	return pow(DAY_SHARE,1.0-_night)
+static func _share(dark: float) -> float:
+	return pow(DAY_SHARE,1.0-maxf(_night,dark))
+
+## In a tunnel by day the beam is what it is at night (docs/headlights.md "In a tunnel by day").
+## `way`: metres to the mouth behind the lamp and to the one ahead (geographic_tunnels.gd depth()). It comes
+## up over MOUTH metres and goes down before the far mouth.
+const MOUTH:=25.0
+## The plain cone there is wider and softer than in the open (half at 2.3 degrees still), or its edge drew a disc on
+## the wall. It holds more light than the shaped beam, so less in the middle; and the pale walls throw light back,
+## which nothing else here does: more of the wide light. Set by eye.
+const BORE_HALF_ANGLE:=10.0
+const BORE_SOFT:=4.24
+const BORE_BEAM:=.6
+const BORE_FLOOD:=3.0
+static func bore_dark(way: Vector2) -> float:
+	if way.x<0.0:return 0.0
+	return smoothstep(0.0,MOUTH,way.x)*smoothstep(0.0,MOUTH*.6,way.y)
+
+## A lamp's place, every frame (game/ported_train_view.gd). Its light ends at the far mouth, so the land in
+## the sun beyond gets none of it. By day the lamp keeps its plain cone with no shadow (_shape): the walls hold
+## the light, and a projector coming on makes the card build a new shader for every surface near it (91 at the
+## first mouth, a frame of 52 ms) and draw a shadow map (28 December 2026).
+static func set_bore(lamp: SpotLight3D,way: Vector2) -> void:
+	var dark:=bore_dark(way) if _night<.999 else 0.0
+	var was: float=lamp.get_meta("dark",0.0)
+	if dark==0.0 and was==0.0:return
+	lamp.set_meta("dark",dark)
+	if not lamp.shadow_enabled and (dark>0.0)!=(was>0.0):
+		if dark>0.0:lamp.spot_angle=BORE_HALF_ANGLE;lamp.spot_angle_attenuation=BORE_SOFT
+		else:_shape(lamp,false)
+	var flood: SpotLight3D=lamp.get_node_or_null("HeadlightFlood")
+	lamp.spot_range=_reach(BEAM_RANGE,way.y,dark)
+	if flood!=null:flood.spot_range=_reach(FLOOD_RANGE,way.y,dark)
+	if dark!=was:
+		_light(lamp)
+		for lens in lamp.get_children():
+			if lens is MeshInstance3D:lens.set_instance_shader_parameter("in_bore",dark)
+
+static func _reach(whole: float,ahead: float,dark: float) -> float:
+	return whole if dark<=0.0 else lerpf(clampf(ahead,1.0,whole),whole,_night)
+
 
 ## How strong a headlight looks, 1 for a bright one at night (weather_beams.gd's glow in rain).
 static func level(lamp: SpotLight3D) -> float:
@@ -275,9 +315,14 @@ static func level(lamp: SpotLight3D) -> float:
 static func set_mode(lamp: SpotLight3D, mode: int) -> void:
 	lamp.set_meta("beam_mode",mode)
 	lamp.rotation.x=-dip(float(lamp.get_meta("height",1.99)),mode)
-	lamp.light_energy=beam_energy(mode)
+	_light(lamp)
+
+static func _light(lamp: SpotLight3D) -> void:
+	var mode: int=lamp.get_meta("beam_mode",2);var dark: float=lamp.get_meta("dark",0.0)
+	var bore:=dark*(1.0-_night)
+	lamp.light_energy=beam_energy(mode,dark)*lerpf(1.0,BORE_BEAM,bore)
 	var flood: SpotLight3D=lamp.get_node_or_null("HeadlightFlood")
-	if flood!=null:flood.light_energy=flood_energy(mode)
+	if flood!=null:flood.light_energy=flood_energy(mode,dark)*lerpf(1.0,BORE_FLOOD,bore)
 
 static func _energy() -> float:
 	return .55*_night

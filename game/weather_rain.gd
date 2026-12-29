@@ -52,6 +52,9 @@ var curtain_material: ShaderMaterial
 var _drift := Vector3.ZERO
 ## Rain through temporal AA (game/weather_rain_taa.gd), on the camera's compositor.
 var taa_pass
+## The windows that mirror a lit coach (game/night_mirror.gd) mark their pixels for it too, in the dry as well.
+static var marks_wanted := false
+var _marks := false
 var _taa_camera: Camera3D
 var _field_at := Vector3(INF,INF,INF)
 var _boxes := {}
@@ -94,6 +97,7 @@ func _ready() -> void:
 	field.update_mode=GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
 	field.follow_camera_enabled=false
 	field.cull_mask=LAYER
+	field.heightfield_mask=0xFFFFF & ~preload("res://game/geographic_mesh.gd").LIGHT_ONLY_LAYER
 	field.top_level=true
 	add_child(field)
 	splash_probe=_material(preload("res://game/shaders/weather_rain_splash.gdshader"))
@@ -152,9 +156,10 @@ func _frame(_delta: float) -> void:
 	var rain:=WeatherState.rain*(1.0-WeatherState.shelter)
 	var on:=rain>.004 and cam!=null
 	# Dry: everything was put away the first dry frame; nothing to do until it rains again.
+	if marks_wanted or _marks:_marks=marks_wanted;_taa(cam,on or marks_wanted)
 	if not on and _off:return
 	_off=not on
-	_taa(cam,on)
+	_taa(cam,on or marks_wanted)
 	for p in [near,far,splashes]:p.emitting=on
 	near.visible=on and parts.near;far.visible=on and parts.far;splashes.visible=on and parts.splash and rain>.05
 	field.visible=on and not _unseen()

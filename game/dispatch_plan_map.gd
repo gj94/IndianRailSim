@@ -769,7 +769,7 @@ func _draw() -> void:
 			if reserved.has(id): draw_polyline(lines[id], MINT.darkened(.22), 4.5 if wide else 3.6, true)
 	if wide and span < 5200:
 		for id in lines:
-			if "_P" in id: _road_label(id, id.get_slice("_P", 1).insert(0, "P"))
+			if platform_road(id): _road_label(id, id.get_slice("_P", 1).insert(0, "P"))
 			elif world.depots.has(id) and span < 3200: _road_label(id, str(world.depots[id].name).get_slice(" · ", 1))
 	var frame := Rect2(Vector2(8, 8), size - Vector2(16, 44))
 	_mark("tracks")
@@ -822,7 +822,7 @@ func _draw() -> void:
 			draw_line(lamp + along * 6.0 - left * 2.6, lamp + along * 9.5, color, 1.5, true)
 		if chosen: draw_arc(lamp, 9, 0, TAU, 24, TEXT, 2, true)
 		if span < 2200 or sid == selected:
-			var caption: String = sid.get_slice("-", 1) if "_P" in sig.edge else sid
+			var caption: String = sid.get_slice("-", 1) if platform_road(sig.edge) else sid
 			var at := lamp + left * 9.0
 			_text(Vector2(at.x - (_width(caption, 11) if left.x < 0 else 0.0), at.y + 4), caption, color, 11)
 		_hits.append({key = "signal:" + sid, kind = "signal", id = sid, rect = Rect2(lamp - Vector2(11, 11), Vector2(22, 22)), p = lamp})

@@ -350,5 +350,215 @@
   "views": 16,
   "columns": 8,
   "tile_pixels": 128
+ },
+ "tree_Fern_A": {
+  "width": 2.1448,
+  "centre": [
+   -0.0366,
+   0.408,
+   -0.0378
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Fern_B": {
+  "width": 2.0078,
+  "centre": [
+   -0.1008,
+   0.3204,
+   0.0406
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Screwpine_A": {
+  "width": 3.3294,
+  "centre": [
+   0.0446,
+   1.0959,
+   0.0447
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Screwpine_B": {
+  "width": 3.8964,
+  "centre": [
+   0.0144,
+   0.6803,
+   -0.0721
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Taro_A": {
+  "width": 2.7199,
+  "centre": [
+   -0.0781,
+   0.6079,
+   -0.0102
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Taro_B": {
+  "width": 3.6504,
+  "centre": [
+   0.0396,
+   0.6724,
+   0.0245
+  ],
+  "views": 16,
+  "columns": 8,
+  "tile_pixels": 128
+ },
+ "tree_Weed_Broad": {
+  "width": 4.0673,
+  "centre": [
+   0.0748,
+   1.9744,
+   -0.1247
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
+ },
+ "tree_Weed_Cane": {
+  "width": 3.4204,
+  "centre": [
+   -0.1022,
+   1.2843,
+   -0.0399
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
+ },
+ "tree_Weed_Climb": {
+  "width": 2.5154,
+  "centre": [
+   -0.0613,
+   1.2211,
+   -0.0206
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 4
+ },
+ "tree_Weed_Cut": {
+  "width": 3.1006,
+  "centre": [
+   0.0219,
+   0.3182,
+   0.0475
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 3
+ },
+ "tree_Weed_Heap": {
+  "width": 6.2277,
+  "centre": [
+   0.3268,
+   1.4466,
+   0.0799
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
+ },
+ "tree_Weed_Hump": {
+  "width": 4.6435,
+  "centre": [
+   0.1242,
+   1.8572,
+   0.1204
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
+ },
+ "tree_Weed_Mat": {
+  "width": 6.3076,
+  "centre": [
+   0.2179,
+   0.7595,
+   -0.1316
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
+ },
+ "tree_Weed_Palmyra": {
+  "width": 2.9792,
+  "centre": [
+   0.25,
+   0.6952,
+   0.1637
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 2
+ },
+ "tree_Weed_Pear": {
+  "width": 2.8628,
+  "centre": [
+   0.0466,
+   0.6886,
+   -0.025
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 3
+ },
+ "tree_Weed_Shrub": {
+  "width": 2.7875,
+  "centre": [
+   -0.0034,
+   1.0079,
+   0.0379
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
+ },
+ "tree_Weed_Thorn": {
+  "width": 3.7368,
+  "centre": [
+   0.0816,
+   1.1678,
+   -0.1436
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
+ },
+ "tree_Weed_Tuft": {
+  "width": 2.3475,
+  "centre": [
+   -0.0211,
+   0.7716,
+   -0.0091
+  ],
+  "views": 8,
+  "columns": 8,
+  "tile_pixels": 128,
+  "palettes": 8
  }
 }

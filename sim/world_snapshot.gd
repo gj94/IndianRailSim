@@ -116,11 +116,9 @@ static func capture(w: RailWorld, session: Dictionary = {}, cache = null) -> Dic
 	if w.disruptions!=null:result.disruptions=w.disruptions.checkpoint()
 	# Optional extension: when services next enter (RailWorld.step asks once a second). Without it a
 	# loaded railway asks at once, and a train enters up to a second before its time in the unsaved one.
-	# Only in a player's save and where things go wrong: a prepared day's states stay byte-identical.
-	if w.disruptions!=null or not session.is_empty():
-		result.service_entry=w._next_service_entry
-		# And since when a train gives way to a Vande Bharat (DispatchEngine.VB_YIELD_MAX counts from there).
-		if not w.dispatcher()._vb_yield.is_empty():result.vb_yield=w.dispatcher()._vb_yield.duplicate(true)
+	result.service_entry=w._next_service_entry
+	# And since when a train gives way to a Vande Bharat (DispatchEngine.VB_YIELD_MAX counts from there).
+	if not w.dispatcher()._vb_yield.is_empty():result.vb_yield=w.dispatcher()._vb_yield.duplicate(true)
 	return result
 
 static func restore(data) -> Dictionary:

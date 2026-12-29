@@ -8,7 +8,7 @@ train from its cab, ride as a passenger, or run the dispatcher's desk. The map f
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
 Coimbatore and along the Nilambur and Guruvayur branches, and on into Tamil Nadu: Nagercoil to
 Tirunelveli, Madurai and Dindigul, and Palakkad and Podanur by Pollachi and Palani to Dindigul.
-One operating day ships, 582 trains from midnight to midnight, over all of it: mails, superfasts and Vande Bharats on
+One operating day ships, 733 trains from midnight to midnight, over all of it: mails, superfasts and Vande Bharats on
 long routes, most of them to or from beyond the map, with MEMUs and locals between them, all running
 on signals, interlocking and a predictive dispatcher.
 
@@ -61,7 +61,7 @@ Many more, with a caption each: **[the showcase](showcase/README.md)**.
 - **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
   with route indicators, speed restrictions and speed boards, level crossings whose barriers come
   down for trains, overhead wires, rail joints you hear and can show.
-- **A whole day of trains:** 582 services round the clock, booked from each train's own running
+- **A whole day of trains:** 733 services round the clock, booked from each train's own running
   performance, on believable routes (Thiruvananthapuram to beyond Coimbatore by Kottayam and the
   Palakkad Gap, to beyond Kozhikode by the coast), with overtakes booked at passing loops,
   crossings on single line and rakes that come from and return to depots. A predictive dispatcher

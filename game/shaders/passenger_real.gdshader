@@ -21,7 +21,8 @@ shader_type spatial;
 //      plus 256 x (0..15) for how far the head is drawn in and the shoulders up (rain, nothing to
 //      hold over it), plus 4096 x (0..15) for how a fast train close by takes them: half as it
 //      comes (they lean away, chin down), whole while it runs past and its air pulls at cloth and
-//      hair (platform_crowd_moves.gd)
+//      hair (platform_crowd_moves.gd),
+//      plus 65536 for someone under a station roof (roof_bounce.gdshaderinc)
 // Everything is keyed to simulation_time, so pause freezes people.
 // Light (light() below): wrapped diffuse, so cloth and skin take light softly round to their
 // sides, and a share of every light comes back from the ground and the things around, so the
@@ -33,6 +34,7 @@ render_mode cull_disabled;
 // on the head, shoulders and every upward face. An umbrella keeps the head and shoulders dry.
 // Under a shed or in a coach (no flag) nobody is wet.
 #include "res://game/shaders/weather_ground.gdshaderinc"
+#include "res://game/shaders/roof_bounce.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float simulation_time = 0.0;
 uniform bool seated = false;
@@ -65,6 +67,7 @@ varying vec3 tint;
 varying vec4 surface;                         // roughness, specular, skin amount, hair amount
 varying float fade;
 varying float cloth;                          // 1 on garments and their borders
+varying float roofed;                         // 1: under a station roof
 varying float wet;                            // 0 dry .. 1 soaked (rain on someone in the open)
 varying vec3 rest;                            // the vertex as modelled: where on the body, for folds and strands
 varying vec3 down_view;                       // down the body in view space: the way hair hangs
@@ -124,6 +127,7 @@ void vertex() {
 	vec4 rnd = fract(seed * vec4(13.37, 71.13, 151.7, 313.3) + vec4(0.11, 0.37, 0.71, 0.5));
 	vec4 rnd2 = fract(seed * vec4(29.9, 47.3, 97.1, 211.7) + vec4(0.3, 0.6, 0.2, 0.9));
 	float flags = INSTANCE_CUSTOM.a;
+	roofed = step(65535.5, flags); flags -= 65536.0 * roofed;
 	float brace = floor(flags / 4096.0 + 0.0001); flags -= 4096.0 * brace; brace /= 15.0;
 	float hunch = floor(flags / 256.0 + 0.0001); flags -= 256.0 * hunch; hunch /= 15.0;
 	float open_sky = step(127.5, flags); flags -= 128.0 * open_sky;
@@ -486,6 +490,7 @@ void fragment() {
 		ALBEDO *= mix(1.0, mix(0.84, 1.05, fold.y), near);
 	}
 	EMISSION = skin_colour * vec3(1.0, 0.9, 0.78) * (surface.z * night_scatter * min(train_night_glow, 1.0) * (0.5 + 0.5 * clamp(dot(NORMAL, VIEW), 0.0, 1.0)));
+	EMISSION += roof_bounce(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * roofed;
 	if (wet > 0.0) {
 		// Cotton darkens most; hair darker and glossy; skin keeps its colour and shines.
 		ALBEDO *= mix(1.0, mix(mix(0.45, 0.6, surface.w), 0.92, surface.z), wet);

@@ -52,7 +52,7 @@ func test_every_drawn_road_is_in_the_map():
 		if not geo.tile_keys.has(key):return "No tile "+name
 		var lines:=Shifts.unpack(data.tiles[name])
 		var file: String=str(geo.inland_keys.get(key,geo.ROOT))+"tiles/%s.json" % name
-		var before: Array=JSON.parse_string(FileAccess.get_file_as_string(file)).features
+		var before: Array=Shifts.bridged(key,JSON.parse_string(FileAccess.get_file_as_string(file)).features)
 		var after: Array=geo.tile(key).features
 		var found:={};var seen:={};var mapped:={}
 		for f: Dictionary in before:
@@ -91,3 +91,13 @@ func test_corners_touch_the_roads_they_join():
 			for p: Vector2 in corner.points:
 				if p.distance_to(corner.points[0])>16:return "A corner %.1f m long in %s" % [p.distance_to(corner.points[0]),names[n]]
 	return true
+
+## As tools/maps/test_decks_over.py has it: both readers must cut the same.
+func test_a_road_is_cut_where_its_added_bridge_ends():
+	var table:={Vector2i(1,0):[{way="w1",line=[[552.0,10.0],[592.0,10.0]]}]}
+	var out: Array=Shifts.bridged(Vector2i(1,0),[_road("w1",[[0,10],[60,10],[100,10]]),{kind="stream",id="w1"}],table)
+	if out.map(func(f):return f.id)!=["w1","w1b","w1"]:return "%s" % [out]
+	if out[0].geometry.type!="MultiLineString" or not _same(out[0].geometry.coordinates[0],[[0,10],[40,10]]) or not _same(out[0].geometry.coordinates[1],[[80,10],[100,10]]):return "the road beside the deck: %s" % [out[0].geometry]
+	if not _same(out[1].geometry.coordinates,[[40,10],[60,10],[80,10]]) or out[1].tags.bridge!="yes" or out[0].tags.has("bridge"):return "the deck: %s" % [out[1]]
+	out=Shifts.bridged(Vector2i(1,0),[_road("w1",[[82,10],[38,10]]),_road("w1",[[0,90],[100,90]])],table)
+	return true if out.map(func(f):return f.id)==["w1b","w1"] else "a stump of 2 m stayed: %s" % [out]

@@ -284,3 +284,15 @@ func test_tracks_of_two_lines_meet_at_the_junction_between_them():
 					worst = at.distance_to(first); worst_node = node
 	map.free()
 	return true if worst <= 1.0 else "tracks at %s are drawn %.1f m apart" % [worst_node, worst]
+
+## The open line to Parli, Peelamedu or any station whose code starts with P is not a platform.
+func test_only_platform_roads_are_named_as_platforms():
+	var w := _kerala()
+	var real := {}
+	for st: Dictionary in w.stations:
+		for id: String in st.get("platform_tracks", []): real[id] = true
+	var others := 0
+	for id: String in w.graph.edges:
+		if PlanMap.platform_road(id) != real.has(id): return "%s: named %s, is %s" % [id, PlanMap.platform_road(id), real.has(id)]
+		if "_P" in id and not real.has(id): others += 1
+	return true if others > 0 else "no open line with _P in its name: the test proves nothing"

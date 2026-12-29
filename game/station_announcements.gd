@@ -66,7 +66,8 @@ static func late_step(seconds: float) -> int:
 ## The clip ids of one announcement in one language, or [] when the bank cannot say it.
 ## A sentence is the bank's template: attention, "#id" (the train's number: `id_<ID>`),
 ## "@name" (the service's name clip) and "#tail" (`<kind>_<platform>`, or `late_<minutes>`).
-## A number or a name the bank does not hold (a user timetable's) is left out; without the
+## A train whose number the bank does not hold (a custom service, a user timetable's) is "a special
+## train"; a name it does not hold is left out; without the
 ## attention or the tail the language says nothing.
 static func clips(bank: Dictionary, language: String, item: Dictionary) -> Array:
 	var have: Dictionary=bank.get("have",{})
@@ -76,6 +77,7 @@ static func clips(bank: Dictionary, language: String, item: Dictionary) -> Array
 			"#id":
 				var c:="%s/id_%s" % [language,str(item.id).to_upper()]
 				if have.has(c):out.append(c)
+				elif have.has(language+"/id_SPECIAL"):out.append(language+"/id_SPECIAL") # "A special train"
 			"@name":
 				var slug:=str(bank.get("names",{}).get(item.name,""))
 				var c:="%s/%s" % [language,slug]

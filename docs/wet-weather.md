@@ -297,6 +297,9 @@ lands (churned foam on a dark glossy band) and a low spray with splash flecks.
   rain's after about five minutes, a drizzle's hardly ever.
 - After the rain the eaves go on dripping slowly (`drip_tail()`: sparse slow single drops, gone some
   fifteen minutes after; never a flow, never a rope). Spouts and shoes pour only as the sheets' ropes.
+- A spout's rope seen from a few metres: strands with gaps between them, narrower than the one drawn for the far side of the
+  tracks, broken into pale clots of water a metre or two down (`ROPE_WHITE`). It keeps its top close to the eye; faded like a
+  curtain it began in the open sky. Whole and a hand wide, it stood over the platform at Shoranur at 20:01 as a dark pillar.
 - At night the water is seen where a lamp lights it, as glints (custom `light()`, capped); it has
   almost no albedo of its own, so it is never a lit sheet.
 - Graphics presets (`WeatherGround.detail`): no sheets on Performance, the near 60 m and no spray on

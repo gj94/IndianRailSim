@@ -8,6 +8,10 @@ extends SceneTree
 ## --check: plans again and says REPRODUCED when the day is the committed one, to the byte.
 ## --edition=2: the same day and afterwards the changes listed in tools/timetables/whole_map/edition2.json, all other
 ## trains untouched; written as art/timetables/kerala-whole-map-2.json. With --keep nothing else is planned anew (seconds).
+## --edition=4 (and any without such a list): a day planned afresh from the catalogue as it stands, under its own name. The first
+## three were planned by the planner and catalogue of their time (4863a065) and are reproduced there.
+## --edition=5: edition 4 with the changes of tools/timetables/whole_map/edition5.json; --edition=6: that, and more trains. With --keep from the
+## plan of edition 4 in the work folder (some minutes), without it edition 4 is planned again first.
 ## --keep: the trains whose catalogue rows have not changed stay as last planned (a few minutes
 ## less). The railway is exported again whenever the map has changed; --fresh: in any case. --accept: only has the game accept that pack.
 ## TRAIN_GAME_NATIVE_CORE=1.
@@ -45,10 +49,25 @@ func run() -> void:
 		if call_out(OS.get_executable_path(), ["--headless", "--path", at.call("res://"), "--script", "res://tools/export_plan_model.gd", "--", "--out=" + at.call(model)]) != 0:quit(1); return
 		FileAccess.open(work.path_join("model.signature"), FileAccess.WRITE).store_string(signature)
 	var made := work.path_join("day.json")
-	var args := [at.call(HERE + "plan.mjs"), "--model=" + at.call(model), "--catalogue=" + at.call(HERE + "catalogue.json"), "--out=" + at.call(made), "--report=" + at.call(work.path_join("report.json")), "--plan=" + at.call(work.path_join("plan%s.json" % edition)), "--passing=" + at.call(work.path_join("passing%s.json" % edition))]
+	# A check keeps its own plan and passing times: those beside a written pack stay the pack's.
+	var name := edition + ("-check" if check else "")
+	var args := [at.call(HERE + "plan.mjs"), "--model=" + at.call(model), "--catalogue=" + at.call(HERE + "catalogue.json"), "--out=" + at.call(made), "--report=" + at.call(work.path_join("report.json")), "--plan=" + at.call(work.path_join("plan%s.json" % name)), "--passing=" + at.call(work.path_join("passing%s.json" % name))]
 	args.append_array(more)
-	if edition != "":args.append("--amend=" + at.call(HERE + "edition%s.json" % edition))
-	if keep and FileAccess.file_exists(work.path_join("plan.json")):args.append(("--keep=" if edition == "" else "--from=") + at.call(work.path_join("plan.json")))
+	# An edition with no list of changes of its own is a day planned afresh.
+	var amended := edition != "" and FileAccess.file_exists(HERE + "edition%s.json" % edition)
+	# The edition its list starts from; planned with the same settings and catalogue, so it is made again on the way.
+	var base := str(JSON.parse_string(FileAccess.get_file_as_string(HERE + "edition%s.json" % edition)).get("base", "")) if amended else ""
+	if edition != "":print("edition %s: %s" % [edition, ("edition %s with changes" % base if base != "" else "the first day with changes") if amended else "planned afresh"])
+	# The changes always start from the plan as written, kept or made again now: straight after the planning they came out a little different.
+	if base != "" and not (keep and FileAccess.file_exists(work.path_join("plan%s.json" % base))):
+		var again := work.path_join("plan%s-again.json" % base)
+		var first := args.filter(func(a: String) -> bool:return not a.begins_with("--plan=") and not a.begins_with("--passing=") and not a.begins_with("--out=") and not a.begins_with("--report="))
+		first.append_array(["--plan=" + at.call(again), "--out=" + at.call(work.path_join("base.json"))])
+		if call_out("node", first) != 0:quit(1); return
+		args.append("--from=" + at.call(again)); keep = false
+	if amended:args.append("--amend=" + at.call(HERE + "edition%s.json" % edition))
+	if keep and not amended and edition != "":args.append("--keep=" + at.call(work.path_join("plan%s.json" % edition)))
+	elif keep and FileAccess.file_exists(work.path_join("plan%s.json" % base)):args.append(("--keep=" if edition == "" else "--from=") + at.call(work.path_join("plan%s.json" % base)))
 	if check:args.append("--check=" + at.call(out))
 	var code := call_out("node", args)
 	if check or code != 0:quit(code); return

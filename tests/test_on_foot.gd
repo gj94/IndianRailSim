@@ -148,6 +148,7 @@ class FakePresentation extends RefCounted:
 		if not game.train_audio.has(id): game.train_audio[id] = FakeAudio.new()
 
 class FakePlatform extends RefCounted:
+	func part() -> String: return "platform"
 	var outside := false
 	var surface = null
 	var position := Vector2.ZERO
@@ -309,6 +310,23 @@ func test_a_platform_start_is_untied_and_holds_its_anchor_out_of_sight():
 	elif g.audio.interior or g.tv.cab_view: problem = "the anchor's cab or interior is on"
 	g.free()
 	return true if problem.is_empty() else problem
+
+## Read a part a frame, the panel's facts are those read in one go; no frame reads two lists of the day's trains.
+func test_the_panels_facts_read_over_frames_are_the_same():
+	var w := _kerala()
+	var where := _platform(w)
+	if where.is_empty(): return "no platform with a train due"
+	var g = _game(w, OnFoot.anchor(w, where.station, where.road, Times.available(w), where.spot.eye))
+	g._prepared_platform(where.spot)
+	var foot = g.on_foot
+	var whole: Dictionary = foot.panel_info(); var frames := 1
+	foot.info = {marker = true}; foot._reading = {}
+	while not foot._read_on() and frames < 20: frames += 1
+	var read: Dictionary = foot.info
+	g.free()
+	if whole.rows.is_empty(): return "nothing listed at %s" % where.road
+	if frames < 4 or frames > 6: return "read in %d frames" % frames
+	return true if read.hash() == whole.hash() else "read over frames %s, in one go %s" % [read, whole]
 
 func test_boarding_another_train_ties_the_player_to_it_as_its_passenger():
 	var w := _kerala()
@@ -529,3 +547,29 @@ class _SaveGame extends RefCounted:
 	func _init(game) -> void: g = game
 	func get_tree() -> SceneTree: return Engine.get_main_loop()
 	func _get(property: StringName) -> Variant: return g.get(property)
+
+func test_the_panels_title_follows_the_feet_at_once():
+	var panel = preload("res://game/platform_panel.gd").new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+	var info := {on_platform = true, station = "Thrissur", platform = 3, rows = [], distance = 0.0}
+	var said := []
+	for part in ["stair", "platform", "path", "front"]:   # (nothing else on the panel changes)
+		info = info.duplicate(); info.part = part
+		panel.show_info(info, false)
+		said.append(panel._platform.text)
+	panel.free()
+	return true if said == ["FOOTBRIDGE", "PLATFORM 3", "WAY OUT", "FORECOURT"] else str(said)
+
+func test_the_prompts_backing_is_as_wide_as_its_words():
+	var label := Label.new(); label.size = Vector2(1560, 66); label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 18)
+	(Engine.get_main_loop() as SceneTree).root.add_child(label)
+	var Backing := preload("res://game/prompt_backing.gd")
+	Backing.put(label); Backing.put(label)
+	var none: Rect2 = Backing.area(label)
+	label.text = "Train coming"; var short: Rect2 = Backing.area(label)
+	label.text = "On foot · walk to a door of a train standing here to board it"; var long: Rect2 = Backing.area(label)
+	var count := label.get_child_count()
+	label.free()
+	if none.has_area() or count != 1: return "a backing without words, or two of them"
+	return true if short.size.x > 40 and long.size.x > short.size.x * 2 and long.size.x < 1200 and absf(long.get_center().x - 780) < 1 else "%s %s" % [short, long]

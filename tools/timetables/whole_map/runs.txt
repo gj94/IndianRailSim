@@ -1,0 +1,537 @@
+# When the real trains run: number|days at the map|season: first and last day|"pair" if the season was read for its pair.
+# Days from the lists of etrain.info and the timetable pages of the specials, read on 26 and 27 December 2026. A train
+# that crosses midnight on the map may have the day before or after at its other end. No days: not read.
+20634|Mo Tu We Fr Sa Su||
+20633|Mo Tu We Fr Sa Su||
+16302|daily||
+16301|daily||
+16650|daily||
+16649|daily||
+20630|daily||
+20629|daily||
+12625|daily||
+12626|daily||
+16525|daily||
+16526|daily||
+12624|daily||
+12623|daily||
+12696|daily||
+12695|daily||
+22503|daily||
+22504|daily||
+16382|daily||
+16381|daily||
+16343|daily||
+16344|daily||
+16349|daily||
+16350|daily||
+16347|daily||
+16348|daily||
+16629|daily||
+16630|daily||
+16791|daily||
+16792|daily||
+16304|daily||
+16303|daily||
+16326|daily||
+16325|daily||
+12082|Mo We Th Fr Su||
+12081|Mo Tu Th Fr Sa||
+16327|daily||
+16328|daily||
+16362|Mo We||
+16361|Mo Sa||
+22114|Mo Th||
+22113|Th Su||
+22653|Sa||
+22654|Tu||
+22648|Mo Th||
+22647|Mo Fr||
+12202|Th Su||
+12201|Tu Sa||
+16562|Fr||
+16561|Fr||
+12778|Th||
+12777|Th||
+16329|Tu||
+16330|Th||
+16336|Tu||
+16335|Sa||
+16312|Sa||
+16311|Fr||
+16334|Mo||
+16333|Fr||
+12659|Su||
+12660|Fr||
+16317|Fr||
+16318|Fr||
+15607|Tu||
+15608|Su||
+12258|Mo We Fr||
+12257|Mo We Fr||
+16319|Fr Su||
+16320|Mo Sa||
+17042|Th||
+17041|We||
+16313|Mo||
+16314|Th||
+17422|Th Sa||
+17421|Tu Fr||
+18502|Th||
+18501|We||
+18568|Fr||
+18567|Fr||
+07114|Th|15-12-2026 12-01-2027|pair
+07113|We|15-12-2026 12-01-2027|
+07196|Tu|29-11-2026 17-01-2027|pair
+07195|Mo|29-11-2026 17-01-2027|
+07174|Sa|02-01-2027 23-01-2027|
+07173|Sa|01-01-2027 22-01-2027|
+06122|Mo|03-10-2026 23-01-2027|pair
+06121|Su|03-10-2026 23-01-2027|
+16366|daily||
+56311|daily||
+20632|Mo Tu Th Fr Sa Su||
+20631|Mo Tu Th Fr Sa Su||
+12076|daily||
+12075|daily||
+16606|daily||
+16605|daily||
+16346|daily||
+16345|daily||
+16604|daily||
+16603|daily||
+16316|daily||
+16315|daily||
+16342|daily||
+16341|daily||
+16127|daily||
+16128|daily||
+12431|Tu Th Fr||
+12432|Mo Th Fr||
+12512|Tu We Su||
+12511|Tu Sa Su||
+12217|Mo Sa||
+12218|Fr Su||
+12483|We||
+12484|Tu||
+19577|Mo Tu||
+19578|Mo Su||
+20923|Th||
+20924|Tu||
+22620|Su||
+22619|Th||
+12643|Tu||
+12644|Sa||
+22633|We||
+22634|Su||
+22641|Fr Su||
+22642|Tu Th||
+22208|Mo Th||
+22207|Tu Fr||
+16355|Fr Su||
+16356|Fr Su||
+20931|Fr||
+20932|Th||
+13352|daily||
+13351|daily||
+22640|daily||
+22639|daily||
+16307|daily||
+16308|daily||
+26652|Mo Tu Th Fr Sa Su||
+26651|Mo Tu Th Fr Sa Su||
+16305|daily||
+16306|daily||
+16378|daily||
+16377|daily||
+12617|daily||
+12618|daily||
+18190|daily||
+18189|daily||
+16188|daily||
+16187|daily||
+12683|Mo We Su||
+12684|Tu We Fr||
+22643|Mo Tu||
+22644|Sa Su||
+22669|Sa||
+22670|Th||
+22816|We||
+22815|Tu||
+22838|Th||
+22837|We||
+22878|Mo||
+22877|Mo||
+12645|Sa||
+12646|Th||
+12977|Su||
+12978|Sa||
+11098|Mo||
+11097|Mo||
+22149|Tu Fr||
+22150|Mo Th||
+16338|We Fr||
+16337|Tu Su||
+10216|Mo||
+10215|Mo||
+12522|Fr||
+12521|Th||
+16609|daily||
+56600|daily||
+22637|daily||
+22638|daily||
+12601|daily||
+12602|daily||
+12685|daily||
+12686|daily||
+16527|daily||
+16528|daily||
+16159|daily||
+16160|daily||
+22610|daily||
+22609|daily||
+16323|daily||
+16324|daily||
+16608|daily||
+16607|daily||
+16611|daily||
+16610|daily||
+12789|We Sa||
+12790|Th Su||
+16857|Su||
+16858|Su||
+22851|Sa||
+22852|Su||
+20159|Mo||
+20160|Su||
+22476|Sa||
+22475|Fr||
+16565|Mo||
+16566|Mo||
+16843|daily||
+16844|daily||
+16731|daily||
+16732|daily||
+22652|daily||
+22651|daily||
+16722|daily||
+16721|daily||
+16765|Mo Sa||
+16766|Fr Su||
+20604|Mo||
+20603|Fr||
+16708|Th||
+16707|Fr||
+16621|Mo||
+16622|Sa||
+20628|Mo Tu Th Fr Sa Su||
+20627|Mo Tu Th Fr Sa Su||
+20666|Mo We Th Fr Sa Su||
+20665|Mo We Th Fr Sa Su||
+20671|Mo We Th Fr Sa Su||
+20672|Mo We Th Fr Sa Su||
+12633|daily||
+12634|daily||
+12631|daily||
+12632|daily||
+12637|daily||
+12638|daily||
+12635|daily||
+12636|daily||
+22671|Mo Tu We Fr Sa Su||
+22672|Mo Tu We Fr Sa Su||
+20605|daily||
+20606|daily||
+17235|daily||
+17236|daily||
+20635|daily||
+20636|daily||
+20691|daily||
+20692|daily||
+22627|daily||
+22628|daily||
+16321|daily||
+16322|daily||
+22667|daily||
+22668|daily||
+16845|daily||
+16846|daily||
+16729|daily||
+16730|daily||
+12693|daily||
+12694|daily||
+16236|daily||
+16235|daily||
+16779|Tu Th Sa Su||
+16780|Tu Th Fr Su||
+16340|Mo Tu We Fr||
+16339|Mo Th Fr Sa||
+11022|Mo Th Fr||
+11021|Mo Th Fr||
+12641|Th Sa||
+12642|Mo We||
+22658|Mo Tu Th||
+22657|Mo Tu Th||
+12666|Sa||
+12665|Th||
+12690|Mo||
+12689|Sa||
+22622|Mo We Fr||
+22621|Mo We Sa||
+16354|Sa||
+16353|Mo||
+16787|Mo||
+16788|Su||
+22606|Th Sa||
+22605|Th Su||
+16122|Th||
+16121|Th||
+20493|Mo Th||
+20494|We Su||
+12651|Tu Su||
+12652|We Fr||
+22716|Su||
+22715|Su||
+22102|Fr||
+22101|Th||
+22624|Th Sa||
+22623|Mo Sa||
+17616|We||
+17615|Tu||
+19567|Mo||
+19568|Sa||
+16733|Sa||
+16734|Th||
+12661|daily||
+12662|daily||
+16101|daily||
+16102|daily||
+20601|Mo Tu We Th Fr Sa||
+20602|Mo Tu We Th Fr Su||
+17070|Fr||
+17069|Fr||
+16367|Fr||
+16368|Tu||
+16357|Fr||
+16358|Su||
+16352|Th Su||
+16351|Th Su||
+12668|Fr||
+12667|Fr||
+22655|We||
+22656|Sa||
+19260|Th||
+19259|Th||
+06081|Fr|21-12-2026 28-12-2026|pair
+06082|We|21-12-2026 28-12-2026|
+01172|Sa|24-12-2026 31-12-2026|pair
+01171|Fr|24-12-2026 31-12-2026|
+08540|Tu|22-11-2026 24-01-2027|pair
+08539|Mo|22-11-2026 24-01-2027|
+07240|Tu|28-12-2026 11-01-2027|pair
+07239|Tu|28-12-2026 11-01-2027|
+06524|Tu|12-08-2026 26-01-2027|
+06523|Tu|12-08-2026 26-01-2027|pair
+07314|Mo|28-09-2026 17-01-2027|pair
+07313|Mo|28-09-2026 17-01-2027|
+07181|Su|22-11-2026 27-12-2026|
+07180|Sa|22-11-2026 27-12-2026|pair
+12283|Tu||
+12284|Mo||
+12224|Su We||
+12223|We Su||
+20909|Su||
+20910|Sa||
+22659|Fr||
+22660|We||
+22646|Sa||
+22645|We||
+06017|Mo|28-12-2026 04-01-2027|pair
+06018|Tu|28-12-2026 04-01-2027|
+16359|Mo Tu||
+16360|Sa Su||
+16364|Fr||
+16363|Th||
+22630|We||
+22629|Fr||
+06567|We|22-12-2026 29-12-2026|
+06568|We|22-12-2026 29-12-2026|pair
+06266|Tu|21-12-2026 28-12-2026|pair
+06265|Mo|21-12-2026 28-12-2026|
+06045|Sa|18-12-2026 22-01-2027|
+06046|Mo|18-12-2026 22-01-2027|pair
+06069|Fr|25-12-2026 22-01-2027|
+06070|Fr|25-12-2026 22-01-2027|pair
+06001|Fr|24-12-2026 31-12-2026|
+06002|Su|24-12-2026 31-12-2026|pair
+16847|daily||
+16848|daily||
+22632|Tu||
+22631|Th||
+07687|Tu|07-12-2026 11-01-2027|
+07688|Th|09-12-2026 13-01-2027|
+06251|Tu|21-12-2026 18-01-2027|
+06252|Tu|21-12-2026 18-01-2027|pair
+06060|Su|19-12-2026 23-01-2027|pair
+06059|Su|19-12-2026 23-01-2027|
+06019|Tu|22-12-2026 19-01-2027|
+06020|Th|22-12-2026 19-01-2027|pair
+06030|Mo|20-12-2026 27-12-2026|
+06029|Tu|20-12-2026 27-12-2026|pair
+06556|Su|04-04-2026 29-01-2027|pair
+06555|Sa|04-04-2026 29-01-2027|
+06548|Th|17-09-2026 27-01-2027|pair
+06547|Th|17-09-2026 27-01-2027|
+06084|Tu|16-11-2026 25-01-2027|pair
+06083|Tu|16-11-2026 25-01-2027|
+06118|Fr|01-10-2026 21-01-2027|pair
+06117|Fr|01-10-2026 21-01-2027|
+06120|Th|18-11-2026 20-01-2027|pair
+06119|Th|18-11-2026 20-01-2027|
+07194|Mo|24-05-2026 23-01-2027|pair
+07193|Mo|24-05-2026 23-01-2027|
+07200|Fr|30-12-2026 13-01-2027|pair
+07199|Fr|30-12-2026 13-01-2027|
+07232|Su|20-11-2026 15-01-2027|pair
+07231|Sa|20-11-2026 15-01-2027|
+07234|Sa|19-11-2026 21-01-2027|pair
+07233|Fr|19-11-2026 21-01-2027|
+07238|Fr|06-01-2027 20-01-2027|pair
+07237|Th|06-01-2027 20-01-2027|
+07332|Th|21-12-2026 11-01-2027|pair
+07331|Tu|21-12-2026 11-01-2027|
+06231|Fr||
+06004|Su||
+06003|Fr||
+12698|Sa||
+12697|Mo||
+16332|Sa||
+16331|Mo||
+07098|Fr|03-06-2026 27-01-2027|pair
+07097|Th|03-06-2026 27-01-2027|
+16855|Fr||
+16856|Fr||
+06109|Fr|17-12-2026 21-01-2027|
+20615|||
+01019|||
+16861|Mo||
+16862|Mo||
+20683|Mo We Fr||
+20684|Mo We Fr||
+66307|Mo Tu Th Fr Sa Su||
+66308|Mo Tu We Fr Sa Su||
+66327|Mo Tu We Th Fr||
+66328|Mo Tu We Th Fr||
+66304|Tu We Th Fr Sa Su||
+66303|Tu We Th Fr Sa Su||
+66321|daily||
+66322|daily||
+56005|daily||
+56006|daily||
+16309|daily||
+16310|daily||
+66315|daily||
+66316|daily||
+66310|Mo We Th Fr Sa Su||
+66309|Mo Tu Th Fr Sa Su||
+66300|daily||
+66314|daily||
+66313|daily||
+56312|daily||
+56319|daily||
+56320|daily||
+66312|daily||
+66311|daily||
+56301|Mo Tu We Th Fr Sa||
+56302|Mo Tu We Th Fr Sa||
+56303|daily||
+56304|daily||
+56307|daily||
+56705|daily||
+56706|daily||
+66306|Mo Tu We Th Sa Su||
+66305|Mo Tu We Th Sa Su||
+56101|daily||
+56102|daily||
+56306|daily||
+56305|daily||
+56310|daily||
+56309|daily||
+56308|daily||
+66319|daily||
+66609|Mo We Th Fr Sa Su||
+66610|Mo We Th Fr Sa Su||
+56624|daily||
+56623|daily||
+56605|daily||
+56314|daily||
+56313|daily||
+56318|daily||
+56317|daily||
+56315|daily||
+56316|daily||
+56116|daily||
+56115|daily||
+56601|daily||
+56602|daily||
+66324|Mo Tu We Th Fr Sa||
+66323|Mo Tu We Th Fr Sa||
+56604|daily||
+56603|daily||
+66604|Mo Tu We Th Fr Sa||
+66603|Mo Tu We Th Fr Sa||
+66606|Mo Tu We Th Fr Sa||
+66605|Mo Tu We Th Fr Sa||
+66607|Mo Tu We Th Sa Su||
+66608|Mo Tu We Fr Sa Su||
+56607|daily||
+56608|daily||
+56323|daily||
+56322|daily||
+56609|daily||
+56610|daily||
+56611|daily||
+56612|daily||
+56613|daily||
+56614|daily||
+66325|daily||
+56708|daily||
+56707|daily||
+56751|daily||
+56752|daily||
+56753|daily||
+56004|daily||
+56755|daily||
+56756|daily||
+56003|daily||
+56754|daily||
+56757|daily||
+56758|daily||
+56741|daily||
+56736|daily||
+56735|daily||
+56742|daily||
+56743|daily||
+56738|daily||
+56737|daily||
+56744|daily||
+56711|daily||
+56712|daily||
+56713|daily||
+56714|daily||
+56715|daily||
+56716|daily||
+56718|daily||
+56717|daily||
+56722|Mo Tu We Th Fr Sa||
+56721|Mo Tu We Th Fr Sa||
+56113|daily||
+66624|Mo Th Fr Sa Su||
+66623|We Th Fr Sa Su||
+56109|daily||
+07436|Su||
+07435|Sa||
+06240|Tu|16-09-2025 25-11-2025|
+06239|Tu|15-09-2025 24-11-2025|
+0634|Su|26-03-2006 26-03-2006|

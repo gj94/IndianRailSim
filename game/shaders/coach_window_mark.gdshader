@@ -4,21 +4,18 @@ shader_type spatial;
 // there so TAA keeps them crisp while the scenery runs past behind them.
 render_mode unshaded, blend_sub, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
-uniform float time = 0.0;
-uniform float speed = 0.0;
-uniform float wet = 0.0;
-uniform float back = 1.0;
-
 #include "res://game/shaders/coach_window_common.gdshaderinc"
 
-varying vec2 g;
+varying vec2 glass_at;
+varying flat vec2 glass_mid;
 
 void vertex() {
-	g = UV;
+	glass_at = UV;
+	glass_mid = UV2;
 }
 
 void fragment() {
-	if (window_drops(g).z <= 0.0) discard;
+	if (window_drops(glass_at, glass_mid).z <= 0.0) discard;
 	ALBEDO = vec3(0.0);
 	ALPHA = 0.2;
 }

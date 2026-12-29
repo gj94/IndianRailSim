@@ -16,7 +16,7 @@ extends RefCounted
 ## exists at all. A day that no such move stops runs exactly as without this check.
 const Frames := preload("res://sim/line_frames.gd")
 ## Positions looked at before giving up without an answer (the move is then allowed).
-const MAX_POSITIONS := 400
+const MAX_POSITIONS := 1200
 ## Answers so far, for the trials and tests: questions asked, settled by running trains out one
 ## after another, searched, given up, refused; positions of the longest search; microseconds.
 var stats := {asked = 0, plain = 0, searched = 0, given_up = 0, refused = 0, longest = 0, usec = 0, slowest = 0}
@@ -65,7 +65,11 @@ func shut_in(w, planner, t: Train, road: String = "") -> Array:
 	if here.is_empty(): return []
 	var part := _part(w, planner, str(here.station))
 	if part.is_empty(): return []
+	# Nothing changes while the trains are gone through: what is read of all signals is read once
+	# (perf, exact; DispatchPlanner._kept, as for the choice of a route).
+	planner.begin_kept(w)
 	var others := _trains(w, planner, part, null, {}).filter(func(row): return row[0] != t.id)
+	planner.end_kept(w)
 	var row := _row(w, planner, part, t, here)
 	if row.is_empty() or _order(part, others + [row]): return []
 	var stuck: Array = _stuck.filter(func(id): return id != t.id)
@@ -298,15 +302,29 @@ func _order(part: Dictionary, trains: Array) -> bool:
 		stats.plain += 1
 		return true
 	stats.searched += 1
-	var seen := {}
-	var found := _search(part, left, seen)
-	stats.longest = maxi(stats.longest, seen.size())
+	# A train that waits asks the same again and again: long answers are kept.
+	var question := [part.get("key", ""), left]
+	var size: int = _long.get(question, 0)
+	var found := size > 0
+	if size == 0:
+		var seen := {}
+		found = _search(part, left, seen)
+		size = seen.size()
+		stats.longest = maxi(stats.longest, size)
+		if size >= LONG:
+			if _long.size() > 256: _long.clear()
+			_long[question] = size if found else -size
+	size = absi(size)
 	if found: return true
-	if seen.size() >= MAX_POSITIONS:
+	if size >= MAX_POSITIONS:
 		stats.given_up += 1
 		return true
 	_stuck = left.map(func(row): return row[0])
 	return false
+
+## Questions that took LONG positions or more: [part, trains] -> how many, negative where there was no order.
+const LONG := 60
+var _long := {}
 
 ## What the trains hold: the taken roads of each station, and the ways trains run on each section.
 static func _held(part: Dictionary, trains: Array) -> Array:
@@ -344,18 +362,23 @@ static func _run_out(part: Dictionary, trains: Array) -> Array:
 			again = true
 	return left
 
-## The positions with the fewest trains still shut in first: most often one train has to go
-## one station on, and the rest run out. `seen`: the positions looked at.
-static func _search(part: Dictionary, first: Array, seen: Dictionary) -> bool:
+## The positions with the fewest trains still shut in first, and of those the latest found: most often
+## one train has to go one station on, and the rest run out. `seen`: the positions looked at.
+## Two things keep them few without missing an order (27 Dec 2026: the dense Nilambur branch gave up at 400):
+## roads that the same trains can use are one and the same (_alike), and a position in which some train
+## could not get out even if nobody who can move at all were in its way is not followed (_shut).
+static func _search(part: Dictionary, first: Array, seen: Dictionary, limit: int = MAX_POSITIONS) -> bool:
+	var alike := _alike(part, first)
+	seen[_key(first, alike)] = true
+	if _shut(part, first): return false
 	var open := []
 	open.resize(first.size() + 1)
 	open[first.size()] = [first]
-	seen[_key(first)] = true
-	while seen.size() < MAX_POSITIONS:
+	while seen.size() < limit:
 		var trains := []
 		for waiting in open:
 			if waiting != null and not waiting.is_empty():
-				trains = waiting.pop_front()
+				trains = waiting.pop_back()
 				break
 		if trains.is_empty(): return false
 		var held := _held(part, trains)
@@ -364,19 +387,75 @@ static func _search(part: Dictionary, first: Array, seen: Dictionary) -> bool:
 			var step: Array = row[5][row[6]]
 			var free: int = step[3] & ~held[0][step[2]]
 			if free == 0 or (step[0] >= 0 and held[1][step[0]] & step[1] != 0): continue
+			var tried := 0
 			while free != 0:
 				var road: int = free & -free
 				free &= ~road
+				var kind: int = alike[step[2]].get(road, road)
+				if tried & kind != 0: continue
+				tried |= kind
 				var after := trains.duplicate()
 				after[i] = [row[0], step[2], road, -1, 0, row[5], row[6] + 1]
 				var left := _run_out(part, after)
 				if left.is_empty(): return true
-				var key := _key(left)
+				var key := _key(left, alike)
 				if seen.has(key): continue
 				seen[key] = true
+				if _shut(part, left): continue
 				if open[left.size()] == null: open[left.size()] = []
 				open[left.size()].append(left)
 	return false
 
-static func _key(trains: Array) -> Array:
-	return trains.map(func(row): return [row[0], row[2], row[6]])
+## By station, for each road some train still has to come through on: the first road that the very same
+## trains can use. Which of them a train stands on makes no difference to anybody.
+static func _alike(part: Dictionary, trains: Array) -> Array:
+	var users := []
+	for i in part.stations.size(): users.append({})
+	for i in trains.size():
+		var steps: Array = trains[i][5]
+		for k in range(trains[i][6], steps.size()):
+			var at: Dictionary = users[steps[k][2]]
+			var roads: int = steps[k][3]
+			while roads != 0:
+				var road: int = roads & -roads
+				roads &= ~road
+				at[road] = int(at.get(road, 0)) | (1 << i)
+	var alike := []
+	for at: Dictionary in users:
+		var first := {}; var as_one := {}
+		for road: int in at:
+			if not first.has(at[road]): first[at[road]] = road
+			as_one[road] = first[at[road]]
+		alike.append(as_one)
+	return alike
+
+## Is some train shut in whatever the order? Every train goes on as far as it can, and one that has once
+## moved is in nobody's way any more. That is more room than there ever is: who is stuck so, is stuck.
+static func _shut(part: Dictionary, trains: Array) -> bool:
+	var held := _held(part, trains)
+	var roads: PackedInt32Array = held[0]; var ways: PackedInt32Array = held[1]
+	var left := trains.duplicate()
+	var at := left.map(func(row): return row[6])
+	var again := true
+	while again:
+		again = false
+		for i in range(left.size() - 1, -1, -1):
+			var row: Array = left[i]
+			var steps: Array = row[5]
+			var k: int = at[i]
+			while k < steps.size() and steps[k][3] & ~roads[steps[k][2]] != 0 and (steps[k][0] < 0 or ways[steps[k][0]] & steps[k][1] == 0): k += 1
+			if k == at[i]: continue
+			again = true
+			if at[i] == row[6]:
+				if row[1] >= 0: roads[row[1]] &= ~int(row[2])
+				else:
+					# (Another may be on the section behind it.)
+					ways[row[3]] = 0
+					for j in left.size():
+						if j != i and left[j][3] == row[3] and at[j] == left[j][6]: ways[row[3]] |= left[j][4]
+			at[i] = k
+			if k == steps.size(): left.remove_at(i); at.remove_at(i)
+	return not left.is_empty()
+
+static func _key(trains: Array, alike: Array) -> Array:
+	return trains.map(func(row): return [row[0], alike[row[1]].get(row[2], row[2]) if row[1] >= 0 else 0, row[6]])

@@ -21,6 +21,31 @@ static var _cache: Array = []
 static var _loaded := false
 static var _boxes: Array[Rect2] = [] # absolute xz bounds of each bore, set by build()
 
+## The centre line of each bore, set by build(): id -> {box, line: points on the map, half: its half width}.
+static var bores := {}
+
+## Where `p` (on the map) is in a bore: metres to the mouth behind it and to the mouth ahead, as `facing`
+## goes; (-1, -1) outside. Cheap: a few boxes, and only inside one of them the line.
+static func depth(p: Vector3, facing: Vector3) -> Vector2:
+	var at := Vector2(p.x, p.z)
+	for id in bores:
+		var bore: Dictionary = bores[id]
+		if not (bore.box as Rect2).has_point(at): continue
+		var line: PackedVector3Array = bore.line
+		var before := 0.0; var total := 0.0; var best := INF; var forward := 1.0
+		for i in line.size() - 1:
+			var a := Vector2(line[i].x, line[i].z); var leg := Vector2(line[i + 1].x, line[i + 1].z) - a
+			var long := leg.length()
+			var t := clampf((at - a).dot(leg) / maxf(long * long, .0001), 0.0, 1.0)
+			var off := (a + leg * t).distance_squared_to(at)
+			if off < best and absf(p.y - line[i].y) < CROWN + 2.0:
+				best = off; before = total + long * t; forward = leg.dot(Vector2(facing.x, facing.z))
+			total += long
+		# At either end the nearest point is the mouth itself: before it is outside.
+		if best > bore.half * bore.half or before <= .01 or before >= total - .01: continue
+		return Vector2(before, total - before) if forward >= 0.0 else Vector2(total - before, before)
+	return Vector2(-1.0, -1.0)
+
 static var _load_lock := Mutex.new()
 ## Two start-up lanes call this first at the same moment: under a lock, and the list is in
 ## place before it counts as loaded (one caller used to get [] and lose the tunnels' cover).
@@ -87,6 +112,9 @@ static func build(world, parent: Node3D, coordinate_origin: Vector3, geo = null)
 		var box := Rect2(Vector2(anchor.x, anchor.z), Vector2.ZERO)
 		for sample in samples: box = box.expand(Vector2(sample.p.x, sample.p.z))
 		_boxes.append(box.grow(width(t) + 12.0))
+		var line := PackedVector3Array()
+		for sample in samples: line.append(sample.p)
+		bores[str(t.id)] = {box = box.grow(width(t)), line = line, half = width(t)}
 		var node := Node3D.new(); node.name = "Tunnel_" + str(t.id)
 		node.position = anchor - coordinate_origin
 		var lining := StandardMaterial3D.new()

@@ -27,7 +27,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import splu
 
-from shifted_roads import MORE
+from shifted_roads import MORE, gates
 from road_shifts import (Map, Net, plan, find, raised, is_road, MOST, ROOT, OUTPUT, LineString, Point, STRtree)
 
 CORRIDOR = 300.0    # roads this near a track (they are drawn to 220 m)
@@ -44,6 +44,13 @@ SIDE_LEAST = 12.0   # below this it runs beside the road it joins: left alone
 CROSS_ANGLE = 68.0  # a level crossing sharper than this is turned
 CROSS_TURN = 26.0   # by no more than this
 CROSS_STRAIGHT = 10.0   # straight for this long beyond the outer rails
+PAST_BARRIER = 2.5     # and at least this far past each barrier
+DECK_BEND = 12.0       # degrees within 20 m: a bridge over the tracks that turns more is spread out
+DECK_BEND_ADDED = 8.0  # the same on a bridge that the map has not (decks_over.py)
+DECK_NEAR = 40.0       # within this of the outer tracks
+DECK_REACH = 100.0     # over this length of road beyond the outer tracks
+DECK_LEFT = {"w256080313b", "w378516707"}   # but these are left: a hairpin follows, and one long curve would close it up
+DECK_FAR = 7.0         # and may leave the map's line by this for it
 DECK_STRAIGHT = 14.0    # an overbridge runs straight this far beyond the outer tracks
 TURN = math.radians(5.0)    # the drawn line bends by no more than this at one point
 
@@ -134,6 +141,26 @@ def round_piece(line):
             and abs(total-sum(map(abs, turns))) < .1 and LineString(line).length/total < 25)
 
 
+def sharpest(line, step=2.0, half=10.0):
+    """The most degrees a line turns within 20 m."""
+    if len(line) < 2:
+        return 0.0
+    line = LineString(line)
+    most = 0.0
+    for s in np.arange(half, line.length-half+.01, step):
+        a, b, c = (line.interpolate(v) for v in (s-half, s, s+half))
+        u, v = (b.x-a.x, b.y-a.y), (c.x-b.x, c.y-b.y)
+        most = max(most, abs(math.degrees(math.atan2(u[0]*v[1]-u[1]*v[0], u[0]*v[0]+u[1]*v[1]))))
+    return most
+
+
+def barriers(site, reach):
+    """How far the road runs straight before and after a gate's middle: at least past its barrier on either side. (Where a
+    second line lies beside the first, the span of its own tracks ends well before the far barrier.)"""
+    z = [g[0] for g in site.get("gates", [])] or [0.0]
+    return max(reach, max(z)+PAST_BARRIER), max(reach, PAST_BARRIER-min(z))
+
+
 class Course:
     def __init__(self, area, net, sites, log=print):
         self.area, self.net, self.log = area, net, log
@@ -144,6 +171,7 @@ class Course:
         self.fixed = {}             # node: exact place (level crossings, decks over the tracks)
         self.turned = {}            # site id: new road direction
         self.course = {}            # site id: direction of a road joined over the tracks
+        self.curved = set()         # points of bridges that turn hard near the tracks
         self.decks = []             # (way, x, z, how far it moved)
 
     def measure(self):
@@ -186,7 +214,7 @@ class Course:
                 and all(is_road(net.roads[i]["tags"]) and not raised(net.roads[i]["tags"]) for i in net.uses[n])]
         tree = cKDTree(self.at[ends])
         for site in self.sites:
-            p, best = np.array([site["point"][0], site["point"][2]]), None
+            p, best = np.array([site.get("was", site["point"])[k] for k in (0, 2)]), None
             near = [ends[k] for k in tree.query_ball_point(p, site["span"]*.5+22) if len(net.links[ends[k]]) == 1]
             for a in near:
                 for b in near:
@@ -256,19 +284,23 @@ class Course:
             road = self.course.get(site["id"], np.array(site["road"])/math.hypot(*site["road"]))
             track = np.array(site["track"])/math.hypot(*site["track"])
             best = None
-            for n in tree.query_ball_point(p, 9):
+            # (a gate moved off a railway bridge: the road is still where the map has it)
+            was = np.array([site["was"][0], site["was"][2]]) if "was" in site else p
+            for n in tree.query_ball_point(was, 9):
                 for a, b in self.pairs.get(n, []):
                     t = self.at[b]-self.at[a]
                     size = math.hypot(*t)
                     if size < .1 or abs(t@road)/size < .8:
                         continue
-                    if not any(is_road(self.net.roads[i]["tags"]) and not raised(self.net.roads[i]["tags"]) for i in self.net.uses[n]):
+                    if not any((is_road(self.net.roads[i]["tags"]) or "was" in site and kind(self.net.roads[i]["tags"]) == "track") and not raised(self.net.roads[i]["tags"]) for i in self.net.uses[n]):
                         continue
-                    d = math.dist(self.at[n], p)
+                    d = math.dist(self.at[n], was)
                     if best is None or d < best[0]:
                         best = (d, n, a, b) if t@road > 0 else (d, n, b, a)
             if best is None:
                 self.notes["crossing with no road through it"] += 1
+                if "was" in site:
+                    self.log(f"NO ROAD at the moved gate {site['id']}", flush=True)
                 continue
             _, n, back, on = best
             half = site["span"]*.5
@@ -290,9 +322,68 @@ class Course:
                 self.notes["crossing turned less, a house in the way" if part else "crossing not turned, a house in the way"] += 1
             if turn*part > .5 or site["id"] in self.course:
                 self.turned[site["id"]] = ([round(float(v), 4) for v in d], round(angle, 1), round(angle+turn*part, 1))
-            self.straighten(p, d, n, back, on, reach, reach, float((self.at[n]-p)@road), 60.0 if wide else 30.0)
+            base = float((self.at[n]-p)@road)
+            if site.get("shift", 0) > 3 or "was" in site and not site.get("under"):
+                self.swing(p, d, n, back, on, *barriers(site, reach-CROSS_STRAIGHT+4.0), base)
+            else:
+                self.straighten(p, d, n, back, on, *barriers(site, reach), base, 60.0 if wide else 30.0)
             done += 1
         self.log(f"{done} of {len(self.sites)} crossings straight, {len(self.turned)} turned; {dict(self.notes)}", flush=True)
+
+    def swing(self, p, d, n, back, on, before, after, base):
+        """A gate moved along the line: the road leaves its own line in one easy curve, goes straight over the tracks at
+        the new place and comes back to it. For each side the curve that keeps clear of the houses and turns least sharply.
+        Returns the sharpest turn's radius and the houses still in the way."""
+        moved, worst, hits = {n: p+d*base}, 99.0, set()
+        for first, side, reach in ((on, 1, after), (back, -1, before)):
+            path = [(n, 0.0)]+self.walk(n, first, 130)
+            core = [(m, s) for m, s in path if s+side*base <= reach+.1] or path[:1]
+            for m, s in core:
+                moved[m] = p+d*(base+side*s)
+            rest, best = path[len(core):], None
+            for goal in (22, 30, 40, 52, 66, 82, 100):
+                far = [k for k, (_, s) in enumerate(rest) if s >= goal+core[-1][1]]
+                if not far or far[0]+1 >= len(rest):
+                    if best is None and len(rest) > 2:
+                        far = [len(rest)-2]
+                    else:
+                        continue
+                last = far[0]
+                a, b = moved[core[-1][0]], self.at[rest[last][0]]
+                t = self.at[rest[last+1][0]]-self.at[rest[last-1][0]]
+                t, size = t/max(.01, math.hypot(*t)), math.dist(a, b)
+                for pull in (.7, 1.0, 1.4):
+                    u = np.linspace(0, 1, 41)[:, None]
+                    curve = ((2*u**3-3*u**2+1)*a+(u**3-2*u**2+u)*d*side*size*pull+(3*u**2-2*u**3)*b+(u**3-u**2)*t*size*pull)
+                    step = np.hypot(*np.diff(curve, axis=0).T)
+                    run = np.concatenate([[0], np.cumsum(step)])
+                    turn = np.abs((np.diff(np.unwrap(np.arctan2(*np.diff(curve, axis=0).T)))))
+                    radius = float((np.minimum(step[1:], step[:-1])/np.maximum(turn, 1e-6)).min())
+                    share = (np.array([s for _, s in rest[:last+1]])-core[-1][1])/(rest[last][1]-core[-1][1])*run[-1]
+                    places = np.stack([np.interp(share, run, curve[:, k]) for k in (0, 1)], axis=1)
+                    line = LineString(np.vstack([[a], places]))
+                    half = max(self.net.roads[i]["half"] for i in self.net.uses[n])
+                    was = LineString([self.at[m] for m, _ in core[-1:]+rest[:last+1]])
+                    blocked = {int(o) for o in self.area.obstacle_tree.query(line, predicate="dwithin", distance=half+.4)
+                               if self.area.obstacles[int(o)][0] != "water" and was.distance(self.area.obstacles[int(o)][1]) > half+.4}
+                    rails = len(self.area.rail_tree.query(LineString(places[min(2, len(places)-1):]) if len(places) > 3 else Point(places[-1]), predicate="dwithin", distance=half+2.6))
+                    cost = len(blocked)*40+max(0.0, 14.0-radius)*4+(60 if rails else 0)+goal*.15
+                    if best is None or cost < best[0]:
+                        best = (cost, {m: places[k] for k, (m, _) in enumerate(rest[:last+1])}, radius, blocked)
+            if best is not None:
+                moved.update(best[1])
+                worst, hits = min(worst, best[2]), hits | best[3]
+        moved = {m: q for m, q in moved.items() if m not in self.fixed}
+        self.fixed.update(moved)
+        # The streets that join it are drawn along, and are their own again after 30 m.
+        for m, (s, _, start) in self.net.reach(list(moved), 30.0).items():
+            if m not in moved and m not in self.fixed:
+                t = s/30.0
+                self.disp[m] = (moved[start]-self.at[start])*(1-t*t*(3-2*t))
+        for m, q in moved.items():
+            self.disp[m] = q-self.at[m]
+        self.log(f"gate moved along the line at {p.round()}: turns of {worst:.0f} m at least, houses in the way {[(round(self.area.obstacles[o][1].centroid.x), round(self.area.obstacles[o][1].centroid.y)) for o in hits]}", flush=True)
+        return worst, hits
 
     def straighten(self, p, d, n, back, on, before, after, base, ease):
         """Puts the road through node n on the line p + d*s, from -before to +after metres, and fades that out."""
@@ -323,6 +414,8 @@ class Course:
     # -- overbridges
     def overbridges(self):
         """A road on a mapped bridge over the tracks runs straight over all of them and DECK_STRAIGHT metres beyond."""
+        stiff, _, hold = self.rods()
+        self.soft = settle(self.net, self.at+self.disp, stiff, hold, self.pairs, self.lengths)     # about how the roads will lie
         cuts = defaultdict(list)
         for r in self.net.roads:
             if not raised(r["tags"]):
@@ -361,6 +454,10 @@ class Course:
                 grown = bool(more)
                 near += more
             low, high = min(near)-DECK_STRAIGHT, max(near)+DECK_STRAIGHT
+            if self.spread(order, min(near), max(near)):
+                self.notes["overbridge that turns hard, one long curve"] += 1
+                done.update(n for n, s in order if low-20 <= s <= high+20)
+                continue
             inside = [(n, s) for n, s in order if low <= s <= high]
             done.update(n for n, s in order if low-20 <= s <= high+20)
             if len(inside) < 2:
@@ -390,6 +487,25 @@ class Course:
             way = next(self.net.roads[i]["id"] for i in self.net.uses[a] if raised(self.net.roads[i]["tags"]))
             self.decks.append((way, round(float(mid[0])), round(float(mid[1])), round(float(off), 2)))
         self.log(f"{len(self.decks)} decks straight over the tracks, {sum(k[3] > .3 for k in self.decks)} of them moved more than 0.3 m; {dict(self.notes)}", flush=True)
+
+    def spread(self, order, first, last):
+        """Notes the points of a bridge's road that turns hard near the tracks: relax() makes one long curve of it. Whether it does."""
+        if any(self.net.roads[i]["id"] in DECK_LEFT for n, s in order if first-DECK_NEAR <= s <= last+DECK_NEAR for i in self.net.uses[n]):
+            return False
+        own = [(n, s) for n, s in order if first-DECK_REACH <= s <= last+DECK_REACH]
+        near = [n for n, s in own if first-DECK_NEAR <= s <= last+DECK_NEAR]
+        if len(near) > 2 and all(self.alone(n) for n, _ in own) and sharpest([self.soft[n] for n in near]) > (DECK_BEND if not self.added(near) else DECK_BEND_ADDED):
+            self.curved.update(n for n, _ in own)
+            return True
+        return False
+
+    def added(self, nodes):
+        """A bridge of decks_over.py: its piece is named as the road with a "b"."""
+        return any(self.net.roads[i]["id"].endswith("b") for n in nodes for i in self.net.uses[n])
+
+    def alone(self, n):
+        """Not on one half of a road: the other half lies close beside it."""
+        return not any(self.net.roads[i]["tags"].get("oneway", "no") != "no" for i in self.net.uses[n] if is_road(self.net.roads[i]["tags"]))
 
     # -- side streets
     def side_streets(self):
@@ -478,11 +594,9 @@ class Course:
         self.measure()
 
     # -- the settling
-    def relax(self):
-        import shapely
-        net = self.net
-        count = len(self.at)
-        target = self.at+self.disp
+    def rods(self):
+        """How stiff each point's road is, how far it may leave the map's line and how hard it is held to it."""
+        net, count = self.net, len(self.at)
         stiff, far, hold = np.full(count, 2.5), np.full(count, FAR_LANE), np.ones(count)
         for r in net.roads:
             s, f = STIFF.get(kind(r["tags"]), 3.5), FAR.get(kind(r["tags"]).removesuffix("_link"), FAR_LANE)
@@ -500,15 +614,25 @@ class Course:
             if r["tags"].get("junction") == "roundabout" or r["line"][0] == r["line"][-1] or round_piece(r["line"]):
                 for n, _, _ in r["stops"]:
                     stiff[n] = 1.5
+        for n in self.curved:
+            stiff[n], far[n] = max(stiff[n], 9.0)*2.5, DECK_FAR
         for n in range(count):
             if len(net.links.get(n, ())) == 1:
                 hold[n] = 40.0
+        return stiff, far, hold
+
+    def relax(self):
+        import shapely
+        net = self.net
+        count = len(self.at)
+        target = self.at+self.disp
+        stiff, far, hold = self.rods()
         for n, p in self.fixed.items():
             target[n] = p
             hold[n] = 1e5
         used = np.array([n in net.uses for n in range(count)])
         edges = np.array(sorted(self.lengths))
-        width, drives = np.zeros(len(edges)), np.zeros(len(edges), bool)
+        width, drives, above = np.zeros(len(edges)), np.zeros(len(edges), bool), np.zeros(len(edges), bool)
         index = {tuple(e): k for k, e in enumerate(edges.tolist())}
         for r in net.roads:
             for (a, _, _), (b, _, _) in zip(r["stops"], r["stops"][1:]):
@@ -516,6 +640,7 @@ class Course:
                     k = index[min(a, b), max(a, b)]
                     width[k] = max(width[k], r["half"])
                     drives[k] |= is_road(r["tags"])
+                    above[k] |= raised(r["tags"]) and a in self.curved      # (over the track: only houses are in its way)
 
         def lines(at):
             return shapely.linestrings(np.stack([at[edges[:, 0]], at[edges[:, 1]]], axis=1))
@@ -525,8 +650,8 @@ class Course:
         gap = np.array([o[2] for o in self.area.obstacles])
         crosses = np.zeros(len(edges), bool)
         crosses[self.area.rail_tree.query(was, predicate="intersects")[0]] = True
-        checks = ((self.area.obstacle_tree, shapes, gap, drives), (self.area.rail_tree, rails, np.full(len(rails), 4.6), ~crosses),
-                  (self.area.post_tree, posts, np.full(len(posts), .25), np.ones(len(edges), bool)))
+        checks = ((self.area.obstacle_tree, shapes, gap, drives), (self.area.rail_tree, rails, np.full(len(rails), 4.6), ~crosses & ~above),
+                  (self.area.post_tree, posts, np.full(len(posts), .25), ~above))
         for turn in range(14):
             at = settle(net, target, stiff, hold, self.pairs, self.lengths)
             at[~used] = target[~used]
@@ -595,7 +720,7 @@ class Course:
             ids = [s[0] for s in stops]
             if len(ids) < 2:
                 continue
-            step = TURN if rank(r["tags"]) <= 3 else TURN*1.5
+            step = TURN*.5 if self.curved.intersection(ids) else (TURN if rank(r["tags"]) <= 3 else TURN*1.5)
             marks = {n for n in ids if len(net.uses[n]) > 1 or len(net.links[n]) != 2}
             # The way into a point and the way out of it. They are one unless the road turns off there while another
             # road goes straight on: then its own corner stays a corner, or it would pull the straight road into a kink.
@@ -699,7 +824,23 @@ def round_end(road, p, q):
     return (math.floor(p[0]/512), math.floor(p[1]/512)), road["id"], road["id"], [middle]+arc
 
 
-def corners(roads, lines):
+BRIDGES = ROOT/"assets/open_trackside/works/road_bridges.json"
+
+
+def straight(line, j, step, angle, most=18.0, off=.5):
+    """How far a road leaves point j of its line along one direction, within `off` metres of it."""
+    at, u, s = line[j], (math.cos(angle), math.sin(angle)), 0.0
+    n = j+step
+    while 0 <= n < len(line):
+        x, y = line[n][0]-at[0], line[n][1]-at[1]
+        if abs(x*u[1]-y*u[0]) > off or s >= most:
+            break
+        s = x*u[0]+y*u[1]
+        n += step
+    return min(s, most)
+
+
+def corners(roads, lines, up=()):
     """The rounded corners where roads meet: [(tile, wider road, other road, [(x, z)])], the outline of each patch of tar
     between two roads' edges and an arc that touches both. `lines`: {road index: [line, ...]}, else the map's line."""
     ends = defaultdict(list)        # place: [(road index, line, place in it)]
@@ -707,7 +848,7 @@ def corners(roads, lines):
     key = lambda p: (round(p[0]*20), round(p[1]*20))
     own = {}
     for i, r in enumerate(roads):
-        if not is_road(r["tags"]) or raised(r["tags"]):
+        if not is_road(r["tags"]):
             continue
         for k, line in enumerate(lines.get(i, [r["line"]])):
             if len(line) < 2:
@@ -737,7 +878,10 @@ def corners(roads, lines):
             n += step
             q = line[n]
         size = math.dist(at, q)
-        return None if size < 2 else (math.atan2(q[1]-at[1], q[0]-at[0]), s, i)
+        if size < 2:
+            return None
+        angle = math.atan2(q[1]-at[1], q[0]-at[0])
+        return angle, max(s, straight(line, j, step, angle)) if roads[i]["id"] in up else s, i
     for place, found in ends.items():
         own_arms = [arm(i, k, j, 1 if j == 0 else -1) for i, k, j in found]
         for i, k, j in inside.get(place, []):
@@ -761,7 +905,10 @@ def corners(roads, lines):
             x = (at[0]+ua[0]*ta-ua[1]*ha, at[1]+ua[1]*ta+ua[0]*ha)
             big = max(ha, hb)
             radius = 7.0 if big > 3.4 else (5.0 if big > 2.4 else 3.2)
-            run = min(radius/math.tan(gap/2), 7.0, max(0.0, a[1]-ta), max(0.0, b[1]-tb))
+            most = 7.0
+            if roads[a[2]]["id"] in up and roads[b[2]]["id"] in up:     # (as wide as the deck with its footpath needs)
+                radius, most = max(radius, 8.0), 10.0
+            run = min(radius/math.tan(gap/2), most, max(0.0, a[1]-ta), max(0.0, b[1]-tb))
             if run < .6:
                 continue
             radius = run*math.tan(gap/2)
@@ -824,7 +971,7 @@ def settle_all(args, began):
     hits, moved = plan(area, net, beside=True)
     print(f"{sum('ballast' in h and 'stays' not in h for h in hits)} places moved off the ballast, "
           f"{Counter(h['stays'] for h in hits if 'ballast' in h and 'stays' in h).most_common()} stay, {time.time()-began:.0f} s", flush=True)
-    course = Course(area, net, json.loads(open(args.sites, encoding="utf8").read())["crossings"])
+    course = Course(area, net, gates(json.loads(open(args.sites, encoding="utf8").read())["crossings"], under=True))
     for n, d in moved.items():
         course.disp[n] = d
     course.measure()
@@ -864,7 +1011,8 @@ if __name__ == "__main__":
         Path(args.keep).write_bytes(pickle.dumps(([{k: r[k] for k in ("tile", "id", "nth", "part", "line", "tags", "half")} for r in net.roads], lines)))
         lines = {i: [line] for i, line in lines.items()}
     tiles = pack(net, lines)
-    rounded = corners(net.roads, lines)+caps
+    up = set(json.loads(BRIDGES.read_text(encoding="utf8"))["ways"]) if BRIDGES.exists() else set()
+    rounded = corners(net.roads, lines, up)+caps
     print(f"{len(rounded)} corners rounded where roads meet, {len(caps)} street ends", flush=True)
     text = json.dumps(dict(revision=2, note="Made by tools/maps/road_course.py; see docs/road-shifts.md", tiles=tiles, corners=pack_corners(rounded)), separators=(",", ":"), sort_keys=True)+"\n"
     with open(args.output, "w", encoding="utf8", newline="\n") as f:

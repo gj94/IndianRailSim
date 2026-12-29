@@ -65,6 +65,6 @@ The test is `tests/test_road_bridges.gd`.
 ## Known faults
 
 - One deck (at 2755, 51588) still has a pier too near a track.
-- Three road ends within 60 m of a track still hang in the air (37 before), at (154879, -57533), (156034, 133168) and
-  (156135, 133151), and 83 further away. That is the road's course, not the bridge.
+- Three road ends within 60 m of a track still hang in the air (37 before), at (154879, -57533), (74862, 163696) and
+  (180926, -13627), and 84 further away. That is the road's course, not the bridge.
 - 224 overhead posts stand in the lane of a road on the ground. The poles know only the raised roads.

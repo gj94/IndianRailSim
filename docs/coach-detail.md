@@ -78,3 +78,79 @@ R10 replaces the demonstration rakes with [full-length service profiles](rakes.m
 Every ICF coach remains blue. LHB exterior body paint is red across classes;
 the runtime override changes only three RGB inputs in the original Class_livery
 shader, retaining grey panels, markings, interiors and all surface detail.
+
+## Light thrown back from floor and seats (28 December 2026)
+
+The undersides of the berths were pure black at midday. The ceiling lamps hang above them, no
+window looks at them, and the baked occlusion takes the sky's light away there.
+`ReturnedLight` in `game/ported_train_view.gd` stands for what the floor and the seats throw
+back: one weak light from straight below, without shadow, on the interior layer only.
+
+- It is a directional light, not lamps at seat height. A lamp would light the near berths
+  and leave the next bay dark, and every neighbour coach would need its own. This one is the same all
+  along the rake, so nothing changes when you walk into the next coach.
+- `returned_day` 0.22, `returned_night` 0.10. By day it is mostly window light; at night it is
+  the lamps' own light, and more of it makes the coach look flat.
+- It has a sheen (`light_specular` 1.5): the undersides of the LHB berths are satin steel and
+  show nothing else of a light. They stay darker than the blue ICF ones.
+- It is on in every coach of a hauled rake. It is off in locomotives and in the units (MEMU,
+  EMU, DEMU, Vande Bharat), which have no berths and look as before.
+
+## The saloon's lamps in dark weather (28 December 2026)
+
+The lamps went by the hour alone. In heavy rain at 10:20 an AC coach was nearly black: a cloudy sky sends little light
+in past the curtains, and the lamps stood at the faint level of a bright day. Now they also go by how dark the cloud
+makes it (`saloon_lamps()` in `game/ported_train_view.gd`): as before under a clear or closed dry sky, a little up in light
+rain, full from heavy rain on. Cab lamps still go by the hour and the tunnel: a driver has them off by day.
+
+At night the bays of the LHB coaches were black from the top berth down. The two middle ceiling lamps throw shadows, and
+nothing put back the light that walls and berths throw into them. At a platform it did not show, because the platform's
+own lamps come in. Their shadow now takes six tenths of the light in coaches with berths (`berth_shadow`). Measured at
+21:00 in open country on a wall in the berth's shadow, in linear light: 3A .001 before, .031 now; SL .003 before, .093
+now. A wall in the lamps' own light stays as it was (.09 and .18). Units have no berths and keep full shadows.
+
+## Windows of the MEMU and the other plain-glass coaches (28 December 2026)
+
+Where a doorway is cut out of a body, the body's plain materials become shader materials
+(`passenger_portals.gd as_shader_material`), its glass too. The game then no longer knew it
+as glass. From inside, the upper window panes of a MEMU stayed dark sheets by day and plain
+cream sheets at night (the glow meant for people outside). From outside they kept the light
+of the moment the train was made. The glass now carries its mark along (`plain_glass`,
+`lit_window`): it is cleared for the coach you are in, and its glow follows the night.
+The second windscreen and the side windows of the unit cabs were dark for the same reason and
+are clear now. A toilet's frosted pane stays frosted.
+
+## Lettering (29 December 2026)
+
+Signs are geometry: each letter is a small flat piece in the baked model. In the LHB coaches forty of them read
+backwards: WC on the toilet doors, LINEN in the 1A, and the class over the saloon doors at both ends. They were so in
+the source masters. Two more faults came up:
+
+- In the gj94 coaches (Amrit Bharat, Antyodaya, Garib Rath, Humsafar, Tejas, Vistadome), the generator car, the EMU, MEMU and
+  DEMU, some signs had their only faces towards the wall: EXIT over the end doors was an empty green plate, half of the
+  berth numbers were empty blue ones.
+- In the ICF 1A the names of the cabins and coupés hung in the open doorway, below the header they belong on, and read
+  backwards from inside. The numbers of the bays in the ICF 2A, 3A and Sleeper hung in the open side of the bay. The names
+  are on the header now, and the numbers on the ends of the partitions, as in the LHB coaches.
+
+`tools/blender/lettering.py` finds lettering in every surface of every vehicle, by comparing each small piece with letters
+as they are and mirrored, and asks from which side it can be seen. With `--mend` it mirrors, turns or moves the line in
+place in the baked files. **After a new port from the masters run it again with `--mend`**, or the faults come back.
+What was changed stands in each model (`extras.lettering`) and in the catalogue. `tests/test_lettering.gd` reads the signs of
+25 coaches. Left as they are, because nobody can see them: PANTRY / STORAGE in the Vande Bharat (between two walls), SPEED
+RECORDER on its desk (behind the gauge), CAB 1 and CAB 2 in the WAP-7 (behind the lining).
+
+### Hindi
+
+The gj94 masters set their Hindi with Blender's text object, which puts one letter behind the other. Devanagari needs
+more: a short i stands before its consonant, letters without a vowel join the next one, signs above and below sit on
+their letter. On the noses of the EMU, MEMU and DEMU the font had no Devanagari at all, and the words were a row of nine
+empty boxes, six and three: as many as "भारतीय रेल" has letters and signs, and the same words stand on the coaches.
+
+`tools/hindi_words.gd` shapes the words with Godot's text server and keeps their outlines in
+`tools/blender/hindi_words.json`. `tools/blender/hindi_lettering.py` sets each word again in the masters' way, lays both
+pictures over every line of letters, and so knows which word a line is and how it was set; with `--mend` it puts the
+shaped word in its place, with the same letter height, foot, middle, depth and material. Only the class
+names of the Garib Rath and the pantry car come down 3 cm: the gutter cut off their tops. **After a new port run it with
+`--mend` too.** What was changed stands under `hindi` in `extras.lettering` and in the catalogue.
+`tests/test_lettering.gd` looks for rows of empty boxes in all gj94 and Vande Bharat models.

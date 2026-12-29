@@ -45,7 +45,7 @@ static func _build(worn: bool) -> Node3D:
 	t._build_check_rails()
 	t._build_points()
 	OS.set_environment("TRAIN_GAME_NO_TRACK_WEAR",before)
-	t.root.set_meta("placed",t.placed)
+	t.root.set_meta("placed",t.placed);t.root.set_meta("track",t)
 	return t.root
 
 static func _meshes(root: Node, label: String) -> Array:
@@ -164,3 +164,57 @@ func test_track_shaders_share_the_wear_switch():
 		if source.contains("instance uniform"):return "Per-instance storage in "+path
 		if source.count("// +1 lookup")>2:return "More than two added texture lookups in "+path
 	return true
+
+## Pieces in a row share one mesh each for bed, formation and rails (track_view.gd open_run): the same triangles in the same places.
+func test_pieces_in_a_row_are_one_mesh_and_nothing_moves():
+	var apart := _build(true)
+	var t := Recorder.new()
+	preload("res://game/track_detail.gd").prepare()
+	t.graph = _graph(); t.root = Node3D.new(); t.materials = _materials()
+	t.sleeper = t._sleeper_mesh();t.bearer = t._sleeper_mesh(true);t.fastening = t._fastening_mesh()
+	t.stone = t._stone_mesh();t.fishplate = t._fishplate_mesh();t.single_fishplate = t._fishplate_mesh(true)
+	t._find_junctions()
+	for eid in t.graph.edges:
+		var length: float = t.graph.edges[eid].length
+		var joined := Node3D.new();t.root.add_child(joined);joined.position = t.graph.position(eid,length*.5)
+		t.open_run(joined.position)
+		for chunk in ceili(length/Track.CHUNK): t._build_chunk(eid,chunk*Track.CHUNK,minf(length,(chunk+1)*Track.CHUNK))
+		t.close_run(joined)
+	var result = true
+	for label in ["Ballast","Formation","Rails"]:
+		var a := _corners(apart,label);var b := _corners(t.root,label)
+		if a.size()!=b.size() or a.is_empty():result = "%s: %d corners apart, %d joined" % [label,a.size(),b.size()];break
+		for i in a.size():
+			if a[i].distance_to(b[i])>.001:result = "%s: a corner moved by %.4f m" % [label,a[i].distance_to(b[i])];break
+		if result is String:break
+		if t.root.find_children(label,"MeshInstance3D",true,false).size()>t.graph.edges.size():result = label+" is still in pieces";break
+	apart.free();t.root.free()
+	return result
+
+static func _corners(root: Node3D,label: String) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for node: MeshInstance3D in root.find_children(label,"MeshInstance3D",true,false):
+		out.append_array(Transform3D(Basis.IDENTITY,(node.get_parent() as Node3D).position)*node.mesh.get_faces())
+	return out
+
+## Thrown points move until they lie, say so meanwhile, and are left alone after (geographic_world.gd asks by that).
+func test_points_say_whether_their_blades_still_move() -> Variant:
+	var root := _build(true); var t = root.get_meta("track")
+	var said := ""
+	var id = t.point_blades.keys()[0]; var sw = t.graph.switches[id]
+	for i in 2000: # (as long as it takes: how long 5 ms last depends on what else the PC does)
+		t.update_points()
+		if not t.points_moving and i > 2: break
+		OS.delay_msec(5)
+	if t.points_moving: said = "blades that lie still are said to move"
+	sw.reversed = not sw.reversed
+	t.update_points()
+	if not t.points_moving: said = "thrown, but nobody moves"
+	var blade: Node3D = t.point_blades[id][0].node; var before := blade.basis; var steps := 0
+	while t.points_moving and steps < 2000: OS.delay_msec(5); t.update_points(); steps += 1
+	if steps >= 2000: said = "the blades never come to rest"
+	elif steps < 3: said = "the blades jump"
+	if before.is_equal_approx(blade.basis) : said = "the blade stayed where it was"
+	sw.reversed = not sw.reversed
+	root.set_meta("track",null); root.free()
+	return true if said.is_empty() else said

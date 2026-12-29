@@ -13,9 +13,9 @@ const normalized = (bytes, path) => path.endsWith('.bin') ? bytes : bytes.toStri
 export function roadSteps(segments) {
   return segments.filter(([, ax, az, ay, bx, bz, by]) => Math.abs(by-ay) > .3 && Math.abs(by-ay) > .13*Math.hypot(bx-ax, bz-az));
 }
-const MOST_STEPS = 88;    // there were 90 on 27 December 2026; never more than this
+const MOST_STEPS = 75;    // there were 90 on 27 December 2026, 69 on the 28th; never more than this
 // Higher than 2 m: the side of a cutting or an underpass in the terrain itself.
-export const MOST_HIGH_STEPS = 7;
+export const MOST_HIGH_STEPS = 3;
 
 export async function verifyRoadSurfaces(root, data, contextPath) {
   assert.equal(data.revision, 1);

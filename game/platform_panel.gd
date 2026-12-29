@@ -62,6 +62,9 @@ func show_info(info: Dictionary, pad: bool, clock: String = "", day: int = 0) ->
 	if is_same(info, _last) and pad == _last_pad: return
 	_last = info
 	_last_pad = pad
+	const PARTS := {"stair": "FOOTBRIDGE", "bridge": "FOOTBRIDGE", "crossing": "FOOT CROSSING", "path": "WAY OUT", "front": "FORECOURT", "building": "FORECOURT"}
+	if PARTS.has(info.get("part", "")): _platform.text = PARTS[info.part]
+	else: _platform.text = ("PLATFORM %d" % int(info.platform)) if int(info.get("platform", 0)) > 0 else ("ON FOOT" if info.get("on_platform", false) else "WATCHING")
 	# Rebuilt only when what is listed changes.
 	var key := "%s|%s|%s|%s" % [info.get("station", ""), info.get("platform", 0), pad, JSON.stringify(info.get("rows", []))]
 	if key == _shown: return
@@ -69,7 +72,6 @@ func show_info(info: Dictionary, pad: bool, clock: String = "", day: int = 0) ->
 	var on_platform: bool = info.get("on_platform", false)
 	var station := str(info.get("station", ""))
 	_name.text = station.to_upper() if not station.is_empty() else "ON FOOT"
-	_platform.text = ("PLATFORM %d" % int(info.platform)) if int(info.get("platform", 0)) > 0 else ("ON FOOT" if on_platform else "WATCHING")
 	if on_platform: _kicker.text = "NEXT AT THIS PLATFORM"
 	elif station.is_empty(): _kicker.text = "NO STATION NEARBY"
 	elif float(info.get("distance", 0.0)) < 400.0: _kicker.text = "NEXT AT %s" % station.to_upper()

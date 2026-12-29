@@ -5,7 +5,7 @@
   py -I tools/whole_map/disturbed_days.py run <pack.json> <out> [day ..] [--jobs=3] [--ring-guard] [--pieces=0] [--extra=..]
       whole days, --jobs at once: <out>/<day>/audit.json, log <out>/<day>/log.txt. Then trial_board.py.
       --pieces=6: each day in pieces (day_pieces.py); quicker, and a delay does not reach the next piece.
-  py -I tools/whole_map/disturbed_days.py accept <pack.json> <out> [--jobs=4] [--passing=<file>]
+  py -I tools/whole_map/disturbed_days.py accept <pack.json> <out> [--jobs=4] [--passing=<file>] [--first=evening,knot] [--leave=calm]
       the whole acceptance in one command: the six days and knot, then <out>/report.md. Given again after a break it runs
       only what is missing, each day from the last state it saved, every two hours (--report-only: nothing, and reports on what is there), and refuses a folder with runs of another map, dispatcher or pack.
 Long waits and possible lock-ups are told as they come (run_watch.py). With under 2 GB free no day is started; under
@@ -15,7 +15,8 @@ The acceptance set is the six days of SET. One more, knot, is aimed at four trai
 single line, and is drawn from the plan itself. A misfortune is written as a place and a time, not as a train:
 "a mail from Kollam towards Kayamkulam at about 14:20 is 12 minutes late". Whichever train of the plan is
 nearest to that is the one, so the present day, the candidate and the new plan each meet the same. The draws
-come from the day's own seed and never depend on the plan. Names no station and no train."""
+come from the day's own seed and never depend on the plan. Names no station and no train; the two slow sections of
+the day "slow" were drawn once and are kept in slow_day.json."""
 import json
 import os
 import random
@@ -35,7 +36,7 @@ SET = {
     "calm": dict(seed=0, late={}),
     "usual": dict(seed=11, late={"V": 1, "S": 3, "M": 4, "L": 4}, minutes=(5, 20), hours=(5, 22)),
     "usual2": dict(seed=12, late={"V": 1, "S": 3, "M": 4, "L": 4}, minutes=(5, 20), hours=(5, 22)),
-    "slow": dict(seed=13, late={"S": 1, "M": 2, "L": 2}, minutes=(5, 15), hours=(5, 22), slow=2),
+    "slow": dict(seed=13, late={"S": 1, "M": 2, "L": 2}, minutes=(5, 15), hours=(5, 22), slow=True),
     "stands": dict(seed=14, late={"S": 1, "M": 2, "L": 2}, minutes=(5, 15), hours=(5, 22), stands=3),
     "evening": dict(seed=15, late={"V": 2, "S": 5, "M": 7, "L": 6}, minutes=(10, 20), hours=(14.5, 21)),
 }
@@ -48,9 +49,8 @@ WORDS = {
 OLD = {"k10": ("K1", 10), "m10": ("M014", 10)}
 WORDS["knot"] = "four trains brought together at each of the closest places where they could lock each other up"
 MINUTES_LONG = (20, 25)
-SLOW_KMH, SLOW_HOURS = 45, 4
-# Where the line is busy, for the slow sections: always by this day's traffic, so every plan gets the same ones.
-BUSY_BY = os.path.join(ROOT, "art", "timetables", "kerala-round-the-clock.json")
+# The slow sections, written down: drawn by the traffic of some timetable they would change with that timetable.
+SLOW_DAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "slow_day.json")
 
 
 def places(day, least):
@@ -168,16 +168,11 @@ def make(day, name):
         order = spots[:]
         draw.shuffle(order)
         hold(cls, minutes, clock, order, True)
-    for i in range(spec.get("slow", 0)):
-        begin = 60 * (draw.uniform(6, 9) if i == 0 else draw.uniform(14, 17))
-        luck = draw.random()
-        # The busiest third of the places: a slow section matters where trains are.
-        busy_day = Day(BUSY_BY)
-        busy = sorted({frozenset((a, b)) for a, b, _ in spots}, key=lambda p: (-sum(len(busy_day.on_link.get(q, [])) for q in (tuple(p), tuple(p)[::-1])), sorted(p)))
-        busy = [p for p in busy if p not in [frozenset(x["between"]) for x in slow]][:max(3, len(busy) // 3)]
-        a, b = sorted(busy[int(luck * len(busy))], key=r.order.index)
-        slow.append({"between": [a, b], "kmh": SLOW_KMH, "from": round(begin), "to": round(begin + 60 * SLOW_HOURS),
-                     "why": f"{SLOW_KMH} km/h between {r.name(a)} and {r.name(b)}, both ways, {hhmm(begin)} to {hhmm(begin + 60 * SLOW_HOURS)}"})
+    for x in json.load(open(SLOW_DAY, encoding="utf-8"))["slow"] if spec.get("slow") else ():
+        a, b = x["between"]
+        if not any({a, b} == set(pair) for chain in r.stretches.values() for pair in zip(chain, chain[1:])):
+            raise SystemExit(f"{SLOW_DAY}: {a} and {b} are not neighbouring stations on this map")
+        slow.append({**x, "why": f"{x['kmh']} km/h between {r.name(a)} and {r.name(b)}, both ways, {hhmm(x['from'])} to {hhmm(x['to'])}"})
     return {"day": name, "holds": holds, "slow": slow, "skipped": skipped}
 
 
@@ -206,6 +201,10 @@ def run(pack, out, names, opts):
     keep = float(opts.get("keep-free") or 1.5)
     watch, low, last = run_watch.Watch(day.railway.near), 0, 0.0
     while waiting or running:
+        # A number in the file <out>/jobs counts instead of --jobs, from the next start on.
+        asked = os.path.join(out, "jobs")
+        if os.path.exists(asked) and open(asked).read().strip().isdigit():
+            jobs = max(1, int(open(asked).read()))
         # One start a minute: a day takes its memory only once the railway is laid out.
         while waiting and len(running) < jobs and (not running or day_pieces.free_gb() > 2.0 and time.time() - last > 60):
             last = time.time()
@@ -295,6 +294,8 @@ def accept(pack, out, opts):
             return 2
         if not was or not ran_out(folder, short):
             todo.append(name)
+    first, leave = ([x for x in opts.get(o, "").split(",") if x] for o in ("first", "leave"))
+    todo = [n for n in sorted(todo, key=lambda n: first.index(n) if n in first else len(first)) if n not in leave]
     if "report-only" in opts:
         todo = []
     print("to run: " + (", ".join(todo) or "nothing"), flush=True)

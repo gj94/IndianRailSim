@@ -124,7 +124,7 @@ static func piece(c,feature: Dictionary,p: Vector3,q: Vector3,left: Vector3,righ
 		var h0: float=start.left if side>0 else start.right
 		var h1: float=stop.left if side>0 else stop.right
 		if foot:_foot_side(c,p,q,u*side,v*side,h0,h1,road,phase,length,info,steep)
-		else:_side(c,way,p,q,u*side,v*side,h0,h1,road,phase,length,info,colour)
+		else:side_with_openings(c,way,p,q,u*side,v*side,h0,h1,road,phase,length,info,colour)
 	if not foot:_lamps(c,feature,p,q,u,v,start,stop,road,phase,length,info)
 	var taken=c.get("occupancy")
 	if taken!=null:taken.add_polygon(Support._ring(tops),.3)
@@ -209,14 +209,33 @@ static func _joins(c,way: String,a: Vector3,b: Vector3) -> bool:
 					if absf(lerpf(a.y,b.y,fraction)-lerpf(item.ya,item.yb,t))<.6:return true
 	return false
 
-## One side of the deck: kerb, footpath, barrier and the slab's edge.
-static func _side(c,way: String,p: Vector3,q: Vector3,u: Vector3,v: Vector3,h0: float,h1: float,road: float,phase: float,length: float,info: Dictionary,colour: Color) -> void:
+## One side of the deck, without what a rounded corner takes of it (road_corners.gd).
+static func side_with_openings(c,way: String,p: Vector3,q: Vector3,u: Vector3,v: Vector3,h0: float,h1: float,road: float,phase: float,length: float,info: Dictionary,colour: Color) -> void:
+	var from:=1.0;var to:=0.0
+	var a3:=_pt(p,u,road,0);var b3:=_pt(q,v,road,0);var a:=Vector2(a3.x,a3.z);var b:=Vector2(b3.x,b3.z)
+	for o: Dictionary in preload("res://game/road_corners.gd").openings(c).get(way,[]):
+		var x: float=(a-o.at).dot(o.on);var y: float=(b-o.at).dot(o.on)
+		if absf(x-y)<.5*a.distance_to(b) or maxf(x,y)<=0.0 or minf(x,y)>=o.length:continue
+		var t0:=clampf(inverse_lerp(x,y,0.0),0,1);var t1:=clampf(inverse_lerp(x,y,o.length),0,1)
+		var middle:=a.lerp(b,(t0+t1)*.5)-(o.at as Vector2)
+		if absf(middle.cross(o.on))>1.0:continue
+		from=minf(from,minf(t0,t1));to=maxf(to,maxf(t0,t1))
+	if to-from<.001:
+		edge(c,way,p,q,u,v,h0,h1,road,phase,length,info,colour);return
+	for part: Array in [[0.0,from,false],[from,to,true],[to,1.0,false]]:
+		var s: float=part[0];var e: float=part[1]
+		if (e-s)*length<.03:continue
+		edge(c,way,p.lerp(q,s),p.lerp(q,e),u.lerp(v,s),u.lerp(v,e),lerpf(h0,h1,s),lerpf(h0,h1,e),road,phase+length*s,length*(e-s),info,colour,part[2])
+
+## One side of the deck: kerb, footpath, barrier and the slab's edge. `taken`: a corner has it.
+static func edge(c,way: String,p: Vector3,q: Vector3,u: Vector3,v: Vector3,h0: float,h1: float,road: float,phase: float,length: float,info: Dictionary,colour: Color,taken: bool=false) -> void:
 	var Road:=preload("res://game/geographic_road_surface.gd")
 	var out:=u.normalized()
 	var a:=_pt(p,u,h0,0);var b:=_pt(q,v,h1,0)
 	var room:=minf(h0,h1)-road
 	var open_edge: bool=room<BARRIER_FOOT-.03 or _joins(c,way,a,b) or Road.on_a_track(c.geo,a+c.origin,b+c.origin)
 	var fascia: float=-FASCIA if info.kind==Kind.DECK else -.30
+	if taken:return
 	if open_edge:
 		if maxf(h0,h1)-road>.02:c.batch.quad(CONCRETE,_pt(p,u,road,-.012),_pt(q,v,road,-.012),_pt(q,v,h1,-.012),_pt(p,u,h0,-.012),Vector3.UP,colour)
 		c.batch.quad(CONCRETE,_pt(p,u,h0,fascia),_pt(q,v,h1,fascia),_pt(q,v,h1,-.012),_pt(p,u,h0,-.012),out,colour)

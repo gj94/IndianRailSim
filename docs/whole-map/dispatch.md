@@ -296,7 +296,7 @@ All on e6b22079 and the map of ea7e77cf, 150 seeds, **none failed**. "d": with t
   waits up to three hours for the single line. The real day has at most 3 trains an hour there.
 - `open_ring` opened 22 rings. Holds that named nobody: automatic signals, for seconds, and failures that end by their own clock
   (longest 12.6 min, a signal without light at Nagercoil).
-- `way_out` gives up after 400 positions and then lets a train go. On the dense Nilambur branch it did so for minutes on end
+- (Mended in section 18.) `way_out` gives up after 400 positions and then lets a train go. On the dense Nilambur branch it did so for minutes on end
   (seed 200, 9 or 10 trains). Nothing locked, but there the rule does not guarantee it.
 - Not covered: the whole railway at once, other lines, more than two disruptions.
 
@@ -315,7 +315,7 @@ All on e6b22079 and the map of ea7e77cf, 150 seeds, **none failed**. "d": with t
 
 ## 14. For later, in order of worth
 
-1. A `way_out` search that never gives up on a dense branch (today: 400 positions, then the train may go). Better order of search, or native.
+1. (Mostly done, section 18.) A `way_out` search that never gives up on a dense branch.
 2. `hold_bound` on and off on at least four days, and L075.
 3. Step cost, from the list of `checks`: the look for overtakes, and the question asked at the home signal.
 4. Depot roads at Kottayam and Palakkad: most rakes stabled away from their end station end there (18 of 231 in all until 18:30). Cause not studied.
@@ -366,3 +366,91 @@ Counted over one whole day (`planner`'s day2, older code than 4789b637, 8,073 ca
 
 The booking itself can be put right in the timetable. 33 calls of the final pack are booked on the far loop although an own one fits, leads on, crosses nothing and
 was empty from 5 minutes before the arrival; in 5 more it was empty only during the stay. `planner` has the list.
+
+## 17. A railway loaded from a state ran on differently (only on next/wm-resume, for the next version)
+
+`checks` found it: a day resumed from its saved state was not always the unbroken day (M072 not held for S087 at Podanur; M056 a minute out by Walayar). A state and the
+recording's next one, five minutes on, are the same railway, so a state loaded and run on for five minutes must equal the next byte for byte. `tools/check_resume.gd` asks that.
+Three things were not the same. R130 has all three.
+
+- **The forecast's own map of the limits** (`predictive._worker._topology`). It was copied from the track once, when the first forecast was made. A day run from midnight so forecast
+  the whole day with the night's 45 km/h on the four elephant sections by Palghat, and a railway loaded by day with 65. The unbroken day was the one that was wrong. No train drives by this map,
+  it only decides which overtakes are planned. Now it follows the limits at 06:00 and 18:00 (where things go wrong it did already, `disruptions/edge_limits.gd`).
+- **When services next enter** (`_next_service_entry`) was left out of a prepared day's states on purpose, and a train entered up to a second off. It is in every state now, and so is
+  since when a train gives way to a Vande Bharat.
+- **The costs of the routes from a signal** (`_route_options_cache`) were kept at the limits of the moment they were first asked for. 58 of 3,417 signals have a route over
+  a track with a limit by the hour, and four of those have a choice of roads. The order of the roads is the same by day and by night at all four, so no train went another way: only the figure in the
+  record differed (M112 at Walayar, 19:25). They are now forgotten when the limits change.
+
+One thing is left as it is: distances to a stop are kept by its place to a millionth of a metre (`sim/route_distances.gd`), so the last figure can differ with what was asked first.
+Ten of 383 recorded states show it, one or two distances each, and nothing else. `tools/check_resume.gd` counts them apart.
+
+Proof on the first recording (the 4789b637 rules; entry times worked out again and the forecast given midnight's map, as that day had it): 371 of 383 states run on to the next byte for byte, ten differ in
+a last figure, one by the route cost above, one (the last) only because the recorder cuts its last step. Across 06:00, loaded at 06:10: without the mend the first difference came at 06:21,
+with it none to 06:45.
+
+**This changes the day, so it needs a new recording** and a new seal. Run `tools/check_resume.gd` on that before it is installed. Tests: `test_forecast_limits`, `test_save_service_entry`.
+
+## 18. The next version (`next/tt4-dispatch`, 28 December, cut from 4863a065)
+
+**Joined:** section 17's resume mends, and rule `longer_first`: of two trains at the top of their category the one that has waited longer is decided first, whatever its id
+(before: the lower id). `next/wm-own-side` (section 16) is not in it.
+
+**Windows on the third edition.** Off = 4863a065, whose forecast is given midnight's limits as its recorded day had them. On = everything joined except `rake_in`.
+
+| Window | Arrivals changed | Sum | Longest wait, both |
+|---|---|---|---|
+| 05:50-09:00 | 0 of 1,205 | 0 | 10.4 min |
+| 11:00-14:00 | 2 of 1,006 | 1.0 min earlier (M056) | 13.2 min |
+| 16:30-19:30 | 2 of 1,231 | 23.9 min earlier (M072) | 10.5 min |
+| 20:30-23:30 | 0 of 999 | 0 | 10.0 min |
+
+`checks`' late day "usual", 10:00-12:30: 2 of 922, 1.0 min earlier. Their late "evening", 18:00-20:30, where 104 of 997 arrivals are over 10 min late: 0 changed. Their day "stands", 16:00-18:30: 15 of 1,033, 27.3 min earlier in sum; L132 comes 4.3 min later to Kollam and L143 behind it 4.9 min earlier.
+
+Lock-up seeds: 40 of 40 passed (ten of them on dense Nilambur), no script error. Dispatcher test group: 413 passed, 0 failed.
+
+**`hold_bound` alone** (all rules on against all but that one): no arrival differs in any of these seven windows. It does no harm and cannot be shown to help. It stays.
+
+**A block is asked what it is.** Line blocks are named FROM_TO, so where TO begins with P a line block reads as a platform of the station behind it, and a portal (`CLT_PORTAL_D`) as a call
+at the station before it. `LineFrames.call_code(stop)` and `LineFrames.platform_station(w, edge)` answer from the map now, everywhere in `sim/`. `can_defer_plan` was never misled in
+16:30-19:30. The name loop of `_places` only made a list longer that is filtered again. "Does this train end here?" gave wrong answers at ten portals, but no arrival changed.
+Test: `test_block_names`. Not mended, in `game/`: `dispatch_plan_map.gd` near line 772 and `disruption_facts.gd` line 449.
+
+**The search for a way out** (`way_out.gd`) treats roads that are alike as one, drops a position from which some train can never arrive, and remembers long answers. Limit 1,200 positions (400).
+Dense Nilambur: at most 67 positions and 2 ms, before 1,608 and 62 ms. 1,154 random lines: the same answer as the old search run to its end. Of about 30,000 harder random lines 13 need more than 400,
+the worst 12,330 (0.5 s), and nearly all of those have no order at all; it can still give up there. Test: `test_way_out_search`.
+
+**Cost of a step** (30 a second, other runs going on the PC, so only for comparison): with 119 trains at 18:40 median 3.3 ms before and 3.2 to 3.4 after, 1 in 100 over 14.8 and 14 to 15. At 09:00 with 104
+trains 2.8 and 15; at 03:00 with 48 1.1 and 6. What grows with traffic is the look for overtakes. No fixed limit is near: a pack may hold 1,024 services, 96 stops, 8 MB. About 135 at once has not been measured.
+
+**What limits the number of trains:** the throats of junctions with yards. Calm day, waits by cause: crossing moves 357 min, block ahead occupied 330, held for an overtake 144, single line 39. By place:
+Kayamkulam 69, Madurai 64, Kollam 55, Thrissur 47, Ernakulam 43, Tirunelveli 42.
+
+**`rake_in`, judged and still off (the lead decides).** `rake_gap` covers only rakes coming out of a depot. On that calm day rakes going in cost the other trains 202 min of waiting, those coming out 69
+(a wait counts for each train its reason names). With the rule an ingoing rake gives way as under `vb_path`: only to a train of a higher priority within 150 s whose road can be set now and that is not held
+itself, and at most 240 s at one signal. Test: `test_rake_in`. On against off, the same code:
+
+| Window | Arrivals changed | Sum | Waited in all |
+|---|---|---|---|
+| Third edition 05:50-09:00 | 42 of 1,205 | 59.8 min earlier | 253 to 223 min |
+| Third edition 11:00-14:00 | 19 of 1,006 | 35.8 earlier | 211 to 200 |
+| Third edition 16:30-19:30 | 47 of 1,230 | 114.3 earlier | 343 to 334 |
+| Third edition 20:30-23:30 | 16 of 999 | 9.2 earlier | 212 to 206 |
+| Late day "usual" 10:00-12:30 | 8 of 922 | 18.1 earlier | 219 to 215 |
+| Late day "evening" 18:00-20:30 | 85 of 997 | 69.3 earlier | 512 to 465 |
+| Late day "stands" 16:00-18:30 | 44 of 1,033 | 41.0 earlier | 269 to 251 |
+
+Longest waits are the same in all seven, no unsafe event. Single trains come later, at most 7.6 min (S092 at Aluva: an overtake moved to an earlier station). The price is paid by the rakes: on the late evening they
+stand 111 min instead of 73, the longest 15.8 instead of 7.7 (L161, Kayamkulam); in the afternoon window 57 instead of 34. No queue grew behind them. The lock-up seeds have no depots and say
+nothing here; the late day "knot" from 02:00 to its end does: all 582 finished, longest wait 21.5 min, as without the rule.
+
+**A train that waits to start stopped the railway for half a second every second** (02ca8405, 68dc584c). It is in R134: 06:29-06:36 (K1), 08:26-08:36 (L080), 12:20-12:30 (L124), 15:06-15:16 (M094), 18:10-18:20 (L203).
+`Shunt.try_start` asked `WayOut.shut_in` before it knew whether a yard road is free. While services enter, the railway's caches are off, and the question went through every train and, for each, all signals:
+0.3 to 0.5 s here, thrown away and asked again a second later. Now the yard is looked at first, only the trains the mirror finds on that single line are gone through (and those that came since), and the
+routes are read once. The same for `keep_crossing_road` in `can_enter` (0.4 s, once per such start). No answer changes. Test: `test_start_question`.
+
+Proof. On R134 (fd1976fe) with 02ca8405 alone: 0 of 4,441 arrivals changed in the four windows (1,205, 1,006, 1,231, 999), 2,282 start questions answered both ways with no difference, and four of the seal's
+64 stretches (06:30, 08:30, 12:30, 15:00) equal bit for bit to R134 and to the shipped proof. On this branch with both commits: 0 of 4,441. Dear entries (over 100 ms): R134's five spells had 57 to 60 a minute, none
+is left; on edition 4 the spells at 08:00, 12:02 and 15:14 (578, 601 and 360 dear entries) leave 9, 0 and 0. The change of order in `shunt.gd` has no test of its own.
+
+**Before the new day is installed:** its own recording, and `tools/check_resume.gd` on it. Light engines have not run on this branch.

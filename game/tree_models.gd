@@ -42,11 +42,60 @@ const MODELS := {
 	"tree_Bush_A": {file="Bush_A",look="broad",height=2.24,width=2.72,low=true},
 	"tree_Bush_B": {file="Bush_B",look="broad",height=2.12,width=2.60,low=true},
 	"tree_Bush_C": {file="Bush_C",look="broad",height=2.17,width=3.08,low=true},
+	# Plants of damp ground and shade (tools/blender/trees/damp_plants.py), small: their own distances below.
+	"tree_Taro_A": {file="Taro_A",look="damp",height=1.22,width=2.42,low=true,sway=.55,pale=.24}, # Colocasia, leaves hang
+	"tree_Taro_B": {file="Taro_B",look="damp",height=1.34,width=2.69,low=true,sway=.5,pale=.12}, # Alocasia, leaves held up
+	"tree_Fern_A": {file="Fern_A",look="damp",height=.82,width=1.81,low=true,sway=.5,pale=.12}, # Christella, ditches
+	"tree_Fern_B": {file="Fern_B",look="damp",height=.64,width=1.76,low=true,sway=.5,pale=.08}, # Nephrolepis, shade and banks
+	"tree_Screwpine_A": {file="Screwpine_A",look="damp",height=2.19,width=2.73,low=true,sway=.35,pale=.10}, # Pandanus on stilts
+	"tree_Screwpine_B": {file="Screwpine_B",look="damp",height=1.36,width=3.16,low=true,sway=.35,pale=.10}, # a low bank of it
+	# What grows wild between the ballast and the trees (tools/blender/trees/weed_plants.py, track_edges.gd): shapes, each
+	# worn by up to eight plants (weeds.json).
+	"tree_Weed_Heap": {file="Weed_Heap",look="edge",height=2.89,width=4.81,low=true,sway=.5,pale=.12}, # bushes smothered in creepers
+	"tree_Weed_Hump": {file="Weed_Hump",look="edge",height=3.71,width=3.62,low=true,sway=.6,pale=.12}, # a young tree they have climbed
+	"tree_Weed_Mat": {file="Weed_Mat",look="edge",height=1.52,width=4.74,low=true,sway=.4,pale=.12}, # a low heap
+	"tree_Weed_Shrub": {file="Weed_Shrub",look="edge",height=2.01,width=2.24,low=true,sway=.7,pale=.15}, # upright, many stems
+	"tree_Weed_Broad": {file="Weed_Broad",look="edge",height=3.95,width=2.83,low=true,sway=.8,pale=.22}, # few large leaves
+	"tree_Weed_Thorn": {file="Weed_Thorn",look="edge",height=2.34,width=3.24,low=true,sway=.5}, # thin stems, small leaves
+	"tree_Weed_Cane": {file="Weed_Cane",look="edge",height=2.57,width=3.11,low=true,sway=1.3,pale=.08}, # tall grass
+	"tree_Weed_Tuft": {file="Weed_Tuft",look="edge",height=1.54,width=2.06,low=true,sway=1.2,pale=.05},
+	"tree_Weed_Pear": {file="Weed_Pear",look="edge",height=1.38,width=2.58,low=true,sway=0.0}, # Opuntia
+	"tree_Weed_Palmyra": {file="Weed_Palmyra",look="edge",height=1.39,width=2.17,low=true,sway=.25,pale=.05}, # Borassus before its trunk
+	"tree_Weed_Cut": {file="Weed_Cut",look="edge",height=.64,width=2.61,low=true,sway=0.0}, # what a clearing gang leaves
+	"tree_Weed_Climb": {file="Weed_Climb",look="edge",height=2.44,width=1.68,low=true,sway=.15,pale=.12}, # creepers up a mast
 }
 ## Where each level begins, metres from the eye to the batch's middle; the billboard follows the last.
 ## TRAIN_GAME_TREE_LEVELS=0,30,60,110 tries others, for measuring.
 static var LEVELS: Array = Array(OS.get_environment("TRAIN_GAME_TREE_LEVELS").split_floats(",")) if OS.has_environment("TRAIN_GAME_TREE_LEVELS") else [0.0,30.0,60.0,110.0]
 const MODEL_END := 230.0
+## The small plants of damp ground: levels, where the model ends, where its picture ends and where its shadow does
+## (the older models of them: one level to 85 m, the picture to 420 m).
+const DAMP := {levels=[0.0,15.0,34.0,64.0],model_end=90.0,card_end=420.0,shadow_end=70.0}
+const CARD_END := 2700.0
+## The wild growth beside the line, seen past at speed: nearly all of it stands within 60 m of the eye.
+const EDGE := {levels=[0.0,17.0,38.0,70.0],model_end=105.0,card_end=700.0,shadow_end=85.0}
+const SMALL := {damp=DAMP,edge=EDGE}
+static func model_end(kind: String) -> float:return SMALL[MODELS[kind].look].model_end if SMALL.has(MODELS[kind].look) else MODEL_END
+static func card_end(kind: String) -> float:return SMALL[MODELS[kind].look].card_end if SMALL.has(MODELS[kind].look) else CARD_END
+## 0: as far as every tree's (trackside_assets.gd SHADOW_END).
+static func shadow_end(kind: String) -> float:return SMALL[MODELS[kind].look].shadow_end if MODELS.has(kind) and SMALL.has(MODELS[kind].look) else 0.0
+static func shadows(kind: String) -> Array:return ["shadow"] if SMALL.has(MODELS[kind].look) else SHADOWS
+## The plants each of those shapes can be (weeds.json: the same for tools/blender/trees/cpu_cards.py): a row of
+## the leaf map, how many of its leaves flower and are dead, its colour. Which one a plant is rides in the ratio of its level
+## scales, z over x: DRESS for the first, DRESS_STEP more for each next (shaders/weed.gdshaderinc).
+const DRESS := .80
+const DRESS_STEP := .05
+static var _weeds := {}
+static func weeds(kind: String) -> Dictionary:
+	if _weeds.is_empty():_weeds=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"weeds.json"))
+	return _weeds.get(MODELS[kind].file,{}) if MODELS.has(kind) else {}
+## Some flower in the dry, fair months only (communist green, Mikania): `fair` 0..1.
+static var _season := 1.0
+static func season(fair: float) -> void:
+	if is_equal_approx(fair,_season):return
+	_season=fair
+	for key: String in _materials:
+		if key.begins_with("leaf tree_Weed"):_materials[key].set_shader_parameter("weed_season",fair)
 const SHADOWS := ["shadow","shadow_far","shadow_least"] # trackside_assets.gd SHADOW_STEPS
 
 static var off := OS.get_environment("TRAIN_GAME_OLD_TREES")=="1"
@@ -73,6 +122,9 @@ const BROAD := {
 	"banana_clump":{size=Vector2(4.66,0),of={"tree_Banana_A":.6,"tree_Banana_B":.4}},
 	"tf3_KL_LS_Banana_Clump":{size=Vector2(4.66,0),of={"tree_Banana_A":.6,"tree_Banana_B":.4}},
 	"tf3_KL_LS_Jackfruit_Tree":{size=Vector2(8.41,9.2),of={"tree_Jackfruit_A":1.0}},
+	"tf3_KL_LS_Colocasia_Clump":{size=Vector2(1.39,2.4),of={"tree_Taro_A":.75,"tree_Taro_B":.25}},
+	"tf3_KL_LS_Fern_Clump":{size=Vector2(.78,1.6),of={"tree_Fern_A":.5,"tree_Fern_B":.5}},
+	"tf3_KL_LS_Pandanus_Clump":{size=Vector2(2.2,2.8),of={"tree_Screwpine_A":.6,"tree_Screwpine_B":.4}},
 	"bamboo_clump":{size=Vector2(13.19,13.3),of={"tree_Bamboo_A":1.0}},
 	"shrub":{size=Vector2(1.76,1.9),of={"tree_Bush_A":.44,"tree_Bush_B":.18,"tree_Bush_C":.38,"tree_Garden_A":.22}},
 }
@@ -146,13 +198,31 @@ static func material(kind: String,surface: String) -> ShaderMaterial:
 				mat.shader=load("res://game/shaders/tree_bark.gdshader")
 				mat.set_shader_parameter("bark_albedo",_texture("bark_albedo"))
 				mat.set_shader_parameter("bark_normal",_texture("bark_normal"))
+				if model.look=="edge":mat.set_shader_parameter("weed",true);mat.set_shader_parameter("weed_warp",weeds(kind).warp)
 			"leaf":
-				mat.shader=load("res://game/shaders/tree_leaf.gdshader")
-				mat.set_shader_parameter("leaf_albedo",_texture("twig_albedo" if model.look=="broad" else "garden_albedo"))
-				mat.set_shader_parameter("leaf_normal",_texture("twig_normal" if model.look=="broad" else "garden_normal"))
+				mat.shader=load("res://game/shaders/%s_leaf.gdshader" % ("weed" if model.look=="edge" else "tree"))
+				var maps: String=weeds(kind).map if model.look=="edge" else {broad="twig",damp="damp"}.get(model.look,"garden")
+				mat.set_shader_parameter("leaf_albedo",_texture(maps+"_albedo"))
+				mat.set_shader_parameter("leaf_normal",_texture(maps+"_normal"))
+				if kind.begins_with("tree_Fern"):mat.set_shader_parameter("leaf_tint",Vector3.ONE*.87) # (they grow in the shade; in rain they were too light)
+				if model.has("pale"):mat.set_shader_parameter("pale_back",model.pale)
+				if kind.begins_with("tree_Bush"):mat.set_shader_parameter("crown_forward",1.6);mat.set_shader_parameter("crown_glow",.17)
+				if model.look=="damp": # Both stand in the shade of others, where hardly any of a low sun comes to shine through them.
+					mat.set_shader_parameter("crown_forward",1.0);mat.set_shader_parameter("crown_glow",.15);mat.set_shader_parameter("through",.4)
+				if model.look=="edge": # as the carpet beside them, in the sun and in the trees' shade
+					mat.set_shader_parameter("crown_forward",.5);mat.set_shader_parameter("crown_glow",.055);mat.set_shader_parameter("through",.42)
+					var worn: Dictionary=weeds(kind);var dress:=PackedVector4Array();var tint:=PackedVector3Array()
+					for i in 8:
+						var d: Dictionary=worn.dresses[i%worn.dresses.size()]
+						dress.append(Vector4(d.row,d.flower,d.dead,d.season));tint.append(Vector3(d.tint[0],d.tint[1],d.tint[2]))
+					mat.set_shader_parameter("weed_dress",dress);mat.set_shader_parameter("weed_tint",tint);mat.set_shader_parameter("weed_warp",worn.warp)
+					mat.set_shader_parameter("weed_mode",{weed=0,edge=1}.get(worn.map,2));mat.set_shader_parameter("weed_season",_season)
 			"shadow":
-				mat.shader=load("res://game/shaders/world_motion_shadow.gdshader")
-		if surface!="shadow":mat.set_shader_parameter("crown_top",float(model.height))
+				mat.shader=load("res://game/shaders/%s_shadow.gdshader" % ("weed" if model.look=="edge" else "world_motion"))
+				if model.look=="edge":mat.set_shader_parameter("weed_warp",weeds(kind).warp)
+		if surface!="shadow":
+			mat.set_shader_parameter("crown_top",float(model.height))
+			if model.has("sway"):mat.set_shader_parameter("crown_sway",model.sway)
 	else:match surface:
 		"wood":
 			mat.shader=load("res://game/shaders/tree_bark.gdshader")
@@ -160,7 +230,7 @@ static func material(kind: String,surface: String) -> ShaderMaterial:
 			mat.set_shader_parameter("bark_normal",_texture("palm_bark_normal"))
 			mat.set_shader_parameter("palm",true)
 		"leaf":
-			mat.shader=load("res://game/shaders/tree_frond.gdshader")
+			mat.shader=load("res://game/shaders/tree_frond.gdshader");mat.render_priority=-2 # (before the mist: docs/ground-mist.md)
 			mat.set_shader_parameter("leaf_albedo",_texture("palm_leaf_albedo"))
 			mat.set_shader_parameter("leaf_normal",_texture("palm_leaf_normal"))
 		"shadow":
@@ -193,7 +263,7 @@ static func prepare(library) -> void:
 		preload("res://game/start_screen.gd").beat()
 		for level in LEVELS.size():
 			library.meshes[level_kind(kind,level)]=[{mesh=mesh(kind,str(level)),transform=Transform3D.IDENTITY}]
-		for step: String in SHADOWS:
+		for step: String in shadows(kind):
 			library.meshes[step+":"+kind]=[{mesh=mesh(kind,step),transform=Transform3D.IDENTITY}]
 
 ## The billboards, in the tables the older trees keep theirs in (trackside_assets.gd prepare).
@@ -204,9 +274,9 @@ static func prepare_cards(library,atlases: Dictionary) -> void:
 		if not library.catalog.has(kind):library.catalog[kind]={title=MODELS[kind].file}
 
 static func levels(kind: String) -> Array:
-	var out:=[]
-	for level in LEVELS.size():
-		out.append({kind=level_kind(kind,level),begin=LEVELS[level],end=LEVELS[level+1] if level+1<LEVELS.size() else MODEL_END})
+	var out:=[];var steps: Array=SMALL[MODELS[kind].look].levels if SMALL.has(MODELS[kind].look) else LEVELS
+	for level in steps.size():
+		out.append({kind=level_kind(kind,level),begin=steps[level],end=steps[level+1] if level+1<steps.size() else model_end(kind)})
 	return out
 
 ## The billboard of a kind: a quad with the pictures tools/bake_tree_cards.gd took of its near model.
@@ -225,13 +295,17 @@ const CARD_LIGHT := {
 	"tree_Mango_B":0.81,"tree_Neem_A":0.89,"tree_Neem_B":0.82,"tree_Palmyra_A":0.63,"tree_Pepper_A":0.50,
 	"tree_Rain_A":0.80,"tree_Rubber_A":0.61,"tree_Rubber_B":0.64,"tree_Tamarind_A":0.90,"tree_Teak_A":0.69,
 	"tree_Thorn_A":0.84,"tree_Thorn_B":0.84,
+	"tree_Weed_Heap":0.95,"tree_Weed_Hump":0.82,"tree_Weed_Mat":0.86,"tree_Weed_Shrub":1.0,"tree_Weed_Broad":0.80,"tree_Weed_Thorn":1.0,"tree_Weed_Cane":1.0,"tree_Weed_Tuft":1.08,
+	"tree_Weed_Pear":0.72,"tree_Weed_Palmyra":0.85,"tree_Weed_Cut":0.78,"tree_Weed_Climb":0.83,
+	"tree_Taro_A":0.82,"tree_Taro_B":0.86,"tree_Fern_A":0.92,"tree_Fern_B":0.92,"tree_Screwpine_A":1.0,"tree_Screwpine_B":0.85,
 }
 static func card(kind: String) -> QuadMesh:
 	if _cards.has(kind):return _cards[kind]
 	var entry: Dictionary=catalog()[kind]
 	var quad:=QuadMesh.new();quad.size=Vector2.ONE*float(entry.width)
 	quad.center_offset=Vector3(0,float(entry.centre[1]),0)
-	var mat:=ShaderMaterial.new();mat.shader=load("res://game/shaders/tree_card.gdshader")
+	var mat:=ShaderMaterial.new();mat.shader=load("res://game/shaders/%s_card.gdshader" % ("weed" if MODELS[kind].look=="edge" else "tree"));mat.render_priority=-2 # (before the mist: docs/ground-mist.md)
+	if entry.has("palettes"):mat.set_shader_parameter("palettes",float(entry.palettes));mat.set_shader_parameter("weed_warp",weeds(kind).warp)
 	mat.set_shader_parameter("centre_y",0.0)
 	mat.set_shader_parameter("view_count",float(entry.views));mat.set_shader_parameter("atlas_columns",float(entry.columns))
 	mat.set_shader_parameter("blend_views",true)
@@ -240,8 +314,9 @@ static func card(kind: String) -> QuadMesh:
 	mat.set_shader_parameter("skyward",.25 if MODELS[kind].look=="palm" else .5)
 	mat.set_shader_parameter("outward",MODELS[kind].look!="palm")
 	mat.set_shader_parameter("own_shadow",float(CARD_LIGHT.get(kind,1.0)))
-	mat.set_shader_parameter("cover_edge",.42) # the pictures' own edge: at the older .24 crowns came out fat
-	mat.set_shader_parameter("wood_tint",Vector3(.58,.62,.70)) # a card takes no shadow; the trunk stands in its crown's
+	if SMALL.has(MODELS[kind].look):mat.set_shader_parameter("against_sun",.2);mat.set_shader_parameter("leaf_through",.18)
+	mat.set_shader_parameter("cover_edge",.32 if kind.begins_with("tree_Screwpine") else .42) # (its leaves are thin) the pictures' own edge: at the older .24 crowns came out fat
+	mat.set_shader_parameter("wood_tint",Vector3(.58,.62,.70) if MODELS[kind].look!="edge" else Vector3.ONE) # (what is brown on a wild plant is dead leaves in the sun) a card takes no shadow; the trunk stands in its crown's
 	mat.set_shader_parameter("surface_roughness",.62);mat.set_shader_parameter("surface_specular",.18)
 	mat.set_shader_parameter("colour_atlas",_texture(MODELS[kind].file+"_card_albedo"))
 	mat.set_shader_parameter("normal_atlas",_texture(MODELS[kind].file+"_card_normal"))

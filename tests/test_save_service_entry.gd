@@ -28,6 +28,7 @@ func _enters_alike(session: Dictionary, wrong: bool):
 	return var_to_bytes(Snapshot.capture(w)) == var_to_bytes(Snapshot.capture(loaded.world))
 
 func test_a_service_enters_at_the_same_moment_after_a_players_save(): return _enters_alike({kept = true}, false)
+func test_a_service_enters_at_the_same_moment_after_a_prepared_state(): return _enters_alike({}, false)
 func test_a_service_enters_at_the_same_moment_where_things_go_wrong(): return _enters_alike({}, true)
 
 ## A train that has given way to a Vande Bharat for three minutes has one left, in the loaded railway too.
@@ -36,7 +37,6 @@ func test_a_yield_to_a_vande_bharat_goes_on_from_where_it_was():
 	_run(w, 10)
 	var yields := {T6 = {source = w.signals.keys()[0], since = w.clock_seconds() - 180.0}}
 	w.dispatcher()._vb_yield = yields.duplicate(true)
-	if Snapshot.capture(w).has("vb_yield"): return "a prepared state has a new field"
 	var data := Snapshot.capture(w, {kept = true})
 	var loaded := Snapshot.restore(bytes_to_var(var_to_bytes(data)))
 	if not loaded.ok: return loaded.reason
@@ -45,10 +45,6 @@ func test_a_yield_to_a_vande_bharat_goes_on_from_where_it_was():
 		data.vb_yield = bad
 		if Snapshot.restore(data).ok: return "%s was taken" % str(bad)
 	return true
-
-## A prepared day's states, captured without a session, stay as they are (the day's seal).
-func test_a_prepared_state_has_no_new_field():
-	return not Snapshot.capture(Trial.small_line()).has("service_entry")
 
 func test_a_save_without_it_still_loads_and_nonsense_does_not():
 	var data := Snapshot.capture(Trial.small_line(), {kept = true})

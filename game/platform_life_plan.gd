@@ -204,6 +204,17 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 			out.actors.append(_actor("stroller", figure, "", who, road, nav, walks[mini(k + 1, walks.size() - 1)], origin))
 			strollers -= 1
 
+	# ---- the cleaners, each with a long broom, slowly along a platform: at a big station two, not on the same one
+	var sweepers: int = {"major": 2, "town": 1}.get(tier, 0)
+	for i in order.size():
+		if sweepers <= 0: break
+		var road: String = order[(i + posmod(base, order.size())) % order.size()]
+		var walks := _beats(navs[road], blocked[road], 1.9, 40.0)
+		if walks.is_empty(): continue
+		var who := base + 2300 + sweepers * 43
+		out.actors.append(_actor("sweeper", "man_trousers" if posmod(who, 3) != 0 else "woman_churidar", "sweeper", who, road, navs[road], walks[mini(2, walks.size() - 1)], origin))
+		sweepers -= 1
+
 	# ---- a stray dog that trots a stretch of the main platform and stands about
 	if STRAYS and ((tier == "major" or tier == "town") or (tier == "small" and posmod(base, 2) == 0)):
 		var runs := _beats(nav_main, blocked[main], 2.8, 52.0)
@@ -419,6 +430,10 @@ static func _beats(nav, taken: Floor, prefer: float, longest: float = BEAT) -> A
 			for j in range(maxi(0, i - 2), mini(r.size(), i + 3)): sum += (r[j] as Vector2).y; n += 1
 			var p := Vector2((r[i] as Vector2).x, sum / n)
 			eased.append(p if _walkable(p, taken) else r[i])
+		# (One spot eased and the next not may lie farther apart than either way was before: back to that.)
+		for turn in 4:
+			for i in range(1, r.size()):
+				if absf((eased[i] as Vector2).y - (eased[i - 1] as Vector2).y) > .8: eased[i] = r[i]; eased[i - 1] = r[i - 1]
 		for i in r.size(): r[i] = eased[i]
 	return runs
 
@@ -587,14 +602,14 @@ static func _sleepers(station: Dictionary, navs: Dictionary, main: String, block
 	rng.seed = base + 7007
 	# People asleep at night along the back of the platforms, under the sheds, in twos and threes
 	# (game/platform_life.gd shows them in the small hours only).
-	var asleep: int = {"major": 9, "town": 5, "small": 2}.get(tier, 0)
+	var asleep: int = {"major": 16, "town": 8, "small": 3}.get(tier, 0)
 	var shed_cache := {}
 	for road: String in navs:
 		var nav = navs[road]
 		var floor: Floor = blocked[road]
 		var groups := 0
 		for attempt in 30:
-			if asleep <= 0 or groups >= (3 if road == main else 2): break
+			if asleep <= 0 or groups >= (5 if road == main else 3): break
 			var s0: float = (nav.start + nav.end) * .5 + rng.randf_range(-1.0, 1.0) * minf(150.0, (nav.end - nav.start) * .5 - 8.0)
 			var lateral: float = EDGE + nav.width - .5
 			if nav.width > 7.0: lateral = EDGE + nav.width * .5 - .55

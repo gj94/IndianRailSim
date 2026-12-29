@@ -19,6 +19,7 @@ each with where it comes from. Read-only."""
 import collections
 import json
 import os
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -42,6 +43,7 @@ LIMITS = {
     "bunched": (12, 40),         # trains of one kind close behind each other with a long gap after
     "empty_hours": (6, 20),      # gaps with no train at all on a stretch by day
     "balance": (2, 10),          # places where a kind of train starts more often than it arrives, or the other way
+    "few_of_kind": (0, 0),       # kinds of locomotive or trainset the game has with fewer than four trains (the owner's wish)
     "bare_starts": (0, 3),       # rakes starting where there is no depot, more than could have stood there overnight
     "speeds": (3, 10),           # journeys far faster or slower than their class
     "passed_often": (6, 25),     # trains passed too many times for their journey
@@ -63,12 +65,19 @@ TITLES = {
     "same_road": "Two trains booked on one road, another free", "no_road": "More trains than roads at a station",
     "short_expresses": "Short expresses", "odd_ends": "Expresses that turn at a small station", "names": "Names that do not fit the journey",
     "bunched": "Trains of one kind bunched", "empty_hours": "Hours with nothing on a line by day", "balance": "Unbalanced workings by stock",
-    "bare_starts": "Rakes from nowhere", "speeds": "Unlikely journey speeds", "passed_often": "Passed too many times",
+    "few_of_kind": "Kinds of train with too few", "bare_starts": "Rakes from nowhere", "speeds": "Unlikely journey speeds", "passed_often": "Passed too many times",
     "passed_twice": "Held twice for the same train", "slower_first": "Faster train held for a slower", "single_line": "Meets on a single line",
     "tight_meets": "Crossings without margin", "close_behind": "Trains too close behind each other", "on_the_line": "Passing between stations (impossible)",
     "clock_limit": "Booked faster than the limit of that hour", "coverage": "Stations hardly served", "night": "Long night gaps on the main lines",
 }
 ORDER = list(TITLES)
+# Every kind of rake the game has, from its own list, and how many trains of each a day should have.
+FEWEST = 4
+# Not asked of the suburban EMU (too wide, tests/test_track_fouling.gd). The goods engines count by engine, whatever they haul; the orange Vande Bharat counts with the white one.
+UNFIT = {"emu"}
+SAME_ENGINE = {"icf_wag9": "wag9", "lhb_wag9": "wag9", "vb8o": "vb8", "vb16o": "vb16"}
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../sim/stock/ported_stock.gd"), encoding="utf-8") as f:
+    KINDS = sorted({SAME_ENGINE.get(k, k) for k in re.findall(r'"(\w+)"', f.read().split("const CHOICES := [", 1)[1].split("]", 1)[0]) if k not in UNFIT})
 SMALL_LOOK, SMALL_FAIL, MAJOR_LOOK, MAJOR_FAIL = 15.05, 20.05, 20.05, 30.05
 SHARE = {"L": .15, "M": .10, "S": .05, "V": .05}
 SPEED = {"V": (58, 105), "S": (45, 95), "M": (36, 85), "L": (22, 70)}   # km/h over the whole journey, stands included
@@ -425,6 +434,11 @@ class Quality:
             room = max(1, len(self.r.stations[code]["roads"]) - 2)
             if len(short) > room:
                 self.add("bare_starts", len(short) - room, f"{self.r.name(code)} has no depot, and {len(short)} rakes would have to stand there overnight (room for {room}): " + ", ".join(f"{s.id} {hhmm(s.start)}" for s in short), [s.id for s in short])
+
+        used = collections.Counter(SAME_ENGINE.get(s.stock, s.stock) for s in self.day.services)
+        for kind in KINDS:
+            if used[kind] < FEWEST:
+                self.add("few_of_kind", FEWEST - used[kind], f"{kind}: {used[kind]} trains, {FEWEST} wanted")
 
     def speed(self):
         self.speeds = collections.defaultdict(list)

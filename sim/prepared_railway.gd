@@ -8,7 +8,7 @@ extends RefCounted
 ## from the project folder also every source file the layout is made from.
 ## tests/test_prepared_railway.gd: what is read back is what is laid out, field by field.
 const FILE := "res://data/prepared/railway.bin"
-const FORMAT := 3
+const FORMAT := 4
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Snapshot := preload("res://sim/world_snapshot.gd")
 ## Tables of the dispatcher's planner (dispatch_planner.gd), layout only, for warm().
@@ -18,7 +18,7 @@ const PLANNER := ["_gates","_gates_key","_station_ends","_station_ends_key","_ad
 ## the set of automatic signals are kept as the laying out leaves them: with the native core
 ## the script's own index is not rebuilt, and some rules read it all the same.
 const WORLD := ["signals","depots","stations","scenery","single_line_sections","foul_rows","_fouls","timed_limits","_signals_on",
-	"_route_options_cache","_route_topology_size","_automatic_eligible","_next_auto_update",
+	"_route_options_cache","_timed_routes","_route_topology_size","_automatic_eligible","_next_auto_update",
 	"_claims_stamp","_edge_claims","_point_claims","_direction_claims","_section_claims","_section_directions","_automatic_set","_automatic_set_size"]
 const GRAPH := ["nodes","edges","switches","metric_nodes"]
 ## On the prepared railway: its planner tables; the scenery's copy asks for it too.
@@ -95,15 +95,15 @@ static func parts_of(w: RailWorld) -> Dictionary:
 	# limits of that moment, and some limits go by the time of day. So the railway holds the
 	# routes asked for while it was laid out and no others; the rest are warm()'s, and only
 	# those no such limit bears on.
-	var laid: Dictionary = w._route_options_cache.duplicate()
+	var laid: Dictionary = w._route_options_cache.duplicate(); var timed: Dictionary = w._timed_routes.duplicate()
 	var steady := steady_routes(w, laid)
-	w._route_options_cache = laid.duplicate()
+	w._route_options_cache = laid.duplicate(); w._timed_routes = timed.duplicate()
 	var planner = w.dispatcher()._planner
 	planner.gates(w)
 	for st: Dictionary in w.stations: planner._adjacent_sections(w, st)
 	var world := {}; var tables := {}; var graph := {}
 	for name: String in WORLD: world[name] = w.get(name)
-	world._route_options_cache = laid
+	world._route_options_cache = laid; world._timed_routes = timed
 	var merged := Kerala.merged()
 	world.scenery = w.scenery.duplicate()
 	var shared := []; var own := {}

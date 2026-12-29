@@ -39,7 +39,7 @@ func test_the_report_and_the_logbook_hold_72_calls():
 	pages.show_report(read.report, [["Close", "close"]])
 	var table: Node = pages.calls_scroll.get_child(0)
 	var cells := table.get_child_count(); var last: String = table.get_child(cells - 6).text
-	pages.queue_free()
+	pages.free()
 	return true if cells == 6 * (CALLS + 1) and last == "Stop 72" else "%d cells, the last row is %s" % [cells, last]
 
 func test_the_browser_lists_72_calls():
@@ -53,7 +53,7 @@ func test_the_browser_lists_72_calls():
 	browser.period = 0; browser.search.text = ""; browser.library.stock = ""; browser.library.through_only = false; browser.library.favourites_only = false
 	browser.refresh(); browser._select(0)
 	var cells: int = browser.calls_grid.get_child_count()
-	browser.queue_free()
+	browser.free() # (at once: a page left in the tree takes Escape from the tests after it)
 	return true if cells == 3 * (CALLS + 1) else "%d cells for %d calls" % [cells, CALLS]
 
 ## A real train whose list of calls is long: K1's own, with the calls it has made repeated before them.

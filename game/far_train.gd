@@ -31,23 +31,29 @@ static var _range := NEAREST
 ## Only an A/B measurement turns this off.
 static var enabled := OS.get_environment("TRAIN_GAME_NO_FAR_TRAINS") != "1"
 
-static func paths(model: String) -> Array:
+## `look`: another paint of the same model (the orange Vande Bharat): its own colours on the same skin.
+static func paths(model: String, look := "") -> Array:
 	if not ResourceLoader.exists(ROOT + model + ".res"): return []
-	return [ROOT + model + ".res", ROOT + model + "_colour.png", ROOT + model + "_finish.png"]
+	return [ROOT + model + ".res", _colours(model, look), ROOT + model + "_finish.png"]
+
+static func _colours(model: String, look: String) -> String:
+	var own := ROOT + model + "_" + look + "_colour.png"
+	return own if not look.is_empty() and ResourceLoader.exists(own) else ROOT + model + "_colour.png"
 
 ## {mesh, material} of a model, one for all its vehicles; {} when it has no far form.
-static func form(model: String) -> Dictionary:
+static func form(model: String, look := "") -> Dictionary:
+	var name := model if look.is_empty() else model + "+" + look
 	_lock.lock()
-	var found = _made.get(model)
+	var found = _made.get(name)
 	if found == null:
 		found = {}
 		if not paths(model).is_empty():
 			var material := ShaderMaterial.new()
 			material.shader = SHADER
-			material.set_shader_parameter("colour", load(ROOT + model + "_colour.png"))
+			material.set_shader_parameter("colour", load(_colours(model, look)))
 			material.set_shader_parameter("finish", load(ROOT + model + "_finish.png"))
 			found = {mesh = load(ROOT + model + ".res"), material = material}
-		_made[model] = found
+		_made[name] = found
 	_lock.unlock()
 	return found
 
@@ -72,8 +78,8 @@ static func coupler(mesh: MeshInstance3D) -> bool:
 	return "COUPLING" in label or "SCREW_" in label or "CBC" in label
 
 ## Hangs the far form on a car just built; {node, parts, shown, hidden}, or {} without one.
-static func dress(car: Node3D, model: Node3D, key: String, parts: Array) -> Dictionary:
-	var made := form(key)
+static func dress(car: Node3D, model: Node3D, key: String, parts: Array, look := "") -> Dictionary:
+	var made := form(key, look)
 	if made.is_empty(): return {}
 	var node := MeshInstance3D.new()
 	node.name = "FarForm"

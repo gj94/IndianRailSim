@@ -266,14 +266,16 @@ class RoadProfilesTest(unittest.TestCase):
     def test_a_street_with_no_bridge_and_no_gate_ends_before_the_track(self):
         nodes, links = [(0, -30), (0, 30), (0, 60)], {0: [(1, 60)], 1: [(0, 60), (2, 30)], 2: [(1, 30)]}
         rails = [LineString([(-50, 0), (50, 0)])]
-        def cut(gates=(), under=None, bridge=False, kind="residential"):
-            edges = [dict(a=a, b=b, line=LineString([nodes[a], nodes[b]]), explicit=e, tags=dict(highway=kind)) for a, b, e in ((0, 1, False), (1, 2, bridge))]
-            return [places for _, places in stop_at_the_line(edges, links, nodes, STRtree(rails), rails, set(gates), under)]
+        def cut(gates=(), under=None, bridge=False, kind="residential", over=lambda p: False, wide=()):
+            edges = [dict(way="x", a=a, b=b, line=LineString([nodes[a], nodes[b]]), explicit=e, tags=dict(highway=kind)) for a, b, e in ((0, 1, False), (1, 2, bridge))]
+            return [places for _, places in stop_at_the_line(edges, links, nodes, STRtree(rails), rails, set(gates), under, over, wide)]
         self.assertEqual(cut(), [[(0, 0)]])
         self.assertEqual(cut(gates=(0, 1)), [])
         self.assertEqual(cut(bridge=True), [])
         self.assertEqual(cut(kind="primary"), [])
         self.assertEqual(cut(under=STRtree([Point(0, 2)])), [])
+        self.assertEqual(cut(kind="primary", wide={"x"}), [[(0, 0)]])     # an old road beside its bridge (wide_roads.py)
+        self.assertEqual(cut(over=lambda p: abs(p.x) < 5), [])      # the railway is in a tunnel there
 
     def test_a_lane_that_leaves_a_bridge_end_comes_down_before_it_ends(self):
         # deck 0-1, the road goes on to 2, a lane of 80 m leaves the deck's end at 1

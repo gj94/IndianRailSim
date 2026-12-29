@@ -5,6 +5,7 @@ extends SceneTree
 ##   With --measure a card: after its model stands in the same place, and each is measured without the other.
 ##   --measure (brightness of each tree at each of --time=a,b,c: mean, how even, lower half against upper; linear)
 ## Kinds: those of game/tree_models.gd, or `old:<kind>` for a model of the library as it was; `card:<kind>` its billboard.
+##   A wild plant's dress (weeds.json) after a #: tree_Weed_Heap#3.
 ##   --time=HH:MM  --gap=<m> between trees (14)  --from=<m> away (24)  --eye=<m> height (4.4)  --look=<m> height looked at (8)
 ##   --crown=<leaves>,<water>,<trunk>  0..1 each, what a rain has left in the crowns (game/crown_water.gd); with --rain
 ##   --weather=<level> the sky and light of a weather (game/weather.gd), as overcast
@@ -78,12 +79,20 @@ func run() -> void:
 		for row in int(args.get("copies","1")):
 			var spec:=text;var scale:=1.0
 			if spec.contains("*"):scale=float(spec.get_slice("*",1));spec=spec.get_slice("*",0)
+			var dress:=-1
+			if spec.contains("#"):dress=int(spec.get_slice("#",1));spec=spec.get_slice("#",0)
 			var node:=Node3D.new();stage.add_child(node)
 			node.position=Vector3(x+(gap*.5 if row%2 else 0.0),0,-row*gap);node.set_meta("place",node.position);node.rotation.y=turn+row*1.7;node.scale=Vector3.ONE*scale
-			node.name=spec.replace(":","_").replace("@","_");node.set_meta("tall",Models.MODELS[spec.get_slice(":",1) if ":" in spec else spec.get_slice("@",0)].height if Models.MODELS.has(spec.get_slice(":",1) if ":" in spec else spec.get_slice("@",0)) else 8.0)
+			node.name=("" if dress<0 else "d%d_" % dress if not spec.begins_with("card") else "card_d%d_" % dress)+spec.replace(":","_").replace("@","_");node.set_meta("tall",Models.MODELS[spec.get_slice(":",1) if ":" in spec else spec.get_slice("@",0)].height if Models.MODELS.has(spec.get_slice(":",1) if ":" in spec else spec.get_slice("@",0)) else 8.0)
 			_trees.append(node)
 			for part in _parts(library,spec):
-				var m:=MeshInstance3D.new();m.mesh=part.mesh;m.transform=part.transform;node.add_child(m)
+				var m: GeometryInstance3D
+				if dress<0:m=MeshInstance3D.new();m.mesh=part.mesh
+				else: # (what rides with an instance needs a batch)
+					m=MultiMeshInstance3D.new();m.multimesh=MultiMesh.new();m.multimesh.transform_format=MultiMesh.TRANSFORM_3D;m.multimesh.use_custom_data=true
+					m.multimesh.mesh=part.mesh;m.multimesh.instance_count=1
+					m.multimesh.set_instance_transform(0,Transform3D.IDENTITY.scaled(Vector3(1,1,Models.DRESS+Models.DRESS_STEP*dress)));m.multimesh.set_instance_custom_data(0,Color(fposmod(dress*.37+row*.23+.1,1.0),0,0,0))
+				m.transform=part.transform;node.add_child(m)
 				if part.has("shadow"):m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if part.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				m.set_meta("scenery_kind","tree")
 		x+=gap
@@ -150,7 +159,7 @@ func run() -> void:
 func _only(cards: bool) -> void:
 	for node: Node3D in _trees:
 		var card:=str(node.name).begins_with("card")
-		for m: MeshInstance3D in node.get_children():
+		for m: GeometryInstance3D in node.get_children():
 			if m.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:m.visible=card==cards
 
 func _parts(library,spec: String) -> Array:

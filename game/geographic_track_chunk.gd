@@ -29,8 +29,16 @@ func build(eid: String, start: float, end: float, nodes: Array) -> Dictionary:
 	for property in ["sleeper","bearer","fastening","stone","fishplate","single_fishplate"]:
 		adapter.set(property,resources.get(property))
 	adapter._find_junctions()
-	for s in range(roundi(start),ceili(end),64):
-		adapter._build_chunk(eid,float(s),minf(s+64.0,end))
+	for first in range(roundi(start),ceili(end),64*Track.RUN):
+		var last := minf(first+64.0*Track.RUN,end)
+		var joined := Node3D.new()
+		joined.name = "Run_%d" % first
+		joined.position = graph.position(eid,(first+last)*.5)
+		adapter.root.add_child(joined)
+		adapter.open_run(joined.position)
+		for s in range(first,ceili(last),64):
+			adapter._build_chunk(eid,float(s),minf(s+64.0,end))
+		adapter.close_run(joined)
 	# Only the job owning a toe makes its points/check rails, without duplicates.
 	for edge in adapter.junctions.keys():
 		adapter.junctions[edge] = adapter.junctions[edge].filter(func(j): return j.node in nodes)

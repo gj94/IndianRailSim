@@ -105,11 +105,11 @@ static func standing_on(world, road: String) -> Array:
 ## order of the time shown (its booked departure, or arrival where it terminates), as a
 ## station's own display lists them. Each row: {id, name, from, to, arrive, depart
 ## (booked, -1 if none), time (the one shown), late (minutes), status, platform, standing,
-## at (expected)}. `standing`: ids standing at this platform now.
-static func rows(world, code: String, platform: int, now: float, standing: Array = [], limit: int = ROWS) -> Array:
+## at (expected)}. `standing`: ids standing at this platform now. `ready`: the board's lists by kind, where already read.
+static func rows(world, code: String, platform: int, now: float, standing: Array = [], limit: int = ROWS, ready: Dictionary = {}) -> Array:
 	var merged := {}
 	for kind in ["arrivals", "departures"]:
-		for row: Dictionary in Board.rows(world, code, kind, now, platform):
+		for row: Dictionary in (ready[kind] if ready.has(kind) else Board.rows(world, code, kind, now, platform)):
 			var entry: Dictionary = merged.get(row.id, {id = row.id, name = row.name, from = "", to = "", arrive = -1.0, depart = -1.0, late = 0, status = "", platform = row.platform, at = INF, standing = false})
 			var late: int = maxi(0, roundi((float(row.expected) - float(row.booked)) / 60.0))
 			if kind == "arrivals":
@@ -176,18 +176,42 @@ func place() -> Dictionary:
 	return {station = best, code = str(near.get("code", "")), name = str(near.name), road = "", platform = 0, distance = nearest}
 
 ## The platform panel's facts (game/platform_panel.gd).
-func panel_info() -> Dictionary:
+func panel_info(ready: Dictionary = {}) -> Dictionary:
 	var w = game.world
-	var here := place()
+	var here: Dictionary = ready.here if ready.has("here") else place()
 	var result := {untied = true, on_platform = not str(here.road).is_empty(), station = here.name, station_index = here.station, code = here.code,
-		platform = here.platform, distance = here.distance, clock = w.clock_text(), day = w.clock_day(), rows = []}
+		platform = here.platform, part = game.walker.platform.part() if not str(here.road).is_empty() else "", distance = here.distance, clock = w.clock_text(), day = w.clock_day(), rows = []}
 	if here.station < 0 or (here.road.is_empty() and here.distance > NEAR_STATION): return result
-	var standing: Array = []
-	for road: String in ([here.road] if not here.road.is_empty() else w.stations[here.station].get("platform_tracks", [])):
-		standing.append_array(standing_on(w, road))
-	result.rows = rows(w, here.code, here.platform, w.clock_seconds(), standing)
+	var now: float = ready.now if ready.has("now") else w.clock_seconds()
+	var standing: Array = ready.standing if ready.has("standing") else _standing(here)
+	result.rows = rows(w, here.code, here.platform, now, standing, ROWS, ready)
 	if result.rows.is_empty(): result.empty = preload("res://game/station_board.gd").empty_text(w, here.code, w.clock_seconds())
 	return result
+
+func _standing(here: Dictionary) -> Array:
+	var standing: Array = []
+	for road: String in ([here.road] if not here.road.is_empty() else game.world.stations[here.station].get("platform_tracks", [])):
+		standing.append_array(standing_on(game.world, road))
+	return standing
+
+## The panel's facts read over four frames, one list of the day's trains in each: in one frame they were 6 ms, twice a
+## second. True once `info` is new. Whoever has walked to another platform meanwhile gets them at once, as before.
+var _reading := {}
+func _read_on() -> bool:
+	var w = game.world
+	if _reading.is_empty():
+		_reading = {here = place(), now = w.clock_seconds()}
+		if _reading.here.station >= 0 and not (_reading.here.road.is_empty() and _reading.here.distance > NEAR_STATION): return false
+	elif not _reading.has("standing"): _reading.standing = _standing(_reading.here); return false
+	else:
+		for kind: String in ["arrivals", "departures"]:
+			if _reading.has(kind): continue
+			_reading[kind] = Board.rows(w, _reading.here.code, kind, _reading.now, _reading.here.platform)
+			return false
+	var here := place()
+	info = panel_info(_reading if here.station == _reading.here.station and here.road == _reading.here.road else {})
+	_reading = {}
+	return true
 
 # --- While untied ------------------------------------------------------------------
 
@@ -197,14 +221,19 @@ func update(delta: float) -> void:
 		var walk = game.walker
 		last_place = {road = walk.platform.surface.edge, side = int(walk.platform.surface.side), position = walk.platform.position, look = game.cam._look}
 	_refresh -= delta
-	if _refresh <= 0.0 or info.is_empty():
-		_refresh = .5
-		info = panel_info()
-		if game.dispatcher != null: game.dispatcher.untied_station = int(info.station_index)
+	if info.is_empty(): info = panel_info(); _reading = {}; _refresh = .5; _station_known()
+	elif _refresh <= 0.0:
+		if _read_on(): _refresh = .5; _station_known()
+	elif on_platform() and info.get("on_platform", false) and info.get("part", "") != game.walker.platform.part():
+		# Off the stair, through the gate: the panel's title says so at once.
+		info = info.duplicate(); info.part = game.walker.platform.part()
 	_anchor_check -= delta
 	if _anchor_check <= 0.0:
 		_anchor_check = ANCHOR_EVERY
 		keep_anchor()
+
+func _station_known() -> void:
+	if game.dispatcher != null: game.dispatcher.untied_station = int(info.station_index)
 
 ## Replaces the anchor once it has left the railway, or is neither due at the player's
 ## station nor near (a train that is not the player's must not be kept loaded across the

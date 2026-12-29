@@ -205,3 +205,25 @@ func test_verge_kind_known_at_the_edges() -> Variant:
 	c.root.free()
 	if fault!="":return fault
 	return bare>50 or "only %d bare corners looked at" % bare
+
+class GateTile extends RefCounted:
+	var origin:=Vector3.ZERO
+
+func test_verge_keeps_off_every_gates_road() -> Variant:
+	const Gates:=preload("res://game/geographic_level_crossings.gd")
+	var seen:=0
+	for cell: Array in Gates.site_cells().values():
+		for site: Dictionary in cell:
+			if seen>=40:return true
+			seen+=1
+			var c:=GateTile.new();c.origin=Vector3(floorf(site.point.x/512.0)*512.0,0,floorf(site.point.y/512.0)*512.0)
+			var discs: Array=Verge._gate_roads(c)
+			for m: float in [-8.0,-5.0,5.0,8.0]:
+				var side: Array=site.row.approaches[0 if m<0 else 1]
+				if side.is_empty():continue
+				var q: Array=side[0]
+				for other: Array in side:
+					if absf(absf(other[1])-absf(m))<absf(absf(q[1])-absf(m)):q=other
+				var p: Vector2=site.point-site.road*float(q[1])+Vector2(-site.road.y,site.road.x)*(float(q[0])+site.half)-Vector2(c.origin.x,c.origin.z)
+				if not discs.any(func(b: Vector3) -> bool:return Vector2(b.x,b.y).distance_to(p)<b.z+1.0):return "plants may stand at the edge of the road of gate %s" % site.row.id
+	return "no gates" if seen==0 else true

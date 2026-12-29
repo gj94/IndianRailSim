@@ -5,8 +5,13 @@ var origin: Vector2
 var step: float
 var width: int
 var height: int
-var _components := [{},{}]
+var _rooms := [[],[]]                              # the connected parts found so far, standing / crouching
+var _room_of := [PackedInt32Array(),PackedInt32Array()] # for each cell, which of them it is in, counted from 1
 var _exit_cache := {}
+# The same grids for the loops over many cells: getting up asked some 40,000 cells through their
+# rows of text and stood still for a tenth of a second.
+var _open := [PackedByteArray(),PackedByteArray()] # 49 ("1") where one can stand / crouch
+var _floor := PackedInt32Array()                   # millimetres
 
 func _init(profile: Dictionary = {}) -> void:
 	if profile.is_empty(): return
@@ -29,6 +34,25 @@ func valid(index: Vector2i, crouched: bool = false) -> bool:
 func allowed(point: Vector2, crouched: bool = false) -> bool:
 	return valid(cell(point),crouched)
 
+func _grid(crouched: bool) -> PackedByteArray:
+	var kind := 1 if crouched else 0
+	if _open[kind].is_empty():
+		var made := PackedByteArray()
+		for row in data.crouching if crouched else data.standing: made.append_array(str(row).to_ascii_buffer())
+		_open[kind]=made
+	return _open[kind]
+
+func _floors() -> PackedInt32Array:
+	if _floor.is_empty():
+		for row in data.floor_mm: _floor.append_array(PackedInt32Array(row))
+	return _floor
+
+## The cells no farther than `reach` from a point, in both directions, as [x from, x to, y from, y to[.
+func _around(point: Vector2, reach: float) -> PackedInt32Array:
+	if is_inf(reach): return PackedInt32Array([0,width,0,height])
+	var low := cell(point-Vector2(reach,reach)); var high := cell(point+Vector2(reach,reach))
+	return PackedInt32Array([clampi(low.x,0,width),clampi(high.x+1,0,width),clampi(low.y,0,height),clampi(high.y+1,0,height)])
+
 func floor_height(point: Vector2) -> float:
 	var index := cell(point)
 	if index.x<0 or index.y<0 or index.x>=width or index.y>=height: return 0
@@ -37,11 +61,12 @@ func floor_height(point: Vector2) -> float:
 func nearest(point: Vector2, crouched: bool = false, maximum: float = INF, minimum_cells: int = 0) -> Dictionary:
 	var best := maximum*maximum
 	var found := {}
-	for y in height:
-		for x in width:
-			var index := Vector2i(x,y)
-			if not valid(index,crouched): continue
-			var p := center(index)
+	var open := _grid(crouched)
+	var span := _around(point,maximum)
+	for y in range(span[2],span[3]):
+		for x in range(span[0],span[1]):
+			if open[y*width+x]!=49: continue
+			var p := center(Vector2i(x,y))
 			var distance := p.distance_squared_to(point)
 			if distance<best:
 				if minimum_cells>0 and component(p,true).size()<minimum_cells: continue
@@ -75,30 +100,54 @@ func component(point: Vector2, crouched: bool = false) -> Array[Vector2i]:
 	var start := cell(point)
 	var result: Array[Vector2i] = []
 	if not valid(start,crouched): return result
-	var cache: Dictionary = _components[1 if crouched else 0]
-	if cache.has(start): return cache[start]
-	var visited := {start:true}
-	result.append(start)
+	var kind := 1 if crouched else 0
+	var known := _room(start,crouched)
+	if known>0: return _rooms[kind][known-1]
+	var open := _grid(crouched)
+	var floors := _floors()
+	var visited: PackedInt32Array = _room_of[kind]
+	_room_of[kind]=PackedInt32Array() # (held here alone while it is filled: no copy)
+	if visited.is_empty(): visited.resize(width*height)
+	var number: int = _rooms[kind].size()+1
+	var queue := PackedInt32Array([start.y*width+start.x])
+	visited[queue[0]]=number
 	var cursor := 0
-	while cursor<result.size():
-		var at := result[cursor]
+	while cursor<queue.size():
+		var at := queue[cursor]
 		cursor+=1
-		for direction in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-			var next: Vector2i = at+direction
-			if visited.has(next) or not valid(next,crouched): continue
-			if absf(floor_height(center(next))-floor_height(center(at)))>.21: continue
-			visited[next]=true
-			result.append(next)
-	for index in result: cache[index]=result
+		var x := at%width
+		for side in 4: # left, right, up, down
+			var next := at
+			match side:
+				0:
+					if x==0: continue
+					next-=1
+				1:
+					if x==width-1: continue
+					next+=1
+				2: next-=width
+				3: next+=width
+			if next<0 or next>=visited.size() or visited[next]!=0 or open[next]!=49: continue
+			if absf(float(floors[next])*.001-float(floors[at])*.001)>.21: continue
+			visited[next]=number
+			queue.append(next)
+	for at in queue: result.append(Vector2i(at%width,at/width))
+	_room_of[kind]=visited
+	_rooms[kind].append(result)
 	return result
+
+func _room(index: Vector2i, crouched: bool) -> int:
+	if index.x<0 or index.y<0 or index.x>=width or index.y>=height: return 0
+	var rooms: PackedInt32Array = _room_of[1 if crouched else 0]
+	return 0 if rooms.is_empty() else rooms[index.y*width+index.x]
 
 func room_exits(point: Vector2) -> Array:
 	var cells := component(point,true)
 	if cells.is_empty(): return []
 	if _exit_cache.has(cells[0]): return _exit_cache[cells[0]]
-	var member := {}
-	for index in cells: member[index]=true
+	var here := _room(cells[0],true)
 	var exits := []
+	var open := _grid(true)
 	# Pockets between seats lead nowhere; a unit's small cab does.
 	var enough := 20 if data.has("cab_from") else 40
 	for direction in [-1,1]:
@@ -110,10 +159,11 @@ func room_exits(point: Vector2) -> Array:
 			if score>best: best=score;edge=p
 		var bridge := {}
 		var distance := 1.1
-		for y in height:
-			for x in width:
+		var span := _around(edge,distance)
+		for y in range(span[2],span[3]):
+			for x in range(span[0],span[1]):
 				var index := Vector2i(x,y)
-				if member.has(index) or not valid(index,true): continue
+				if open[y*width+x]!=49 or _room(index,true)==here: continue
 				var p := center(index)
 				if (p.y-edge.y)*direction<.12 or absf(p.x-edge.x)>.55: continue
 				var d := p.distance_to(edge)
@@ -127,10 +177,11 @@ func room_exits(point: Vector2) -> Array:
 		for sign_dir in [-1,1]:
 			var found := {}
 			var best := .85
-			for y in height:
-				for x in width:
+			var span := _around(door,best)
+			for y in range(span[2],span[3]):
+				for x in range(span[0],span[1]):
 					var index := Vector2i(x,y)
-					if not valid(index,true): continue
+					if open[y*width+x]!=49: continue
 					var p := center(index)
 					if (p.x-door.x)*sign_dir<.18: continue
 					if p.distance_to(door)<best and component(p,true).size()>40:
@@ -138,7 +189,7 @@ func room_exits(point: Vector2) -> Array:
 			sides.append(found)
 		if sides[0].is_empty() or sides[1].is_empty(): continue
 		for i in 2:
-			if member.has(cell(sides[i].point)) and not member.has(cell(sides[1-i].point)):
+			if _room(cell(sides[i].point),true)==here and _room(cell(sides[1-i].point),true)!=here:
 				exits.append({point=sides[i].point,direction=0,bridge=sides[1-i]})
 	_exit_cache[cells[0]]=exits
 	return exits

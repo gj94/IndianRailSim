@@ -147,3 +147,15 @@ func test_shader_limits():
 	if not "stock_wear.gdshaderinc" in fleet: return "the fleet finish draws the wear"
 	if fleet.find("stock_wear_apply(") > fleet.find("if(train_is_wet()"): return "the fleet wear comes before the rain"
 	return true
+
+func test_a_printed_film_is_not_repainted_in_rectangles():
+	# game/shaders/stock_wear.gdshaderinc paints a fresher rectangle here and there on paint older than .3.
+	var side := ShaderMaterial.new(); var roof := ShaderMaterial.new(); var painted := ShaderMaterial.new()
+	for m: ShaderMaterial in [side, roof, painted]: m.shader = preload("res://game/shaders/door_cut_body.gdshader")
+	Wear.dress(side, "ir_humsafar_3a", Wear.PAINT, Transform3D.IDENTITY, Vector4.ONE, 1.5)
+	Wear.dress(roof, "ir_humsafar_3a", Wear.ROOF, Transform3D.IDENTITY, Vector4.ONE, 1.0)
+	Wear.dress(painted, "ir_garibrath_3a", Wear.PAINT, Transform3D.IDENTITY, Vector4.ONE, 1.0)
+	if float(side.get_shader_parameter("stock_age")) > .3: return "the Humsafar's film gets repainted rectangles"
+	if float(roof.get_shader_parameter("stock_age")) < .5: return "the Humsafar's roof lost its soot"
+	if float(painted.get_shader_parameter("stock_age")) < .5: return "a painted coach lost its wear"
+	return true

@@ -16,7 +16,10 @@ varying vec2 trunk; // how high on the tree, 0..1; a number of the tree's own
 #define WORLD_MOTION_HAS_WIND
 #include "res://game/shaders/world_motion.gdshaderinc"
 #include "res://game/shaders/tree_crown.gdshaderinc"
+#include "res://game/shaders/weed.gdshaderinc"
+uniform bool weed = false;          // a wild plant beside the line: its stems are drawn in with its leaves
 void vertex() {
+ if(weed) VERTEX=weed_shape(VERTEX,INSTANCE_CUSTOM.x);
  plant_wet=land_plant_wet((MODEL_MATRIX*vec4(VERTEX,1.0)).xyz);
  trunk=vec2(VERTEX.y/(palm ? frond_crown.y : crown_top*.45),INSTANCE_CUSTOM.x*40.0);
  if(palm) VERTEX+=wm_palm(VERTEX,MODEL_MATRIX,frond_crown,frond_reach,false,wm_tree_near(MODEL_MATRIX,CAMERA_POSITION_WORLD));

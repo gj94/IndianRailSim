@@ -255,7 +255,7 @@ static func _sited(c,ring: PackedVector2Array,centre: Vector2,depth: float) -> b
 	if c.geo.vegetation_clearance!=null:
 		var envelope:=PackedVector2Array()
 		for p in ring:envelope.append(p+Vector2(c.origin.x,c.origin.z))
-		if not c.geo.vegetation_clearance.clear_polygon(envelope,1.0):return false
+		if not preload("res://game/platform_back.gd").leaves(c.geo.vegetation_clearance,envelope,1.0):return false
 	return true
 
 ## Paved strip between the road's edge and the shop fronts.

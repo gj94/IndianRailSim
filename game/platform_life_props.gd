@@ -7,7 +7,7 @@ extends RefCounted
 ## (game/shaders/platform_life_prop.gdshader): colour from the vertex, roughness and metal in
 ## UV, cloth that flutters and a lens that glows in UV2, and the animals' movement by the
 ## vertex colour's alpha.
-const KINDS := ["flag", "lamp", "can", "basket", "load", "glass", "dog", "crow", "trolley", "hand", "fan", "stall", "sleeper", "moths", "tap", "bucket", "stray"]
+const KINDS := ["flag", "lamp", "can", "basket", "load", "glass", "dog", "crow", "trolley", "hand", "fan", "stall", "sleeper", "moths", "tap", "bucket", "stray", "broom"]
 static var _meshes := {}
 static var _material: ShaderMaterial
 
@@ -38,6 +38,7 @@ static func mesh(kind: String) -> ArrayMesh:
 			"tap": _tap(b)
 			"bucket": _bucket(b)
 			"stray": _stray(b)
+			"broom": _broom(b)
 		var made := b.finish()
 		made.surface_set_material(0, material())
 		_meshes[kind] = made
@@ -496,6 +497,14 @@ static func _tap(b: Builder) -> void:
 
 ## A drinks seller's bucket (hangs from the hand, origin at the top of the bail): blue plastic,
 ## water bottles and a few coloured drinks standing in it, their caps showing.
+## A sweeper's long broom, pushed ahead on the floor (origin at the left fist, forward -Z).
+static func _broom(b: Builder) -> void:
+	b.rough = .75
+	b.tube(Vector3(.10, .34, .30), Vector3(.10, -.735, -.86), .013, .013, 6, lin(.72, .56, .34))
+	b.at(Vector3(.10, -.745, -.88), Vector3(.52, .045, .07), lin(.40, .26, .15))
+	b.rough = .95
+	b.at(Vector3(.10, -.80, -.885), Vector3(.50, .075, .055), lin(.66, .54, .30))
+
 static func _bucket(b: Builder) -> void:
 	b.rough = .5
 	var blue := lin(.10, .30, .62)

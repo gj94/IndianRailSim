@@ -36,6 +36,9 @@ vec3 spilled_ballast(vec3 gravel) {
 	return mix(vec3(g), gravel, .25) * vec3(.20,.188,.172);
 }
 
+// The time by way of a function: read in fragment() or vertex() itself, the engine takes everything drawn with this for
+// moving, and every lamp with a shadow in whose reach it lies draws that shadow anew in every frame (docs/performance.md).
+float clock_now() { return TIME; }
 void fragment() {
 	float lateral = UV.x;
 	float footprint = length(fwidth(wpos.xz));
@@ -101,7 +104,7 @@ void fragment() {
 		if(gw.z>.002) {
 			vec3 water = land_puddle_depth(wpos.xz, gather+mud*.3, gw.z);
 			if(water.x+water.y>0.0) {
-				vec2 slope = wet_ripples_at(wpos.xz, gw.w, TIME, footprint)*water.x;
+				vec2 slope = wet_ripples_at(wpos.xz, gw.w, clock_now(), footprint)*water.x;
 				// A soaked darker shore; the mirror only where the water is whole (no pale rim).
 				float whole = water.x*mix(.5, 1.0, water.z);
 				ALBEDO *= mix(1.0, .52, max(water.y*.75, water.x));

@@ -26,6 +26,9 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3)
 		# Wall pieces 3 m long; none across the gate or where a building fronts the platform.
 		var Wall:=preload("res://game/station_boundary_mesh.gd")
 		var pieces:=[]
+		# It stands at the far side of the strip behind the platform, where there is one.
+		const Back:=preload("res://game/platform_back.gd")
+		var strip:=Back.strip(station,face.edge,face.platform_side)
 		for s in range(ceili(span.x+4),floori(span.y-4),3):
 			var s_b:=minf(s+3,span.y-4)
 			var a:=world.graph.position_relative(face.edge,s,origin)
@@ -34,9 +37,9 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3)
 			var right_b: Vector3=world.graph.tangent(face.edge,s_b,1).cross(Vector3.UP)*face.platform_side
 			# Outer face 2 cm proud of the platform's rear retaining face.
 			var inner: float=2.02+face.platform_width+.02-Wall.THICK
-			a+=right_a*inner;b+=right_b*inner
+			a+=right_a*(inner+Back.deep(strip,s));b+=right_b*(inner+Back.deep(strip,s_b))
 			var mid: Vector3=(a+b)*.5+origin
-			var open:=absf(s+1.5-gate)<3.0 or sites.contains(geo.station_sites,mid.x,mid.z,3)
+			var open:=absf(s+1.5-gate)<3.0 or preload("res://game/station_walk_front.gd").open_at(world,station,face.edge,face.platform_side,s+1.5) or sites.contains(geo.station_sites,mid.x,mid.z,3)
 			pieces.append({s=s,a=a,b=b,out=(right_a+right_b).normalized(),open=open})
 		var picket: bool=preload("res://game/station_dressing.gd").picket_fenced(station)
 		for i in pieces.size():

@@ -42,11 +42,33 @@ drawn all take the same height. The Vande Bharat keeps one beam, from between it
 camera exposure, so this one number is by eye. By day the same lux count for little beside
 the 100,000 of the sun, and the picture says so (`DAY_SHARE`).
 
+The far track looked as bright as the near, from about 125 m on, up to R136 (the user, 28 December 2026). It was not
+the lamp: there the detailed sleeper gave way to a plain box that stood 4 cm out of the stones all the way across, where
+a real one is lower between the rails, so each showed the beam a whole pale face. The far sleeper has the near one's
+profile now (`game/track_detail.gd`; +55,000 triangles in a view of 6.4 million, no difference in graphics time).
+
 Not known, so not claimed: the colour of the light by type (halogen is warmer than LED; all are
 the same here), and the spread RDSO asks for.
 
 Sources: RDSO specifications ELRS/SPEC/PR/0024 (24 V twin beam), RDSO/2017/EL/SPEC/0134 (LED twin
 beam), the rail inspection vehicle draft that cites it, Diesel Traction Training Centre Guntakal
 "Twin beam head light", 49 CFR 229.125 (USA).
+
+## In a tunnel by day (28 December 2026)
+
+The beam's strength went by the hour alone, so a tunnel by day was black ahead of a lit headlight. Now it goes by how
+dark it is where the lamp is: `geographic_tunnels.gd` `depth()` says how far a lamp is from both mouths of its bore,
+`train_night_lights.gd` `set_bore()` does the rest, for every train that is drawn.
+
+- The beam comes up over the first 25 m, and goes down over the last 15 m.
+- Its light ends at the far mouth, so the land in the sun beyond gets none.
+- Bright, dim and off work as at night. At night nothing changes.
+- By day the lamp keeps its plain narrow cone, with no shadow map and no pattern. With them the card built 91 new
+  shaders at the first mouth and frames in the bore took 40 to 60 ms. The cone is wider and softer there, .6 of the
+  night's strength in the middle, with three times the wide light for what pale walls throw back (by eye).
+- The lamps inside a cab or coach, and the lamps over the gauges, also go by the tunnel now.
+
+Not done: the light that a coach's windows throw on the wall, and the red tail lamps, still go by the hour. Before the
+mouth the bore ahead is dark, because the same beam would then light the land in the sun.
 
 To look at one: `tools/look.gd -- --at=<place> --views=cab --time=21:30 --lamp=ir_wap4 [--dim]`.

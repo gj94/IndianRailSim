@@ -22,7 +22,7 @@ const EMERGENCY_WAVE := 270.0
 
 static func kind(t: Train) -> String:
 	var choice := t.stock_kind.trim_prefix("ported:")
-	if choice in ["vb8", "vb16"]: return ELECTRIC
+	if choice in ["vb8", "vb16", "vb8o", "vb16o"]: return ELECTRIC
 	if choice in ["memu", "memu3", "emu", "demu"]: return WIRED
 	return AIR
 

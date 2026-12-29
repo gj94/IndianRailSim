@@ -20,3 +20,18 @@ static func build(world: RailWorld):
 		p+=right*3.3
 		result.add_road(Vector2(p.x,p.z),Vector2(p.x,p.z),1.2)
 	return result
+
+## The strips of floor behind the platforms (game/platform_back.gd), after the speed boards and the lineside
+## furniture have found their places: the strips were cut round those (tools/bake_platform_backs.gd), and none moves.
+static func add_backs(result,world: RailWorld) -> void:
+	const Back:=preload("res://game/platform_back.gd")
+	for station in world.stations:
+		for face in preload("res://sim/platform_faces.gd").entries(station):
+			for piece: Array in Back.pieces(Back.strip(station,face.edge,face.platform_side)):
+				var ring:=PackedVector2Array()
+				for corner: Array in [[piece[0],0.0],[piece[1],0.0],[piece[1],piece[3]],[piece[0],piece[2]]]:
+					# (No corner twice: a ring with one counts far places as inside it.)
+					if corner[1]==0.0 and ring.size()>1:continue
+					var p: Vector3=world.graph.position(face.edge,corner[0])+world.graph.tangent(face.edge,corner[0],1).cross(Vector3.UP)*face.platform_side*(2.02+face.platform_width+corner[1]+.3)
+					ring.append(Vector2(p.x,p.z))
+				result.add_polygon(ring,.15,Back.OWNER)

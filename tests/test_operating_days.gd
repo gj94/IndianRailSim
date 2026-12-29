@@ -68,7 +68,10 @@ func test_round_the_clock_day_is_available_and_every_vande_bharat_runs_the_whole
 	if pack.services.size()!=day.count and installed.get("layout_signature","")==pack.get("layout_signature",""):return "Roster differs from the registered count"
 	var vb: Array=pack.services.filter(func(s):return s.journey.category=="vb")
 	if vb.is_empty():return "No Vande Bharat runs"
-	if pack.services.any(func(s):return s.get("speed_limit_kmh",0)!=(130 if s.journey.category=="vb" else 110)):return "Booked speeds: Vande Bharat 130, others 110"
+	# (A WAG-9 is built for 100, before coaches too: docs/light-engines.md.)
+	for s in pack.services:
+		var booked:=130 if s.journey.category=="vb" else (100 if "wag9" in str(s.stock) else 110)
+		if s.get("speed_limit_kmh",0)!=booked:return "Booked speeds: Vande Bharat 130, behind or as a WAG-9 100, others 110: %s has %s" % [s.id,s.get("speed_limit_kmh",0)]
 	# A Vande Bharat starts and ends at a terminal it is named for, or beyond the railway, and
 	# there are as many each way between two places (tools/lib/day-card.mjs asks the same).
 	var balance:={}

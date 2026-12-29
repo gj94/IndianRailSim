@@ -11,6 +11,8 @@ const ROOM := 4.4        # m over a road that carries motor traffic
 const FOOT_ROOM := 2.4   # m over a footpath
 const MOST_TURN := .61   # 35 degrees
 const FAR := 44.0
+const DRY := .8          # m the bed lies deeper than a road that shares the opening with a stream
+const DEEPEST := 6.5     # m under the rails: a road farther down lies in the valley, not in a dug opening
 const DUG := 4.6         # m from the rails down to a road that only the map knows of
 var geo; var graph; var layout
 var _tiles := {}
@@ -21,6 +23,8 @@ func _features(key: Vector2i) -> Array:
 
 func run() -> void:
 	OS.set_environment("TRAIN_GAME_SIGNAL_SIDES", "1")
+	# (the girders as they stand: whether a road beside water passes below them)
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(Works.FILE)).bridges: Earthworks.rooms[roundi(row.start)] = row.get("room", Earthworks.UNDERPASS_GIRDERS.y)
 	Works.use([]); preload("res://game/bridge_end_banks.gd").use([])
 	var world = preload("res://sim/layouts/kerala_coast.gd").build(true)
 	geo = preload("res://game/geographic_data.gd").new(world.scenery.route)
@@ -168,6 +172,9 @@ func run() -> void:
 			var under := minf(full, maxf(room, 1.1)); var deep := under + clampf(length * .12, 1.5, 3.2)
 			if water != null: deep = maxf(deep, rail - float(water) + 1.2)
 			if roads.any(func(w: Dictionary) -> bool: return w.get("sunk", false)): deep = maxf(deep, DUG + .1)
+			# With a stream beside it: deeper than the lowest road, or the water stood higher than the road.
+			var held: Array = roads.filter(func(w: Dictionary) -> bool: return w.get("held", false) and w.a > 0.0 and w.a < length and w.rail - w.y <= DEEPEST) if row.has("stream") else []
+			for w: Dictionary in held: deep = maxf(deep, w.rail - w.y + DRY)
 			# A short opening for a road alone is a box: upright walls from the road up, no slopes before them.
 			var box: bool = length < 22.0 and streams.is_empty() and water == null and roads.any(func(w: Dictionary) -> bool: return w.motor)
 			if box:
@@ -201,6 +208,11 @@ func run() -> void:
 						else: row.bed.wide[k] = snappedf(maxf(1.0, minf(row.bed.wide[k], absf(b) - 4.0)), .01); row.bed.reach[k] = 1.5; found[q[2]] = roundi(q[1])
 			if not found.is_empty(): print("KEEPS %.0f %s" % [span.start, found])
 			row.bed.inner = inner.map(func(v: float) -> float: return snappedf(v + .4, .01))
+			if not held.is_empty() and not box:
+				# (a short opening's slopes meet before they are that deep: a higher wall then)
+				row.bed.face = snappedf(maxf(row.bed.face, deep - maxf(0.0, (length - row.bed.inner[0] - row.bed.inner[1]) * .5 - Works.SEAT - 1.0) / Works.SLOPE), .01)
+				row.bed.roads = _ledges(held, line, u0, r0, row.bed, length, tan(turn)); count.ledge = count.get("ledge", 0) + 1
+				print("LEDGE %.0f deep %.2f face %.2f, %d pieces: %s" % [span.start, row.bed.deep, row.bed.face, row.bed.roads.size(), held.map(func(w: Dictionary) -> String: return "%s %.2f" % [w.id, w.rail - w.y])])
 			count.bed += 1
 			# (unbridged tracks lie all over it: a culvert under a station's yard)
 			if inner[0] + inner[1] > length - 2.0: row.erase("bed"); count.bed -= 1
@@ -250,9 +262,41 @@ func _below(line: Array, wide: Array, u: Vector2, r: Vector2) -> Dictionary:
 							# (a road without a level of its own lies on the land, and before the bridge the land here was the
 							# railway's bank: it goes through below, on the hollow's floor)
 							var sunk: bool = not sample.has("height") and y > top - DUG and y < top + .2 and m > 0.0 and m < length
-							if sunk: y = top - DUG
+							if sunk: y = _dug(f.id, hit, top)
 							if y > top - 1.0: continue   # (it does not pass below: a crossing, or a road over the line)
-							out.roads.append({sunk = sunk, b = lateral, a = m, half = Clear.WIDTHS.get(kind, 4.0) * .5 / maxf(.35, sine), y = y, rail = top, at = hit, along = along, id = f.id, kind = kind, motor = kind not in Earthworks.UNDERPASS_SKIP})
+							out.roads.append({sunk = sunk, held = sunk or sample.has("height"), b = lateral, a = m, half = Clear.WIDTHS.get(kind, 4.0) * .5 / maxf(.35, sine), y = y, rail = top, at = hit, along = along, id = f.id, kind = kind, motor = kind not in Earthworks.UNDERPASS_SKIP})
+	return out
+
+## The level of a road that only the map knows of: DUG under the rails, or just over the water beside it (Earthworks.underpass_roads `low`).
+func _dug(way: String, p: Vector2, top: float) -> float:
+	for row: Dictionary in Earthworks.underpass_roads(geo, Vector2i((p / 512.0).floor())):
+		if row.way == way and row.grade == Earthworks.UNDERPASS_STEEP: return Earthworks.floor_at(row, p.distance_to(row.crossing)) + .07
+	return top - DUG
+
+## The pieces of these roads that lie in the hollow, at most 6 m long: [x, height, z, x, height, z, half the width].
+func _ledges(held: Array, line: Array, u: Vector2, r: Vector2, bed: Dictionary, length: float, lean: float) -> Array:
+	var out := []; var first := Vector2(line[0].x, line[0].z); var ways := {}
+	for w: Dictionary in held: ways[w.id] = w
+	var reach: float = maxf(bed.wide[0] + bed.reach[0], bed.wide[1] + bed.reach[1]); var box := Rect2(first, Vector2.ZERO).expand(first + u * length).grow(reach); var seen := {}
+	for x in range(floori(box.position.x / 512), floori(box.end.x / 512) + 1):
+		for z in range(floori(box.position.y / 512), floori(box.end.y / 512) + 1):
+			var corner := Vector2(x, z) * 512.0
+			for f: Dictionary in _features(Vector2i(x, z)):
+				if f.kind != "road" or not ways.has(f.id): continue
+				for way: Array in ([f.geometry.coordinates] if f.geometry.type == "LineString" else f.geometry.coordinates):
+					for i in range(1, way.size()):
+						var a := Vector2(way[i - 1][0], way[i - 1][1]) + corner; var b := Vector2(way[i][0], way[i][1]) + corner
+						if not box.intersects(Rect2(a, Vector2.ZERO).expand(b), true): continue
+						var n := maxi(1, ceili(a.distance_to(b) / 6.0))
+						for k in n:
+							var ends := [a.lerp(b, k / float(n)), a.lerp(b, (k + 1) / float(n))]; var mid: Vector2 = (ends[0] + ends[1]) * .5 - first; var side := 0 if mid.dot(r) < 0.0 else 1
+							var past: float = absf(mid.dot(r)) - bed.wide[side]; var at := mid.dot(u) - (signf(mid.dot(r)) * past * lean if past > 0.0 else 0.0)
+							if past > maxf(0.0, bed.reach[side] - 1.5) or at < bed.inner[0] + 1.0 or at > length - bed.inner[1] - 1.0: continue   # (at an abutment, or where the hollow ends)
+							var piece := []
+							for p: Vector2 in ends:
+								var level = _dug(f.id, p, _top(line, clampf((p - first).dot(u) / maxf(1.0, length), 0.0, 1.0))) if ways[f.id].sunk else geo.road_profiles.sample(f.id, p).get("height")
+								if level != null: piece.append_array([snappedf(p.x, .01), snappedf(level, .01), snappedf(p.y, .01)])
+							if piece.size() == 6 and not seen.has(piece): seen[piece] = true; out.append(piece + [Clear.WIDTHS.get(ways[f.id].kind, 4.0) * .5])
 	return out
 
 ## How far a pier's middle line, from the outer track to the outer track, keeps from the edge of every road under the deck.

@@ -28,6 +28,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(os.environ.get('PAX_OUT') or ROOT / 'assets' / 'models' / 'people')   # (PAX_OUT: a trial build elsewhere)
 SEAT_Z = .43      # buttock contact height above the floor (old figures used this seat)
+FLOOR = [False]     # the figure being built sits on the floor with its legs crossed (pax_floor_*)
+ON_FLOOR = ['woman_sari', 'man_mundu', 'elder_mundu', 'man_trousers']
 SEAT_BACK = .12   # back of the pelvis behind the seat origin (posing frame, +Y = back)
 SMOOTH_PASSES = 10  # relax garment shells so anatomy does not read through cloth
 CURL = 1.0        # sign of the finger-curl rotation about each finger bone's X axis
@@ -722,6 +724,35 @@ def slim_under(ob, hem, by=.024):
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     bm.to_mesh(ob.data); bm.free()
 
+def gone_inside(ob, over, least=.009, below=.025):
+    """What is worn under a closed drape goes where the drape lies over it: the reduced meshes move
+    both by about a centimetre, and it must not come through in those either. On the under side, where
+    the legs come out, it goes on `below` further in."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(posed_points(over), [tuple(q.vertices) for q in over.data.polygons])
+    hidden = []
+    for q in posed_points(ob):
+        hit, normal, _, _ = tree.find_nearest(q)
+        hidden.append(hit is not None and (q - hit).dot(normal) < -(least if normal.z > -.3 else below))
+    bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table()
+    before = len(bm.faces)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(hidden[v.index] for v in f.verts)], context='FACES_ONLY')
+    # (A scrap left by itself in a fold is no garment.)
+    seen = set(); scraps = []
+    for first in bm.faces:
+        if first in seen: continue
+        seen.add(first); stack = [first]; island = []
+        while stack:
+            f = stack.pop(); island.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); stack.append(g)
+        if len(island) < before * .04: scraps += island
+    if scraps: bmesh.ops.delete(bm, geom=scraps, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    print('PAX_UNDER', ob.name, before, '->', len(bm.faces), flush=True)
+    bm.to_mesh(ob.data); bm.free()
+
 def cut_below(ob, z, way=-1):
     """A hem: everything below `z` (above it, `way` 1) goes, and the edge is a clean line."""
     bm = bmesh.new(); bm.from_mesh(ob.data)
@@ -882,13 +913,13 @@ def pallu_tail(torso, skirt, J, m, depth, colour, border, bottom):
     me.materials.append(garment_material('pallu_tail', 'plain'))
     return ob
 
-def leg_points(body, region, m, lo, hi, z_override=None):
+def leg_points(body, region, m, lo, hi, z_override=None, only=None):
     dg = bpy.context.evaluated_depsgraph_get()
     ev = body.evaluated_get(dg); me = ev.to_mesh()
     rest = body.data.vertices
     def ok(i):
         q = REST_MW.get(body.name, body.matrix_world) @ rest[i].co
-        return lo <= q.z <= hi and (region[i] in ['legL', 'legR'] or (region[i] == 'torso' and abs(q.x) < .2))
+        return lo <= q.z <= hi and (only is None or region[i] in only) and (region[i] in ['legL', 'legR'] or (region[i] == 'torso' and abs(q.x) < .2))
     pts = [ev.matrix_world @ me.vertices[i].co for i in range(len(rest)) if ok(i)]
     ev.to_mesh_clear()
     return pts
@@ -941,10 +972,17 @@ def drapes(key, p, body, region, m, seated, garments=()):
         bottom = m['ankle'] - (.06 if p['outfit'] == 'sari' else -.03)
         groups = [slab(m['knee'] - .02, top), slab(m['ankle'] - .1, m['knee'] + .06)]
         if not seated: groups = [slab(m['ankle'] - .1, top)]
-        groups = [inflate(g, .022) for g in groups if len(g) > 4]
+        if FLOOR[0]:
+            # Legs crossed: the cloth lies on each thigh and each shin by itself and sags between them.
+            part = lambda lo, hi, who: leg_points(body, region, m, lo, hi, only=who)
+            groups = [part(m['hip'] - .16, top, ('legL', 'legR', 'torso'))]
+            for leg in ('legL', 'legR'):
+                thigh = part(m['knee'] - .03, m['hip'] - .02, (leg,)); shin = part(m['ankle'] + .05, m['knee'] + .05, (leg,))
+                groups += [thigh + [Vector((q.x, q.y, max(.014, q.z - .06))) for q in thigh[::3]], shin + [Vector((q.x, q.y, .014)) for q in shin[::3]]]
+        groups = [inflate(g, .022 if not FLOOR[0] else .019) for g in groups if len(g) > 4]
         def col(co):
             border = p['border']; base = p['mundu'] if p['outfit'] == 'shirt_mundu' else p['sari']
-            return border if co.z < (.075 if not seated else .07) and co.z > .025 else base
+            return border if co.z < (.075 if not seated else .07 if not FLOOR[0] else .034) and co.z > .025 else base
         pleats = None
         if False:   # pleats cut a dark groove down the front once the drape was reduced
             def pleats(co):
@@ -965,10 +1003,18 @@ def drapes(key, p, body, region, m, seated, garments=()):
         if p['outfit'] == 'sari' and not seated: cut_below(made[-1], m['waist'] - .008, 1)   # the tuck: a clean fold over the cloth that comes out of it
         # (Its waistband is under the shirt and never seen; it showed through at the back.)
         if shirt is not None and not seated: cut_below(made[-1], hem + .09, 1)
+        if seated:
+            # (The shirt's tail lies on the thighs under the skirt's edge and came up through it in
+            # two coloured slits.)
+            tail = next((g for g in garments if g.name.startswith('shirt')), None)
+            if tail is not None:
+                for _ in range(3 if not FLOOR[0] else 0): clear_of(made[-1], tail, .012, True)
+                cut_below(tail, m['hip'] - .02)   # (what lies on the thighs: the skirt is over all of it)
+                gone_inside(tail, made[-1], .003)
         cut_floor(made[-1], bottom if not seated else .012)
         hem = min(v.co.z for v in made[-1].data.vertices)
         base = p['mundu'] if p['outfit'] == 'shirt_mundu' else p['sari']
-        band = hem + (.05 if p['outfit'] == 'shirt_mundu' else .09)
+        band = hem + ((.05 if p['outfit'] == 'shirt_mundu' else .09) if not FLOOR[0] else .022)
         split_at(made[-1], band)
         paint(made[-1], lambda co: p['border'] if co.z < band else base)
     if p['outfit'] == 'churidar':
@@ -982,6 +1028,13 @@ def drapes(key, p, body, region, m, seated, garments=()):
             cut_below(made[-1], m['waist'] - .02, 1); cut_below(made[-1], min(v.co.z for v in made[-1].data.vertices) + .022)
             leggings = next((g for g in garments if g.name.startswith('leggings')), None)
             if leggings is not None: slim_under(leggings, min(v.co.z for v in made[-1].data.vertices))
+        else:
+            # Sitting, the drape is wider than the legs but not higher, and its smoothing draws it
+            # in: the leggings came out through it in a white patch on each thigh.
+            leggings = next((g for g in garments if g.name.startswith('leggings')), None)
+            if leggings is not None:
+                clear_of(made[-1], leggings, .011, True)
+                gone_inside(leggings, made[-1])
     return made
 
 def inflate(points, d):
@@ -1090,8 +1143,8 @@ def pose(rig, p, seated, m):
     L, R = 1, -1
     for s, sx in [('L', L), ('R', R)]:
         if seated:
-            chain(rig, ['upperarm01.' + s, 'upperarm02.' + s], (sx * .2, -.32, -1))
-            chain(rig, ['lowerarm01.' + s, 'lowerarm02.' + s], (sx * -.12, -1, -.3))
+            chain(rig, ['upperarm01.' + s, 'upperarm02.' + s], (sx * .2, -.32, -1) if not FLOOR[0] else (sx * .30, -.40, -1))
+            chain(rig, ['lowerarm01.' + s, 'lowerarm02.' + s], (sx * -.12, -1, -.3) if not FLOOR[0] else (sx * (.10 if s == 'L' else -.45), -1, -.42))
         else:
             # Feet under the hips, not planted wide.
             chain(rig, ['upperleg01.' + s, 'upperleg02.' + s, 'lowerleg01.' + s, 'lowerleg02.' + s], (sx * .018, 0, -1))
@@ -1113,6 +1166,11 @@ def pose(rig, p, seated, m):
         aim(rig, 'wrist.R', (.3, -.8, .5))
     if seated:
         for s, sx in [('L', L), ('R', R)]:
+            if FLOOR[0]:
+                # Knees out and low, each shin drawn in under the other thigh.
+                chain(rig, ['upperleg01.' + s, 'upperleg02.' + s], (sx * .92, -.80, .06))
+                chain(rig, ['lowerleg01.' + s, 'lowerleg02.' + s], (-sx * .95, -.10 - (.24 if s == 'L' else 0), -.09))
+                aim(rig, 'foot.' + s, (-sx * .8, -.5, -.3)); continue
             chain(rig, ['upperleg01.' + s, 'upperleg02.' + s], (sx * .08, -1, -.08))
             chain(rig, ['lowerleg01.' + s, 'lowerleg02.' + s], (sx * .02, -.12, -1))
             aim(rig, 'foot.' + s, (sx * .05, -1, -.25))
@@ -1129,7 +1187,7 @@ def place(rig, body, region, seated, knee, hip):
         thigh = [c for c, r, q in zip(co, region, rest) if r in ['legL', 'legR'] and knee + .05 < q.z < hip]
         bottom = min(c.z for c in thigh)
         back = max(c.y for c, r in zip(co, region) if r == 'torso')
-        delta = Vector((0, SEAT_BACK - back, SEAT_Z - bottom))
+        delta = Vector((0, SEAT_BACK - back, (SEAT_Z if not FLOOR[0] else .012) - (bottom if not FLOOR[0] else min(c.z for c in co))))
     else:
         delta = Vector((0, 0, -min(c.z for c in co)))
     rig.location += delta
@@ -1708,7 +1766,7 @@ def build(key, seated, preview=None):
     for k in worn: p[k] = REF
     p['_seated'] = seated
     upper = worn.get('shirt') or worn.get('kurta') or worn.get('sari'); lower = worn.get('mundu') or worn.get('trousers') or worn.get('leggings') or upper
-    name = ('pax_seated_' if seated else 'pax_') + key
+    name = ('pax_floor_' if FLOOR[0] else 'pax_seated_' if seated else 'pax_') + key
     base, rig, parts = make_person(key, p)
     if parts[1] is not None: widen_brows(parts[1], p.get('brow', 2.3 if p['gender'] > .5 else 1.35))
     body = rest_body(base, rig)
@@ -1737,7 +1795,7 @@ def build(key, seated, preview=None):
     for g in garments: bind(g, rig)
     pose(rig, p, seated, m)
     place(rig, ghost, ghost_region, seated, m['knee'], m['hip'])
-    if seated:
+    if seated and not FLOOR[0]:
         settle_feet(rig, ghost, ghost_region)
     if not seated:
         rig.location.z += SOLE; bpy.context.view_layer.update()
@@ -2281,6 +2339,9 @@ def main():
             if only and name not in only and key not in only: continue
             if seated and PEOPLE[key].get('standing_only'): continue
             manifest[name] = build(key, seated, preview)
+    for key in ON_FLOOR:
+        if only and 'pax_floor_' + key not in only: continue
+        FLOOR[0] = True; manifest['pax_floor_' + key] = build(key, True, preview); FLOOR[0] = False
     OUT.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
 

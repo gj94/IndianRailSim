@@ -182,7 +182,7 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = 1.0 # in the open; game/eye_light.gd raises it in darker places by day
 	env.ssao_enabled = true
 	env.ssao_radius = 1.5
 	env.ssao_intensity = 1.1
@@ -247,6 +247,7 @@ func _build_environment() -> void:
 	sun.light_energy = 1.55
 	sun.light_angular_distance = 0.6          # soft shadow edges
 	sun.shadow_enabled = true
+	sun.shadow_caster_mask = 0xFFFFFFFF & ~preload("res://game/geographic_mesh.gd").LIGHT_ONLY_LAYER
 	sun.shadow_blur = 1.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 300.0
@@ -264,14 +265,18 @@ func _build_environment() -> void:
 	var lighting_world: RailWorld=world if world!=null else RailWorld.new() # Standalone asset review tools.
 	day_night.update(lighting_world.clock_seconds(),true)
 	night_lights=preload("res://game/station_lighting.gd").new(lighting_world,root)
+	for station: Dictionary in lighting_world.stations:
+		var at: Vector3=station.get("origin",Vector3.INF)
+		if at.is_finite():day_night.towns.append(Vector3(at.x,at.z,day_night.town_weight(preload("res://sim/platform_faces.gd").entries(station).size())))
 
 func station_is_present(_code: String) -> bool:
 	return true
 
 func update_environment(force: bool=false) -> void:
 	if day_night==null or world==null:return
-	day_night.update(world.clock_seconds(),force)
 	var camera:=root.get_viewport().get_camera_3d()
+	if camera!=null:day_night.eye=camera.global_position+coordinate_origin
+	day_night.update(world.clock_seconds(),force)
 	if camera!=null:
 		night_lights.update(camera.global_position+coordinate_origin,coordinate_origin,day_night.state.night,station_is_present,force)
 

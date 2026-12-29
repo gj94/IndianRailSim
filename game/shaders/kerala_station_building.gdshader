@@ -2,13 +2,14 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 // Kerala station buildings (game/kerala_station_building.gd): one draw surface per
 // station. The finish lives in vertex alpha (category = round(alpha * 15)), the paint
-// in vertex RGB, and UV is metres on the face (walls: along, up; roofs: along the
+// in vertex RGB, 6/255 more alpha says "under the platform's roof", and UV is metres on the face (walls: along, up; roofs: along the
 // eave, down the slope), so tiles and plaster keep their size on every building.
 //  0 plain paint     1 lime-plastered wall   2 Mangalore tiles   3 dark metal
 //  4 glazing / grille opening (lit at night)  5 smooth trim paint (plinth band, surrounds)
 //  6 dressed granite ashlar   7 timber   8 floor / steps   9 signboard
 global uniform float train_night_glow;
 #include "res://game/shaders/weather_wet.gdshaderinc"
+#include "res://game/shaders/roof_bounce.gdshaderinc"
 uniform sampler2D wall_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D roof_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -51,6 +52,14 @@ void fragment() {
 		float streak = noise(vec2(world_pos.x * 1.7 + world_pos.z * 1.3, uv.y * .25));
 		float drip = smoothstep(.55, .9, streak) * smoothstep(.3, 1.0, noise(vec2(world_pos.x + world_pos.z, 7.0) * .35));
 		dirt = drip * .55 + noise(uv * .7) * .12;
+		// Repainted by the piece (docs/station-life.md): a rectangle here and there in a fresher or
+		// a yellower mix of the same paint, and hands' and shoulders' grime in broad faint clouds.
+		vec2 bay = vec2(uv.x / 2.7, uv.y / 1.35 + hash(vec2(floor(uv.x / 2.7), 3.0)) * .8);
+		vec2 cell = floor(bay), in_cell = fract(bay);
+		float mended = step(.80, hash(cell * 1.7 + floor(world_pos.zx * .02) + 9.0));
+		vec2 rim = smoothstep(vec2(.06), vec2(.08), in_cell) * smoothstep(vec2(.06), vec2(.08), 1.0 - in_cell - vec2(.3, .2) * hash(cell + 21.0));
+		albedo *= mix(vec3(1.0), mix(vec3(1.09, 1.08, 1.05), vec3(.94, .90, .80), step(.5, hash(cell + 40.0))), mended * rim.x * rim.y);
+		dirt += smoothstep(.55, .85, noise(vec2(world_pos.x + world_pos.z, uv.y) * .9)) * .10;
 		rough = .9;
 	} else if (category == 2) {
 		vec2 tile_uv = uv / vec2(4.6, 4.2);
@@ -114,6 +123,11 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = .4;
 	EMISSION = emission;
+	// Daylight thrown in under the platform's roof; a tall wall comes out above it. Not while the engine takes
+	// the walls into its bounced light (it looks straight down an axis then, with no perspective): what it
+	// takes there it keeps, and the wall would glow on after sunset.
+	float covered = step(3.0, COLOR.a * 255.0 - float(category) * 17.0) * (1.0 - smoothstep(5.0, 6.4, UV.y)) * (1.0 - step(.5, PROJECTION_MATRIX[3][3]));
+	if (covered > 0.0) EMISSION += roof_bounce(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * covered;
 	if (weather_ground_any() > 0.0 && category != 4 && category != 9) {
 		// Rain (docs/wet-weather.md "Station buildings"): from the ground water map here (the
 		// film, how long it has been soaking in, the rain now). Lime plaster drinks the rain and

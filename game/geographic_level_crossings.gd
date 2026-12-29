@@ -59,25 +59,27 @@ static func scan(features: Array,offset: Vector2) -> Array:
 ## Loaded once, shared by the worker threads that build road tiles.
 const SITES_PATH:="res://data/terrain/level_crossings.json"
 const SITE_CELL:=128.0
+const GATE_ROAD:=60.0 # houses are looked at to this far from a gate (by_gate_road)
 static var _sites:={}
-static var _sites_loaded:=false
+static var _sites_from:="" # the file they are from: the railway without its mapped loops has its own
 static var _sites_lock:=Mutex.new()
 
-## Sites in cells: Vector2i -> [{point: Vector2, road: Vector2, half: float (road half width)}].
+## Sites in cells: Vector2i -> [{point: Vector2, road: Vector2, half: float (road half width), row}].
 static func site_cells() -> Dictionary:
 	_sites_lock.lock()
-	if not _sites_loaded:
-		_sites_loaded=true
-		var path:=preload("res://game/level_crossing_view.gd").sites_path()
+	var path:=preload("res://game/level_crossing_view.gd").sites_path()
+	if _sites_from!=path:
+		_sites_from=path;_sites={}
 		var data=JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 		if data is Dictionary:
 			for row: Dictionary in data.get("crossings",[]):
 				var p:=Vector2(row.point[0],row.point[2])
 				var key:=Vector2i(floori(p.x/SITE_CELL),floori(p.y/SITE_CELL))
 				if not _sites.has(key):_sites[key]=[]
-				_sites[key].append({point=p,road=Vector2(row.road[0],row.road[1]).normalized(),half=float(row.width)*.5})
+				_sites[key].append({point=p,road=Vector2(row.road[0],row.road[1]).normalized(),half=float(row.width)*.5,row=row})
+	var found:=_sites
 	_sites_lock.unlock()
-	return _sites
+	return found
 
 ## Whether a gate stands within `reach` of this place (absolute), whatever road is meant.
 static func site_within(at: Vector2,reach: float) -> bool:
@@ -86,6 +88,33 @@ static func site_within(at: Vector2,reach: float) -> bool:
 		for z in range(floori((at.y-reach)/SITE_CELL),floori((at.y+reach)/SITE_CELL)+1):
 			for site: Dictionary in cells.get(Vector2i(x,z),[]):
 				if at.distance_to(site.point)<=reach:return true
+	return false
+
+## Whether this outline (absolute) comes nearer than `gap` to the drawn edge of a gate's own road, on the way up to
+## the gate that its row holds (`approaches`: across and along the road, +z against its direction).
+static func by_gate_road(ring: PackedVector2Array,gap: float) -> bool:
+	var bounds:=Rect2(ring[0],Vector2.ZERO)
+	for p in ring:bounds=bounds.expand(p)
+	var at:=bounds.get_center()
+	var cells:=site_cells()
+	for x in range(floori((at.x-GATE_ROAD)/SITE_CELL),floori((at.x+GATE_ROAD)/SITE_CELL)+1):
+		for z in range(floori((at.y-GATE_ROAD)/SITE_CELL),floori((at.y+GATE_ROAD)/SITE_CELL)+1):
+			for site: Dictionary in cells.get(Vector2i(x,z),[]):
+				if at.distance_to(site.point)>GATE_ROAD:continue
+				var road: Vector2=site.road;var room: float=site.half+gap
+				for side: Array in site.row.get("approaches",[]):
+					var a: Vector2=site.point
+					for q: Array in side:
+						var b: Vector2=site.point-road*float(q[1])+Vector2(-road.y,road.x)*float(q[0])
+						if bounds.grow(room).intersects(Rect2(a,Vector2.ZERO).expand(b),true) and _near_ring(a,b,ring,room):return true
+						a=b
+	return false
+
+static func _near_ring(a: Vector2,b: Vector2,ring: PackedVector2Array,room: float) -> bool:
+	if Geometry2D.is_point_in_polygon(a,ring):return true
+	for i in ring.size():
+		var pair:=Geometry2D.get_closest_points_between_segments(a,b,ring[i],ring[(i+1)%ring.size()])
+		if pair[0].distance_to(pair[1])<room:return true
 	return false
 
 ## A gate site whose road runs through `centre` (absolute) along `axis`: within `reach`

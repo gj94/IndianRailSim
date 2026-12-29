@@ -36,6 +36,12 @@ const LAMPS_OFF:=.62
 static func lamp_level(dark: float,on: bool) -> float:
 	if dark>=LAMPS_ON or (on and dark>LAMPS_OFF):return clampf((dark-.55)/.30,.2,1.0)
 	return 0.0
+## Clouds that drift, their light and shadow (game/sky_clouds.gd).
+var clouds: Node
+## Bigger towns on the night sky (game/town_glow.gd).
+var town_glow:=preload("res://game/town_glow.gd").new()
+## The exposure of the picture by where the eye is (game/eye_light.gd).
+var eyes: Node
 ## The deck's darkening shown now (the sky's `darkness`).
 var deck_dark:=0.0
 
@@ -44,8 +50,9 @@ func _init(env: Environment, daylight: DirectionalLight3D, parent: Node3D) -> vo
 	sky_material=env.sky.sky_material
 	# Set once: later the texture's contents change, never the material (the cubemap stays cached).
 	sky_material.set_shader_parameter("storm_cells",sky_cells.texture)
+	sky_material.set_shader_parameter("town_sky",town_glow.texture)
 	moon=DirectionalLight3D.new();moon.name="Moonlight"
-	moon.light_color=Color(.64,.73,.91)
+	moon.light_color=MOON_COLOUR
 	moon.shadow_enabled=false
 	moon.set_meta("no_night_shadow",true)
 	parent.add_child(moon)
@@ -53,6 +60,11 @@ func _init(env: Environment, daylight: DirectionalLight3D, parent: Node3D) -> vo
 	# to the running game).
 	far_lamps=preload("res://game/far_train_lights.gd").new()
 	parent.add_child(far_lamps)
+	clouds=preload("res://game/sky_clouds.gd").new(sky_material)
+	clouds.haze=environment
+	parent.add_child(clouds)
+	eyes=preload("res://game/eye_light.gd").new(environment,self)
+	parent.add_child(eyes)
 	# Rain seen falling on the land far off (game/weather_air.gd): hidden without cells.
 	air=preload("res://game/weather_air.gd").new(self)
 	parent.add_child(air)
@@ -77,7 +89,9 @@ func _update(clock: float,force: bool=false) -> bool:
 		_cell_count_shown=cells_now
 		sky_material.set_shader_parameter("cell_count",cells_now)
 		force=true
-	if not force and clock==_clock:return false
+	if not force and clock==_clock:
+		clouds.follow(clock,eye,weather,state.sun,state.hour) # the eye moves on in a pause too
+		return false
 	_clock=clock;light_updates+=1
 	state=Daylight.sample(clock)
 	# Gloom: under a peak storm noon falls to the light of deep dusk (under the thickest cloud
@@ -103,16 +117,33 @@ func _update(clock: float,force: bool=false) -> bool:
 	# sun is bright, slightly warm white. Shade stays cooler (sky ambient).
 	var elevation: float=state.elevation
 	var strength:=smoothstep(-.8,9.0,elevation)*lerpf(.45,1.0,smoothstep(2.0,35.0,elevation))
-	sun.light_energy=SUN_PEAK*strength*float(weather.sun);sun.visible=sun.light_energy>.0001
+	# What stands before it: a passing cloud dims it here, and its shadow lies on the land elsewhere.
+	clouds.lit=clampf(strength*float(weather.sun),0.0,1.0)
+	clouds.follow(clock,eye,weather,state.sun,state.hour)
+	sun.light_energy=SUN_PEAK*strength*float(weather.sun)*clouds.sunlit;sun.visible=sun.light_energy>.0001
 	sun.light_color=sun_colour(elevation)
+	# What the sunlit ground beside them throws in under the station roofs (shaders/roof_bounce.gdshaderinc).
+	var thrown: float=ROOF_BOUNCE*sun.light_energy*maxf(sin(deg_to_rad(elevation)),0.0)*(1.0-clampf(float(weather.get("rain",0.0))*2.0,0.0,1.0))
+	if absf(thrown-_thrown)>.0005 or force:
+		_thrown=thrown
+		RenderingServer.global_shader_parameter_set("train_roof_bounce",Vector3(1.0,.88,.74)*thrown)
 	# The moon keeps its phase: it lags the sun by its age, so it is not always
 	# full and opposite the sun (survey, 3 December 2026). Light follows the lit
 	# fraction and fades as the moon sets.
 	moon_dir=moon_direction(clock)
 	moon_lit=moon_illumination(clock)
 	var moon_up:=smoothstep(-.02,.14,moon_dir.y)
-	moon.basis=Basis.looking_at(-moon_dir,Vector3.UP)
-	moon.light_energy=MOON_PEAK*moon_lit*moon_up*float(state.clock_night)*float(weather.sun);moon.visible=moon.light_energy>.0001
+	# One lamp for the two weak lights of the night: the moon, and under a closed deck the towns' light off the cloud,
+	# straight down. It has no shadow, so it can stand for both at once: its direction and colour lean to the stronger.
+	var by_moon: float=MOON_PEAK*moon_lit*moon_up*float(state.clock_night)*float(weather.sun)
+	var town:=town_light(eye) if float(state.clock_night)>0.0 else 0.0
+	var by_cloud: float=CLOUD_PEAK*town*float(state.clock_night)*smoothstep(.5,1.0,float(weather.overcast))
+	var share:=by_cloud/maxf(by_cloud+by_moon,1e-5)
+	moon.basis=Basis.looking_at(-moon_dir.lerp(Vector3(.02,1.0,.02),share).normalized(),Vector3.UP)
+	moon.light_color=MOON_COLOUR.lerp(CLOUD_COLOUR,share)
+	moon.light_specular=1.0-share
+	moon.light_energy=by_moon+by_cloud;moon.visible=moon.light_energy>.0001
+	town_glow.follow(eye,towns,state.clock_night,state.hour,weather,force)
 	# Keep sky radiance/window materials cached; moving the sun does not need
 	# to rebuild their cubemap every frame. Skips/load still apply immediately.
 	var now:=Time.get_ticks_msec()
@@ -133,6 +164,7 @@ func _update(clock: float,force: bool=false) -> bool:
 	deck_dark=dark*(lerpf(DECK_DARK_SHARE,1.0,gloom) if _cell_count_shown>0 else 1.0)
 	sky_material.set_shader_parameter("darkness",deck_dark)
 	sky_material.set_shader_parameter("open_overcast",open_overcast(clock))
+	sky_material.set_shader_parameter("town_light",town)
 	# Reflections and ambient light take all of a peak storm's cells (half in ordinary rain).
 	sky_material.set_shader_parameter("cell_cubemap_share",lerpf(.5,1.0,gloom))
 	var tint:=sun_colour(state.elevation)
@@ -193,6 +225,22 @@ func open_overcast(clock: float) -> float:
 	var dry_oc: float=float(Weather.PRESETS.get(dry,Weather.PRESETS.clear).overcast)
 	return lerpf(dry_oc,float(Weather.PRESETS.overcast.overcast),smoothstep(.3,.95,cover))
 
+## The light of the towns under a cloud deck (the sky's `town_light`), 0..1: some everywhere, for coastal Kerala is one
+## long village, and more near a station, by its platforms. Both are guesses.
+var eye:=Vector3.ZERO                # the camera on the map, set by world_view.gd
+var towns:=PackedVector3Array()      # x, z, weight of each station
+const TOWN_EVERYWHERE:=.4
+const TOWN_REACH:=3500.0
+static func town_weight(platforms: int) -> float:
+	return clampf(platforms/6.0,.15,1.0)
+
+func town_light(at: Vector3) -> float:
+	var most:=0.0
+	for t in towns:
+		var d:=Vector2(t.x-at.x,t.y-at.z).length_squared()/(TOWN_REACH*TOWN_REACH)
+		if d<9.0:most=maxf(most,t.z*exp(-d))
+	return lerpf(TOWN_EVERYWHERE,1.0,most)
+
 ## A lightning flash (game/weather_lightning.gd), 0..1, on top of the ambient light: the
 ## cloud lit from inside lights everything from everywhere for a few frames, cab interiors
 ## through their glass too. The flash's own directional light does the rest.
@@ -222,12 +270,20 @@ const SUN_PEAK:=2.4
 ## Full-moon light. Was .22 at every night, which read every field and the
 ## ballast clearly at 22:00 without the headlight.
 const MOON_PEAK:=.11
+const MOON_COLOUR:=Color(.64,.73,.91)
+## The towns' light off a closed cloud deck, on the land (28 December 2026). Without it the open line in the rain was
+## black: the night sky alone gives the ground less than one step of 255. A guess, set by eye: ground 3 to 8 of 255.
+const CLOUD_PEAK:=.075
+const CLOUD_COLOUR:=Color(1.0,.90,.78)
 const DAY_AMBIENT:=.8
 const GI_ENERGY:=1.3   # as world_view.gd sets it up
 const NIGHT_AMBIENT:=.55
 const DAY_CONTRAST:=1.1
 const GROUND_BOUNCE:=Color(.47,.37,.25)
 const BOUNCE_SHARE:=.35
+## Of the sun's light on level ground, what arrives under a station roof off floor, track and the wall opposite.
+static var ROOF_BOUNCE:=0.0 if OS.get_environment("TRAIN_GAME_NO_ROOF_BOUNCE")=="1" else .075   # (0 for comparisons)
+var _thrown:=-1.0
 const DAY_SATURATION:=1.08
 ## Moon age in days (0 new, 14.77 full) at clock 0 of the first day: a waxing
 ## gibbous evening moon that sets around 01:40, so the small hours are dark.

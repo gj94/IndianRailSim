@@ -33,7 +33,7 @@ var shown := 0
 var picked: Array = []      # [{at: Vector3 absolute, node: Node3D or null, colour: Color, radius}]
 var _pick := 0.0
 var timing := {pick = 0.0, write = 0.0}
-var _group_reach := {}      # station_lighting group index -> [positions, radiance, radii, reach] (_group_lamps)
+var _group_reach := {}      # station_lighting group index -> [positions, radiance, radii, reach, sites] (_group_lamps)
 var _signal_at := {}        # signal id -> [lens node, absolute position]
 var _train_lamps := {}      # car instance id -> [glare nodes, tail nodes]
 
@@ -157,7 +157,7 @@ func pick(eye: Vector3, ahead: Vector3, night: float) -> Array:
 ## A lighting group's lamps as packed arrays (absolute position, radiance at full night,
 ## radius) and the reach of its sites round its origin; made once.
 func _group_lamps(g: int, group: Dictionary) -> Array:
-	if _group_reach.has(g): return _group_reach[g]
+	if _group_reach.has(g) and _group_reach[g][4] == group.sites.size(): return _group_reach[g]
 	var at := PackedVector3Array(); var colour := PackedColorArray(); var radius := PackedFloat32Array()
 	var o: Vector3 = group.origin
 	var r := 0.0
@@ -165,7 +165,7 @@ func _group_lamps(g: int, group: Dictionary) -> Array:
 		var p: Vector3 = site.position
 		r = maxf(r, Vector2(p.x - o.x, p.z - o.z).length())
 		var kind: String = site.get("kind", "canopy")
-		if kind == "facade": continue
+		if kind in ["facade", "bridge"]: continue
 		if kind == "post":
 			for x in [-.95, .95]:
 				at.append(p + (site.basis as Basis).x * x); colour.append(PLATFORM_LAMP * LAMP_RADIANCE); radius.append(LAMP_RADIUS)
@@ -174,7 +174,7 @@ func _group_lamps(g: int, group: Dictionary) -> Array:
 			at.append(p); colour.append(Color(c.r, c.g, c.b) * STREET_RADIANCE); radius.append(STREET_RADIUS)
 		else:
 			at.append(p - Vector3.UP * .2); colour.append(PLATFORM_LAMP * LAMP_RADIANCE); radius.append(LAMP_RADIUS)
-	var packed := [at, colour, radius, r + 2.0]
+	var packed := [at, colour, radius, r + 2.0, group.sites.size()]   # (a station gets its ways' lamps later)
 	_group_reach[g] = packed
 	return packed
 

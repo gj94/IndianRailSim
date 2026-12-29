@@ -58,7 +58,9 @@ void fragment() {
   float broad=wet_noise(scene_xz*.23+3.0);
   float fine=clamp(textureGrad(concrete_albedo,UV*.27+.4,dx*.27,dy*.27).g/.1248-.5,0.0,1.0),grain=clamp(textureGrad(concrete_albedo,UV.yx*.83,dx.yx*.83,dy.yx*.83).g/.1248*.6,0.0,1.4);
   vec3 soil=mix(vec3(.160,.085,.046),vec3(.225,.110,.050),broad)*mix(.75,1.2,grain);
-  vec3 weeds=mix(vec3(.080,.125,.034),vec3(.185,.150,.080),COLOR.r)*mix(.55,1.35,grain*.6+fine*.4);
+  // (a second grain, small and strong: grass has dark gaps, and without them the bank shone beside the land)
+  float blades=clamp(textureGrad(stone_albedo,scene_xz*.9,dFdx(scene_xz)*.9,dFdy(scene_xz)*.9).g/.0273*.5,0.0,1.3);
+  vec3 weeds=mix(vec3(.062,.098,.024),vec3(.165,.130,.066),COLOR.r)*mix(.45,1.25,grain*.35+fine*.25+blades*.4);
   colour=mix(soil,weeds,smoothstep(.40,.56,broad*.45+fine*.55+.10-COLOR.r*.14));
   rough=.97;map=vec3(.5,.5,1.0);
  }

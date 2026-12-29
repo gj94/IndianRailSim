@@ -16,6 +16,12 @@ extends RefCounted
 ## the back of the building stands on the outer platform's rear edge and the
 ## porch faces the forecourt (local -z).
 const KIND := "station_building"
+## The raised floors: the same material in a mesh of their own, which stays out of the bounced light (gi_participation.gd).
+const FLOOR_KIND := "station_building_floor"
+## The roofs too, and in the bounced light a flat lid stands in for each one that people walk under (_lid).
+const ROOF_KIND := "station_building_roof"
+const LID_KIND := "station_light_lid"
+const LID_ROW := 8.0/3.0
 const PH := "res://assets/polyhaven/%s/%s_%s_2k.jpg"
 enum {PLAIN, WALL, TILE, METAL, GLASS, TRIM, STONE, WOOD, FLOOR, SIGN}
 const CREAM := Color(.88,.77,.52)
@@ -57,7 +63,7 @@ static func make_materials() -> Dictionary:
 	m.set_shader_parameter("roof_albedo",load(PH%["roof_tiles","roof_tiles","diff"]))
 	m.set_shader_parameter("roof_normal",load(PH%["roof_tiles","roof_tiles","nor_gl"]))
 	m.set_shader_parameter("roof_rough",load(PH%["roof_tiles","roof_tiles","rough"]))
-	return {station_building=m}
+	return {station_building=m,station_building_floor=m,station_building_roof=m,station_light_lid=m}
 
 static func replaces(code: String) -> bool:
 	if OS.get_environment("TRAIN_GAME_IMPORTED_STATIONS")=="1":return false # GPU comparisons only
@@ -124,6 +130,8 @@ static func draw_building(d: Drawer,root: Node3D,station: Dictionary,kind: Strin
 	var back: float=footprint.y*.5
 	var front: float=-footprint.y*.5
 	var wall: Color=OCHRE if seed_value%3==0 else CREAM
+	# (The wall to the platform: at the back of a large building, behind the veranda of a small one.)
+	if kind!="cabin":d.cover=Vector2(back-(0.0 if kind in ["large","heritage"] else 2.4)-.05,plinth)
 	match kind:
 		"heritage":_heritage(d,root,station,length,back,front,plinth)
 		"large":_large(d,root,station,length,back,front,plinth,wall)
@@ -295,8 +303,10 @@ static func _bays(length: float,pitch: float) -> Array:
 
 ## Raised floor: maroon plinth, white cap, floor slab.
 static func _plinth(d: Drawer,x0: float,x1: float,z0: float,z1: float,f: float,colour: Color=MAROON) -> void:
+	d.kind=FLOOR_KIND
 	d.box(Vector3((x0+x1)*.5,f*.5-.05,(z0+z1)*.5),Vector3(x1-x0,f+.1,z1-z0),colour,TRIM)
 	d.box(Vector3((x0+x1)*.5,f-.04,(z0+z1)*.5),Vector3(x1-x0+.16,.1,z1-z0+.16),FLOOR_GREY,FLOOR)
+	d.kind=KIND
 
 ## The rooms: plastered walls, a maroon dado and a white cornice.
 static func _block(d: Drawer,x0: float,x1: float,z0: float,z1: float,f: float,height: float,wall: Color) -> void:
@@ -313,15 +323,32 @@ static func _veranda(d: Drawer,x0: float,x1: float,zb: float,back: float,f: floa
 	for x in _bays(x1-x0-.6,3.3)+[x0+.3,x1-.3]:
 		d.box(Vector3(x,(f+low)*.5,back-.25),Vector3(.32,low-f,.32),wall,WALL,true)
 		d.box(Vector3(x,f+.3,back-.25),Vector3(.4,.6,.4),MAROON,TRIM,true)
+	_lid(d,x0-.3,x1+.3,zb,back+.35,maxf(low+.23,high))
+	d.kind=ROOF_KIND
 	if tn:
 		# A flat RCC slab on the posts, with a plastered fascia.
 		d.box(Vector3(0,low+.08,(zb+back+.35)*.5),Vector3(x1-x0+.6,.18,back+.35-zb),Color(.60,.58,.54),FLOOR)
 		d.box(Vector3(0,low+.02,back+.30),Vector3(x1-x0+.7,.42,.14),wall,WALL,true)
+		d.kind=KIND
 		return
 	d.box(Vector3(0,low-.12,back-.25),Vector3(x1-x0,.24,.3),TEAK,WOOD)
 	d.ground=f
 	_lean_to(d,x0-.3,x1+.3,zb,back+.35,high,low-.05)
 	d.ground=0.0
+	d.kind=KIND
+
+## What the bounced light has in place of a roof that ends at `top`: a flat sheet, never in the picture and with no shadow, at the next height
+## where a row of light probes stands (every 4/3 m near the eye, every 8/3 m beyond 16 m). With the roof itself in, the row above
+## it stood in the open and lit the wall below it: a pale band with a hard edge under the roof, .3 to 1.2 m high by the
+## roof's height in the rows (docs/performance.md).
+static func _lid(d: Drawer,x0: float,x1: float,z0: float,z1: float,top: float) -> void:
+	var base: float=d.xf.origin.y
+	var y: float=ceilf((base+top+.05)/LID_ROW)*LID_ROW+.12-base
+	d.kind=LID_KIND
+	var a:=Vector3(x0,y,z0);var b:=Vector3(x1,y,z0);var c:=Vector3(x1,y,z1);var e:=Vector3(x0,y,z1)
+	d.quad(a,b,c,e,Vector3.UP,SOFFIT,WOOD)
+	d.quad(e,c,b,a,Vector3.DOWN,SOFFIT,WOOD)
+	d.kind=KIND
 
 static func _lean_to(d: Drawer,x0: float,x1: float,z0: float,z1: float,y0: float,y1: float) -> void:
 	var a:=Vector3(x0,y0,z0);var b:=Vector3(x1,y0,z0);var c:=Vector3(x1,y1,z1);var e:=Vector3(x0,y1,z1)
@@ -343,15 +370,20 @@ static func _porch(d: Drawer,root: Node3D,station: Dictionary,cx: float,width: f
 	if width>=12:
 		for x in [cx-width*.18,cx+width*.18]:
 			d.box(Vector3(x,(f+beam_bottom)*.5,zp+.3),Vector3(.5,beam_bottom-f,.5),wall,WALL,true)
+	_lid(d,cx-width*.5,cx+width*.5,zp,zf,eave)
+	d.kind=ROOF_KIND
 	# Deep beam round the porch carries the board.
 	d.box(Vector3(cx,(beam_bottom+eave)*.5,zp+.2),Vector3(width,eave-beam_bottom,.4),WHITE,TRIM,true)
 	for x in [cx-width*.5+.2,cx+width*.5-.2]:
 		d.box(Vector3(x,(beam_bottom+eave)*.5,(zp+zf)*.5),Vector3(.4,eave-beam_bottom,zf-zp),WHITE,TRIM,true)
 	d.box(Vector3(cx,beam_bottom+.02,(zp+zf)*.5),Vector3(width-.4,.06,zf-zp),SOFFIT,WOOD)
 	_board(d,root,station,Vector3(cx,(beam_bottom+eave)*.5,zp),Vector3.RIGHT,Vector3.FORWARD,width-.7,board_h)
+	d.kind=KIND
 	_steps(d,cx-width*.5+.6,cx+width*.5-.6,zp,f)
+	d.kind=ROOF_KIND
 	if tamil(station):
 		_flat_porch(d,cx,width,zp,zf,eave,wall,clock)
+		d.kind=KIND
 		return
 	# Gable roof, ridge running back into the main roof.
 	var over:=.7
@@ -380,6 +412,7 @@ static func _porch(d: Drawer,root: Node3D,station: Dictionary,cx: float,width: f
 	d.beam(right_e+Vector3(0,.05,0),top_f+Vector3(0,.05,0),.32,.12,Color(.22,.12,.06),WOOD)
 	d.box(top_f+Vector3(0,.45,.05),Vector3(.14,.9,.14),Color(.72,.56,.22),METAL)
 	if clock:_clock(d,Vector3(cx,eave+width*.5*pitch*.38,zp-.32),Vector3.FORWARD,minf(.75,width*.06))
+	d.kind=KIND
 
 ## Steps from the forecourt up to the floor along the front edge z0.
 static func _steps(d: Drawer,x0: float,x1: float,z0: float,f: float) -> void:
@@ -433,6 +466,7 @@ static func _parapet(d: Drawer,x0: float,x1: float,z0: float,z1: float,top: floa
 
 ## Hipped roof over the eave rectangle, Mangalore tiles, teak fascia, soffit.
 static func _hip_roof(d: Drawer,x0: float,x1: float,z0: float,z1: float,y: float,pitch: float) -> void:
+	d.kind=ROOF_KIND
 	var w: float=x1-x0;var depth: float=z1-z0
 	var run: float=minf(w,depth)*.5
 	var rise: float=run*pitch
@@ -456,6 +490,7 @@ static func _hip_roof(d: Drawer,x0: float,x1: float,z0: float,z1: float,y: float
 		d.beam(pair[0]+Vector3.UP*.06,pair[1]+Vector3.UP*.06,.2,.12,ridge_colour,TILE)
 	for pair in [[a,b],[b,c],[c,e],[e,a]]:
 		d.beam(pair[0]-Vector3.UP*.08,pair[1]-Vector3.UP*.08,.05,.24,TEAK,WOOD)
+	d.kind=KIND
 
 ## A tiled plane eave(a,b) to ridge(c,e), with its soffit underneath. UV: metres
 ## along the eave and down the slope.
@@ -489,7 +524,7 @@ static func _roof_tri(d: Drawer,a: Vector3,b: Vector3,top: Vector3) -> void:
 ## across the wall, `out` points out of it.
 static func _window(d: Drawer,at: Vector3,along: Vector3,out: Vector3,width: float,rect: float,surround: Color=WHITE) -> void:
 	var r: float=width*.5
-	var face: Vector3=at+out*.03
+	var face: Vector3=at+out*.045 # (clear of the dado, which stands .03 off the wall)
 	var spring: Vector3=face+Vector3.UP*rect
 	d.quad(face-along*r,face+along*r,spring+along*r,spring-along*r,out,DARK,GLASS)
 	_fan(d,spring,along,out,r,DARK,GLASS)
@@ -508,7 +543,7 @@ static func _window(d: Drawer,at: Vector3,along: Vector3,out: Vector3,width: flo
 ## Door: timber leaves (or a glazed, lit entrance) in a white architrave.
 static func _door(d: Drawer,at: Vector3,along: Vector3,out: Vector3,width: float,height: float,entrance: bool) -> void:
 	var r: float=width*.5
-	var face: Vector3=at+out*.03
+	var face: Vector3=at+out*.045 # (clear of the dado, which stands .03 off the wall)
 	var rect: float=height-r
 	var colour: Color=Color(.12,.14,.14) if entrance else Color(.20,.30,.24)
 	var category: int=GLASS if entrance else WOOD
@@ -524,7 +559,7 @@ static func _door(d: Drawer,at: Vector3,along: Vector3,out: Vector3,width: float
 ## Open arch of an arcade: a dark recess in a pale stone surround.
 static func _arch_opening(d: Drawer,at: Vector3,along: Vector3,out: Vector3,width: float,rect: float) -> void:
 	var r: float=width*.5
-	var face: Vector3=at+out*.03
+	var face: Vector3=at+out*.045 # (clear of the dado, which stands .03 off the wall)
 	d.quad(face-along*r,face+along*r,face+along*r+Vector3.UP*rect,face-along*r+Vector3.UP*rect,out,Color(.14,.13,.11),GLASS)
 	_fan(d,face+Vector3.UP*rect,along,out,r,Color(.14,.13,.11),GLASS)
 	for s in [-1.0,1.0]:
@@ -593,6 +628,7 @@ static func _board(d: Drawer,root: Node3D,station: Dictionary,centre: Vector3,al
 class Drawer:
 	var batch
 	var xf: Transform3D
+	var kind:=KIND
 	## Eaves for the rain (game/weather_drip_edges.gd): [a, b, out, fall, kind] in the
 	## batch's frame; `ground` is the height (building frame) the water falls to.
 	var drips:=[]
@@ -607,8 +643,17 @@ class Drawer:
 		if fall<.8:return
 		drips.append([xf*a,xf*b,out,fall,1])
 		for corner: Vector3 in [a,b]:drips.append([xf*corner,xf*corner,out,fall,2])
-	static func paint(colour: Color,category: int) -> Color:
-		return Color(colour.r,colour.g,colour.b,category/15.0)
+	static func paint(colour: Color,category: int,covered: bool=false) -> Color:
+		return Color(colour.r,colour.g,colour.b,(category*17+(6 if covered else 0))/255.0)
+	## Where the wall to the platform stands (z) and the floor before it (y): what is here or nearer to the
+	## tracks and not on top of a roof lies under the platform's roof or the veranda, and gets the daylight
+	## thrown in there (roof_bounce.gdshaderinc; 6/255 in the alpha says so, the category still reads the same).
+	var cover:=Vector2(INF,0.0)
+	func covered(points: Array,n: Vector3) -> bool:
+		if n.z<-.5:return false
+		for p: Vector3 in points:
+			if p.z<cover.x or (n.y>.3 and p.y>cover.y+1.5):return false
+		return true
 	static func project(p: Vector3,n: Vector3) -> Vector2:
 		var m:=n.abs()
 		if m.y>=m.x and m.y>=m.z:return Vector2(p.x,p.z)
@@ -616,10 +661,10 @@ class Drawer:
 		return Vector2(p.x,p.y)
 	func quad(a: Vector3,b: Vector3,c: Vector3,e: Vector3,n: Vector3,colour: Color,category: int,uv: Array=[]) -> void:
 		if uv.size()!=4:uv=[project(a,n),project(b,n),project(c,n),project(e,n)]
-		batch.quad(KIND,xf*a,xf*b,xf*c,xf*e,xf.basis*n,paint(colour,category),uv)
+		batch.quad(kind,xf*a,xf*b,xf*c,xf*e,xf.basis*n,paint(colour,category,covered([a,b,c,e],n)),uv)
 	func tri(a: Vector3,b: Vector3,c: Vector3,n: Vector3,colour: Color,category: int,uv: Array=[]) -> void:
 		if uv.size()!=3:uv=[project(a,n),project(b,n),project(c,n)]
-		batch.triangle(KIND,xf*a,xf*b,xf*c,xf.basis*n,paint(colour,category),uv)
+		batch.triangle(kind,xf*a,xf*b,xf*c,xf.basis*n,paint(colour,category,covered([a,b,c],n)),uv)
 	## Axis-aligned box in the building frame; no bottom face. `walls` uses wall
 	## UVs (metres) on the sides, so plaster keeps its scale.
 	func box(c: Vector3,s: Vector3,colour: Color,category: int,_walls: bool=false) -> void:

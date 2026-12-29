@@ -212,11 +212,16 @@ void fragment(){
   vec2 uv_z=vec2(xz.x,world_y)/2.56;
   vec2 face_uv=w.x>w.y?uv_x:uv_z;
   vec3 rock=texture(soil_albedo,uv_x).rgb*w.x+texture(soil_albedo,uv_z).rgb*w.y;
-  float band=texture(macro_noise,vec2(face_uv.x*.04,world_y*.21)).r;
-  // Dark vertical water staining and paler weathered patches.
-  float streak=texture(macro_noise,vec2(face_uv.x*.55,world_y*.012)).r;
+  // The layers lie nearly level, but wander up and down by about a metre along the cut, and show faintly (laterite, not sandstone).
+  float along=face_uv.x*2.56;
+  float wander=texture(macro_noise,vec2(along*.0131,.31)).r-.5;
+  float band=texture(macro_noise,vec2(along*.0157+.4,(world_y+wander*2.4)*.13)).r;
+  // Dark water stains, only here and there where water comes over the crest, never ruler straight:
+  // even stripes over level layers made a checked cloth of a whole hillside (28 December 2026).
+  float seep=smoothstep(.48,.66,texture(macro_noise,vec2(along*.047+.17,world_y*.021+.63)).r);
+  float streak=mix(.6,texture(macro_noise,vec2((along+wander*3.0+band*.9)*.171,world_y*.016)).r,seep);
   float rock_grain=dot(rock,vec3(.299,.587,.114));
-  vec3 laterite=min(mix(vec3(rock_grain/.071),rock/soil_mean,.4),vec3(2.0))*mix(vec3(.125,.066,.038),vec3(.235,.108,.050),smoothstep(.3,.7,band))*mix(.60,1.08,smoothstep(.3,.6,streak));
+  vec3 laterite=min(mix(vec3(rock_grain/.071),rock/soil_mean,.4),vec3(2.0))*mix(vec3(.125,.066,.038),vec3(.235,.108,.050),smoothstep(.05,.95,band))*mix(.62,1.04,smoothstep(.3,.6,streak));
   // Grass and creepers hang over the crest and gather at the foot.
   float grows=smoothstep(.5,.78,texture(macro_noise,face_uv*.31+vec2(.13,.57)).r);
   // Weight 0 at the rock line (rough grassed slope) to 1 on a steep face.

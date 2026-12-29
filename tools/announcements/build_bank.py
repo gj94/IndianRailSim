@@ -49,7 +49,8 @@ PACK = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--pack=")
 def services():
     with open(PACK or CATALOGUE, encoding="utf-8") as f:
         rows = json.load(f)["services"]
-    return list(rows.values()) if isinstance(rows, dict) else rows
+    rows = list(rows.values()) if isinstance(rows, dict) else rows
+    return [r for r in rows if not str(r.get("name", "")).endswith("Light engine")]  # nobody is told of an engine alone
 
 def service_names():
     """[(name, origin, destination, type, via)] for every distinct service name."""
@@ -127,6 +128,7 @@ def script(langs):
     ids = sorted({str(r["id"]) for r in services() if r.get("id")})
     for lang in langs:
         clips[lang + "/attn"] = texts.attention(lang)
+        clips[lang + "/id_SPECIAL"] = texts.special(lang)
         for sid in ids:
             text = texts.number(lang, sid)
             if text is None:

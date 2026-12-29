@@ -290,6 +290,7 @@ static func _carried(role: String, sips: bool) -> Array:
 		"tea": return ["can"]
 		"drinks": return ["bucket"]
 		"stray": return ["stray"]
+		"sweeper": return ["broom"]
 		"snack": return ["basket"]
 		"porter": return ["load"]
 		"customer": return ["glass"] if sips else []
@@ -298,7 +299,7 @@ static func _carried(role: String, sips: bool) -> Array:
 func _make(spec: Dictionary, now: float) -> Actor:
 	var a := Actor.new()
 	a.role = spec.role
-	a.kind = {"master": 1, "tea": 2, "snack": 2, "drinks": 2, "stroller": 2, "porter": 3, "waver": 4}.get(a.role, 0)
+	a.kind = {"master": 1, "tea": 2, "snack": 2, "drinks": 2, "stroller": 2, "sweeper": 2, "porter": 3, "waver": 4}.get(a.role, 0)
 	if a.role == "pointsman": a.kind = 1
 	a.id = spec.id
 	a.person_seed = Figures.seed_of(spec.id)
@@ -337,7 +338,7 @@ func _make(spec: Dictionary, now: float) -> Actor:
 	a.group.members.append(a)
 	a.fwd = spec.face
 	a.face = spec.face
-	a.wet = 128.0 if spec.get("open", false) and not preload("res://game/platform_crowd_view.gd").dry_people else 0.0
+	a.wet = 128.0 if spec.get("open", false) and not preload("res://game/platform_crowd_view.gd").dry_people else 65536.0   # (under a roof)
 	a.pos = a.path[0]
 	var figure: Dictionary = a.group.figure
 	var hold: Vector4 = Staff.hold_of(spec.variant)
@@ -362,6 +363,10 @@ func _make(spec: Dictionary, now: float) -> Actor:
 			a.speed = .9 + .25 * fposmod(a.person_seed * 5.3, 1.0)
 			a.hold = 7.0; a.hold_target = 7
 			_prop(a, "basket", Transform3D(Basis(Vector3.UP, a.person_seed * 6.0), Staff.crown(figure, a.person_seed)), Color(a.person_seed, 0, 0, 0))
+			_place_on_beat(a, now)
+		"sweeper":
+			a.speed = .38 + .12 * fposmod(a.person_seed * 5.3, 1.0)
+			_prop(a, "broom", Transform3D(Basis.IDENTITY, Staff.hand(figure, a.person_seed, Vector4.ZERO, false)), Color(a.person_seed, 0, 0, 0))
 			_place_on_beat(a, now)
 		"stroller":
 			a.speed = .9 + .3 * fposmod(a.person_seed * 5.3, 1.0)
@@ -441,7 +446,7 @@ func think(now: float, trains: Array, eye: Vector3, is_night: bool, look: Vector
 		if a.kind >= 2: _brace(a)
 		# In the rain with no roof over them they draw the head in and fold their arms, as the waiting
 		# crowd does: those with nothing in their hands.
-		if a.wet > 0.0 and not a.bare:
+		if a.wet == 128.0 and not a.bare:
 			a.hunch_to = snappedf(smoothstep(.1, .5, crowd.rain) * (.7 + .3 * a.person_seed), .1) if crowd != null and a.hold_target == 0 and (a.props.is_empty() or a.kind == 3 and a.state == 0) else 0.0
 			if a.hunch_to != a.hunch: a.busy = true
 		# Somebody of the waiting crowd crosses in front (to the roof, back from the edge): let them.
@@ -587,7 +592,7 @@ func _think_seller(a: Actor, trains: Array) -> void:
 		var from := _along(a, train[0]); var to := _along(a, train[1])
 		var t0 := maxf(0.0, minf(from, to) - 8.0); var t1 := minf(a.length, maxf(from, to) + 8.0)
 		if t1 - t0 < 4.0: continue
-		if train[2] < .4: serving = a.role != "stroller" and not a.bare; low = t0; high = t1
+		if train[2] < .4: serving = not a.role in ["stroller", "sweeper"] and not a.bare; low = t0; high = t1
 		elif train[2] > 1.0 and a.d > minf(from, to) - 40.0 and a.d < maxf(from, to) + 40.0: incoming = true
 	if incoming and not serving:
 		if a.state != 9:
@@ -632,6 +637,7 @@ func _think_seller(a: Actor, trains: Array) -> void:
 			a.next_face = (-a.out).rotated(Vector3.UP, (r - .5) * 1.2)
 		# (A passenger out for a stroll stands about much longer than a seller.)
 		if a.role == "stroller": a.next_pause = 12.0 + a.next_pause * 4.0
+		if a.role == "sweeper": a.speed = .38 + .12 * fposmod(a.person_seed * 5.3, 1.0); a.next_pause *= .5
 		if a.bare:
 			a.speed = 1.25 + .5 * fposmod(a.person_seed * 5.3, 1.0)
 			a.next_pause = 9.0 + a.next_pause * 2.5   # (it stands about longer than it trots)

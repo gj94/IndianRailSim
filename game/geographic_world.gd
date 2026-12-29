@@ -102,6 +102,7 @@ var _joints_on := false
 var _joint_focus := Vector3(INF,0,INF)
 var selected_train := ""
 var initial_station := ""
+var _with_points:=[]
 var _view_tick := 0
 var camera_absolute := Vector3.ZERO
 var prefetch_enabled := true
@@ -178,6 +179,8 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	preload("res://game/open_trackside.gd").prepare() # real houses and trees where open data has them (docs/open-trackside-data.md)
 	preload("res://game/verge_growth.gd").prepare() # agent verge: clump mesh + material before the builders (docs/verge-scenery.md)
 	preload("res://game/platform_luggage.gd").prepare() # agent bags: luggage models + material before the station builders (docs/people.md)
+	preload("res://game/platform_settled.gd").prepare() # those who sit on the floor
+	preload("res://game/station_life_kit.gd").prepare() # what stands on the platforms: models + materials before the station builders (docs/station-life.md)
 	preload("res://game/line_life.gd").prepare(root,w) # agent linelife: figures, props and the one manager node before the builders (docs/line-life.md)
 	preload("res://game/sky_water_life.gd").prepare() # agent skywater: bird meshes + materials before the builders (docs/sky-water-life.md)
 	Library.tune_foliage(assets.impostors) # on the main thread, before night windows bind the same materials (thread audit, 10 Dec 2026)
@@ -199,6 +202,8 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	preload("res://game/crown_drips.gd").attach(self,root) # drops out of the crowns after rain (docs/trees.md)
 	preload("res://game/weather_water.gd").attach(self,root) # rivers, backwaters, roads in the weather (docs/wet-weather.md)
 	preload("res://game/sky_water_life.gd").attach(self,root) # agent skywater: the birds' clock and the egrets put up by the train (docs/sky-water-life.md)
+	preload("res://game/water_drift.gd").attach(root,self) # water hyacinth adrift: its clock (docs/track-edges.md)
+	preload("res://game/ground_mist.gd").attach(root,self) # mist over paddy and water on calm mornings (docs/ground-mist.md)
 	preload("res://game/world_motion.gd").attach(root,self) # agent motion: the train's slipstream in the growth (docs/world-motion.md)
 	StartupTrace.mark("scenery: horizon")
 	StartScreen.beat("Laying the track",.52)
@@ -230,7 +235,9 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	geo.tunnels_changed();geo._native_ground() # (their bores are measured now; made here, before the builders share it)
 	StartupTrace.mark("scenery: tunnels")
 	lineside=preload("res://game/lineside_furniture_view.gd").new(world,geo,geo.vegetation_clearance,{} if prepared.is_empty() else prepared.places.lineside)
-	if prepared.is_empty():Prepared.add_lineside(geo.vegetation_clearance,lineside)
+	if prepared.is_empty():
+		Prepared.add_lineside(geo.vegetation_clearance,lineside)
+		preload("res://game/vegetation_clearance.gd").add_backs(geo.vegetation_clearance,world)
 	StartupTrace.mark("scenery: lineside furniture")
 	StartScreen.beat("Setting the gangs to work",.80)
 	work_sites=preload("res://game/work_sites.gd").new()
@@ -243,6 +250,8 @@ func build(w: RailWorld,parent: Node3D) -> void:
 	root.add_child(yards)
 	yards.setup(world,self)
 	StartupTrace.mark("scenery: yards")
+	preload("res://game/water_mat.gd").prepare(_noise_tex)
+	preload("res://game/sight_lines.gd").prepare(world,_signal_places,speed_boards.jobs,lineside.jobs) # what nothing planted may hide (docs/track-edges.md)
 	preload("res://game/signal_asset.gd").prepare();FeatherView.warm() # read back from the renderer: not in play
 	if DisplayServer.get_name()!="headless":road_traffic=preload("res://game/geographic_road_traffic.gd").new();road_traffic.setup(self)
 	performance=preload("res://game/performance_profile.gd").settings()
@@ -287,6 +296,7 @@ func build(w: RailWorld,parent: Node3D) -> void:
 ## (5 Dec 2026, V011 south of Kuzhithurai, the same frame in every run).
 const OwnThread := preload("res://game/own_thread.gd") # long jobs, not in the shared pool
 var _underpass_task := -1
+var _underpass_done := 0 # when it was seen done, ms
 var _underpass_found := {}
 var _underpass_geo
 var _underpass_asked := {}
@@ -294,9 +304,14 @@ var _underpass_cell := Vector2i(1<<30,0)
 func _warm_underpasses(focus: Vector3) -> void:
 	if _underpass_task>=0:
 		if not OwnThread.is_task_completed(_underpass_task):return
-		OwnThread.wait_for_task_completion(_underpass_task);_underpass_task=-1
-		preload("res://game/geographic_earthworks.gd").adopt(geo,_underpass_found)
-		_underpass_found={}
+		# What it found is used at once; its thread, of low priority, is given a second to leave
+		# before it is joined (R137's trial package stood 26 ms here in two drives of six).
+		if _underpass_done==0:
+			_underpass_done=Time.get_ticks_msec()
+			preload("res://game/geographic_earthworks.gd").adopt(geo,_underpass_found)
+			_underpass_found={}
+		if Time.get_ticks_msec()-_underpass_done<1000:return
+		OwnThread.wait_for_task_completion(_underpass_task);_underpass_task=-1;_underpass_done=0
 	var cell:=Vector2i(floori(focus.x/512),floori(focus.z/512))
 	if cell==_underpass_cell:return
 	_underpass_cell=cell
@@ -1028,14 +1043,19 @@ func update() -> void:
 	FadePrograms.tidy()
 	mark=_part("retire",mark)
 	if hang_watch!=null:hang_watch.at("stream_points")
-	for id in loaded:
-		if not loaded[id].node.visible:continue
-		var chunk: Dictionary=loaded[id]
-		if chunk.has("adapter"):
-			var adapter=chunk.adapter
-			for node in adapter.graph.switches:
-				adapter.graph.switches[node].reversed=world.graph.switches[node].reversed
-			adapter.update_points()
+	# A quarter of the tiles a frame are asked whether points have been thrown; the blades of those
+	# tiles then move in every frame until they lie. (Every blade in every frame was .7 ms at Shoranur.)
+	# (Most tiles have no points: which have is looked up four times a second.)
+	if _view_tick%16==0:_with_points=loaded.values().filter(func(c):return c.has("adapter") and not c.adapter.graph.switches.is_empty())
+	var turn:=_view_tick
+	for chunk: Dictionary in _with_points:
+		if not is_instance_valid(chunk.node) or not chunk.node.visible:continue
+		var adapter=chunk.adapter
+		turn+=1
+		if turn%4!=0 and not adapter.points_moving:continue
+		for node in adapter.graph.switches:
+			adapter.graph.switches[node].reversed=world.graph.switches[node].reversed
+		adapter.update_points()
 	mark=_part("points",mark)
 	_view_tick+=1
 	if _view_tick%6==0:

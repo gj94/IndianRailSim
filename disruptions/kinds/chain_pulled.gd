@@ -29,6 +29,7 @@ func pick(w: RailWorld, ctx: Dictionary) -> Dictionary:
 	for t: Train in Places.running(w, ctx.get("train", "")):
 		var tt = t.timetable
 		if tt.index >= tt.stops.size() - 1: continue # on its way to its last call
+		if preload("res://sim/stock/ported_stock.gd").light_engine(t.stock_kind): continue # nobody aboard to pull it
 		var calls := 0
 		for i in range(tt.index, tt.stops.size()):
 			if tt.planned_arrival(i) < w.clock_seconds() + 3600.0: calls += 1

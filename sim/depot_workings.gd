@@ -57,7 +57,7 @@ static func update(w, t: Train) -> void:
 		t.depot={phase="unloading",release=w.clock_seconds()+UNLOAD_SECONDS}
 		t.controller=-1.0
 	if w.clock_seconds()<t.depot.release:
-		t.status="Service complete · waiting for a reachable depot berth" if t.depot.get("waiting",false) else "Service complete · unloading before depot"
+		t.status="Service complete · waiting for a reachable depot berth" if t.depot.get("waiting",false) else ("Service complete · going to the depot soon" if preload("res://sim/stock/ported_stock.gd").light_engine(t.stock_kind) else "Service complete · unloading before depot")
 		return
 	if preload("res://sim/passenger_service.gd").departure_blocked(t):return
 	if preload("res://sim/passenger_service.gd").awaiting_doors(w,t):
@@ -133,7 +133,7 @@ static func _platform_wanted(w, t: Train, here: Dictionary, choice: Dictionary) 
 		if other == t or other.timetable == null or other.timetable.stops.size() < 2: continue
 		if other.lifecycle != "scheduled" and other.depot.get("phase", "") != "positioning": continue
 		var origin: Dictionary = other.timetable.stops[0]
-		if origin.has("boundary") or str(origin.block).get_slice("_P", 0) != here.code: continue
+		if origin.has("boundary") or preload("res://sim/line_frames.gd").call_code(origin) != here.code: continue
 		if other.timetable.departure - w.clock_seconds() > START_NEEDS + turn_seconds + 120.0: continue
 		# On its way to a platform already.
 		if other.lifecycle != "scheduled" and (other.speed > .1 or other.path.any(func(p): return not w.depots.has(p.edge))): continue

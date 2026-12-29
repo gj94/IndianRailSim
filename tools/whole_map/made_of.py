@@ -64,7 +64,11 @@ def key(made, part):
 
 
 def words(made, part):
-    return "not noted" if made is None else made[part]["commit"] + (f" ({made[part]['signature']})" if part == "map" else "")
+    if made is None:
+        return "not noted"
+    if part == "pack" and made[part]["commit"] == "not in git":     # a copy given to a run: its content says which
+        return f"{made[part]['file']} {made[part]['content']}"
+    return made[part]["commit"] + (f" ({made[part]['signature']})" if part == "map" else "")
 
 
 if __name__ == "__main__":

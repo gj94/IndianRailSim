@@ -17,6 +17,7 @@ static func faces(c,feature: Dictionary) -> Array:
 			# Ordinary banks already meet the water. Only repair a real dry-land
 			# height deficit, not the sub-cell interpolation at a normal shoreline.
 			if minf(c._ground(a.x+side.x*.5,a.y+side.y*.5),c._ground(b.x+side.x*.5,b.y+side.y*.5))>=water.height-.4:continue
+			if water_goes_on(c,feature,(a+b)*.5+side*.6,water.height):continue
 			var centre: Vector2=(a+b)*.5+Vector2(c.origin.x,c.origin.z)
 			if Stations.contains(c.geo.station_sites,centre.x,centre.y):continue
 			var rail_distance: float=c.geo.nearest_rail(centre.x,centre.y).distance
@@ -28,6 +29,12 @@ static func faces(c,feature: Dictionary) -> Array:
 			if minf(dry_a,dry_b)>=water.height-.2:continue
 			result.append({a=a,b=b,low_a=minf(dry_a,water.height)-.25,low_b=minf(dry_b,water.height)-.25,top=water.height+.16,side=side,rail_distance=rail_distance})
 	return result
+
+## Whether another water of the map lies there, as high: the two are one lake, with no wall between them.
+static func water_goes_on(c,feature: Dictionary,at: Vector2,level: float) -> bool:
+	for other in c.water_levels:
+		if other.geometry!=feature.geometry and other.height>level-.1 and c._inside(at,other.geometry):return true
+	return false
 
 static func road_clear(c,a: Vector2,b: Vector2) -> bool:
 	if c.water_bank_roads==null:

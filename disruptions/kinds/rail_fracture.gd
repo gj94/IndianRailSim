@@ -28,7 +28,7 @@ func pick(w: RailWorld, ctx: Dictionary) -> Dictionary:
 		var ahead: Dictionary = tracks.pop_at(ctx.rng.randi_range(0, tracks.size() - 1))
 		var place := place_at(w, ahead.edge)
 		if place.is_empty(): continue
-		fair.append([.1 + pow(Roads.calls_booked(w, 3000.0, func(stop): return stop.direction == ahead.dir and str(stop.block).get_slice("_P", 0) == place.held_at), 2), place])
+		fair.append([.1 + pow(Roads.calls_booked(w, 3000.0, func(stop): return stop.direction == ahead.dir and preload("res://sim/line_frames.gd").call_code(stop) == place.held_at), 2), place])
 	return Roads.drawn(fair, ctx.rng) if not fair.is_empty() else {}
 
 ## {} when trains could not wait there out of the way of others.

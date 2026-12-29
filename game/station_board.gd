@@ -50,29 +50,49 @@ static func delay(t: Train, now: float) -> float:
 ## calls (train id -> the indices of its calls there)}. Reading every call of every
 ## train took 5 ms a time on the 463-service day, and the boards and the announcer
 ## asked four times in one frame every two seconds near a station (a 25 ms hitch,
-## 13 Dec 2026). The list is read afresh every CALLS_FOR seconds of the railway's
-## clock, for another world, or when trains come or go; a call moved to another
-## platform of the same station stays on it, and each call's road is read at the time.
+## 13 Dec 2026). On the 733-service day reading them all again every CALLS_FOR seconds was
+## most of a frame of up to 111 ms. So the list is kept up a share at a time: what each
+## question re-reads is that part of the trains whose turn has come since the last, and no
+## train is older than CALLS_FOR seconds of the railway's clock. All at once only at first, for
+## another world, or after a longer pause; trains that come or go are read or dropped when
+## they do. A call moved to another platform of the same station stays on it, and each
+## call's road is read at the time.
 const CALLS_FOR := 30.0
 static var _found := {}
 static func _calls(world, st: Dictionary, now: float) -> Dictionary:
 	var key: String=st.code
 	var had: Dictionary=_found.get(key,{})
-	if not had.is_empty() and had.world==world.get_instance_id() and had.count==world.trains.size() and absf(now-had.at)<CALLS_FOR:return had
-	if _found.size()>8:_found.clear()
-	var roads:={}
-	for road in st.platform_tracks:roads[road]=true
-	var calls:={}
-	for id in world.trains:
-		var tt=schedule(world.trains[id])
-		if tt==null:continue
-		var here:=PackedInt32Array()
-		for i in tt.stops.size():
-			if roads.has(tt.stops[i].block):here.append(i)
-		if not here.is_empty():calls[id]=here
-	had={world=world.get_instance_id(),count=world.trains.size(),at=now,roads=roads,calls=calls}
-	_found[key]=had
+	if had.is_empty() or had.world!=world.get_instance_id() or now<had.at or now-had.at>=CALLS_FOR:
+		if _found.size()>8:_found.clear()
+		had={world=world.get_instance_id(),at=now,owed=0.0,turn=0,ids=world.trains.keys(),roads={},calls={}}
+		for road in st.platform_tracks:had.roads[road]=true
+		for id in had.ids:_read_calls(world,had,id)
+		_found[key]=had
+		return had
+	var now_there: Array=world.trains.keys()
+	if now_there!=had.ids:
+		var known:={}
+		for id in had.ids:
+			known[id]=true
+			if not world.trains.has(id):had.calls.erase(id)
+		for id in now_there:
+			if not known.has(id):_read_calls(world,had,id)
+		had.ids=now_there
+	if now>had.at and not had.ids.is_empty():
+		had.owed+=(now-had.at)/CALLS_FOR*had.ids.size();had.at=now
+		var share:=mini(ceili(had.owed),had.ids.size());had.owed-=share
+		for k in share:_read_calls(world,had,had.ids[(had.turn+k)%had.ids.size()])
+		had.turn=(had.turn+share)%had.ids.size()
 	return had
+
+static func _read_calls(world,had: Dictionary,id) -> void:
+	had.calls.erase(id)
+	var tt=schedule(world.trains[id])
+	if tt==null or preload("res://sim/stock/ported_stock.gd").light_engine(world.trains[id].stock_kind):return # nobody can board an engine alone
+	var here:=PackedInt32Array()
+	for i in tt.stops.size():
+		if had.roads.has(tt.stops[i].block):here.append(i)
+	if not here.is_empty():had.calls[id]=here
 
 ## What a board says when it has no rows: a station no train of the day calls at (every
 ## station of the Dindigul and Pollachi lines) says so, not "in the next four hours".
@@ -101,30 +121,41 @@ static func rows(world, code: String, kind: String, now: float, platform: int=0)
 			if i>=tt.stops.size() or not found.roads.has(tt.stops[i].block):continue
 			if departures and i==tt.stops.size()-1:continue
 			if not departures and i==0:continue
+			# (Whether it is listed at all first: lateness and calling points take most of the time.)
+			if not _listed(t,tt,i,departures,now):continue
+			if platform>0 and platform_number(st,_road(st,t,tt,i))!=platform:continue
 			if late<0.0:late=delay(t,now)
 			var row:=_row(world,st,t,tt,i,departures,late,now)
 			if row.is_empty():continue
-			if platform>0 and row.platform!=platform:continue
 			result.append(row)
 	result.sort_custom(func(a,b):return a.expected<b.expected if a.expected!=b.expected else a.id.naturalnocasecmp_to(b.id)<0)
 	return result
 
+## Finished calls drop off after a short hold, and those far ahead are not shown yet.
+static func _listed(t: Train, tt, i: int, departures: bool, now: float) -> bool:
+	var booked: float=tt.planned_departure(i) if departures else tt.planned_arrival(i)
+	var arrived: float=tt.actual_arrivals[i]
+	var departed: float=tt.actual_departures[i]
+	if departed>=0 and now-departed>DEPARTED_HOLD:return false
+	if not departures and arrived>=0 and (i==tt.stops.size()-1 and now-arrived>ARRIVED_HOLD):return false
+	if not departures and departed>=0:return false
+	if tt.stops[i].get("skipped",false) and now-booked>DEPARTED_HOLD:return false
+	if booked-now>HORIZON:return false
+	return not (t.lifecycle=="stored" and departed<0 and arrived<0)
+
+## The road of a call: a train standing in this station shows the platform it actually used.
+static func _road(st: Dictionary, t: Train, tt, i: int) -> String:
+	if t.lifecycle=="active" and not t.path.is_empty() and t.path[0].edge in st.platform_tracks and tt.index==i and tt.at_stop:
+		return t.path[0].edge
+	return tt.stops[i].block
+
+## The row of a call that is `_listed`; {} for one that has become overdue off the board.
 static func _row(world, st: Dictionary, t: Train, tt, i: int, departures: bool, late: float, now: float) -> Dictionary:
 	var booked: float=tt.planned_departure(i) if departures else tt.planned_arrival(i)
 	var arrived: float=tt.actual_arrivals[i]
 	var departed: float=tt.actual_departures[i]
 	var skipped: bool=tt.stops[i].get("skipped",false)
-	# Drop finished rows after a short hold, and far-future rows.
-	if departed>=0 and now-departed>DEPARTED_HOLD:return {}
-	if not departures and arrived>=0 and (i==tt.stops.size()-1 and now-arrived>ARRIVED_HOLD):return {}
-	if not departures and departed>=0:return {}
-	if skipped and now-booked>DEPARTED_HOLD:return {}
-	if booked-now>HORIZON:return {}
-	if t.lifecycle=="stored" and departed<0 and arrived<0:return {}
-	var road: String=tt.stops[i].block
-	# A train standing in this station shows the platform it actually used.
-	if t.lifecycle=="active" and not t.path.is_empty() and t.path[0].edge in st.platform_tracks and tt.index==i and tt.at_stop:
-		road=t.path[0].edge
+	var road:=_road(st,t,tt,i)
 	var expected: float
 	var status: String
 	if departures:

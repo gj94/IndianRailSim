@@ -63,6 +63,13 @@ class Run:
         """(station a wait counts by, out at a signal?, words). On a station's road it is that station; out on the
         line or at a junction's cabin it is the station the train waits for: the next on its way, halts too."""
         r, block = self.day.railway, w["station"]
+        # Until 27 Dec 2026 the recorder cut "PLL_PGT_D6" to "PLL" where the next station begins with P. Such a wait is
+        # known by its signal, and by the train never having stood at that station for so long.
+        signal = w.get("signal_id") or ""
+        if signal.startswith(block + "_P") and not any(r.at.get(x[0]) == block and len(x) > 2 and x[2] - x[1] >= w["seconds"] - 4 for x in self.passages.get(w["id"], ())):
+            block = signal.split("-")[0]
+        if "_PORTAL_" in block and block.split("_")[0] in r.stations:
+            return block.split("_")[0], True, f"the border before {r.name(block.split('_')[0])}"
         if block in r.stations and not r.stations[block]["cabin"]:
             return block, False, r.name(block)
         if "_DEPOT_" in block and block.split("_")[0] in r.stations:

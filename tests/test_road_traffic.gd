@@ -239,3 +239,31 @@ func test_buffers_are_laid_out_as_the_multimesh_reads_them():
 	for i in Sim.STRIDE:
 		if absf(data[i]-reference[i])>1e-4:return "float %d is %.3f, the MultiMesh has %.3f" % [i,data[i],reference[i]]
 	return true
+
+## Beside water the ground slopes down to it. The traffic drives on that drawn ground, not on the terrain data, which left
+## cars and parked motorcycles up to 5 m in the air.
+func test_vehicles_by_water_stand_on_the_drawn_ground():
+	const Lanes := preload("res://game/road_traffic_lanes.gd")
+	const Chunk := preload("res://game/geographic_scenery_chunk.gd")
+	const Foundations := preload("res://game/geographic_foundations.gd")
+	var Map := preload("res://sim/layouts/kerala_coast.gd"); Map.todays_railway(false)
+	var w = Map.build(true)
+	var geo = preload("res://game/geographic_data.gd").new(w.scenery.route); geo.install_railway(w)
+	geo.road_profiles = preload("res://game/geographic_road_profiles.gd").new()
+	Map.todays_railway(true)
+	var points := 0; var off := 0; var most := 0.0
+	for at: Vector2 in [Vector2(-10040, -60436), Vector2(6511, -86765), Vector2(-3132, -43781), Vector2(3765, 55150), Vector2(118254, 195164)]:
+		var key := Vector2i(floori(at.x/512), floori(at.y/512)); var fs: Array = geo.tile(key).get("features", [])
+		var c = Chunk.new(geo, {}, null); c.origin = Vector3(key.x*512, 0, key.y*512); c.tile_features = fs
+		for f in fs:
+			if f.kind == "water": c.water_levels.append({geometry = f.geometry, height = f.get("water_height", 0.0)})
+		c._index_shores()
+		for piece: Dictionary in Lanes.build(geo, key).pieces:
+			for lane: Dictionary in piece.lanes:
+				if not lane.walk or not lane.stops.is_empty(): continue
+				for p: Vector3 in lane.pts:
+					if not Rect2(0, 0, 512, 512).has_point(Vector2(p.x, p.z)): continue
+					if not geo.road_profiles.sample(piece.way, Vector2(p.x + c.origin.x, p.z + c.origin.z)).is_empty(): continue
+					var gap := absf(p.y - Foundations.surface_height(c._ground, p.x, p.z) - .07)
+					points += 1; off += int(gap > .3); most = maxf(most, gap)
+	return true if points > 100 and off == 0 else "%d of %d points off the ground, by %.1f m at most" % [off, points, most]

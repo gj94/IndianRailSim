@@ -17,7 +17,7 @@ var enabled := false
 ## Status groups (constants, not literals built on every check).
 const WAITING_STATUSES := ["waiting", "held", "blocked"]
 const NOTICE_STATUSES := ["waiting", "held", "blocked", "attention"]
-var rules := {own_road=true,start_road=true,start_way_out=true,precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true,rake_gap=true,vb_close=true,vb_path=true,vb_not_behind=true,hold_from_home=true,road_given_ahead=true,crossing_vb_wait=true,vb_beside=true,way_out=true,turn_kept=true,crossing_booked=true,room_kept=true,ends_here=true,hold_bound=true,short_main=true,loop_for_hold=true,keep_if_coming=true,another_open=true,open_ring=true,roads_agree=true,loop_between=true,rake_admitted=true,plan_platform=true,plan_stalled=true}
+var rules := {ends_anywhere=true,own_lead=true,near_call=true,rake_in=false,longer_first=true,own_road=true,start_road=true,start_way_out=true,precedence=true,tier_aging=true,unblocker=false,overtake_road=true,mutual_lock=true,overtake_departs=true,stopper_loop=true,depot_starts=true,crossing_wait_cap=true,run_through=true,overtake_loss=true,crossing_outsider_wait=true,crossing_late_opponent=false,serving_side=true,section_release=true,crossing_opponent_ready=false,stock_escape=true,crossing_queue=false,follow_main=true,overtake_worth=true,hold_limits=true,booked_passers=true,vb_first=true,leg_keep_clear=true,vb_near=true,rake_gap=true,vb_close=true,vb_path=true,vb_not_behind=true,hold_from_home=true,road_given_ahead=true,crossing_vb_wait=true,vb_beside=true,way_out=true,turn_kept=true,crossing_booked=true,room_kept=true,ends_here=true,hold_bound=true,short_main=true,loop_for_hold=true,keep_if_coming=true,another_open=true,open_ring=true,roads_agree=true,loop_between=true,rake_admitted=true,plan_platform=true,plan_stalled=true}
 var interval := INTERVAL
 var manual_service := ""
 var hold_maruthur := false
@@ -147,16 +147,20 @@ func _cycle_slice(w, whole: bool) -> void:
 		# their second, so the order is by priority, highest first, then by id, as
 		# the comparison used to ask, and ids are unique, so no sort can order the
 		# rows any other way.
+		# Rule longer_first: between the two, how long each has waited. Trains of one category all
+		# stand at its top after some minutes, and by id alone L132 left Sasthankotta before L143,
+		# which had come 11 min earlier.
+		var longer: bool = rules.get("longer_first", false)
 		var rows: Array = []
 		var several: bool = Planner._network(w)
 		for s: Train in services:
 			var priority: float = _effective_priority(w, s)
 			if several and s.depot.get("phase", "") == "positioning": priority = _rake_priority(w, s, priority)
-			rows.append([-priority, s.id])
+			rows.append([-priority, -waited_seconds(w, s) if longer else 0.0, s.id])
 		rows.sort()
 		var ids: Array = []
 		ids.resize(rows.size())
-		for i: int in rows.size():ids[i] = rows[i][1]
+		for i: int in rows.size():ids[i] = rows[i][2]
 		_cycle.ids = ids
 		_cycle.per = maxi(1,ceili(float(services.size())/maxi(1,spread)))
 		if w.profile_enabled:stamp=w._profile_phase("d.holds_and_sort",stamp)
@@ -668,13 +672,16 @@ func _evaluate(w, t: Train, route_trains: bool, approach: Dictionary = {}) -> Di
 		# Rule vb_path (13 Dec 2026): the same for any slower train against a Vande Bharat
 		# that can take its road now. A mail arriving at Kollam to end its run had its route
 		# across the Down line set while a Vande Bharat stood ready to leave southwards: 12 min.
+		# Rule rake_in (28 Dec 2026): and for the rake of an ended service on its way into the
+		# depot against every train of a higher priority. See _rake_waits.
 		elif rules.get("vb_path",false) and t.dispatch_priority<90:
+			var floor: int=t.dispatch_priority+1 if rules.get("rake_in",false) and preload("res://sim/depot_workings.gd").active(t) else 90
 			# Double line only: on single line the crossing plans decide who moves.
 			var into: String=""
 			for option in w.route_options(ns.id):
 				if option.destination == best.destination:
 					into=str(option.edges[-1].edge); break
-			var vb: String="" if _single_line_at(w,t,into) else _rake_waits(w,t,ns.id,best,90)
+			var vb: String="" if _single_line_at(w,t,into) else _rake_waits(w,t,ns.id,best,floor)
 			# And never longer than VB_YIELD_MAX at one signal, whatever the reason the
 			# Vande Bharat has not come: a yield that cannot end must not exist.
 			var since: Dictionary=_vb_yield.get(t.id,{})
@@ -894,7 +901,12 @@ func _start_held_for_vb(w, t: Train) -> String:
 ## the rake's. From RAKE_MUST_GO before its own departure the rake goes anyway.
 const RAKE_GAP_SECONDS := 150.0
 const RAKE_MUST_GO := 300.0
-## `floor` (vb_path): only trains of that priority and more are waited for, and only where
+## Rule rake_in (28 Dec 2026, off until judged on whole windows): that covers a rake coming out only. On the third edition's
+## calm day the rakes going in after their run cost the booked trains three times as much:
+## 202 min of waiting in signals and stations against 69. They have no departure of their
+## own to keep, so they give way as vb_path does: only for a train whose road can be set
+## now and that is not held itself, and at most VB_YIELD_MAX at one signal.
+## `floor` (vb_path, rake_in): only trains of that priority and more are waited for, and only where
 ## their road can be set now (so a train never waits for one that is itself waiting for it).
 func _rake_waits(w, t: Train, source: String, best: Dictionary, floor: int = -1) -> String:
 	if t.timetable == null or (floor < 0 and t.timetable.departure - w.clock_seconds() < RAKE_MUST_GO):return ""

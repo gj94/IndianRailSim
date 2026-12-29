@@ -141,3 +141,39 @@ func test_houses_keep_off_the_whole_width_of_a_deck():
 						looked+=1
 						if tile.mapped_road_clearance.clear_polygon(PackedVector2Array([edge,edge+Vector2(.1,0),edge+Vector2(.1,.1)]),.05):return "%s: a house could stand in the edge of the deck at %s" % [way,edge+here]
 	return true if looked>50 else "only %d places looked at" % looked
+
+## Where two raised roads meet, footpath and barrier go round the corner without a break: the edge turns by less than 50
+## degrees from one point to the next, and does not jump in height. Both roads leave their own barriers out there.
+func test_the_edge_goes_round_the_corner_between_raised_roads():
+	const Corners := preload("res://game/road_corners.gd")
+	const Shifts := preload("res://game/road_shifts.gd")
+	const Works := preload("res://game/road_bridge_works.gd")
+	const Surface := preload("res://game/geographic_road_surface.gd")
+	var Map:=preload("res://sim/layouts/kerala_coast.gd");Map.todays_railway(false)
+	var w=Map.build(true)
+	var geo=preload("res://game/geographic_data.gd").new(w.scenery.route);geo.install_railway(w)
+	geo.road_profiles=preload("res://game/geographic_road_profiles.gd").new()
+	Map.todays_railway(true)
+	Works._load()
+	var tiles:={}
+	for way: String in Works._ways:
+		for run: Dictionary in Works._ways[way]:
+			var at: Vector2=run.bounds.get_center();tiles[Vector2i(floori(at.x/512),floori(at.y/512))]=true
+	var made:=0;var wrong:=[];var keys:=tiles.keys();keys.sort()
+	for i in range(0,keys.size(),4):
+		var key: Vector2i=keys[i]
+		var c=preload("res://game/geographic_scenery_chunk.gd").new(geo,{},null);c.origin=Vector3(key.x*512,0,key.y*512);c.tile_features=geo.tile(key).get("features",[])
+		var halves:={}
+		for f: Dictionary in c.tile_features:
+			if f.kind=="road":halves[f.id]=Surface.width_of(f.tags)*.5
+		for corner: Dictionary in Shifts.corners(key):
+			if not halves.has(corner.a) or not halves.has(corner.b):continue
+			var edge:=Corners.raised(c,corner,halves[corner.a],halves[corner.b])
+			if edge.is_empty():continue
+			made+=1
+			if not Corners.openings(c).has(corner.a) or not Corners.openings(c).has(corner.b):wrong.append("no opening %s" % (corner.points[0]+Vector2(key*512)))
+			for k in range(1,edge.points.size()):
+				if absf((edge.out[k-1] as Vector2).angle_to(edge.out[k]))>deg_to_rad(50) or absf(edge.heights[k]-edge.heights[k-1])>.6:
+					wrong.append("%s at %.0f,%.0f" % [corner.a,corner.points[0].x+key.x*512,corner.points[0].y+key.y*512]);break
+	print("raised corners ",made,", with a break ",wrong.size()," ",wrong.slice(0,10))
+	return true if made>40 and wrong.size()<=made/50 else "%d of %d corners break: %s" % [wrong.size(),made,wrong.slice(0,5)]

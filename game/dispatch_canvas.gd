@@ -43,6 +43,12 @@ var show_blocks := true
 var last_labels: Array = []
 var hidden_labels := 0
 
+## A platform road is `<station>_P<number>`. The open line to a station whose code starts with P has "_P" in
+## its name too (AAM_PKQ_M0) and is none.
+static func platform_road(id: String) -> bool:
+	var at := id.rfind("_P")
+	return at > 0 and id.substr(at + 2).is_valid_int()
+
 func _ready() -> void:
 	focus_mode=Control.FOCUS_ALL
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -394,7 +400,7 @@ func _draw() -> void:
 		draw_line(lamp+Vector2(sig.dir*8,4),lamp+Vector2(sig.dir*12,0),color,2)
 		if sid==selected or sid==destination:draw_arc(lamp,10,0,TAU,24,TEXT,2,true)
 		if span<4000 or sid==selected:
-			var caption: String=sid.get_slice("-",1) if "_P" in sig.edge else sid
+			var caption: String=sid.get_slice("-",1) if platform_road(sig.edge) else sid
 			_text(lamp+Vector2(17 if sig.dir>0 else -62,4),caption,color,11)
 		_hits.append({key="signal:"+sid,kind="signal",id=sid,rect=Rect2(lamp-Vector2(12,12),Vector2(24,24)),p=lamp})
 	for id in world.graph.nodes:

@@ -35,3 +35,48 @@ func test_the_cutting_is_still_made_under_the_bridge_itself():
 			if not rail.bridge or rail.distance > 3.0: continue
 			deepest = maxf(deepest, float(rail.height) - geo.ground_at(x, z))
 	return true if deepest >= 6.0 else "headroom under the Kayamkulam bridge is %.1f m" % deepest
+
+func test_beside_water_a_road_under_the_railway_stays_dry_or_ends():
+	# As tools/maps/road_surfaces.py: by the canals of Kochi the trench would lie under the water, and there is no room
+	# between the water and the girders. Nothing is dug there; the roads end on both sides.
+	var w := Layout.build()
+	var geo = preload("res://game/geographic_data.gd").new(w.scenery.route)
+	geo.install_railway(w)
+	var Earth := preload("res://game/geographic_earthworks.gd")
+	for at in [Vector2(530.8, 2275.6), Vector2(107.2, 1874.6), Vector2(1619.0, 8559.9)]:
+		var level: float = Earth.water_near(geo, at)
+		if level < -1.0: return "no water beside %s" % at
+		for road in Earth.underpass_roads(geo, Vector2i((at / 512).floor())):
+			if road.crossing.distance_to(at) < 20: return "a road is dug at %s, the water beside it is at %.1f" % [at, level]
+	# By Chilavannur Lake there is room: the road goes through, dry, with its height bar.
+	var lake := Vector2(940.6, 2723.9)
+	var kept: Array = Earth.underpass_roads(geo, Vector2i(1, 5)).filter(func(r): return r.crossing.distance_to(lake) < 20)
+	if kept.is_empty() or not kept[0].low: return "the road at %s does not go through" % lake
+	var floor_y: float = kept[0].rail_y - Earth.UNDERPASS_DEPTH
+	if absf(floor_y - Earth.water_near(geo, lake) - .3) > .01: return "its floor is at %.2f" % floor_y
+	# Its cutting goes on along the road it leads into: no cliff between the two.
+	var before := INF
+	for x: Vector2 in [Vector2(936.9, 2729.7), Vector2(934, 2733.6), Vector2(930.6, 2735.1), Vector2(926.3, 2735.8), Vector2(922.1, 2734.8)]:
+		var h: float = geo.ground_at(x.x, x.y)
+		if before < INF and absf(h - before) > 1.5: return "a step of %.1f m at %s" % [h - before, x]
+		before = h
+	# Away from water nothing changes (Kayamkulam).
+	if Earth.water_near(geo, Vector2(23920, 87391)) != -INF: return "water at Kayamkulam's bridge"
+	return true
+
+func test_the_height_bar_stands_where_a_road_ends_soon():
+	var Over := preload("res://game/crossing_dressing_over.gd")
+	# A skew bridge: its far corner is 20 m off, the road leaves it after 5 m and ends after 9.
+	var ring := PackedVector2Array([Vector2(-20, -5), Vector2(20, -5), Vector2(20, 5), Vector2(-20, 5)])
+	var road := [Vector2(0, -40), Vector2(0, 9)]
+	var out: float = Over._way_out(road, 1, Vector2.ZERO, 1, ring, 20.0)
+	if absf(out - 5) > .6: return "the road leaves the bridge after %.1f m" % out
+	return not Over._walk(road, 1, Vector2.ZERO, 1, out + 2.5).is_empty() or "no room for the bar"
+
+func test_the_wall_of_a_low_road_stands_on_the_side_of_the_water():
+	var Over := preload("res://game/crossing_dressing_over.gd")
+	var lake := {corner = Vector2.ZERO, feature = {kind = "water", water_height = 1.0,
+		geometry = {type = "Polygon", coordinates = [[[5, 0], [50, 0], [50, 50], [5, 50], [5, 0]]]}}}
+	if Over._wet_sides([lake], Vector2(1, 25), Vector2(2.5, 0)) != [1]: return "not at the lake alone"
+	if Over._wet_sides([lake], Vector2(-30, 25), Vector2(2.5, 0)) != []: return "a wall far from the lake"
+	return true

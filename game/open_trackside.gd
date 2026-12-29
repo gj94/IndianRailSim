@@ -19,6 +19,7 @@ const Occupancy := preload("res://game/geographic_scenery_occupancy.gd")
 const Styles := preload("res://game/house_styles.gd")
 const Towns := preload("res://game/kerala_towns.gd")
 const StationSites := preload("res://game/coastal_station_sites.gd")
+const Gates := preload("res://game/geographic_level_crossings.gd")
 enum {HOUSE,ANNEXE,SHED,HALL,SHOP,BLOCK}
 ## The kinds of tree the data names (tools/maps/open_trackside_trees.py NAMES).
 enum {ANY,COCONUT,ARECA,PALMYRA,BANANA,JACKFRUIT,MANGO,RUBBER,TEAK,NEEM,THORN,RAIN_TREE,TAMARIND,CASUARINA,BAMBOO,GARDEN,SHRUB,FOREST,BANYAN,MANGROVE,CASHEW}
@@ -29,6 +30,7 @@ const REACH := 300.0     # houses are drawn whole to this far from the line, bey
 const MESH_RAIL := 42.0  # trees nearer the line than this are models; farther out billboards
 const MESH_PALM := 80.0  # coconut palms, whose billboards look like blobs nearer than this (costs under 0.1 ms)
 const MESH_YARD := 18.0  # the same beside yard and depot roads, which no journey runs along
+const GATE_CLEAR := 1.0  # a house nearer than this to the road that leads up to a level crossing is left out
 const PALM_CLEAR := 4.7  # a trunk with a crown stands this far beyond the track envelope at least
 
 static var enabled := OS.get_environment("TRAIN_GAME_NO_OPEN_TRACKSIDE")!="1"
@@ -193,10 +195,11 @@ static func _refused(c,b: Dictionary,ring: PackedVector2Array,origin: Vector2) -
 	if StationSites.intersect(c.geo.station_sites,ring,c.origin):return "station"
 	if not c.mapped_rail_clearance.clear_polygon(ring,1.0):return "siding"
 	if not c.mapped_road_clearance.clear_polygon(ring,.05):return "road"
+	var there:=PackedVector2Array()
+	for p in ring:there.append(p+origin)
+	if Gates.by_gate_road(there,GATE_CLEAR):return "gate"
 	if c.geo.vegetation_clearance!=null:
-		var absolute:=PackedVector2Array()
-		for p in ring:absolute.append(p+origin)
-		if not c.geo.vegetation_clearance.clear_polygon(absolute,2.4):return "track"
+		if not preload("res://game/platform_back.gd").leaves(c.geo.vegetation_clearance,there,2.4):return "track"
 	var low:=INF;var high:=-INF
 	for p in ring:
 		var h: float=c._ground(p.x,p.y)

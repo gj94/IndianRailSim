@@ -6,6 +6,7 @@ extends RefCounted
 ## faces that light up at night. Island platforms are furnished once.
 const Lighting := preload("res://game/station_lighting.gd")
 const Dressing := preload("res://game/station_dressing.gd")
+const Kit := preload("res://game/station_life_kit.gd")   # (its models stand in these places when they are there)
 const BLUE := Color(.07,.21,.44)
 const DARK := Color(.07,.075,.08)
 const STEEL := Color(.55,.57,.56)
@@ -63,12 +64,14 @@ static func draw(batch,root: Node3D,graph: TrackGraph,station: Dictionary,face: 
 		if nominal>=5.2:
 			var at: Dictionary=frame.call(mid+half*.42,0.0)
 			if claim.call(at.p,6.0) and not bridge.call(mid+half*.42):
-				if Dressing.on():Dressing.tea_stall(batch,at)
+				if Kit.on():pass
+				elif Dressing.on():Dressing.tea_stall(batch,at)
 				else:_tea_stall(batch,at)
 		if nominal>=4.2:
 			var at: Dictionary=frame.call(mid-half*.46,0.0)
 			if claim.call(at.p,6.0) and not bridge.call(mid-half*.46):
-				if Dressing.on():Dressing.water(batch,at)
+				if Kit.on():pass
+				elif Dressing.on():Dressing.water(batch,at)
 				else:_water_booth(batch,at)
 	# Benches and bins between lamp posts on the open platform.
 	var posts:=Lighting.post_positions(span,mid,half)
@@ -79,25 +82,27 @@ static func draw(batch,root: Node3D,graph: TrackGraph,station: Dictionary,face: 
 		var reach: float=maxf(0,(span.y-span.x)*.5-28)
 		for s: float in [posts[0],posts[-1]]:
 			if bridge.call(s) or absf(s-(board_mid-reach))<5.0 or absf(s-(board_mid+reach))<5.0:continue
-			var at: Dictionary=frame.call(s,0.0)
+			var at: Dictionary=frame.call(s,preload("res://game/station_platform_civil.gd").post_lateral(graph,face,s)-2.02-width*.5)
 			Dressing.end_number_board(batch,root,at,-at.right*side,number)
 	var bench_across:=bench_lateral(face)-2.02-width*.5
 	for k in range(posts.size()-1):
 		if k%2==1:continue
 		var s: float=(posts[k]+posts[k+1])*.5
-		if posts[k+1]-posts[k]>40 or bridge.call(s):continue
+		if posts[k+1]-posts[k]>40 or bridge.call(s) or no_bench(graph,face,s):continue
 		var at: Dictionary=frame.call(s,bench_across)
 		# Back-to-back island benches are two benches, a hand's width apart.
 		if not island and not claim.call(at.p,4.0):continue
 		if island:
 			# Backrest towards the midline, seat facing this face's track.
 			at.basis=Basis.looking_at(at.f*side)
-		if Dressing.on():Dressing.bench(batch,at,station)
+		if Kit.on():pass
+		elif Dressing.on():Dressing.bench(batch,at,station)
 		else:_bench(batch,at)
 		if k%4==0:
 			var bins: Dictionary=frame.call(s+2.4,bench_across)
 			if island:bins.basis=at.basis
-			if Dressing.on():Dressing.bins(batch,bins)
+			if Kit.on():pass
+			elif Dressing.on():Dressing.bins(batch,bins)
 			else:_bins(batch,bins)
 
 ## Footprints of this face's open-platform furniture on the walker's map (platform_navigation):
@@ -127,10 +132,14 @@ static func footprints(graph: TrackGraph,station: Dictionary,face: Dictionary,be
 	for k in range(posts.size()-1):
 		if k%2==1:continue
 		var s: float=(posts[k]+posts[k+1])*.5
-		if posts[k+1]-posts[k]>40 or bridge.call(s):continue
+		if posts[k+1]-posts[k]>40 or bridge.call(s) or no_bench(graph,face,s):continue
 		out.append(Rect2(s-.9,lateral-.23,1.8,.46))
 		if k%4==0:out.append(Rect2(s+2.4-.45,lateral-.22,.9,.44))
 	return out
+
+## No floor for the bench at s and the bins beside it: an island that runs out between two roads.
+static func no_bench(graph: TrackGraph,face: Dictionary,s: float) -> bool:
+	return preload("res://game/station_platform_civil.gd").off_floor(graph,face,s-.9,s+2.85,bench_lateral(face)+.23)
 
 ## Bench centre, metres out from the track centre: the middle of a face, or on
 ## an island just in from the midline, back to back with the other face's.
@@ -286,25 +295,11 @@ static func luggage(batch,p: Vector3,size: Vector3,colour: Color,basis: Basis) -
 ## draws the deck, railings and stairs; this follows the same landings).
 static func footbridge_roof(batch,world: RailWorld,station: Dictionary,origin: Vector3) -> void:
 	if OS.get_environment("TRAIN_GAME_IMPORTED_STATIONS")=="1":return # GPU comparisons only
-	var plan:=preload("res://game/station_platform_civil.gd").bridge_plan(world.graph,station)
-	if plan.is_empty():return
-	var f: Vector3=plan.f
-	var r: Vector3=plan.r
-	var line_p: Vector3=plan.p-origin
-	var landings: Array[Vector3]=[]
-	for landing in plan.landings.values():
-		var at:=world.graph.position_relative(landing.edge,landing.s,origin)
-		var own:=world.graph.tangent(landing.edge,landing.s,1).cross(Vector3.UP)
-		at+=own*float(landing.side)*float(landing.lateral)
-		var across:=(at-line_p).dot(r)
-		at=Vector3(line_p.x,at.y,line_p.z)+r*across
-		var duplicate:=false
-		for previous in landings:
-			if absf((at-previous).dot(r))<2.0:duplicate=true
-		if not duplicate:landings.append(at)
-	if landings.size()<2:return
-	landings.sort_custom(func(a,b):return a.dot(r)<b.dot(r))
-	var start:=landings[0]-r*1.2;var end:=landings[-1]+r*1.2
+	var shape:=preload("res://game/station_platform_civil.gd").bridge_shape(world.graph,station,origin)
+	if shape.is_empty():return
+	var f: Vector3=shape.f
+	var r: Vector3=shape.r
+	var start: Vector3=shape.start;var end: Vector3=shape.end
 	var deck:=8.2
 	if Dressing.on():
 		Dressing.footbridge_roof(batch,start,end,f,r,deck)

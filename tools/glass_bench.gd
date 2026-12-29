@@ -186,7 +186,7 @@ func _coach(model: Node3D, key: String, world: Node3D) -> void:
 			var material: Material = mesh.get_active_material(s)
 			if preload("res://game/cab_glass.gd").is_window_material(material):
 				mesh.set_surface_override_material(s, View.clear_glass(material))
-	var mesh := preload("res://game/coach_window_rain.gd").side_windows(model, key)
+	var mesh: ArrayMesh = preload("res://game/window_panes.gd").of(model, key, []).side
 	coach_material = ShaderMaterial.new()
 	coach_material.shader = preload("res://game/shaders/coach_window_rain.gdshader")
 	coach_material.render_priority = 20

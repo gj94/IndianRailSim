@@ -1,11 +1,14 @@
 extends Node
 ## Rain on the side windows of the coach you sit or walk in, and of the cab you drive from
 ## (presentation only; docs/windshield-rain.md). Overlays the coach's side glass from inside with
-## game/shaders/coach_window_rain.gdshader: beading at a stand, streaks driven back along the
-## glass on the move. The glass soaks over half a minute of rain and dries over a few minutes.
-const CabGlass := preload("res://game/cab_glass.gd")
+## game/shaders/coach_window_rain.gdshader: beading at a stand, runners and long streams driven back
+## along the glass on the move. The glass soaks over half a minute of rain and dries over a few minutes.
 const PortedView := preload("res://game/ported_train_view.gd")
 const NightLights := preload("res://game/train_night_lights.gd")
+const WeatherState := preload("res://game/weather_state.gd")
+const Mirror := preload("res://game/night_mirror.gd")
+const Panes := preload("res://game/window_panes.gd")
+const Bars := preload("res://game/window_bars_rain.gd")
 const SHADER := preload("res://game/shaders/coach_window_rain.gdshader")
 const MARK := preload("res://game/shaders/coach_window_mark.gdshader")
 
@@ -14,21 +17,54 @@ var wet := 0.0
 ## Not drawn (the GPU A/B of --glass-gpu).
 var hidden := false
 var _overlay: MeshInstance3D
+var _doors := []           # the sheets on the glass in the doors
+var _leaves := []          # [a door cut out of the body (passenger_portals.gd), its sheet]
 var _material: ShaderMaterial
 var _mark: ShaderMaterial
 var _key := ""
-var _time := 0.0
+var water := Flow.new()
+## The bars of the open windows (sleeper and general coaches, units).
+var bars := Bars.new()
 var _fresh := true
-static var _meshes := {}
+
+## What moves on the glass, counted up as it goes. The shader gets how far the water has run, never a speed times a time:
+## a change of speed would then have thrown every drop across the window.
+class Flow:
+	const WRAP := 1024.0        # (coach_window_common.gdshaderinc starts again with the same drops there)
+	const RUN_GAP := 0.34       # m, as in the shader
+	const STREAM_GAP := 1.7
+	var dir := Vector2(0.0, -1.0)
+	var gone := Vector3.ZERO
+	var moving := 0.0
+	var flow := 0.0
+	var pour := 0.0             # 0 up to medium rain, 1 in a storm: more and thicker streams
+	var tremble := 0.0
+	var _begun := false
+
+	## `back` +1: the rear of the coach is +x on the glass. The air pushes the water back, gravity pulls it down.
+	func step(delta: float, rain: float, speed: float, back: float) -> void:
+		dir = Vector2(back * speed / 9.0, -1.0).normalized()
+		moving = smoothstep(1.0, 10.0, speed)
+		# The streams come some seconds after the rain, and end some seconds after it.
+		var fresh := smoothstep(0.0, 0.75, rain)
+		flow = move_toward(flow, fresh, delta / 6.0) if _begun else fresh
+		var hard := smoothstep(0.5, 0.9, rain)
+		pour = move_toward(pour, hard, delta / 6.0) if _begun else hard
+		_begun = true
+		var run := lerpf(0.05, 0.35 + speed * 0.018, moving)
+		var hits := lerpf(0.05, 0.75, moving) * (0.3 + rain) * minf(rain * 20.0, 1.0)
+		gone.x = fposmod(gone.x + run / RUN_GAP * delta, WRAP)
+		gone.y = fposmod(gone.y + run * 1.25 / STREAM_GAP * delta, WRAP)
+		gone.z = fposmod(gone.z + hits * delta, WRAP)
+		tremble = fposmod(tremble + delta * 2.0, TAU)
 
 func update(delta: float, rain: float, speed: float) -> void:
-	_time += delta
 	# Soaks in ~30 s of rain; dries over a few minutes once it stops. A journey that starts in
 	# the rain starts with the glass already wet.
 	if _fresh and rain > 0.02: wet = clampf(0.35 + rain, 0.0, 1.0)
 	_fresh = false
 	if rain > 0.02: wet = move_toward(wet, clampf(0.35 + rain, 0.0, 1.0), delta / 30.0)
-	else: wet = move_toward(wet, 0.0, delta / 240.0)
+	else: wet = move_toward(wet, 0.0, delta / lerpf(240.0, 90.0, water.moving))
 	var coach := _coach()
 	if coach < 0 or wet <= 0.001 or hidden:
 		_clear(); return
@@ -38,8 +74,10 @@ func update(delta: float, rain: float, speed: float) -> void:
 	if key != _key:
 		_clear()
 		_key = key
-		var mesh := side_windows(model, str(tv.formation[coach].model))
-		if mesh == null: return
+		if game.cam.mode != 1: bars.put(model, str(tv.formation[coach].model), preload("res://game/windshield_view.gd").taa_marks)
+		var leaves: Array = tv.passenger_portals[coach].leaves if coach < tv.passenger_portals.size() else []
+		var panes := Panes.of(model, str(tv.formation[coach].model), leaves)
+		if panes.side == null: return
 		if _material == null:
 			_material = ShaderMaterial.new()
 			_material.shader = SHADER
@@ -49,21 +87,32 @@ func update(delta: float, rain: float, speed: float) -> void:
 				_mark.shader = MARK
 				_mark.render_priority = 22
 				_material.next_pass = _mark
-		_overlay = MeshInstance3D.new()
-		_overlay.name = "WindowRain"
-		_overlay.mesh = mesh
-		_overlay.material_override = _material
-		_overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		model.add_child(_overlay)
+		_overlay = _lay(model, panes.side)
+		for door: Array in panes.doors:
+			var on := model.find_child(door[0], true, false) as Node3D
+			if on != null: _doors.append(_lay(on, door[1]))
+		for leaf: Dictionary in leaves:
+			var sheet: ArrayMesh = panes.leaves.get(Panes.leaf_id(leaf))
+			if sheet == null: continue
+			_doors.append(_lay(model, sheet)); _leaves.append([leaf, _doors[-1]])
+	for l: Array in _leaves:
+		l[1].transform = l[0].node.transform * (l[0].rest as Transform3D).affine_inverse()
+		l[1].visible = l[0].amount < .98 or l[0].kind != "pocket"
+	var back := float(tv._direction(coach))
+	water.step(delta, rain, speed, back)
+	bars.update(delta, model.global_transform.affine_inverse() * get_viewport().get_camera_3d().global_position, water, wet, speed, back, PortedView.saloon_lamps(maxf(NightLights._night, WeatherState.shelter), WeatherState.darkness))
 	if _overlay == null: return
-	_material.set_shader_parameter("time", _time)
-	_material.set_shader_parameter("speed", speed)
-	_material.set_shader_parameter("wet", wet)
-	_material.set_shader_parameter("rain", rain)
-	_material.set_shader_parameter("back", float(tv._direction(coach)))
 	_material.set_shader_parameter("night", NightLights._night)
-	if _mark != null:
-		for k in ["time", "speed", "wet", "back"]: _mark.set_shader_parameter(k, _material.get_shader_parameter(k))
+	_material.set_shader_parameter("inside", Mirror.lamp_level(tv) if game.cam.mode != 1 else 0.0)
+	for m: ShaderMaterial in [_material, _mark]:
+		if m == null: continue
+		m.set_shader_parameter("dir", water.dir)
+		m.set_shader_parameter("gone", water.gone)
+		m.set_shader_parameter("wet", wet)
+		m.set_shader_parameter("flow", water.flow)
+		m.set_shader_parameter("pour", water.pour)
+		m.set_shader_parameter("moving", water.moving)
+		m.set_shader_parameter("tremble", water.tremble)
 
 ## The coach whose windows you look through: your seat's or the one you walk in; -1 otherwise.
 func _coach() -> int:
@@ -79,53 +128,16 @@ func _coach() -> int:
 	if game.cam.mode == 1: return tv.cars.size() - 1 if game.train.cab_end == 2 else 0
 	return -1
 
-func _clear() -> void:
-	if _overlay != null and is_instance_valid(_overlay): _overlay.queue_free()
-	_overlay = null
-	_key = ""
+func _lay(on: Node3D, sheet: ArrayMesh) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = "WindowRain"; node.mesh = sheet; node.material_override = _material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.add_child(node)
+	return node
 
-## The side windows of a coach model, from inside: triangles facing the coach's centre line, a
-## few millimetres in, UV = (along the coach, up) in metres. One mesh per model type.
-static func side_windows(model: Node3D, key: String) -> ArrayMesh:
-	if _meshes.has(key): return _meshes[key]
-	var inside := PackedVector3Array()
-	var outside := PackedVector3Array()
-	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if mesh.mesh == null or str(mesh.name).begins_with("Shadow_") or "DOOR" in str(mesh.name).to_upper(): continue
-		var xf := CabGlass.to_root(model, mesh)
-		for s in mesh.mesh.get_surface_count():
-			if not CabGlass.is_window_material(mesh.get_active_material(s)): continue
-			var arrays := mesh.mesh.surface_get_arrays(s)
-			var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			var count := idx.size() / 3 if not idx.is_empty() else vs.size() / 3
-			for t in count:
-				var a := xf * vs[idx[t * 3] if not idx.is_empty() else t * 3]
-				var b := xf * vs[idx[t * 3 + 1] if not idx.is_empty() else t * 3 + 1]
-				var c := xf * vs[idx[t * 3 + 2] if not idx.is_empty() else t * 3 + 2]
-				var n := (b - a).cross(c - a)
-				if n.length_squared() < 1e-12: continue
-				n = n.normalized()
-				if absf(n.x) < 0.75: continue
-				var centre := (a + b + c) / 3.0
-				if absf(centre.x) < 0.9: continue
-				# One sheet per window: the faces towards the inside where the glass has both.
-				if n.x * centre.x > 0.0: outside.append_array([a, b, c])
-				else: inside.append_array([a, b, c])
-	var tris := inside if not inside.is_empty() else outside
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	for p in tris:
-		verts.append(p + Vector3(-signf(p.x) * 0.004, 0, 0))
-		uvs.append(Vector2(p.z, p.y))
-	if verts.is_empty():
-		_meshes[key] = null
-		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_meshes[key] = result
-	return result
+func _clear() -> void:
+	for node: Node in _doors + [_overlay]:
+		if node != null and is_instance_valid(node): node.queue_free()
+	_overlay = null; _doors = []; _leaves = []
+	bars.drop()
+	_key = ""

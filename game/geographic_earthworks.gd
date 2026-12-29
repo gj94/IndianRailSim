@@ -85,6 +85,11 @@ const UNDERPASS_GRADE := .075
 const UNDERPASS_FLAT := 6.0
 const UNDERPASS_REACH := 160.0
 const UNDERPASS_END := 20.0
+const UNDERPASS_SHORE := 15.0     # water this near a road under the railway would run into its trench: as tools/maps/road_surfaces.py
+const UNDERPASS_DRY := .3
+const UNDERPASS_GIRDERS := Vector2(1.12,2.0)
+const UNDERPASS_LEAST := 2.5
+const UNDERPASS_STEEP := .2
 const UNBRIDGED_REACH := 4.0     # a road this near a track without a bridge crosses it
 const UNDERPASS_TRACK_BED := 4.5 # half the width of track bed that a cutting may not take
 const UNDERPASS_SKIP := ["footway","path","steps","cycleway","pedestrian","bridleway","corridor","platform"]
@@ -117,7 +122,7 @@ static func underpass(geo,x: float,z: float,rail: Dictionary,height: float) -> f
 			var to_c: float=p.distance_to(road.crossing)
 			if to_c>UNDERPASS_REACH:continue
 			# The last UNDERPASS_END metres rise 1:1, so the cut always closes.
-			var floor_y: float=road.rail_y-UNDERPASS_DEPTH+UNDERPASS_GRADE*maxf(0.0,to_c-UNDERPASS_FLAT)+maxf(0.0,to_c-(UNDERPASS_REACH-UNDERPASS_END))
+			var floor_y:=floor_at(road,to_c)
 			if floor_y>=result:continue
 			var d:=p.distance_to(Geometry2D.get_closest_point_to_segment(p,road.a,road.b))
 			result=minf(result,floor_y+maxf(0.0,d-road.half-UNDERPASS_VERGE))
@@ -157,41 +162,107 @@ static func underpass_roads(geo,key: Vector2i) -> Array:
 	var found:=[]
 	var tile_features: Array=geo.tile(key).get("features",[])
 	for feature in tile_features:
-		if feature.kind!="road" or feature.geometry.get("type","")!="LineString":continue
+		if feature.kind!="road":continue
 		var tags: Dictionary=feature.get("tags",{})
 		var kind: String=str(tags.get("highway",""))
 		if kind in UNDERPASS_SKIP or str(tags.get("bridge","no"))!="no" or str(tags.get("tunnel","no"))!="no":continue
-		var points:=PackedVector2Array()
-		for c in feature.geometry.coordinates:points.append(Vector2(c[0]+key.x*512,c[1]+key.y*512))
-		var best:={distance=6.0}
-		var unbridged:=PackedVector2Array() # where the road meets a track that has no bridge
-		for i in range(1,points.size()):
-			var a: Vector2=points[i-1];var b: Vector2=points[i]
-			var mid:=(a+b)*.5
-			# No point of the segment is nearer the rail than this allows.
-			if geo.nearest_rail(mid.x,mid.y).distance>a.distance_to(b)*.5+6.0:continue
-			var count:=maxi(1,ceili(a.distance_to(b)/2.0))
-			for k in count+1:
-				var q:=a.lerp(b,k/float(count))
-				var r: Dictionary=geo.nearest_rail(q.x,q.y)
-				if r.get("bridge",false):
-					if r.distance<best.distance:best={distance=r.distance,crossing=q,rail_y=float(r.height)}
-				elif r.distance<UNBRIDGED_REACH:unbridged.append(q)
-		if not best.has("crossing"):continue
-		# The bridge must carry every track the road passes under. Where a loop
-		# laid beside the bridged line has no bridge of its own (Kollam roads 3
-		# and 5, 19 and 29 m from the main line), a cutting for the road would
-		# leave that track over a 6 m trench: no underpass there at all.
-		var blocked:=false
-		for q in unbridged:
-			if q.distance_to(best.crossing)<=UNDERPASS_REACH:blocked=true;break
-		if blocked:continue
-		# A road along a river under a river bridge is in the water: no trench.
-		if _in_water(tile_features,best.crossing-Vector2(key*512)):continue
-		var half: float=ROAD_WIDTHS.get(kind.trim_suffix("_link"),4.5)*.5
-		for i in range(1,points.size()):found.append({a=points[i-1],b=points[i],half=half,crossing=best.crossing,rail_y=best.rail_y})
+		for line in feature.geometry.coordinates if feature.geometry.type=="MultiLineString" else [feature.geometry.coordinates]:
+			var points:=PackedVector2Array()
+			for c in line:points.append(Vector2(c[0]+key.x*512,c[1]+key.y*512))
+			var best:={distance=6.0}
+			var unbridged:=PackedVector2Array() # where the road meets a track that has no bridge
+			for i in range(1,points.size()):
+				var a: Vector2=points[i-1];var b: Vector2=points[i]
+				var mid:=(a+b)*.5
+				# No point of the segment is nearer the rail than this allows.
+				if geo.nearest_rail(mid.x,mid.y).distance>a.distance_to(b)*.5+6.0:continue
+				var count:=maxi(1,ceili(a.distance_to(b)/2.0))
+				for k in count+1:
+					var q:=a.lerp(b,k/float(count))
+					var r: Dictionary=geo.nearest_rail(q.x,q.y)
+					if r.get("bridge",false):
+						if r.distance<best.distance:best={distance=r.distance,crossing=q,rail_y=float(r.height),s=float(r.s)}
+					elif r.distance<UNBRIDGED_REACH:unbridged.append(q)
+			if not best.has("crossing"):continue
+			if preload("res://game/crossing_banks.gd").sunk(str(feature.get("id","")),best.crossing):continue   # it has a cutting of its own
+			# The bridge must carry every track the road passes under. Where a loop
+			# laid beside the bridged line has no bridge of its own (Kollam roads 3
+			# and 5, 19 and 29 m from the main line), a cutting for the road would
+			# leave that track over a 6 m trench: no underpass there at all.
+			var blocked:=false
+			for q in unbridged:
+				if q.distance_to(best.crossing)<=UNDERPASS_REACH:blocked=true;break
+			if blocked:continue
+			# A road along a river under a river bridge is in the water: no trench.
+			if _in_water(tile_features,best.crossing-Vector2(key*512)):continue
+			# Beside water the floor stays over it; with too little room left under the girders the road ends, and nothing is dug.
+			var floor_y: float=water_near(geo,best.crossing)+UNDERPASS_DRY
+			if floor_y>best.rail_y-_girders(geo,best.s)-UNDERPASS_LEAST:continue
+			var low: bool=floor_y+UNDERPASS_DEPTH>best.rail_y     # less than the usual headroom: it gets a height bar and a wall to the water
+			best.rail_y=maxf(best.rail_y,floor_y+UNDERPASS_DEPTH)
+			var half: float=ROAD_WIDTHS.get(kind.trim_suffix("_link"),4.5)*.5
+			for i in range(1,points.size()):found.append({a=points[i-1],b=points[i],half=half,crossing=best.crossing,rail_y=best.rail_y,low=low,s=best.s,way=str(feature.get("id","")),grade=UNDERPASS_STEEP if low else UNDERPASS_GRADE})
+			if low:_next_roads(tile_features,key,points,found)
 	cache[key]=found
 	return found
+
+## The floor of a road's cutting (a row of underpass_roads) so far from its place under the railway.
+static func floor_at(road: Dictionary,to_c: float) -> float:
+	return road.rail_y-UNDERPASS_DEPTH+road.grade*maxf(0.0,to_c-UNDERPASS_FLAT)+maxf(0.0,to_c-(UNDERPASS_REACH-UNDERPASS_END))
+
+## A road just over the water climbs steeply, and its cutting goes on along the roads it leads into within 40 m (next_roads).
+static func _next_roads(features: Array,key: Vector2i,points: PackedVector2Array,found: Array) -> void:
+	var from: Dictionary=found[-1]
+	var ends:=[points[0],points[-1]].filter(func(p: Vector2) -> bool: return p.distance_to(from.crossing)<40.0)
+	for feature in features:
+		if feature.kind!="road" or str(feature.get("id",""))==from.way:continue
+		var tags: Dictionary=feature.get("tags",{})
+		var kind: String=str(tags.get("highway",""))
+		if kind in UNDERPASS_SKIP or str(tags.get("bridge","no"))!="no" or str(tags.get("tunnel","no"))!="no":continue
+		for line in feature.geometry.coordinates if feature.geometry.type=="MultiLineString" else [feature.geometry.coordinates]:
+			var own:=PackedVector2Array()
+			for c in line:own.append(Vector2(c[0]+key.x*512,c[1]+key.y*512))
+			if not ends.any(func(p: Vector2) -> bool: return p.distance_to(own[0])<.3 or p.distance_to(own[-1])<.3):continue
+			for i in range(1,own.size()):
+				var row: Dictionary=from.duplicate()
+				row.a=own[i-1];row.b=own[i];row.half=ROAD_WIDTHS.get(kind.trim_suffix("_link"),4.5)*.5;row.way=str(feature.get("id",""));row.low=false
+				found.append(row)
+
+## How far the girders of the railway bridge at a chainage reach below the rails: the room tools/build_rail_bridges.gd left them.
+static var rooms:={}     # (that tool makes the file anew: it notes the rooms of the former one here)
+static func _girders(geo,s: float) -> float:
+	var span: Dictionary=geo.bridge_at(s)
+	return maxf(UNDERPASS_GIRDERS.x,float(rooms.get(roundi(span.get("start",0.0)),preload("res://game/rail_bridge_works.gd").row(span).get("room",UNDERPASS_GIRDERS.y))))
+
+## The level of the highest water within `within` of a place, -INF with none.
+static func water_near(geo,at: Vector2,within:=UNDERPASS_SHORE) -> float:
+	return level_near(waters(geo,at,within),at,within)
+
+## The water of the tiles within `within` of a place: [{corner, feature}]. (Read once: a tile is read from its file each time.)
+static func waters(geo,at: Vector2,within: float) -> Array:
+	var found:=[]
+	var reach:=Vector2.ONE*within
+	var from:=Vector2i(((at-reach)/512).floor());var to:=Vector2i(((at+reach)/512).floor())
+	for tx in range(from.x,to.x+1):
+		for tz in range(from.y,to.y+1):
+			for feature in geo.tile(Vector2i(tx,tz)).get("features",[]):
+				if feature.kind=="water":found.append({corner=Vector2(tx,tz)*512,feature=feature})
+	return found
+
+static func level_near(water: Array,at: Vector2,within: float) -> float:
+	var highest:=-INF
+	for w in water:
+		var level:=float(w.feature.get("water_height",0.0))
+		if level>highest and (_in_water([w.feature],at-w.corner) or _near_shore(w.feature.geometry,at-w.corner,within)):highest=level
+	return highest
+
+static func _near_shore(geometry: Dictionary,local: Vector2,within: float) -> bool:
+	for polygon in geometry.coordinates if geometry.type=="MultiPolygon" else [geometry.coordinates]:
+		for ring in polygon:
+			for i in range(1,ring.size()):
+				var a:=Vector2(ring[i-1][0],ring[i-1][1]);var b:=Vector2(ring[i][0],ring[i][1])
+				if local.distance_squared_to(Geometry2D.get_closest_point_to_segment(local,a,b))<=within*within:return true
+	return false
 
 static func _in_water(features: Array,local: Vector2) -> bool:
 	for feature in features:

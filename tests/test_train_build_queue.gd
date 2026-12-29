@@ -74,3 +74,19 @@ func test_cancelled_partial_train_cannot_reappear_and_can_be_requested_again():
 	valid=valid and game.train_views.A.cars.size()==8 and p.builds.completed==1
 	game.free()
 	return valid
+
+## A train met on the way must not read its blowers from disk when it is put together (R137's trial: one frame of 370 ms).
+func test_the_blowers_of_a_train_are_read_ahead():
+	var Queue:=preload("res://game/train_build_queue.gd")
+	var source:=FileAccess.get_file_as_string("res://game/engine_audio.gd")
+	var found:=RegEx.create_from_string("\"(fan-[a-z0-9]+)\"").search_all(source)
+	if found.is_empty():return "no blower sounds found in game/engine_audio.gd: this test looks in the wrong place"
+	for match_ in found:
+		if "res://assets/sounds/journey/%s.wav"%match_.get_string(1) not in Queue.BLOWERS:return match_.get_string(1)+" is not read ahead"
+	var game=_fixture()
+	var root:=Node3D.new();game.add_child(root)
+	var builds:=Queue.new();builds.request(game,"A",root)
+	for path in Queue.BLOWERS:
+		if not builds.resources.has(path) or path not in builds.pending.A.paths:game.free();return path+" was not asked for"
+	game.free()
+	return true

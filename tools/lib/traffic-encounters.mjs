@@ -1,4 +1,7 @@
 // Read-only analysis of real replay samples, independent of the dispatcher.
+// Each line has its own chainage axis, 400 km apart (the Kottayam line starts 400 km up). The first, the coast,
+// runs from about -200 km at Kozhikode to 280 km at Nagercoil: all that is negative is on it.
+const axisAt = x => Math.max(0, Math.floor((x + 20000) / 400000));
 // A sample is [clock, [[id, centre chainage, head chainage, tail chainage, direction], ...]].
 // Crossings are opposing train-centre passes. An overtake must reverse the
 // order of TWO FULL formations; nose/centre shuffling in a yard is insufficient.
@@ -18,11 +21,9 @@ export class TrafficEncounters {
       const extentOrder = Math.min(a[2], a[3]) > Math.max(b[2], b[3]) + 1 ? 1
         : Math.max(a[2], a[3]) < Math.min(b[2], b[3]) - 1 ? -1 : 0;
       let state = old;
-      // Each line has its own chainage axis (the Kottayam line starts 400 km up).
       // Trains on different axes cannot be compared, and a train changing line
       // jumps axis: start the pair afresh instead of reading that as a pass.
-      const axis = r => Math.floor((Math.min(r[1], r[2], r[3]) + 20000) / 400000) === Math.floor((Math.max(r[1], r[2], r[3]) + 20000) / 400000)
-        ? Math.floor((r[1] + 20000) / 400000) : -1;
+      const axis = r => axisAt(Math.min(r[1], r[2], r[3])) === axisAt(Math.max(r[1], r[2], r[3])) ? axisAt(r[1]) : -1;
       if (axis(a) < 0 || axis(a) !== axis(b)) { this.pairs.delete(key); continue; }
       if (!state || a[4] !== state.a[4] || b[4] !== state.b[4]) {
         state = {a, b, clock, order: extentOrder, candidate: null, crossed: false};

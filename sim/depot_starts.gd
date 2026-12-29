@@ -34,6 +34,13 @@ static func leads(w, roads: Array) -> Array:
 		if known[road]:return [SINGLE_LINE_LEAD, SINGLE_LINE_EARLY_LEAD]
 	return [LEAD, EARLY_LEAD]
 const SPARE_PLATFORMS := 2
+## Rule own_lead (28 Dec 2026): OWN_LEAD more than the lead, a rake comes out also where fewer platforms
+## than SPARE_PLATFORMS are spare, to a free road on which no train is booked to call or to start before it
+## leaves, its own first. At a full terminus every rake had the short lead and shared one way out: at Kollam
+## it took 6 to 20 min (one in ten over 15), and 15 of 53 left late for want of their rake. Asked every
+## OWN_ASK seconds (the calls ahead of every train are looked through).
+const OWN_LEAD := 360.0
+const OWN_ASK := 10
 ## The lowest priority on the map, as the empty workings into a depot.
 const EMPTY_PRIORITY := 15
 
@@ -77,7 +84,8 @@ static func try_start(w, t: Train, seen = null) -> bool:
 	var lead := leads(w, roads)
 	if w.clock_seconds() < t.timetable.departure - float(lead[1]): return false
 	var early: bool = w.clock_seconds() < t.timetable.departure - float(lead[0])
-	var plan := _plan(w, t, st, roads, int(origin.direction), early, seen)
+	var own: bool = early and w.dispatcher().rules.get("own_lead", false) and w.clock_seconds() >= t.timetable.departure - float(lead[0]) - OWN_LEAD and roundi(w.clock_seconds()) % OWN_ASK == 0
+	var plan := _plan(w, t, st, roads, int(origin.direction), early, seen, own)
 	if plan.is_empty(): return false
 	_start(w, t, plan)
 	return true
@@ -143,6 +151,9 @@ static func kept_for_start(w, road: String, t: Train, seen = null) -> bool:
 ## 3 take, came out one behind another for platform 3 alone (the new day, 6 Dec
 ## 2026: S031 out of the depot 6 minutes after its time and M101 24, with
 ## platform 2 empty and two depot roads free; M101 left 36 to 42 minutes late).
+## Rule near_call (28 Dec 2026): the same at every other station for a train that is not booked there
+## before t leaves either. At Kollam S118's rake waited 9 min in the depot with platform 3 free, for a
+## mail 28 km off that was booked there after S118 had left, and with platform 6 kept for one 52 km off.
 const CALL_NEAR := 12000.0
 static func _called(calling: Dictionary, road: String, t: Train, w = null, seen = null) -> bool:
 	var frames: Array = w.scenery.get("frames", []) if w != null else []
@@ -163,9 +174,11 @@ static func _called(calling: Dictionary, road: String, t: Train, w = null, seen 
 					if not planner.old_coast_section(w, a.section): new_line = true
 			seen.near_station[code] = new_line
 		several = seen.near_station[code]
+	var near_call: bool = not several and w != null and not frames.is_empty() and w.dispatcher().rules.get("near_call", false)
 	for other: Train in calling.get(road, []):
 		if other == t: continue
-		if not several: return true
+		if not several and not near_call: return true
+		if near_call and other.timetable.planned_arrival(mini(other.timetable.index + (1 if other.timetable.at_stop else 0), other.timetable.stops.size() - 1)) < t.timetable.departure: return true
 		if not seen.has("near"): seen.near = {}
 		if not seen.near.has(other.id):
 			var away: float = w._stop_distance(other.path[0].edge, other.path[0].dir, other.head_s, other.timetable.stop_ahead(), [])
@@ -191,7 +204,7 @@ static func start_roads(w, st: Dictionary) -> Dictionary:
 		kept.clear(); kept.tick = tick; kept.trains = w.trains.size(); kept.at = {}
 		for t: Train in w.trains.values():
 			if t.service_complete or t.timetable == null or t.timetable.index > 0 or t.timetable.stops.is_empty() or t.timetable.stops[0].has("boundary") or t.timetable.departure > (tick + 1) * 10.0 + START_AHEAD: continue
-			var code: String = str(t.timetable.stops[0].block).get_slice("_P", 0)
+			var code: String = preload("res://sim/line_frames.gd").call_code(t.timetable.stops[0])
 			if not kept.at.has(code): kept.at[code] = []
 			kept.at[code].append(t.id)
 	for id: String in kept.at.get(st.code, []):
@@ -204,9 +217,28 @@ static func start_roads(w, st: Dictionary) -> Dictionary:
 static func _number(road: String) -> int:
 	return int(road.get_slice("_P", 1))
 
-static func _plan(w, t: Train, st: Dictionary, roads: Array, dir: int, early: bool, seen: Dictionary) -> Dictionary:
-	var free := _free_platforms(w, st, t, seen, SPARE_PLATFORMS + 1 if early else 1)
-	if free.is_empty() or (early and free.size() < SPARE_PLATFORMS + 1): return {}
+## The roads of st that trains on the map are booked to call at, or trains due to start here soon are to
+## leave from, before t leaves (rule own_lead): {road: true}. Roads elsewhere may be among them.
+static func _booked_before(w, t: Train, st: Dictionary, seen: Dictionary) -> Dictionary:
+	var result := {}
+	var starts := start_roads(w, st)
+	for road: String in starts:
+		if w.trains[starts[road]].timetable.departure < t.timetable.departure: result[road] = true
+	for other: Train in preload("res://sim/service_lifecycle.gd").seen_active(w, seen):
+		var tt = other.timetable
+		if other == t or tt == null or other.service_complete: continue
+		for i in range(tt.index, tt.stops.size()):
+			if tt.planned_arrival(i) >= t.timetable.departure: break
+			result[str(tt.stops[i].block)] = true
+	return result
+
+static func _plan(w, t: Train, st: Dictionary, roads: Array, dir: int, early: bool, seen: Dictionary, own: bool = false) -> Dictionary:
+	var free := _free_platforms(w, st, t, seen, SPARE_PLATFORMS + 1 if early and not own else 1)
+	if early and free.size() < SPARE_PLATFORMS + 1:
+		if not own or free.is_empty(): return {}
+		var booked_first := _booked_before(w, t, st, seen)
+		free = free.filter(func(r): return not booked_first.has(r))
+	if free.is_empty(): return {}
 	# This train's own side first (the lane of its departure direction, also towards
 	# a single line: crossing the station to leave cost M021 38.7 min at
 	# Thiruvananthapuram Central, 2 Dec 2026), then the highest-numbered;

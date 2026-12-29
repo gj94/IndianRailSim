@@ -39,6 +39,9 @@ void vertex() {
  POSITION = PROJECTION_MATRIX * view;
 }
 
+// The time by way of a function: read in fragment() or vertex() itself, the engine takes everything drawn with this for
+// moving, and every lamp with a shadow in whose reach it lies draws that shadow anew in every frame (docs/performance.md).
+float clock_now() { return TIME; }
 void fragment() {
  vec2 p = UV;
  vec2 dx = dFdx(world_pos.xz), dy = dFdy(world_pos.xz);
@@ -119,7 +122,7 @@ void fragment() {
    vec3 water = land_puddle_depth(world_pos.xz, gather, gw.z) * (1.0 - weeds * .8);
    float whole = water.x * mix(.5, 1.0, water.z);
    if (whole > 0.0) {
-    vec2 rings = wet_ripples_at(world_pos.xz, gw.w, TIME, footprint) * water.x;
+    vec2 rings = wet_ripples_at(world_pos.xz, gw.w, clock_now(), footprint) * water.x;
     ALBEDO = mix(ALBEDO * mix(1.0, .55, water.y), land_muddy_water(0.0) * .8, water.z * .45);
     ROUGHNESS = mix(ROUGHNESS, .03 + .05 * gw.w, whole);
     SPECULAR = mix(SPECULAR, .5, whole);

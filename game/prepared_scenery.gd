@@ -98,6 +98,7 @@ static func make(w: RailWorld) -> Dictionary:
 	var lineside = preload("res://game/lineside_furniture_view.gd").new(w, geo, clearance)
 	var state: Dictionary = lineside.state().duplicate(true)
 	add_lineside(clearance, lineside)
+	preload("res://game/vegetation_clearance.gd").add_backs(clearance, w)
 	const SignalPlace := preload("res://game/signal_post_place.gd")
 	geo._native_ground()
 	var ground := {}

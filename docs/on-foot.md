@@ -100,10 +100,11 @@ a train. Every page is navigated with the D-pad / LS, A and B as before.
   holds, presets), `controller_camera_shift.gd` (R3 and its chords) ask `refuse` with the
   same action names as the keys; `tests/test_on_foot.gd` checks each pairing.
 
+Since December 2026 a person on foot walks the whole station: footbridge, foot crossing and
+the way to the front ([walking.md](walking.md), "The whole station on foot").
+
 ## Not done (for later)
 
-- Walking between platforms over the footbridges: on foot you stay on the platform face you
-  started on or stepped onto (the free camera and "back on foot" move you elsewhere).
 - `train` is still never null: the anchor stands in for it.
 - A train's wind rush is only ever heard from the train you are in, as before; on foot no
   train has one.

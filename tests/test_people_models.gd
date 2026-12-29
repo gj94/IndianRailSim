@@ -303,3 +303,29 @@ func test_open_sky_flag_does_not_collide():
 	# platform_crowd_view adds 128 for someone under open sky; the shader takes it off first.
 	var c:=Figures.custom(.25,0,0,.4,.5,true,7,2)
 	return true if c.a<128.0 else "flags reach %.1f" % c.a
+
+func test_leggings_stay_under_the_kurta_of_a_seated_woman():
+	# They stood out of it on each thigh, a white patch in every coach. At all three levels
+	# whatever is legging above the seat has the kurta's skirt over it.
+	var scene: Node=load("res://assets/models/people/pax_seated_woman_churidar.glb").instantiate()
+	var seen:=0; var bad:=""
+	for node: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):
+		seen+=1
+		var arrays:=node.mesh.surface_get_arrays(0)
+		var at: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]; var tag: PackedColorArray=arrays[Mesh.ARRAY_COLOR]; var index: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+		var skirt:=PackedVector3Array(); var legs:=PackedVector3Array()
+		for i in range(0,index.size(),3):
+			var a:=index[i]; var b:=index[i+1]; var c:=index[i+2]
+			if minf(tag[a].r,minf(tag[b].r,tag[c].r))>.9 and minf(tag[a].g,minf(tag[b].g,tag[c].g))>.9:skirt.append_array([at[a],at[b],at[c]])
+			elif absf(tag[a].r-.75)<.1 and absf(tag[b].r-.75)<.1 and absf(tag[c].r-.75)<.1 and (at[a].y+at[b].y+at[c].y)/3.0>.47:legs.append((at[a]+at[b]+at[c])/3.0)
+		if skirt.is_empty():bad="%s has no skirt" % node.name
+		for q in legs:
+			var over:=false
+			for i in range(0,skirt.size(),3):
+				if Geometry3D.ray_intersects_triangle(q,Vector3.UP,skirt[i],skirt[i+1],skirt[i+2])!=null:
+					over=true
+					break
+			if not over:bad="%s: leggings through the skirt at %s" % [node.name,q]
+	scene.free()
+	if seen!=3:return "%d meshes" % seen
+	return true if bad.is_empty() else bad

@@ -51,6 +51,11 @@ UNDERPASS_GRADE = .075
 UNDERPASS_FLAT = 6.0
 UNDERPASS_REACH = 160.0
 UNDERPASS_END = 20.0
+UNDERPASS_SHORE = 15.0      # water this near a road under the railway would run into its trench:
+UNDERPASS_DRY = .3          # its floor lies this far over the water,
+UNDERPASS_GIRDERS = (1.12, 2.0)     # and between it and the girders (rails to their underside: at least, and where rail_bridges.json has no `room`)
+UNDERPASS_LEAST = 2.5       # is this much air, or the road ends on both sides of the line
+UNDERPASS_STEEP = .2        # such a road climbs back to its ground at this grade, also along the next road
 UNBRIDGED_REACH = 4.0      # a road this near a track without a bridge crosses it: no underpass
 UNDERPASS_TRACK_BED = 4.5  # half the track bed a cutting may never take
 UNDERPASS_SKIP = ("footway", "path", "steps", "cycleway", "pedestrian", "bridleway", "corridor", "platform")
@@ -200,7 +205,12 @@ class Ground:
                 for path in row.get(kind, []):
                     for a, b in zip(path, path[1:]):
                         if a[:2] != b[:2]:
-                            self.bank_rows.append((LineString([a[:2], b[:2]]), a[2], b[2], row["width"]*.5+1.0, kind == "cuts"))
+                            self.bank_rows.append((LineString([a[:2], b[:2]]), a[2], b[2], row["width"]*.5+1.0, CUT_SIDE if kind == "cuts" else None))
+        # Roads sunk under a railway bridge, and the stream beside them (gates_at_bridges.py).
+        for row in shifted_roads.works().get("dug", []) if WORKS_DUG else []:
+            for a, b in zip(row["cut"], row["cut"][1:]):
+                if a[:2] != b[:2]:
+                    self.bank_rows.append((LineString([a[:2], b[:2]]), a[2], b[2], row["half"], row["side"]))
         self.bank_tree = STRtree([r[0] for r in self.bank_rows]) if self.bank_rows else None
 
     def dem(self, x, z):
@@ -223,16 +233,19 @@ class Ground:
         t = line.project(p, normalized=True) if line.length else 0
         return s, line.distance(p), s["a"][1]*(1-t)+s["b"][1]*t, s["s"]*(1-t)+s.get("end_s", s["s"]+line.length)*t
 
-    def set_underpasses(self, roads, water_polygons):
+    def set_underpasses(self, roads, water_polygons, levels=None):
         """Roads passing under a dry rail-bridge span (station fix, 1 Dec 2026).
 
         Mirrors game/geographic_earthworks.gd `underpass_roads`: a road, other
         than paths and ways tagged bridge or tunnel, whose line comes within
         UNDERPASS_NEAR of a bridge span's centre line; its crossing C is the
         nearest such point, y_C the rail level there; skipped when C is in water.
+        `levels` of the water: beside water the floor stays over it; where that leaves too little room under the girders
+        there is no underpass, and the road ends (`drowned`: [(way, C)]).
         """
         water_tree = STRtree(water_polygons) if water_polygons else None
-        self.underpass_rows = []
+        self.underpass_rows, self.drowned, extra = [], [], []
+        sunk = [(row["way"], Point(row["point"][0], row["point"][2])) for row in shifted_roads.works().get("under", [])]
         for way, tags, line in roads:
             kind = str(tags.get("highway", ""))
             if (kind in UNDERPASS_SKIP or str(tags.get("bridge", "no")) != "no"
@@ -259,7 +272,7 @@ class Ground:
                             best = (distance, q, rail_y)
                     elif distance < UNBRIDGED_REACH:
                         unbridged.append(q)
-            if best is None:
+            if best is None or any(name == way and best[1].distance(at) < 40 for name, at in sunk):   # (it has a cutting of its own)
                 continue
             # The bridge must carry every track the road passes under.
             if any(q.distance(best[1]) <= UNDERPASS_REACH for q in unbridged):
@@ -267,9 +280,35 @@ class Ground:
             if water_tree is not None and any(water_polygons[int(w)].contains(best[1])
                                               for w in water_tree.query(best[1])):
                 continue
+            if water_tree is not None and levels is not None:
+                near = [levels[int(w)] for w in water_tree.query(best[1], predicate="dwithin", distance=UNDERPASS_SHORE)]
+                floor = max(near, default=-math.inf)+UNDERPASS_DRY
+                if floor > best[2]-self.girders(best[1])-UNDERPASS_LEAST:
+                    self.drowned.append((way, best[1]))
+                    continue
+                if floor+UNDERPASS_DEPTH > best[2]:
+                    best = (best[0], best[1], floor+UNDERPASS_DEPTH)
+                    extra.append((len(self.underpass_rows), way, line))
             half = UNDERPASS_WIDTHS.get(kind.removesuffix("_link"), 4.5)*.5
             self.underpass_rows.append((line, half, best[1], best[2]))
-        self.underpass_tree = STRtree([row[2] for row in self.underpass_rows]) if self.underpass_rows else None
+        # (a sunk road is an underpass as the others for the rules about roads, only its ground is dug elsewhere)
+        self.sunk_rows = [(line, at) for name, at in sunk for way, tags, line in roads if way == name and line.distance(at) < 4.0]
+        # The cuttings: a road just over the water climbs steeply, and its cutting goes on along the roads it leads into.
+        steep = {k for k, _, _ in extra}
+        self.trenches = [row+(UNDERPASS_STEEP if k in steep else UNDERPASS_GRADE,) for k, row in enumerate(self.underpass_rows)]
+        for k, way, line in extra:
+            _, _, crossing, rail_y = self.underpass_rows[k]
+            for tags, other in next_roads(way, line, roads, crossing):
+                self.trenches.append((other, UNDERPASS_WIDTHS.get(str(tags["highway"]).removesuffix("_link"), 4.5)*.5, crossing, rail_y, UNDERPASS_STEEP))
+        self.underpass_tree = STRtree([row[2] for row in self.trenches]) if self.trenches else None
+
+    def girders(self, p, path=ROOT/"assets/open_trackside/works/rail_bridges.json"):
+        """How far the girders of the railway bridge at `p` reach below the rails (as the game's Earthworks.girders)."""
+        if not hasattr(self, "rooms"):
+            self.rooms = {round(r["start"]): r["room"] for r in json.loads(path.read_text(encoding="utf8"))["bridges"] if "room" in r}
+        chain = self.nearest(p)[3]
+        span = next((b for b in self.bridge_bins[math.floor(chain/500)] if b["start"] <= chain <= b["end"]), None)
+        return max(UNDERPASS_GIRDERS[0], self.rooms.get(round(span["start"]), UNDERPASS_GIRDERS[1]) if span else 0)
 
     def rail_bridge(self, seg, chain):
         """As the game's nearest_rail().bridge: a bridge span at this chainage, not a depot road."""
@@ -289,9 +328,9 @@ class Ground:
             if distance < max(UNDERPASS_TRACK_BED, bed):
                 return h
         for i in tree.query(p, predicate="dwithin", distance=UNDERPASS_REACH):
-            line, half, crossing, rail_y = self.underpass_rows[int(i)]
+            line, half, crossing, rail_y, grade = self.trenches[int(i)]
             to_c = p.distance(crossing)
-            floor = (rail_y-UNDERPASS_DEPTH+UNDERPASS_GRADE*max(0.0, to_c-UNDERPASS_FLAT)
+            floor = (rail_y-UNDERPASS_DEPTH+grade*max(0.0, to_c-UNDERPASS_FLAT)
                      + max(0.0, to_c-(UNDERPASS_REACH-UNDERPASS_END)))
             if floor >= h:
                 continue
@@ -324,10 +363,10 @@ class Ground:
     def road_banks(self, p, h):
         """The banks and cuttings of the roads at level crossings, as game/crossing_banks.gd raise() lays them."""
         for i in self.bank_tree.query(p, predicate="dwithin", distance=40.0) if self.bank_tree is not None else ():
-            line, y0, y1, half, cut = self.bank_rows[int(i)]
+            line, y0, y1, half, side = self.bank_rows[int(i)]
             road = y0+(y1-y0)*line.project(p, normalized=True)
             beside = max(0.0, line.distance(p)-half)
-            h = min(h, road+beside*CUT_SIDE) if cut else max(h, road-beside*BANK_SIDE)
+            h = min(h, road+beside*side) if side is not None else max(h, road-beside*BANK_SIDE)
         return h
 
     def formation_width(self, chain):
@@ -714,6 +753,7 @@ def comes_down(over, group, vertices, edges, nodes, links, base, rail_tree, rail
     return any(a.distance(b) > 8 for i, a in enumerate(good) for b in good[:i])
 
 
+WORKS_DUG = True    # (gates_at_bridges.py: the land before the sunk roads are dug)
 GATES = ROOT/"data/terrain/level_crossings.json"
 
 
@@ -721,7 +761,7 @@ def level_crossings(edges, edge_tree, rail_tree, path=GATES):
     """[(road's line at a level crossing, its place, half the length kept level, {nodes})]. The road there is at the
     height of the rails, also beside a flyover: no ramp reaches it and nothing carries it over the tracks."""
     out = []
-    for site in json.loads(Path(path).read_text(encoding="utf8"))["crossings"] if Path(path).exists() else []:
+    for site in shifted_roads.gates(json.loads(Path(path).read_text(encoding="utf8"))["crossings"]) if Path(path).exists() else []:
         at = Point(site["point"][0], site["point"][2])
         half = site["span"]*.5+8.0
         own = [edges[int(k)] for k in edge_tree.query(at, predicate="dwithin", distance=half+14)]
@@ -743,23 +783,46 @@ def level_crossings(edges, edge_tree, rail_tree, path=GATES):
     return out
 
 
-def stop_at_the_line(edges, links, nodes, rail_tree, rail_lines, gates, under):
+def ends_at_the_line(path=ROOT/"tools/maps/wide_roads.json"):
+    """The wide roads that end on both sides of the line: old roads beside their bridge, roads nothing in the map speaks
+    for, and those whose gate cannot stand (at a gate that does stand no road is ended). A road that is clear over the
+    rails already carries on from a bridge of the map: it does not end, or the bridge would hang in the air."""
+    out = {r["way"] for r in json.loads(path.read_text(encoding="utf8"))["roads"] if r["rule"] in ("old", "end", "gate", "bank") and (r.get("clear") or 0) < 5} if path.exists() else set()
+    # (and those whose bridge has no room for its ramps: decks_over.py)
+    return out | set(json.loads(shifted_roads.DECKS.read_text(encoding="utf8"))["ends"]) if shifted_roads.DECKS.exists() else out
+
+
+TUNNELS = ROOT/"data/terrain/tunnels.json"
+TUNNEL_ROOM = 40.0          # as build_level_crossings.gd: over a tunnel and this far before its mouth a road goes over
+
+
+def in_tunnel(ground, p, tunnels):
+    """The railway is in a tunnel here, or just before its mouth."""
+    seg, _, _, chain = ground.nearest(p)
+    return not seg.get("depot") and any(t["start"]-TUNNEL_ROOM <= chain <= t["end"]+TUNNEL_ROOM for t in tunnels)
+
+
+def stop_at_the_line(edges, links, nodes, rail_tree, rail_lines, gates, under, over=lambda p: False, wide=()):
     """Streets that cross the tracks where the map has no bridge, no gate and no railway bridge: [(piece, [places on the
     tracks])]. The street ends TRACK_ROOM before the track. (A main road goes over, and so does a street that is on a
-    bridge or between gates a few metres on: a siding beside a level crossing has no gate of its own.) `under`: tree of the places where a road passes under the railway."""
+    bridge or between gates a few metres on: a siding beside a level crossing has no gate of its own.) `under`: tree of the places where a road passes under the railway.
+    `over`: whether the railway is in a tunnel at a place.
+    `wide`: the ways that end although they are wide or a bridge is near (wide_roads.py)."""
     out = []
     bridge = {n for e in edges if e["explicit"] for n in (e["a"], e["b"])} | set(gates)
     for e in edges:
-        if e["explicit"] or e["tags"].get("highway") in FOOT or rank(e["tags"]) <= 4 or (e["a"] in gates and e["b"] in gates):
+        if e["explicit"] or e["tags"].get("highway") in FOOT or rank(e["tags"]) <= 4 and e["way"] not in wide or (e["a"] in gates and e["b"] in gates):
             continue
         hit = rail_tree.query(e["line"], predicate="intersects")
         if not len(hit):
             continue
         places = [rail_lines[int(k)].intersection(e["line"]).representative_point() for k in hit]
+        if all(over(p) for p in places):
+            continue
         if under is not None and any(len(under.query(p, predicate="dwithin", distance=14.0)) for p in places):
             continue
         queue, seen, near = [(0.0, e["a"]), (0.0, e["b"])], set(), False
-        while queue and not near:
+        while queue and not near and e["way"] not in wide:
             s, n = queue.pop()
             seen.add(n)
             near = n in bridge
@@ -767,6 +830,33 @@ def stop_at_the_line(edges, links, nodes, rail_tree, rail_lines, gates, under):
         if not near:
             out.append((e, [(p.x, p.y) for p in places]))
     return out
+
+
+def next_roads(way, line, roads, at, near=40.0):
+    """[(tags, line)] of the roads on the ground that a road leads into at its ends within `near` of a place (as the game)."""
+    out = []
+    ends = [p for p in (line.coords[0], line.coords[-1]) if math.dist(p, (at.x, at.y)) < near]
+    for other, tags, own in roads:
+        if (other != way and str(tags.get("highway", "")) not in UNDERPASS_SKIP and str(tags.get("bridge", "no")) == "no" and str(tags.get("tunnel", "no")) == "no"
+                and any(math.dist(p, q) < .3 for p in ends for q in (own.coords[0], own.coords[-1]))):
+            out.append((tags, own))
+    return out
+
+
+def ends_by_the_water(edges, edge_tree, way, at, room=TRACK_ROOM):
+    """The pieces of road that go when `way` cannot pass under the railway at `at`: what hangs together within `room`, and
+    the whole of a bridge that begins there (it would lead nowhere)."""
+    near = {int(k) for k in edge_tree.query(at, predicate="dwithin", distance=room)}
+    out = {k for k in near if edges[k]["way"] == way}
+    ends = {n for k in out for n in (edges[k]["a"], edges[k]["b"])}
+    rest = [k for k, e in enumerate(edges) if k not in out and e["tags"].get("highway") not in FOOT and (k in near or e["explicit"])]
+    grown = True
+    while grown:
+        more = [k for k in rest if k not in out and (edges[k]["a"] in ends or edges[k]["b"] in ends)]
+        out |= set(more)
+        ends |= {n for k in more for n in (edges[k]["a"], edges[k]["b"])}
+        grown = bool(more)
+    return [edges[k] for k in sorted(out)]
 
 
 def shut_in(edges, links, nodes, rail_tree):
@@ -901,6 +991,20 @@ def twin_seeds(twins, base, heights):
         h = ha+(hb-ha)*t
         if h > heights.get(n, base[n])+.04 and h-base[n] > .3:
             out[n] = max(out.get(n, -math.inf), h)
+    return out
+
+
+def sunk_edges(edges, nodes):
+    """{(a, b)}: the pieces of road that lie in a cutting under a railway bridge (gates_at_bridges.py). They are on the
+    ground, but the bridge has to know how high they lie."""
+    paths = [(r["way"], LineString([p[:2] for p in r["cut"]])) for r in shifted_roads.works().get("dug", []) if r["kind"] == "road"]
+    tree = STRtree([p for _, p in paths]) if paths else None
+    out = set()
+    for e in edges if tree is not None else ():
+        for k in tree.query(e["line"], predicate="dwithin", distance=.5):
+            way, path = paths[int(k)]
+            if way == e["way"] and all(path.distance(Point(nodes[n])) < .5 for n in (e["a"], e["b"])):
+                out.add((e["a"], e["b"]))
     return out
 
 
@@ -1150,7 +1254,8 @@ def prepare(context, source, output, report_path, context_path, parts=None):
     print(f"Road network: {len(nodes)} vertices, {len(edges)} segments", flush=True)
     edge_tree = STRtree([e["line"] for e in edges])
     aprons = junction_aprons(nodes, network_edges, links, junctions, WIDTHS)
-    ground.set_underpasses(features, [w for w, level in zip(waters, water_heights) if level is not None])
+    ground.set_underpasses(features, [w for w, level in zip(waters, water_heights) if level is not None],
+                           [level for level in water_heights if level is not None])
     print(f"Underpass roads: {len(ground.underpass_rows)}", flush=True)
     base = [ground.height(Point(p))+.07 for p in nodes]
     # A road with no bridge in the map that ends between the tracks or just past them is no overbridge: it stays on the
@@ -1179,8 +1284,14 @@ def prepare(context, source, output, report_path, context_path, parts=None):
     gates = {n for row in crossings for n in row[3]}
     print(f"{len(crossings)} level crossings kept at the height of the rails", flush=True)
     stops = defaultdict(list)       # {way: [(path, room)]}: where it is not drawn
-    stopped = stop_at_the_line(edges, links, nodes, rail_tree, rail_lines, gates, STRtree([row[2] for row in ground.underpass_rows]) if ground.underpass_rows else None)
-    wide = {e["way"]: [round(v) for v in nodes[e["a"]]] for e in edges if not e["explicit"] and e["tags"].get("highway") not in FOOT and rank(e["tags"]) <= 4
+    tunnels = json.loads(TUNNELS.read_text(encoding="utf8"))["tunnels"]
+    stopped = stop_at_the_line(edges, links, nodes, rail_tree, rail_lines, gates, STRtree([row[2] for row in ground.underpass_rows]+[row[1] for row in ground.sunk_rows]) if ground.underpass_rows or ground.sunk_rows else None,
+                               lambda p: in_tunnel(ground, p, tunnels), ends_at_the_line())
+    low = {(way, round(at.x), round(at.y)): ends_by_the_water(edges, edge_tree, way, at) for way, at in ground.drowned}
+    for (way, x, z), own in low.items():
+        print(f"{way} at {x},{z} has no room between the water and the railway: it ends on both sides ({sorted({e['way'] for e in own})})", flush=True)
+    ended = {id(e) for e, _ in stopped} | {id(e) for own in low.values() for e in own}
+    wide = {e["way"]: [round(v) for v in nodes[e["a"]]] for e in edges if not e["explicit"] and id(e) not in ended and e["tags"].get("highway") not in FOOT and rank(e["tags"]) <= 4
             and not (e["a"] in gates and e["b"] in gates) and len(rail_tree.query(e["line"], predicate="intersects"))}
     print(f"{len(wide)} wide roads cross with no bridge and no gate in the map, left as they are: {wide}", flush=True)
     apart = set()
@@ -1188,6 +1299,10 @@ def prepare(context, source, output, report_path, context_path, parts=None):
         e["along"] = True
         apart |= {(e["a"], e["b"]), (e["b"], e["a"])}
         stops[e["way"]] += [([(x-.01, z), (x+.01, z)], TRACK_ROOM-1) for x, z in places]
+    for e in [e for own in low.values() for e in own]:
+        e.update(along=True, explicit=False, wet=False)     # (no deck is built there either)
+        apart |= {(e["a"], e["b"]), (e["b"], e["a"])}
+        stops[e["way"]].append(([nodes[e["a"]], nodes[e["b"]]], 2.0))
     links = defaultdict(list, {n: [(o, d) for o, d in own if (n, o) not in apart] for n, own in links.items()})
     scraps = shut_in(edges, links, nodes, rail_tree)
     for own in scraps:
@@ -1411,7 +1526,7 @@ def prepare(context, source, output, report_path, context_path, parts=None):
     curved = vertical_curves(own, base, heights, arm_tags)
     print(f"vertical curves: {len(curved)} nodes", flush=True)
     heights.update(curved)
-    low = under_rail_bridges(own, nodes, base, heights, fixed, [(row[0], row[2]) for row in ground.underpass_rows]+[row[:3] for row in crossings])
+    low = under_rail_bridges(own, nodes, base, heights, fixed, [(row[0], row[2]) for row in ground.underpass_rows]+ground.sunk_rows+[row[:3] for row in crossings])
     print(f"under railway bridges and at level crossings: {len(low)} nodes brought down to the ground there", flush=True)
     heights.update(low)
     pins = {n for n, h in low.items() if h <= base[n]+.02 and n not in over} | gates
@@ -1423,14 +1538,17 @@ def prepare(context, source, output, report_path, context_path, parts=None):
             and abs(max(base[a], heights.get(a, base[a]))-max(base[b], heights.get(b, base[b]))) > .3+AIR_GRADE*d]
     print(f"steps left: {len(left)} {sorted(left, reverse=True)[:12]}", flush=True)
     print(f"dead ends: {len(ramped)} nodes ramped to the ground, {len(detached)} detached", flush=True)
-    rows, biggest, too_low = [], 0, set()
+    rows, biggest, too_low, sunk = [], 0, set(), sunk_edges(edges, nodes)
+    print(f"pieces of road sunk under a railway bridge: {len(sunk)}", flush=True)
     for edge in edges:
         a, b = edge["a"], edge["b"]
-        if edge.get("along") or (a not in heights and b not in heights and not edge.get("structure")):
+        if edge.get("along") or (a not in heights and b not in heights and not edge.get("structure") and (a, b) not in sunk):
             continue
         if (a, b) in cut or (b, a) in cut:
             continue
         ha, hb = max(base[a], heights.get(a, base[a])), max(base[b], heights.get(b, base[b]))
+        if (a, b) in sunk:      # (a hand over the ground, as every road)
+            ha, hb = max(ha, base[a]+.1), max(hb, base[b]+.1)
         # What the map calls a bridge but lies at the height of a train is no bridge over the line: nothing is drawn there.
         if edge.get("structure"):
             hit = rail_tree.query(edge["line"], predicate="intersects")
@@ -1452,7 +1570,8 @@ def prepare(context, source, output, report_path, context_path, parts=None):
                  "game/geographic_shore_context.gd",
         "game/geographic_formation_support.gd",
                  "game/geographic_road_finishes.gd", "tools/maps/road_finishes.py", "assets/models/scenery/road-finishes.json",
-                 "game/road_shifts.gd", "assets/models/scenery/road-shifts.json", "game/crossing_banks.gd", "assets/models/scenery/level-crossings.json"]:
+                 "game/road_shifts.gd", "assets/models/scenery/road-shifts.json", "game/crossing_banks.gd", "assets/models/scenery/level-crossings.json",
+                 "assets/models/scenery/crossing-works.json", "tools/maps/wide_roads.json", "tools/maps/added_gates.json", "assets/models/scenery/road-decks.json"]:
         inputs[name] = file_digest(ROOT/name)
     result = dict(revision=1, source_sha256=digest.hexdigest(), grade=GRADE,
                   context_sha256=file_digest(context_path), inputs=inputs,

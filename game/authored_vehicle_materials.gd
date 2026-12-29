@@ -53,6 +53,7 @@ static func _bundle(model: Node3D,key: String,portals: bool=false) -> Dictionary
 	var materials:={}
 	# Service wear (docs/stock-weathering.md): the vehicle's frame from its own geometry.
 	var Wear:=preload("res://game/stock_wear.gd")
+	const Sealed:=preload("res://game/sealed_glass.gd")
 	var wear_scale:=0.0 if key.begins_with("station_") else Wear.strength()
 	var wear_frame:=Wear.frame(model,key) if wear_scale>0.0 else {}
 	for mesh in model.find_children("*","MeshInstance3D",true,false):
@@ -77,6 +78,8 @@ static func _bundle(model: Node3D,key: String,portals: bool=false) -> Dictionary
 				material.resource_name=original.resource_name
 				# Coach types and stations each carry a copy of the same shader files.
 				var shader: Shader=preload("res://game/shared_shaders.gd").canonical(load(root+"shaders/"+entry.shader))
+				var sealed: int=Sealed.faces(key,original.resource_name)
+				if sealed>0:shader=Sealed.variant(shader)
 				material.shader=preload("res://game/passenger_portals.gd").variant(shader) if portals else shader
 				material.set_shader_parameter("author_from_mesh",transform)
 				material.set_shader_parameter("source_values",preload("res://game/coach_livery.gd").values(key,entry))
@@ -86,6 +89,7 @@ static func _bundle(model: Node3D,key: String,portals: bool=false) -> Dictionary
 				material.set_meta("optical_glass",entry.glass)
 				# Passenger glazing lights up at night (global train_night_glow).
 				material.set_shader_parameter("window_glow",bool(entry.glass) and not key.begins_with("wap7"))
+				if sealed>0:Sealed.place(material,Wear.model_from(model,mesh)*transform.affine_inverse(),sealed)
 				preload("res://game/train_material_finish.gd").apply(material,key)
 				if wear_scale>0.0:
 					Wear.dress(material,key,Wear.part(original.resource_name,bool(entry.glass)),

@@ -18,6 +18,7 @@ const Gates := preload("res://game/level_crossing_view.gd")
 const Towns := preload("res://game/kerala_towns.gd")
 const Regions := preload("res://game/scenery_regions.gd")
 const Budget := preload("res://game/railway_render_budget.gd")
+const Chunk := preload("res://game/geographic_scenery_chunk.gd")
 const RoadWater := preload("res://game/geographic_road_water.gd")
 const TILE := 512.0
 ## Road class by OSM highway: 0 national highway, 1 state highway, 2 major district
@@ -42,12 +43,13 @@ class Context:
 	var origin:=Vector3.ZERO
 	var tile_features: Array=[]
 	var heights:={}
+	var drawn                # a scenery chunk that draws nothing: the banks by water as they are drawn
 	func _lines(geometry: Dictionary) -> Array:
 		return geometry.coordinates if geometry.type=="MultiLineString" else ([geometry.coordinates] if geometry.type=="LineString" else [])
 	func _ground(x: float,z: float) -> float:
 		var key:=Vector2(x,z)
 		if heights.has(key):return heights[key]
-		var h: float=geo.ground_at(origin.x+x,origin.z+z)
+		var h: float=geo.ground_at(origin.x+x,origin.z+z) if drawn==null else drawn._ground(x,z)
 		heights[key]=h
 		return h
 	func _corridor(x: float,z: float) -> bool:
@@ -70,12 +72,12 @@ static func node_key(x: float,z: float) -> Vector2i:
 
 ## The level crossings as the lanes need them (Gates.jobs() with a deck frame each).
 static var _crossings:=[]
-static var _crossings_read:=false
+static var _crossings_from:="" # the file they are from: the railway without its mapped loops has its own
 static var _crossings_lock:=Mutex.new()
 static func crossings() -> Array:
 	_crossings_lock.lock()
-	if not _crossings_read:
-		_crossings_read=true
+	if _crossings_from!=Gates.sites_path():
+		_crossings_from=Gates.sites_path();_crossings=[]
 		for job: Dictionary in Gates.jobs():
 			if job.item!="level_crossing":continue
 			var spots: Array=Gates.gate_spots(job)
@@ -112,6 +114,10 @@ static func build(geo,key: Vector2i,explain: bool=false) -> Dictionary:
 				var k:=_key(line[i][0],line[i][1])
 				degree[k]=int(degree.get(k,0))+(1 if i==0 or i==line.size()-1 else 2)
 	if driven.is_empty():return result
+	c.drawn=Chunk.new(geo,{},null);c.drawn.origin=c.origin
+	for f: Dictionary in features:
+		if f.kind=="water":c.drawn.water_levels.append({geometry=f.geometry,height=f.get("water_height",0.0)})
+	c.drawn._index_shores()
 	var water:=RoadWater.new(features)
 	var level:=Level.new(geo,key,features)
 	var towns: Array=Towns.towns_near(c)
@@ -294,8 +300,10 @@ static func _lanes(c: Context,f: Dictionary,piece: Dictionary,near_crossings: Ar
 			for i in pts.size():
 				var at:=Vector3(pts[i].x+c.origin.x,0,pts[i].z+c.origin.z)
 				var local: Vector3=inverse*(at-Vector3(crossing.job.point.x,0,crossing.job.point.z))
-				if absf(local.z)>reach or absf(local.x)>float(crossing.job.width)*.5+1.5:continue
+				if absf(local.z)>reach:continue
 				if deck==null:deck=_deck(c,crossing)
+				# (the ramp follows its road: a lane may be far from the line straight over the tracks)
+				if deck.off_road(Vector2(local.x,local.z))>float(crossing.job.width)*.5+1.5:continue
 				var y: float=crossing.lift+deck.surface(Vector2(local.x,local.z))
 				pts[i].y=maxf(pts[i].y,y)
 		# `walk` (road life, docs/road-life.md): the road lies on the ground all along (no bridge,

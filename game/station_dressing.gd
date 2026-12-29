@@ -94,7 +94,11 @@ static func face_peel(station: Dictionary) -> float:
 
 ## Sheet colour: the blue colour-coated sheet of the newer sheds (Kollam, Kottayam),
 ## galvanised grey, or the old brick red.
+## Sheets seen in photographs (docs/station-life-plan.md): blue at Shoranur, Kayamkulam, Changanassery and Nagercoil,
+## pale blue at Kozhikode, red at Ottappalam.
+const ROOFS:={"SRR":Color(.10,.32,.74),"KYJ":Color(.13,.26,.52),"CGY":Color(.14,.44,.72),"NCJ":Color(.16,.40,.68),"CLT":Color(.24,.62,.76),"OTP":Color(.62,.20,.14)}
 static func roof_colour(station: Dictionary) -> Color:
+	if ROOFS.has(String(station.get("code",""))):return ROOFS[String(station.code)]
 	var tier: String=_civil().shed_tier(station)
 	var pick:=_pick(station,"roof sheet",10)
 	if tier=="major":return Color(.24,.42,.66) if pick<4 else Color(.60,.62,.62)
@@ -401,47 +405,66 @@ const FOB_BLUE:=Color(.20,.40,.66)
 ## treads): Warren lattice girders in grey paint with a kick plate, top and bottom chords,
 ## a steel mesh screen where the deck passes over the wires, and the "use the foot over
 ## bridge" boards. `start`/`end` on the deck's centre line at its top (`deck` over datum).
-static func footbridge_sides(batch,start: Vector3,end: Vector3,f: Vector3,deck: float) -> void:
+##
+## `heads`: where a stair meets the deck on its +f side, [from, to] metres from `start`: nothing
+## stands there but the top chord overhead. The deck's two ends are closed the same way.
+static func footbridge_sides(batch,start: Vector3,end: Vector3,f: Vector3,deck: float,heads: Array=[]) -> void:
 	var steel:=lin(FOB_STEEL)
 	var length:=start.distance_to(end)
 	if length<1.0:return
 	var along:=(end-start)/length
-	var panels:=maxi(1,ceili(length/1.6))
 	for signum in [-1.0,1.0]:
 		var o: Vector3=f*signum*1.55
-		var a0: Vector3=start+o+Vector3.UP*(deck+.05);var a1: Vector3=end+o+Vector3.UP*(deck+.05)
-		batch.beam("furniture",a0,a1,.10,steel,.12)
-		batch.beam("furniture",a0+Vector3.UP*1.05,a1+Vector3.UP*1.05,.06,steel,.06)
-		batch.beam("furniture",a0+Vector3.UP*2.60,a1+Vector3.UP*2.60,.10,steel,.12)
-		# Kick plate along the deck's edge, both faces.
-		for side in [-1.0,1.0]:
-			var p: Vector3=o+f*signum*.03*side
-			batch.quad("furniture",start+p+Vector3.UP*deck,end+p+Vector3.UP*deck,end+p+Vector3.UP*(deck+.28),start+p+Vector3.UP*(deck+.28),f*signum*side,steel)
-		for i in panels+1:
-			var at: Vector3=start+along*minf(length,i*length/panels)+o+Vector3.UP*deck
-			batch.box("furniture",at+Vector3.UP*1.35,Vector3(.10,2.6,.10),steel,Basis(along,Vector3.UP,f))
-			if i<panels:
-				# Lattice: an X of flats in each panel over the full depth of the girder.
-				var nxt: Vector3=start+along*minf(length,(i+1)*length/panels)+o+Vector3.UP*deck
-				batch.beam("furniture",at+Vector3.UP*.1,nxt+Vector3.UP*2.55,.05,steel)
-				batch.beam("furniture",at+Vector3.UP*2.55,nxt+Vector3.UP*.1,.05,steel)
+		batch.beam("furniture",start+o+Vector3.UP*(deck+2.65),end+o+Vector3.UP*(deck+2.65),.10,steel,.12)
+		var from:=0.0
+		for head: Vector2 in (heads if signum>0 else [])+[Vector2(length,length)]:
+			if head.x-from>.05:_fob_side(batch,start+along*from+o,start+along*head.x+o,f*signum,deck,maxi(1,ceili((head.x-from)/1.6)))
+			from=head.y
+	for p: Vector3 in [start,end]:
+		var out:=-along if p==start else along
+		_fob_side(batch,p-f*1.55-out*.05,p+f*1.55-out*.05,out,deck,2)
+		batch.beam("furniture",p-f*1.55-out*.05+Vector3.UP*(deck+2.65),p+f*1.55-out*.05+Vector3.UP*(deck+2.65),.10,steel,.12)
+
+## One closed stretch of the footbridge's side from a to b (deck level `deck` over them).
+static func _fob_side(batch,a: Vector3,b: Vector3,out: Vector3,deck: float,panels: int) -> void:
+	var steel:=lin(FOB_STEEL)
+	var length:=a.distance_to(b)
+	var along:=(b-a)/length
+	batch.beam("furniture",a+Vector3.UP*(deck+.05),b+Vector3.UP*(deck+.05),.10,steel,.12)
+	batch.beam("furniture",a+Vector3.UP*(deck+1.10),b+Vector3.UP*(deck+1.10),.06,steel,.06)
+	# Kick plate along the deck's edge, both faces.
+	for side in [-1.0,1.0]:
+		var p: Vector3=out*.03*side
+		batch.quad("furniture",a+p+Vector3.UP*deck,b+p+Vector3.UP*deck,b+p+Vector3.UP*(deck+.28),a+p+Vector3.UP*(deck+.28),out*side,steel)
+	for i in panels+1:
+		var at: Vector3=a+along*(i*length/panels)+Vector3.UP*deck
+		batch.box("furniture",at+Vector3.UP*1.35,Vector3(.10,2.6,.10),steel,Basis(along,Vector3.UP,along.cross(Vector3.UP)))
+		if i<panels:
+			# Lattice: an X of flats in each panel over the full depth of the girder.
+			var nxt: Vector3=a+along*((i+1)*length/panels)+Vector3.UP*deck
+			batch.beam("furniture",at+Vector3.UP*.1,nxt+Vector3.UP*2.55,.05,steel)
+			batch.beam("furniture",at+Vector3.UP*2.55,nxt+Vector3.UP*.1,.05,steel)
+
+## Tube lights under a stair's roof, at these parts of its run from the top (their light:
+## station_lighting.gd through station_platform_civil.gd bridge_lamps()).
+const STAIR_TUBES:=[.2,.7]
 
 ## The stair of one landing: worn steel nosings on the treads, plate stringers, pipe
 ## handrails on posts, and a blue sheet roof on posts standing on the stringers (inside the
 ## stair's footprint on the walker's map). `base` = landing on the crossing line at platform
 ## level, the stair running from base+f*1.6 for `steps` treads of .29 m.
-static func footbridge_stair(batch,base: Vector3,f: Vector3,r: Vector3,deck: float,steps: int) -> void:
+static func footbridge_stair(batch,base: Vector3,f: Vector3,r: Vector3,deck: float,steps: int,half: float=1.06) -> void:
 	var rise: float=(deck-1.26)/steps
 	var steel:=lin(FOB_STEEL)
 	var basis:=Basis.looking_at(f)
 	for i in steps:
 		var top: float=deck-(i+1)*rise
 		var front: Vector3=base+f*(1.6+(i+.5)*.29)+f*.13
-		batch.box("furniture",front+Vector3.UP*(top+.004),Vector3(2.08,.012,.05),lin(Color(.30,.29,.27)),basis)
+		batch.box("furniture",front+Vector3.UP*(top+.004),Vector3(half*2-.04,.012,.05),lin(Color(.30,.29,.27)),basis)
 	var top_p: Vector3=base+f*1.6
 	var bottom_p: Vector3=base+f*(1.6+steps*.29)
 	for signum in [-1.0,1.0]:
-		var o: Vector3=r*signum*1.09
+		var o: Vector3=r*signum*(half+.03)
 		var n: Vector3=r*signum
 		# Stringer plate: from the tread line down .45 m, both faces.
 		for side in [-1.0,1.0]:
@@ -459,15 +482,19 @@ static func footbridge_stair(batch,base: Vector3,f: Vector3,r: Vector3,deck: flo
 			batch.box(UNSHADOWED,at+Vector3.UP*1.25,Vector3(.08,2.5,.08),steel,basis)
 	# The stair's roof: one blue sheet pitch following the stair, a little wider than it.
 	var h:=2.5
-	var a: Vector3=top_p-r*1.15+Vector3.UP*(deck+h);var b: Vector3=top_p+r*1.15+Vector3.UP*(deck+h)
-	var c: Vector3=bottom_p+r*1.15+Vector3.UP*(1.26+h);var d: Vector3=bottom_p-r*1.15+Vector3.UP*(1.26+h)
+	var a: Vector3=top_p-r*(half+.09)+Vector3.UP*(deck+h);var b: Vector3=top_p+r*(half+.09)+Vector3.UP*(deck+h)
+	var c: Vector3=bottom_p+r*(half+.09)+Vector3.UP*(1.26+h);var d: Vector3=bottom_p-r*(half+.09)+Vector3.UP*(1.26+h)
 	var up:=(c-b).cross(a-b).normalized()
 	if up.y<0:up=-up
 	var run:=top_p.distance_to(bottom_p)
-	_sheet_quad(batch,a,b,c,d,up,lin(FOB_BLUE),[Vector2(0,0),Vector2(2.3,0),Vector2(2.3,run),Vector2(0,run)])
-	_sheet_quad(batch,a-Vector3.UP*.03,b-Vector3.UP*.03,c-Vector3.UP*.03,d-Vector3.UP*.03,-up,lin(FOB_BLUE.lerp(Color(.6,.62,.62),.5)),[Vector2(0,0),Vector2(2.3,0),Vector2(2.3,run),Vector2(0,run)])
+	_sheet_quad(batch,a,b,c,d,up,lin(FOB_BLUE),[Vector2(0,0),Vector2(half*2+.18,0),Vector2(half*2+.18,run),Vector2(0,run)])
+	_sheet_quad(batch,a-Vector3.UP*.03,b-Vector3.UP*.03,c-Vector3.UP*.03,d-Vector3.UP*.03,-up,lin(FOB_BLUE.lerp(Color(.6,.62,.62),.5)),[Vector2(0,0),Vector2(half*2+.18,0),Vector2(half*2+.18,run),Vector2(0,run)])
 	for e in [[a,d],[b,c]]:
 		batch.beam("furniture",e[0]-Vector3.UP*.06,e[1]-Vector3.UP*.06,.08,steel)
+	for t: float in STAIR_TUBES:
+		var tube: Vector3=top_p.lerp(bottom_p,t)+Vector3.UP*(lerpf(deck,1.26,t)+h-.12)
+		batch.box(UNSHADOWED,tube,Vector3(1.22,.06,.14),lin(Color(.80,.80,.78)),basis)
+		batch.box(UNSHADOWED,tube-Vector3.UP*.035,Vector3(1.18,.012,.10),Color(.98,.97,.92,0.0),basis)
 
 ## A roof sheet in the shed finish (station_surface.gdshader kind 2, UV2.x = 1: vertex
 ## colour is the paint; UV = metres down the slope, metres along).
@@ -507,23 +534,27 @@ static func footbridge_roof(batch,start: Vector3,end: Vector3,f: Vector3,r: Vect
 
 ## A yellow "use the foot over bridge" board on the stair's stringer near its foot, facing
 ## out across the stair, both scripts. Label3D like the number boards (no text measuring).
-static func fob_board(batch,root: Node3D,base: Vector3,f: Vector3,r: Vector3,deck: float,steps: int) -> void:
+static func fob_board(batch,root: Node3D,base: Vector3,f: Vector3,r: Vector3,deck: float,steps: int,half: float=1.06,station: Dictionary={}) -> void:
 	var t:=.78
 	var rise_t: float=lerpf(deck,1.26,t)
 	for signum in [-1.0,1.0]:
-		var at: Vector3=base+f*(1.6+steps*.29*t)+r*signum*1.13+Vector3.UP*(rise_t+1.55)
+		var at: Vector3=base+f*(1.6+steps*.29*t)+r*signum*(half+.07)+Vector3.UP*(rise_t+1.55)
 		var b:=Basis(f,Vector3.UP,r*signum)
-		batch.box(UNSHADOWED,at,Vector3(1.3,.55,.03),lin(Color(.93,.76,.12)),b)
+		batch.box(UNSHADOWED,at,Vector3(1.6,.50,.03),lin(Color(.93,.76,.12)),b)
 		var label:=Label3D.new()
 		label.font=_font()
-		label.text="മേൽപ്പാലം ഉപയോഗിക്കുക\nUSE FOOT OVER BRIDGE"
-		label.font_size=40;label.pixel_size=.0042;label.line_spacing=-4
+		label.text=("மேம்பாலத்தைப்\nபயன்படுத்தவும்" if _tamil(station) else "മേൽപ്പാലം ഉപയോഗിക്കുക")+"\nUSE FOOT OVER BRIDGE"
+		label.font_size=40;label.pixel_size=.0025;label.line_spacing=-4
 		label.modulate=Color(.05,.05,.05);label.outline_size=0
-		label.position=at+r*signum*.02
+		label.position=at+r*signum*.03
 		label.basis=b
 		label.visibility_range_end=90;label.visibility_range_end_margin=10
 		label.shaded=false
 		root.add_child(label)
+
+## The boards' second language: Tamil in Tamil Nadu, Malayalam elsewhere.
+static func _tamil(station: Dictionary) -> bool:
+	return preload("res://game/station_board_names.gd").tamil(station)
 
 # --- the platform side of the station building ------------------------------------
 
@@ -572,14 +603,18 @@ static func building_wall(batch,root: Node3D,world: RailWorld,station: Dictionar
 		var xs:=[0.0]
 		for k in mini(doors.size(),4):
 			xs.append(doors[k]);names.append(ROOM_NAMES[[0,1,3,4][k]])
-		for k in xs.size():
+		# (Drawn with the wall's other things where they are: station_walls.gd.)
+		var plates: bool=preload("res://game/station_life_kit.gd").on() and not preload("res://game/station_walls.gd").off
+		for k in xs.size() if not plates else 0:
 			var x: float=xs[k]
 			var board: Vector3=at.call(x,f+2.95,zb+.05)
 			batch.box(UNSHADOWED,board,Vector3(1.5,.42,.03),lin(Color(.93,.92,.86)),basis)
 			batch.box(UNSHADOWED,board-out*.005,Vector3(1.56,.48,.02),lin(Color(.42,.11,.08)),basis)
 			var label:=Label3D.new()
 			label.font=_font()
-			label.text=names[k][0]+"\n"+names[k][1]
+			# In Tamil Nadu the English alone: the game's data has no Tamil for these words, and
+			# Malayalam is not read there.
+			label.text=names[k][1] if _tamil(station) else names[k][0]+"\n"+names[k][1]
 			label.font_size=32;label.pixel_size=.0036;label.line_spacing=-2
 			label.modulate=Color(.42,.08,.05);label.outline_size=0
 			label.position=board+out*.02;label.basis=basis
@@ -608,7 +643,7 @@ static func building_wall(batch,root: Node3D,world: RailWorld,station: Dictionar
 		batch.box(UNSHADOWED,post+Vector3.UP*.27,Vector3(.40,.05,.26),lin(Color(.55,.05,.04)),basis)
 		batch.box(UNSHADOWED,post+Vector3.UP*.12+out*.112,Vector3(.20,.03,.005),lin(Color(.08,.08,.08)),basis)
 		# Timetable boards between the windows: printed sheets under a glazed timber frame.
-		for x: float in windows.slice(0,3):
+		for x: float in windows.slice(0,3) if not plates else []:
 			var tt: Vector3=at.call(x+(1.0 if x>0 else -1.0)*1.0,f+1.75,zb+.04)
 			batch.box(UNSHADOWED,tt,Vector3(.72,1.0,.04),lin(Color(.32,.20,.11)),basis)
 			batch.box(UNSHADOWED,tt+out*.022,Vector3(.62,.88,.005),lin(Color(.90,.89,.84)),basis)
@@ -659,6 +694,7 @@ static func platform_end(batch,root: Node3D,world: RailWorld,station: Dictionary
 	var first: bool=not face.get("island",false) or face.get("primary",true)
 	for end in [0,1]:
 		var dir:=-1.0 if end==0 else 1.0
+		if preload("res://game/station_walk_crossing.gd").at_end(world,station,road,dir):continue # people do cross here
 		var s_end: float=span.x if end==0 else span.y
 		var f:=graph.tangent(road,s_end,1)
 		var r:=f.cross(Vector3.UP)*side
@@ -675,10 +711,10 @@ static func platform_end(batch,root: Node3D,world: RailWorld,station: Dictionary
 			batch.beam(UNSHADOWED,post+Vector3.UP*(1.26+2.45),board+r*.62,.05,lin(Color(.86,.86,.84)))
 			var label:=Label3D.new()
 			label.font=_font()
-			label.text="യാത്രക്കാർ പാളം\nമുറിച്ചുകടക്കരുത്\nPASSENGERS MUST NOT\nCROSS THE LINES"
-			label.font_size=28;label.pixel_size=.0036;label.line_spacing=-3
+			label.text=("பயணிகள் தண்டவாளத்தை\nகடக்கக் கூடாது" if _tamil(station) else "യാത്രക്കാർ പാളം\nമുറിച്ചുകടക്കരുത്")+"\nPASSENGERS MUST NOT\nCROSS THE LINES"
+			label.font_size=28;label.pixel_size=.0028 if _tamil(station) else .0036;label.line_spacing=-3
 			label.modulate=Color(.55,.05,.03);label.outline_size=0
-			label.position=board-f*dir*.02;label.basis=Basis(r,Vector3.UP,-f*dir)
+			label.position=board-f*dir*.03;label.basis=Basis(r,Vector3.UP,-f*dir)
 			label.visibility_range_end=80;label.visibility_range_end_margin=10
 			label.shaded=true
 			root.add_child(label)

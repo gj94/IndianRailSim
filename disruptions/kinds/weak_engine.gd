@@ -31,7 +31,7 @@ func begin(run) -> void:
 	var faults: Array = FAULTS[Engines.sort(t)]
 	var fault: Array = faults[int(run.place.get("fault", 0)) % faults.size()]
 	var share: float = fault[0]
-	if t.stock_kind == "ported:vb16": share = .75 # one group of four
+	if t.stock_kind in ["ported:vb16", "ported:vb16o"]: share = .75 # one group of four
 	Engines.limp(run, t, share)
 	run.stage = "going on with less power"
 	run.tell(["driver"], "%s Go on with what is left, at %d km/h at most. A fitter will see to it at a station." % [fault[1], roundi(Engines.limping_kmh(share))], t.id)

@@ -36,7 +36,7 @@ static func check(w: RailWorld, s: Dictionary) -> String:
 	if s.walk.outside:
 		if not shape(s.walk,{road=TYPE_STRING,side=TYPE_INT,platform_position=TYPE_VECTOR2}):return "Saved platform information is missing"
 		var surface:=preload("res://game/platform_navigation.gd").new(w,s.walk.road,s.walk.side)
-		if not surface.allowed(s.walk.platform_position):return "Saved platform position is no longer available"
+		if not surface.allowed(surface.nearest_allowed(s.walk.platform_position)):return "Saved platform position is no longer available"
 	if not shape(s.get("desk"),{inspected=TYPE_STRING,source=TYPE_STRING,map=TYPE_DICTIONARY}):return "Invalid saved dispatch view"
 	if not w.trains.has(s.desk.inspected) or not w.signals.has(s.desk.source):return "Saved dispatch selection no longer exists"
 	if not shape(s.desk.map,{focus_index=TYPE_INT,center_s=TYPE_FLOAT,span=TYPE_FLOAT,vertical_pan=TYPE_FLOAT,follow_train=TYPE_BOOL,show_blocks=TYPE_BOOL}) or s.desk.map.span<=0:return "Invalid saved dispatch map"

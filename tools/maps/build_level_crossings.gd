@@ -15,6 +15,8 @@ const OUT := "res://data/terrain/level_crossings.json"
 ## The same crossings on the roads as they are drawn (tools/maps/road_course.py, docs/road-shifts.md): the file the game
 ## reads. Made from OUT by --course=<.local/road-course-report.json>, which says how each road was turned.
 const DRAWN := "res://assets/models/scenery/level-crossings.json"
+## The gates of the map that the game had not (added_gates.py); drawn after the others.
+const ADDED := "res://tools/maps/added_gates.json"
 const STEP := 4.0
 const BIN := 64.0
 const Boards := preload("res://game/level_crossing_boards.gd")
@@ -167,16 +169,27 @@ func run() -> void:
 			if arg.begins_with("--course="):course=arg.trim_prefix("--course=")
 		if course!="":
 			var turns: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(course)).crossings
+			# No gate stands on a railway bridge (tools/maps/gates_at_bridges.py).
+			var works: Dictionary=preload("res://game/crossing_banks.gd").works();var moved:={};var gone:={}
+			for row: Dictionary in works.get("moved",[]):moved[row.id]=row
+			for row: Dictionary in works.get("under",[])+works.get("dropped",[]):gone[row.id]=true
+			for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(ADDED)).added if FileAccess.file_exists(ADDED) else []:
+				data.crossings.append(row)
 			for i in data.crossings.size():
 				var row: Dictionary=data.crossings[i]
 				row.number=i+1
+				if moved.has(row.id):
+					row.point=moved[row.id].point.duplicate();row.track=moved[row.id].track.duplicate()
 				if not turns.has(row.id):continue
 				turned+=1
 				var before:=absf(Vector2(row.road[0],row.road[1]).cross(Vector2(row.track[0],row.track[1])))
 				row.road=turns[row.id][0]
 				# The outer tracks lie nearer each other along a squarer road.
 				row.span=snappedf(float(row.span)*before/absf(Vector2(row.road[0],row.road[1]).cross(Vector2(row.track[0],row.track[1]))),.01)
+			data.crossings=data.crossings.filter(func(row: Dictionary) -> bool:return not gone.has(row.id))
 		geo.install_railway(world)
+		for row: Dictionary in data.crossings:
+			if not row.has("km"):_new_row(geo,row)
 		geo.station_sites=preload("res://game/coastal_station_sites.gd").build(world,geo)
 		var rows:=_finish(world,geo,sites_at,data.crossings)
 		for row: Dictionary in rows:row.tracks=int(row.tracks)
@@ -275,6 +288,21 @@ func _why(p: Vector2) -> bool:
 				if xz.size()==2 and p.distance_to(Vector2(float(xz[0]),float(xz[1])))<150.0:return true
 	return false
 
+## A row of added_gates.py with what only the built railway knows: where along the line, and the gatekeeper's lodge.
+func _new_row(geo, row: Dictionary) -> void:
+	var at:=Vector2(row.point[0],row.point[2])
+	row.km=snappedf(float(geo.nearest_rail(at.x,at.y).get("s",0.0))*.001,.01)
+	row.lodge=_lodge(at,Vector2(row.road[0],row.road[1]),float(row.width),float(row.span))
+	for key in ["node","was","shift"]:row.erase(key)
+
+## By whichever corner is clear of every track (local frame: -Z runs along the road, +X across it).
+func _lodge(point: Vector2, direction: Vector2, width: float, span: float) -> Array:
+	var across:=Vector2(-direction.y,direction.x)
+	for corner in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
+		var local:=Vector2(corner.x*(width*.5+3.3),corner.y*(span*.5+6.6))
+		if index.clear(point-direction*local.y+across*local.x,6.0):return [snappedf(local.x,.01),snappedf(local.y,.01)]
+	return []
+
 ## The gate sites in `keys` tiles: rows (without gates, boards or approaches) sorted by
 ## chainage. `new_only`: only crossings over a further line's track (new_line_edge).
 func _scan(world: RailWorld, geo, sites_at, keys: Array, new_only: bool) -> Array:
@@ -356,14 +384,7 @@ func _scan(world: RailWorld, geo, sites_at, keys: Array, new_only: bool) -> Arra
 			if _why(s.point):print("WHY %s: inside a station site" % s.point)
 			in_station+=1;continue
 		var rail: Dictionary=geo.nearest_rail(s.point.x,s.point.y)
-		# The gatekeeper's lodge by whichever corner is clear of every track.
-		var lodge:=[]
-		var across:=Vector2(-s.direction.y,s.direction.x)
-		for corner in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
-			var local:=Vector2(corner.x*(s.width*.5+3.3),corner.y*(s.span*.5+6.6))
-			# Local frame: -Z runs along the road, +X across it.
-			var at: Vector2=s.point-s.direction*local.y+across*local.x
-			if index.clear(at,6.0):lodge=[snappedf(local.x,.01),snappedf(local.y,.01)];break
+		var lodge:=_lodge(s.point,s.direction,s.width,s.span)
 		rows.append({boards=[],lodge=lodge,id="lc:%d:%d" % [roundi(s.point.x),roundi(s.point.y)],point=[snappedf(s.point.x,.01),snappedf(s.y,.01),snappedf(s.point.y,.01)],
 			road=[snappedf(s.direction.x,.0001),snappedf(s.direction.y,.0001)],track=[snappedf(s.track.x,.0001),snappedf(s.track.y,.0001)],
 			span=snappedf(s.span,.01),tracks=s.tracks,width=s.width,highway=s.highway,way=s.way,km=snappedf(float(rail.get("s",0.0))*.001,.01)})

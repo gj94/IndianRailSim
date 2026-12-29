@@ -24,6 +24,29 @@ static func _sheltering(out: Dictionary) -> Dictionary:
 		out[road]=few
 	return out
 
+## Nobody waits inside the footbridge's stair or in the way past it: who would is moved along
+## the platform to the stair's foot and beyond, their luggage with them.
+static func _clear_of_stairs(items: Array,graph,station: Dictionary,face: Dictionary,span: Vector2) -> void:
+	var Civil:=preload("res://game/station_platform_civil.gd")
+	var road: String=face.edge
+	var plan: Dictionary=Civil.bridge_plan(graph,station)
+	for landing in plan.get("landings",{}).values():
+		if not Civil.near_bridge(graph,station,road,landing.s if landing.edge==road else preload("res://game/station_platform_bands.gd").closest_s(graph,road,graph.position(landing.edge,landing.s)),-1,1):continue
+		var s0: float=landing.s if landing.edge==road else preload("res://game/station_platform_bands.gd").closest_s(graph,road,graph.position(landing.edge,landing.s))
+		if landing.edge==road and not is_equal_approx(float(landing.side),float(face.platform_side)):continue
+		var dir: float=landing.dir
+		var side_of_stair: float=(2.02+face.platform_width if face.island else float(landing.lateral))-float(landing.half)-.3
+		for item in items:
+			var along: float=(item.s-s0)*dir
+			var lateral: float=2.02+face.platform_width*.5+item.across
+			if along<-1.0 or along>14.2:continue
+			# A body's width free on one side of them at least.
+			if maxf(lateral-.4-2.22,side_of_stair-lateral-.4)>.6:continue
+			var by:=dir*15.4
+			if item.s+by<span.x+2.0 or item.s+by>span.y-2.0:by=-by
+			item.s+=by
+			for bag in item.bags:bag.s+=by
+
 ## {road: [item]}; item = {kind, s, across, angle, bags:[{s,across,size,colour}]}.
 static func plan(graph, station: Dictionary) -> Dictionary:
 	var out:={}
@@ -84,6 +107,7 @@ static func plan(graph, station: Dictionary) -> Dictionary:
 			if k%2==1 or posts[k+1]-posts[k]>40:continue
 			var bench: float=(posts[k]+posts[k+1])*.5
 			if preload("res://game/station_platform_civil.gd").near_bridge(graph,station,road,bench,-20,32):continue
+			if preload("res://game/station_furniture.gd").no_bench(graph,detail,bench):continue
 			var island: bool=detail.island
 			var seat_across: float=preload("res://game/station_furniture.gd").bench_lateral(detail)-2.02-width*.5-.06
 			for seat in [-.5,.45]:
@@ -91,5 +115,6 @@ static func plan(graph, station: Dictionary) -> Dictionary:
 					var item:={kind=SEATED[rng.randi_range(0,SEATED.size()-1)],s=bench+seat,across=seat_across,angle=-PI*.5,bags=[],seated=true}
 					if island:item.facing_track=true
 					items.append(item)
+		_clear_of_stairs(items,graph,station,detail,span)
 		out[road]=items
 	return _sheltering(out) if preload("res://game/station_calls.gd").quiet(graph,station) else out

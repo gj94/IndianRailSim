@@ -77,6 +77,28 @@ func test_a_stream_does_not_climb_the_abutment():
 	Works.use(null)
 	return true if absf(at[0] - 5.3) < .01 and absf(at[1] - 5.3) < .01 and absf(at[2] - 5.3) < .01 and at[3] > 8.0 and at[4] == INF and at[5] == INF else str(at)
 
+## A road beside the stream under a bridge has ground of its own: neither over the deeper bed nor in the abutment's slope.
+func test_a_road_beside_the_stream_lies_on_its_ledge():
+	var row := {start = 0.0, end = 30.0, turn = 0.0, stream = 1, bed = {line = [[0, 10, 0], [30, 10, 0]], wide = [5, 5], reach = [10, 10], face = 2.0, deep = 5.4, roads = [[8, 5.4, -12, 8, 5.4, 12, 2.0]]}}
+	Works.use([row])
+	var at := [Works.ground(8, 0, 9.2), Works.ground(6, 0, 9.2), Works.ground(15, 0, 9.2), Works.ground(1, 0, 9.2), Works.ground(8, 0, 4.9), Works.flood(8, 0)]
+	Works.use(null)
+	return true if absf(at[0] - 5.33) < .01 and absf(at[1] - 5.33) < .01 and absf(at[2] - 4.6) < .01 and at[3] > 7.0 and at[4] == 4.9 and at[5] < 5.0 else str(at)
+
+func test_no_road_under_a_bridge_floats_or_drowns():
+	var geo = _world()[1]; var bad := []; var looked := 0
+	for span: Dictionary in geo.bridges:
+		var row := Works.row(span)
+		if not row.has("bed"): continue
+		for r: Array in row.bed.get("roads", []):
+			var m := Vector2(r[0] + r[3], r[2] + r[5]) * .5; var level: float = (r[1] + r[4]) * .5; var off: float = level - geo.ground_at(m.x, m.y)
+			var had := Works.swap({}); var land: float = geo.ground_at(m.x, m.y); Works.swap(had)
+			var q := Works._place(row.parsed, m); var wet: float = Works.flood(m.x, m.y) - level if absf(q.b) < row.bed.wide[0 if q.b < 0.0 else 1] else -1.0
+			looked += 1
+			if off < -.1 or off > .2 and land > level or wet > -.3: bad.append("%d %.0f,%.0f %+.2f land %+.2f water %+.2f" % [roundi(span.start), m.x, m.y, off, land - level, wet])
+	print("LEDGES %d pieces" % looked)
+	return true if bad.is_empty() else "%d places: %s" % [bad.size(), bad.slice(0, 40)]
+
 ## Two roads side by side: each trough ends halfway, and neither has a wall between them.
 func test_neighbouring_troughs_meet_and_never_overlap():
 	var t := Styles.trough(2.42, 1.9); var high := 0

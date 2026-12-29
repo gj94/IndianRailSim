@@ -30,6 +30,7 @@ const TEX := {
 	sprigs=preload("res://assets/textures/carpet/sprigs_col.png"),sprigs_n=preload("res://assets/textures/carpet/sprigs_nor.png")}
 
 const BEYOND := Vector2(14.6,30.0) # how far beside the line a piece can matter to a tile
+const GATE_EDGE := .8              # m beside a gate's road (and a metre more for the 2 m squares)
 const CELL := 32.0          # MultiMesh cells (m), for the visibility range
 const RANGE := 100.0        # the plants have shrunk into the carpet by here (the shader)
 ## Cells of the picture (tools/blender/scenery_carpet.py): two views of most plants.
@@ -79,7 +80,7 @@ static func enabled() -> bool:
 static func prepare() -> void:
 	_lock.lock()
 	if _tuft==null:
-		_plants=ShaderMaterial.new();_plants.shader=VergeShader
+		_plants=ShaderMaterial.new();_plants.render_priority=-2;_plants.shader=VergeShader
 		for name in ["sprigs","sprigs_n"]:_plants.set_shader_parameter(name,TEX[name])
 		_plants.set_shader_parameter("macro_noise",_noise)
 		preload("res://game/world_motion.gd").opt_in(_plants,true) # agent motion: wind fronts, the train's slipstream (docs/world-motion.md)
@@ -206,10 +207,13 @@ static func kind_of(stretch: float,f: Vector4,dry: float) -> float:
 ## patches (which keep out of the cells returned: the carpet covers that ground).
 ## Returns the tile-local 4 m cells it covers.
 static func add(c) -> Dictionary:
+	(load("res://game/ground_mist.gd") as GDScript).tile(c) # where mist lies on a calm morning (docs/ground-mist.md)
 	var counts:={clumps=0,squares=0,cells=0}
 	var covered:={}
 	if not enabled():
 		c.root.set_meta("verge",counts);return covered
+	(load("res://game/track_edges.gd") as GDScript).add(c) # the bushes, tall grass and scrub that stand in it (docs/track-edges.md)
+	(load("res://game/water_mat.gd") as GDScript).add(c) # water hyacinth
 	prepare()
 	var t1:=Time.get_ticks_usec();var began:=t1
 	var pieces:=_pieces(c)
@@ -222,7 +226,7 @@ static func add(c) -> Dictionary:
 	var squares:=[]
 	var carpet=null
 	if not ghat:
-		carpet=Carpet.new(c,_busy(c)+_bridges(c,pieces),(load("res://game/verge_growth.gd") as GDScript),record)
+		carpet=Carpet.new(c,_busy(c)+_bridges(c,pieces)+_gate_roads(c),(load("res://game/verge_growth.gd") as GDScript),record)
 		squares=carpet.build()
 		if _prof:t1=_tick(counts,"us_carpet",t1)
 		_plant(c,carpet,squares,by_cell,covered,counts)
@@ -285,6 +289,22 @@ static func _busy(c) -> Array:
 			# A row of up to five, a metre apart, along the line from its first.
 			out.append(Vector3(local.x,local.y,r+4.0))
 		else:out.append(Vector3(local.x,local.y,r))
+	return out
+
+## The roads up to the level crossings as the gates draw them (geographic_level_crossings.gd by_gate_road), wider than the
+## map's road beside the track: discs along them.
+static func _gate_roads(c) -> Array:
+	const Gates:=preload("res://game/geographic_level_crossings.gd")
+	var out:=[];var o:=Vector2(c.origin.x,c.origin.z);var cells: Dictionary=Gates.site_cells()
+	for x in range(floori((o.x-BEYOND.y)/Gates.SITE_CELL),floori((o.x+512.0+BEYOND.y)/Gates.SITE_CELL)+1):
+		for z in range(floori((o.y-BEYOND.y)/Gates.SITE_CELL),floori((o.y+512.0+BEYOND.y)/Gates.SITE_CELL)+1):
+			for site: Dictionary in cells.get(Vector2i(x,z),[]):
+				var road: Vector2=site.road
+				for side: Array in site.row.get("approaches",[]):
+					for q: Array in side:
+						if absf(q[1])>BEYOND.y:break
+						var p: Vector2=site.point-road*float(q[1])+Vector2(-road.y,road.x)*float(q[0])-o
+						out.append(Vector3(p.x,p.y,site.half+GATE_EDGE))
 	return out
 
 ## Bridges and their ends: discs along the deck (tile-local x, z, radius) kept bare.
@@ -533,6 +553,12 @@ static func _boundary_style(c,piece: Dictionary,s: float,side: float,homes: Arra
 
 ## Creepers (Mikania, ivy gourd) heaped over the railway's boundary walls and fences on the track side,
 ## and climbing some trunks and poles near the line.
+## In the stretches where the edge is thickest nine panels in ten (docs/track-edges.md), not half.
+static func _overgrown(piece: Dictionary,s: float,roll: float) -> bool:
+	var p: Vector3=piece.a.lerp(piece.b,clampf((s-piece.s)/maxf(piece.e-piece.s,.01),0,1))
+	return _overgrown_at(p.x,p.z,roll)
+static func _overgrown_at(x: float,z: float,roll: float) -> bool:
+	return roll<.90*(load("res://game/track_edges.gd") as GDScript).thickness(x,z)
 static func _creepers(c,pieces: Array,by_cell: Dictionary,counts: Dictionary) -> void:
 	var homes: Array=Details._homes(c)
 	var o:=Vector2(c.origin.x,c.origin.z)
@@ -544,7 +570,7 @@ static func _creepers(c,pieces: Array,by_cell: Dictionary,counts: Dictionary) ->
 				var here:=s
 				s+=Details.STEP
 				var draw:=hash_int(roundi(here),201 if side>0 else 202,203)
-				if _byte(draw,0)>.5:continue
+				if _byte(draw,0)>.5 and not _overgrown(piece,here,_byte(draw,0)):continue
 				var b:=_boundary_style(c,piece,here,side,homes)
 				if b.style<0:_count(counts,"drape_none");continue
 				var p: Vector3=b.point
@@ -568,7 +594,7 @@ static func _creepers(c,pieces: Array,by_cell: Dictionary,counts: Dictionary) ->
 	# The walls before the real houses (game/railway_walls.gd): half their panels are grown over.
 	for w: Dictionary in c.root.get_meta("railway_walls",[]):
 		var draw:=hash_int(int(w.step),201 if int(w.side)>0 else 202,203)
-		if _byte(draw,0)>.5:continue
+		if _byte(draw,0)>.5 and not _overgrown_at(w.a.x+o.x,w.a.z+o.y,_byte(draw,0)):continue
 		var a: Vector3=w.a;var b: Vector3=w.b
 		var along:=Vector3(b.x-a.x,0,b.z-a.z);var out:=Vector3(w.out.x,0,w.out.z).normalized()
 		if along.length_squared()<4.0:continue
@@ -586,7 +612,9 @@ static func _creepers(c,pieces: Array,by_cell: Dictionary,counts: Dictionary) ->
 		counts.drapes=int(counts.get("drapes",0))+1
 	# Trunks and poles within 30 m of the line, one in three.
 	if c.library==null:return
-	for kind in ["coconut_palm","mango_tree","rain_tree","tree_small_02","utility_pole"]:
+	var kinds:=["coconut_palm","mango_tree","rain_tree","tree_small_02"]
+	if (load("res://game/track_edges.gd") as GDScript).OFF:kinds.append("utility_pole") # (else track_edges.gd _trunks: this curtain hung in the air beside the pole)
+	for kind in kinds:
 		for t: Transform3D in c.library.placements.get(kind,[]):
 			var q: Vector3=t.origin
 			var draw:=hash_int(roundi((q.x+o.x)*4.0),roundi((q.z+o.y)*4.0),207)

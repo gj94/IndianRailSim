@@ -17,6 +17,21 @@ func test_platform_sweeps_stop_at_edges_and_obstacles():
 		if nav.allowed(obstacle.get_center()):return "Platform furnishing is permeable"
 	return true
 
+func test_obstacles_looked_up_by_place_are_the_same_obstacles():
+	var w:=preload("res://sim/layouts/kerala_coast.gd").build_traffic()
+	var rng:=RandomNumberGenerator.new();rng.seed=7
+	for road in ["ERS_P1","ERS_P3","KUMM_P3","TVC_P1"]:
+		var nav=Surface.new(w,road)
+		if nav.edge.is_empty():continue
+		# One more is seen as soon as it is there.
+		nav.obstacles.append(Rect2(nav.start+31.3,2.4,6.1,.9))
+		for i in 6000:
+			var p:=Vector2(rng.randf_range(nav.start-1,nav.end+1),rng.randf_range(1.9,2.3+nav.width))
+			if i<nav.obstacles.size()*2:p=nav.obstacles[i/2].position if i%2==0 else nav.obstacles[i/2].end
+			var plain: bool=p.x>=nav.start+Surface.RADIUS and p.x<=nav.end-Surface.RADIUS and p.y>=2.02+Surface.RADIUS and p.y<=2.02+nav.width-Surface.RADIUS+nav.behind(p.x) and not nav.obstacles.any(func(r):return r.has_point(p))
+			if nav.allowed(p)!=plain:return "%s: another answer at %s" % [road,p]
+	return true
+
 func test_all_detailed_models_have_bilateral_source_doors():
 	var doors: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/exterior_doors.json"))
 	if doors.size()!=44:return "Expected all 44 detailed masters"
@@ -29,10 +44,27 @@ func test_all_detailed_models_have_bilateral_source_doors():
 
 func test_tea_kiosk_collision_covers_its_full_authored_body():
 	var w:=preload("res://sim/layouts/kerala_coast.gd").build_traffic()
-	var nav=Surface.new(w,"ERS_P1")
-	var centre:=Vector2((nav.start+nav.end)*.5-110,2.02+nav.width*.6)
-	# The source body is 3.7 m wide and 2.4 m deep, not a small post.
-	return not nav.allowed(centre+Vector2(1.1,1.6)) and not nav.allowed(centre+Vector2(-.9,-1.6))
+	# Drawn only where the platform is 4.4 m wide (geographic_railway_chunk.gd), and only there in
+	# the way: elsewhere it closed the platform from edge to edge with nothing to be seen.
+	var wide:=0;var narrow:=0
+	for station in w.stations:
+		if station.get("through_halt",false):continue
+		for road: String in station.platform_tracks:
+			var nominal: float=station.platform_details[road].platform_width
+			if nominal<3 or (nominal>=4.4 and wide>3) or (nominal<4.4 and narrow>3):continue
+			var nav=Surface.new(w,road)
+			if nav.edge.is_empty():continue
+			var middle: float=preload("res://game/station_furniture.gd").middle_of(w.graph.edges[road])
+			var centre:=Vector2(middle-110,2.02+nominal*.6)
+			# The source body is 3.7 m wide and 2.4 m deep, not a small post.
+			var kiosk: Array=nav.obstacles.filter(func(r):return r.has_point(centre+Vector2(1.1,1.6)) and r.has_point(centre+Vector2(-.9,-1.6)))
+			if nominal>=4.4:
+				wide+=1
+				if kiosk.is_empty():return "%s: one walks through the kiosk" % road
+			else:
+				narrow+=1
+				if not kiosk.is_empty():return "%s: a kiosk nobody sees is in the way" % road
+	return narrow>0
 
 func test_stationary_brake_does_not_make_traction_whine():
 	var state:=EngineSound.parameters(0,-1,50)

@@ -44,3 +44,27 @@ func test_four_ceiling_lights_follow_car_not_camera_and_hide_outside():
 	ok=ok and not view._interior_light.visible
 	holder.free()
 	return ok
+
+func test_light_from_floor_and_seats_reaches_berths_and_not_the_units():
+	# The undersides of the berths were pure black: a weak light from below, more by day than
+	# under the lamps, in every coach with berths and in none of the units or locomotives.
+	var View:=preload("res://game/ported_train_view.gd")
+	var holder:=Node3D.new()
+	Engine.get_main_loop().root.add_child(holder)
+	var view=View.new()
+	view.train=Train.new("LIGHT",100)
+	var keys:=["wap7","icf_sl","lhb_sl","ir_garibrath_3a","ab2_sl","ir_memu_dmc","vb_dtc"]
+	for key in keys:
+		var car:=Node3D.new();holder.add_child(car)
+		view.cars.append(car);view.formation.append({model=key});view.specs.append({eyes=[],passengers=[]})
+	view._interior_setup(holder)
+	view.passenger_on=true
+	var said:=""
+	for i in keys.size():
+		view.passenger_coach=i;view.update_interior_lighting()
+		if view._returned.visible!=(i in [1,2,3,4]):said="returned light wrong in "+keys[i]
+	if (-view._returned.global_basis.z).dot(Vector3.UP)<.999:said="it does not shine up"
+	if view._returned.shadow_enabled or view._returned.light_cull_mask!=2 or view._returned.sky_mode!=DirectionalLight3D.SKY_MODE_LIGHT_ONLY:said="it casts a shadow, or lights more than the interior"
+	if not (View.returned_day>View.returned_night and View.returned_night>0.0):said="not stronger by day than by night"
+	holder.free()
+	return true if said.is_empty() else said

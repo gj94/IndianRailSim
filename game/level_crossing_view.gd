@@ -280,6 +280,41 @@ class Deck:
 		var turn:=Basis(Vector3(across.x,0,across.y),Vector3.UP,Vector3(outwards.x,0,outwards.y)*side)
 		return {at=at,across=across,outwards=outwards,turn=turn,side=side}
 
+	## Whether the road leaves the straight before the foot of this ramp: such a ramp is laid along it.
+	func bends(side: int) -> bool:
+		if not ramps[side].has("bent"):
+			var foot:=frame(side,absf(on(0,float(ramps[side].edge)).y)+float(ramps[side].length))
+			ramps[side].bent=not foot.is_empty() and absf(foot.at.x)>.3
+		return ramps[side].bent
+	## The point of a ramp at x across the road, at `part` (0..1) of its length from the deck's edge to its foot.
+	func ramp_at(side: int,x: float,part: float) -> Vector2:
+		var ramp: Dictionary=ramps[side]
+		if not bends(side):return on(x,float(ramp.edge)+side*float(ramp.length)*n0.y*part)
+		var start:=on(0,float(ramp.edge)).y
+		var here:=frame(side,absf(start)+float(ramp.length)*part)
+		# (the deck's edge lies with the rails: that slant is gone at the foot)
+		return here.at+here.across*x+(on(x,float(ramp.edge))-Vector2(x,start))*(1.0-part)
+	## How far q lies from the middle of the road over the crossing: on the deck from its axis, beyond it from the road.
+	func off_road(q: Vector2) -> float:
+		var u:=(q-p0).dot(n0);var side:=1 if u>hi else (-1 if u<lo else 0)
+		if side==0 or not bends(side):return absf(q.x)
+		var best:=INF;var last:=Vector2(0,on(0,float(ramps[side].edge)).y)
+		for p: Vector2 in paths[side]:
+			if absf(p.y)<absf(last.y) and last.x==0.0:continue
+			best=minf(best,Geometry2D.get_closest_point_to_segment(q,last,p).distance_to(q));last=p
+		return minf(best,q.distance_to(last))
+	## Metres along the road from the deck's edge to the place on it nearest to q.
+	func beyond_edge(side: int,q: Vector2) -> float:
+		var best:=INF;var value:=0.0;var travelled:=0.0;var last:=Vector2.ZERO
+		for p: Vector2 in paths[side]:
+			var step:=p-last;var long:=step.length()
+			if long<.001:continue
+			var t:=clampf((q-last).dot(step)/(long*long),0.0,1.0)
+			var e:=q.distance_squared_to(last+step*t)
+			if e<best:best=e;value=travelled+long*t
+			travelled+=long;last=p
+		return value-absf(on(0,float(ramps[side].edge)).y)
+
 	## The point on the road edge line x at u across the track frame (p, a, n).
 	func on(x: float,u: float) -> Vector2:
 		var s:=(x-p0.x-n0.x*u)/a0.x
@@ -301,9 +336,10 @@ class Deck:
 		var side:=1 if u>hi else -1
 		var ramp: Dictionary=ramps[side]
 		var beyond: float=(u-hi if side>0 else lo-u)/n0.y
+		if bends(side):beyond=maxf(0.0,beyond_edge(side,q))
 		var g:=road_ground(q)+.07
 		if beyond>=float(ramp.length):return g
-		var foot:=road_ground(on(q.x,float(ramp.edge)+side*float(ramp.length)*n0.y))+.08
+		var foot:=road_ground(ramp_at(side,q.x if not bends(side) else 0.0,1.0))+.08
 		return maxf(lerpf(DECK_TOP,foot,smoothstep(0.0,1.0,beyond/float(ramp.length))),g+.01)
 	## A flat polygon (local plan) at height y, textured in absolute metres.
 	func flat(batch,kind: String,polygon: PackedVector2Array,y: float,colour: Color=Color.WHITE,scale: float=1.0,road_uv: bool=false) -> void:
@@ -556,13 +592,12 @@ static func _lay_deck(batch,deck: Deck) -> void:
 			var q0:=deck.on(x,lerpf(deck.lo,deck.hi,float(i)/steps));var q1:=deck.on(x,lerpf(deck.lo,deck.hi,float(i+1)/steps))
 			deck.skirt(batch,"concrete",Vector3(q0.x,DECK_TOP,q0.y),Vector3(q1.x,DECK_TOP,q1.y),Vector3(signf(x),0,0))
 	for side in [-1,1]:
-		var ramp: Dictionary=deck.ramps[side]
 		var rows:=6;var columns:=[-h,0.0,h]
 		var grid:=[]
 		for i in rows+1:
 			var row:=[]
 			for x in columns:
-				var q:=deck.on(x,float(ramp.edge)+side*float(ramp.length)*deck.n0.y*i/rows)
+				var q:=deck.ramp_at(side,x,float(i)/rows)
 				row.append(Vector3(q.x,DECK_TOP if i==0 else deck.surface(q)+(.01 if i==rows else 0.0),q.y))
 			grid.append(row)
 		for i in rows:

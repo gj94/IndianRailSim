@@ -1,0 +1,102 @@
+{
+ "Weed_Heap": {"map": "weed", "warp": 1.0, "dresses": [
+  {"name": "creeper", "row": 0, "flower": 0.25, "dead": 0.06, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "mikania", "row": 1, "flower": 0.6, "dead": 0.05, "tint": [0.574, 0.705, 0.602], "season": 1},
+  {"name": "morning_glory", "row": 3, "flower": 0.45, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "clerodendrum", "row": 7, "flower": 0.35, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "giant_mimosa", "row": 15, "flower": 0.5, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "creeper_dying", "row": 0, "flower": 0.05, "dead": 0.5, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "mikania_dying", "row": 1, "flower": 0.2, "dead": 0.42, "tint": [0.602, 0.722, 0.616], "season": 1},
+  {"name": "wedelia", "row": 2, "flower": 0.35, "dead": 0.04, "tint": [0.7, 0.82, 0.7], "season": 0}
+ ]},
+ "Weed_Hump": {"map": "weed", "warp": 1.0, "dresses": [
+  {"name": "creeper", "row": 0, "flower": 0.2, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "mikania", "row": 1, "flower": 0.6, "dead": 0.05, "tint": [0.574, 0.705, 0.602], "season": 1},
+  {"name": "morning_glory", "row": 3, "flower": 0.5, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "lantana", "row": 6, "flower": 0.5, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "creeper_dying", "row": 0, "flower": 0.0, "dead": 0.55, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "mikania_dying", "row": 1, "flower": 0.2, "dead": 0.42, "tint": [0.602, 0.722, 0.616], "season": 1},
+  {"name": "giant_mimosa", "row": 15, "flower": 0.45, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "creeper_dark", "row": 0, "flower": 0.1, "dead": 0.04, "tint": [0.574, 0.738, 0.616], "season": 0}
+ ]},
+ "Weed_Mat": {"map": "weed", "warp": 1.0, "dresses": [
+  {"name": "wedelia", "row": 2, "flower": 0.5, "dead": 0.04, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "touch_me_not", "row": 15, "flower": 0.5, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "fern", "row": 4, "flower": 0, "dead": 0.1, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "morning_glory", "row": 3, "flower": 0.45, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "mikania", "row": 1, "flower": 0.55, "dead": 0.05, "tint": [0.574, 0.705, 0.602], "season": 1},
+  {"name": "creeper", "row": 0, "flower": 0.2, "dead": 0.06, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "lantana", "row": 6, "flower": 0.55, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "creeper_dead", "row": 0, "flower": 0, "dead": 0.82, "tint": [0.7, 0.82, 0.7], "season": 0}
+ ]},
+ "Weed_Shrub": {"map": "weed", "warp": 0.8, "dresses": [
+  {"name": "chromolaena", "row": 5, "flower": 0.7, "dead": 0.07, "tint": [0.7, 0.82, 0.7], "season": 1},
+  {"name": "chromolaena_dead", "row": 5, "flower": 0, "dead": 0.86, "tint": [0.805, 0.82, 0.735], "season": 0},
+  {"name": "lantana", "row": 6, "flower": 0.65, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "clerodendrum", "row": 7, "flower": 0.5, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "castor", "row": 8, "flower": 0.3, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "calotropis", "row": 12, "flower": 0.45, "dead": 0.1, "tint": [0.756, 0.779, 0.735], "season": 0},
+  {"name": "avaram", "row": 11, "flower": 0.6, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "lantana_dry", "row": 6, "flower": 0.25, "dead": 0.45, "tint": [0.7, 0.82, 0.7], "season": 0}
+ ]},
+ "Weed_Broad": {"map": "weed", "warp": 0.6, "dresses": [
+  {"name": "macaranga", "row": 9, "flower": 0.3, "dead": 0.04, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "teak", "row": 10, "flower": 0, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "castor", "row": 8, "flower": 0.3, "dead": 0.06, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "clerodendrum", "row": 7, "flower": 0.4, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "teak_dry", "row": 10, "flower": 0, "dead": 0.6, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "macaranga_young", "row": 9, "flower": 0, "dead": 0.03, "tint": [0.784, 0.853, 0.602], "season": 0},
+  {"name": "castor_red", "row": 8, "flower": 0.35, "dead": 0.06, "tint": [0.945, 0.705, 0.644], "season": 0},
+  {"name": "macaranga_dark", "row": 9, "flower": 0.3, "dead": 0.1, "tint": [0.588, 0.738, 0.63], "season": 0}
+ ]},
+ "Weed_Thorn": {"map": "weed", "warp": 1.0, "dresses": [
+  {"name": "prosopis", "row": 13, "flower": 0.25, "dead": 0.1, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "prosopis_bare", "row": 13, "flower": 0, "dead": 0.68, "tint": [0.784, 0.82, 0.735], "season": 0},
+  {"name": "avaram", "row": 11, "flower": 0.6, "dead": 0.08, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "touch_me_not", "row": 15, "flower": 0.4, "dead": 0.12, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "lantana", "row": 6, "flower": 0.4, "dead": 0.3, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "prosopis_yellow", "row": 13, "flower": 0.4, "dead": 0.12, "tint": [0.875, 0.869, 0.602], "season": 0},
+  {"name": "avaram_bare", "row": 11, "flower": 0.35, "dead": 0.5, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "prosopis_dusty", "row": 13, "flower": 0.1, "dead": 0.25, "tint": [0.854, 0.836, 0.784], "season": 0}
+ ]},
+ "Weed_Cane": {"map": "edge", "warp": 1.0, "dresses": [
+  {"name": "guinea", "row": 0, "flower": 0.12, "dead": 0.05, "tint": [0.784, 0.918, 0.784], "season": 0},
+  {"name": "elephant", "row": 0, "flower": 0.0, "dead": 0.1, "tint": [0.686, 0.935, 0.77], "season": 0},
+  {"name": "last_year", "row": 0, "flower": 0.25, "dead": 0.42, "tint": [0.826, 0.886, 0.735], "season": 0},
+  {"name": "kans", "row": 0, "flower": 1, "dead": 0.15, "tint": [0.784, 0.918, 0.784], "season": 0},
+  {"name": "dead", "row": 0, "flower": 0.3, "dead": 1, "tint": [0.91, 0.869, 0.735], "season": 0},
+  {"name": "golden", "row": 0, "flower": 0.4, "dead": 0.75, "tint": [1.064, 0.935, 0.588], "season": 0},
+  {"name": "reed", "row": 0, "flower": 0.1, "dead": 0.12, "tint": [0.574, 0.787, 0.644], "season": 0},
+  {"name": "bleached", "row": 0, "flower": 0.5, "dead": 1, "tint": [1.05, 1.041, 1.022], "season": 0}
+ ]},
+ "Weed_Tuft": {"map": "edge", "warp": 1.0, "dresses": [
+  {"name": "guinea", "row": 0, "flower": 0.0, "dead": 0.06, "tint": [0.784, 0.918, 0.784], "season": 0},
+  {"name": "spear", "row": 0, "flower": 0.6, "dead": 0.35, "tint": [0.91, 0.886, 0.63], "season": 0},
+  {"name": "last_year", "row": 0, "flower": 0.2, "dead": 0.45, "tint": [0.826, 0.886, 0.735], "season": 0},
+  {"name": "kans", "row": 0, "flower": 1, "dead": 0.2, "tint": [0.784, 0.918, 0.784], "season": 0},
+  {"name": "dead", "row": 0, "flower": 0.1, "dead": 1, "tint": [0.91, 0.869, 0.735], "season": 0},
+  {"name": "golden", "row": 0, "flower": 0.4, "dead": 0.8, "tint": [1.064, 0.935, 0.588], "season": 0},
+  {"name": "sedge", "row": 0, "flower": 0, "dead": 0.08, "tint": [0.588, 0.82, 0.644], "season": 0},
+  {"name": "bleached", "row": 0, "flower": 0.3, "dead": 1, "tint": [1.05, 1.041, 1.022], "season": 0}
+ ]},
+ "Weed_Pear": {"map": "weed", "warp": 0.5, "dresses": [
+  {"name": "green", "row": 14, "flower": 0, "dead": 0, "tint": [0.735, 0.861, 0.735], "season": 0},
+  {"name": "yellowish", "row": 14, "flower": 0, "dead": 0, "tint": [0.945, 0.918, 0.63], "season": 0},
+  {"name": "dusty", "row": 14, "flower": 0, "dead": 0, "tint": [0.91, 0.902, 0.84], "season": 0}
+ ]},
+ "Weed_Palmyra": {"map": "garden", "warp": 0.3, "dresses": [
+  {"name": "green", "row": 0, "flower": 0, "dead": 0, "tint": [0.77, 0.902, 0.77], "season": 0},
+  {"name": "yellowish", "row": 0, "flower": 0, "dead": 0, "tint": [0.945, 0.918, 0.63], "season": 0}
+ ]},
+ "Weed_Cut": {"map": "weed", "warp": 1.0, "dresses": [
+  {"name": "fresh", "row": 14, "flower": 0, "dead": 0, "tint": [0.686, 0.902, 0.602], "season": 0},
+  {"name": "brown", "row": 14, "flower": 0, "dead": 0, "tint": [0.875, 0.861, 0.735], "season": 0},
+  {"name": "grey", "row": 14, "flower": 0, "dead": 0, "tint": [0.84, 0.886, 0.91], "season": 0}
+ ]},
+ "Weed_Climb": {"map": "weed", "warp": 0, "dresses": [
+  {"name": "creeper", "row": 0, "flower": 0.2, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "mikania", "row": 1, "flower": 0.5, "dead": 0.05, "tint": [0.574, 0.705, 0.602], "season": 1},
+  {"name": "morning_glory", "row": 3, "flower": 0.4, "dead": 0.05, "tint": [0.7, 0.82, 0.7], "season": 0},
+  {"name": "creeper_dying", "row": 0, "flower": 0, "dead": 0.5, "tint": [0.7, 0.82, 0.7], "season": 0}
+ ]}
+}

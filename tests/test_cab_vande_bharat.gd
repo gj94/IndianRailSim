@@ -108,7 +108,7 @@ func test_the_lamps():
 
 ## The page says what the train does, and a dash for what is not simulated.
 func test_the_train_screen():
-	for row: Array in [["vb8", 2], ["vb16", 4]]:
+	for row: Array in [["vb8", 2], ["vb16", 4], ["vb8o", 2], ["vb16o", 4]]:
 		var made := _game(row[0])
 		var game = made[0]; var works = made[1]
 		game.train.speed = 100.0 / 3.6; game.train.controller = .6

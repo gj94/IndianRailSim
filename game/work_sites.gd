@@ -225,12 +225,15 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if _clock < .2:return
 	_clock = 0.0
+	# Where the trains' heads are, once for all sites; and only for sites whose people can be seen soon.
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var heads := PackedVector3Array()
 	for site in sites:
-		# Nearest train head on the railway near this site.
+		if camera != null and site.node.global_position.distance_to(camera.global_position) > VIEW + 400.0: continue
+		if heads.is_empty():
+			for t: Train in world.active_trains(): heads.append(world.graph.position(t.path[0].edge, t.head_s))
 		var near := INF
-		for t: Train in world.active_trains():
-			var p: Vector3 = world.graph.position(t.path[0].edge, t.head_s)
-			near = minf(near, p.distance_to(site.anchor))
+		for p: Vector3 in heads: near = minf(near, p.distance_to(site.anchor))
 		var alert := near < ALERT
 		for flag: Node3D in site.flags:
 			flag.rotation.z = lerpf(flag.rotation.z, .35 if alert else 1.9, .35)

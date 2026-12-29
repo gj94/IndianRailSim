@@ -17,6 +17,7 @@ uniform float min_pixels = 22.0;
 // Nearer than the camera's far plane (far_train_lights.gd sets it): a lamp
 // beyond it is drawn at this depth along its own line of sight, same size on screen.
 uniform float depth_limit = 1e6;
+instance uniform float in_bore = 0.0; // 0..1: in a tunnel by day the lamp glares as at night
 varying float strength;
 varying vec3 tint;
 varying float flash;
@@ -26,7 +27,7 @@ void vertex() {
 	float d = max(length(centre), .01);
 	vec3 to_eye = -centre / d;
 	float facing = dot(beam, to_eye);
-	float night = clamp(train_night_glow / 1.8, 0.0, 1.0);
+	float night = max(clamp(train_night_glow / 1.8, 0.0, 1.0), in_bore);
 	float pixel = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	// The node's scale sizes the lamp (a tail lamp is smaller than a headlight).
 	float size = max(physical, pixel * min_pixels * mix(.5, 1.0, night)) * length(MODELVIEW_MATRIX[0].xyz);

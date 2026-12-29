@@ -5,6 +5,7 @@ import collections
 import copy
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -17,9 +18,22 @@ import undone  # noqa: E402
 import made_of  # noqa: E402
 import trial_board  # noqa: E402
 from day_model import ROOT, Day, railway_for  # noqa: E402
-from day_quality import Quality  # noqa: E402
+from day_quality import FEWEST, KINDS, Quality  # noqa: E402
 
-PACK = os.path.join(ROOT, "art", "timetables", "kerala-round-the-clock.json")
+def of_the_old_day(*path):
+    """A file of the timetables of December 2026 out of git: it stays what it was, whatever day is shipped now."""
+    kept = os.path.join(OLD_FILES.name, path[-1])
+    if not os.path.exists(kept):
+        told = subprocess.run(["git", "-C", ROOT, "show", "a7d0d330:" + "/".join(path)], capture_output=True, check=True)
+        open(kept, "wb").write(told.stdout)
+    return kept
+
+
+OLD_FILES = tempfile.TemporaryDirectory()
+OLD_PACK = ("art", "timetables", "kerala-round-the-clock.json")
+OLD_AUDITS = ("data", "timetables", "round_the_clock")
+# The good day the tests spoil: the 550 trains that were the candidate then.
+PACK = of_the_old_day("art", "timetables", "kerala-extension-candidate.json")
 GOOD = json.load(open(PACK, encoding="utf-8"))
 RAILWAY = railway_for(GOOD["layout_signature"])
 
@@ -148,6 +162,17 @@ def test_a_stock_that_never_comes_back():
     return got[0]
 
 
+def test_a_kind_of_train_with_too_few():
+    pack = copy.deepcopy(GOOD)
+    kind = next(k for k in KINDS if sum(s["stock"] == k for s in pack["services"]) > FEWEST)
+    left = [s for s in pack["services"] if s["stock"] == kind][FEWEST - 1:]
+    for s in left:
+        s["stock"] = next(k for k in KINDS if k != kind)
+    q = Quality(day_of(pack))
+    assert any(f.text.startswith(kind + ":") for f in q.found["few_of_kind"]) and q.verdict("few_of_kind") == "fail"
+    assert not any(f.text.startswith(kind + ":") for f in BASE.found["few_of_kind"])
+
+
 def test_a_rake_of_last_night_serves_the_morning():
     # At a station without a depot every end is moved to a little after midnight and every start to later: none of
     # the starts needs a rake that stood there; the other way round all of them do.
@@ -231,8 +256,8 @@ def day_pieces_start(row):
 
 
 def test_a_wait_at_a_signal_counts_by_the_station_ahead():
-    day = Day(os.path.join(ROOT, "art", "timetables", "kerala-round-the-clock.json"), RAILWAY)
-    run = trial_board.Run(day, os.path.join(ROOT, "data", "timetables", "round_the_clock", "audit.json"))
+    day = Day(of_the_old_day(*OLD_PACK), RAILWAY)
+    run = trial_board.Run(day, of_the_old_day(*OLD_AUDITS, "audit.json"))
 
     def at(train, call, block):
         return run.place({"id": train, "call": call, "station": block})[:2]
@@ -241,6 +266,14 @@ def test_a_wait_at_a_signal_counts_by_the_station_ahead():
     assert at("L226", 2, "PNQ_AMLR_M0_C0") == ("PNQ", True) and at("M037", 18, "PUPR") == ("PUPR", False)
     assert at("S022", 3, "PNQ_TCR_D0") == ("TCR", True) and at("M024", 5, "SRRA_MNUR_U0") != ("MNUR", True)  # it comes from there
     assert at("L064", 0, "SRR_DEPOT_LU_ROAD2") == ("SRR", False)
+    # A block of the line cut to the station behind, because the next one begins with P (M124 before Punkunnam): by its signal.
+    cut = next(w for w in json.load(open(run.path, encoding="utf-8"))["signal_waits"] if w["id"] == "M124" and w["signal_id"] == "MGK_PNQ_D4-A")
+    assert cut["station"] == "MGK" and cut["seconds"] > 200 and run.place(cut)[:2] == ("PNQ", True)
+    run.passages = {"M124": [["MGK_P1", 0, 600]]}
+    assert run.place(cut)[:2] == ("MGK", False)                        # it did stand there so long
+    run.passages = {}
+    for station in ("CBE", "CBE_PORTAL_U"):                            # before the border station, not the one behind it
+        assert run.place({"id": "S018", "call": 0, "station": station, "signal_id": "CBE_PORTAL_U-E", "seconds": 98})[:2] == ("CBE", True)
     assert not run.major[0][0] > 30 and run.small[0][1] == "L025"
     return f"{len(run.signals)} waits at signals, the longest {run.signals[0][0]:.1f} min"
 
@@ -249,13 +282,13 @@ def test_runs_of_different_makes_are_not_put_in_one_column():
     import contextlib
     import io
     import shutil
-    pack = os.path.join(ROOT, "art", "timetables", "kerala-round-the-clock.json")
+    pack = of_the_old_day(*OLD_PACK)
     top = tempfile.mkdtemp()
     said = {}
     try:
         for name in ("calm", "usual"):
             os.mkdir(os.path.join(top, name))
-            shutil.copy(os.path.join(ROOT, "data", "timetables", "round_the_clock", "audit.json" if name == "calm" else "disturbed-audit.json"), os.path.join(top, name, "audit.json"))
+            shutil.copy(of_the_old_day(*OLD_AUDITS, "audit.json" if name == "calm" else "disturbed-audit.json"), os.path.join(top, name, "audit.json"))
             made_of.write(os.path.join(top, name), pack)
         for case in ("same", "other"):
             if case == "other":
@@ -369,7 +402,7 @@ def test_the_knot_brings_four_trains_together():
 
 
 def test_the_disturbed_days_do_not_depend_on_the_plan():
-    old = Day(os.path.join(ROOT, "art", "timetables", "kerala-round-the-clock.json"), RAILWAY)
+    old = Day(of_the_old_day(*OLD_PACK), RAILWAY)
     a, b = disturbed_days.make(old, "evening"), disturbed_days.make(BASE.day, "evening")
     assert [x["minutes"] for x in a["holds"]] == [x["minutes"] for x in b["holds"]] and len(a["holds"]) == 20
     assert disturbed_days.make(BASE.day, "evening") == b
@@ -380,7 +413,10 @@ def test_the_disturbed_days_do_not_depend_on_the_plan():
     assert new.right_map and old.right_map and new.railway.signature != old.railway.signature
     where = [[x["between"] for x in disturbed_days.make(d, "slow")["slow"]] for d in (old, BASE.day, day_of(thin), new)]
     assert len(where[0]) == 2 and all(x == where[0] for x in where), where
-    return "twenty holds, the same minutes on both, and the same slow sections"
+    kept = json.load(open(disturbed_days.SLOW_DAY, encoding="utf-8"))["slow"]
+    laid = [{k: v for k, v in x.items() if k != "why"} for x in disturbed_days.make(new, "slow")["slow"]]
+    assert laid == kept, (laid, kept)
+    return "twenty holds, the same minutes on both, and the same slow sections, as written down"
 
 
 if __name__ == "__main__":

@@ -209,4 +209,5 @@ def main():
         print(f'TREE {name}: {size}, triangles {note}')
 
 
-main()
+if __name__ == "__main__":
+    main()

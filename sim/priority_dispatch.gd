@@ -168,7 +168,7 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 		for i in range(tt.index,tt.stops.size()):
 			var named=tt.stops[i].get("passers")
 			if named==null:continue
-			var at_st: bool=str(tt.stops[i].block).get_slice("_P",0)==st.code
+			var at_st: bool=Frames.call_code(tt.stops[i])==st.code
 			for id in named:
 				if at_st:booked_here[str(id)]=tt.planned_departure(i)
 				else:booked_later[str(id)]=true
@@ -446,10 +446,14 @@ static func _ways_part(w: RailWorld,t: Train,other: Train,st: Dictionary) -> boo
 		if not way.is_empty() and planner.old_coast_section(w,way):return false
 	return true
 
-## Rule ends_here: `other`'s last call is at st, and t goes on from st over a single line.
+## Rule ends_here: `other`'s last call is at st, and t goes on from st over a single line. With rule
+## ends_anywhere (28 Dec 2026) over any line: it goes no further, so it never catches t beyond st, and
+## t standing there only keeps a road it could come in on (39 min in seven such holds on the fourth
+## edition's calm day, at Kollam, Kozhikode, Kottayam and Madurai).
 static func _ends_here(w: RailWorld,t: Train,other: Train,st: Dictionary) -> bool:
 	if not w.dispatcher().rules.get("ends_here",false) or other.timetable==null or other.timetable.stops.is_empty():return false
-	return str(other.timetable.stops[-1].block).get_slice("_P",0)==st.code and not w.dispatcher()._planner.onward_section(w,t,st).is_empty()
+	if Frames.call_code(other.timetable.stops[-1])!=st.code:return false
+	return w.dispatcher().rules.get("ends_anywhere",false) or not w.dispatcher()._planner.onward_section(w,t,st).is_empty()
 
 ## Seconds a train will still stand at st for a booked call there: what is left
 ## of the call it is making now, or the booked dwell of a call still ahead.
@@ -460,7 +464,7 @@ static func dwell_left(w: RailWorld,t: Train,st: Dictionary) -> float:
 	var code: String=st.code
 	if code.contains("_P"):
 		for i in range(tt.index+(1 if tt.at_stop else 0),tt.stops.size()):
-			if str(tt.stops[i].block).get_slice("_P",0)==st.code:return float(tt.stops[i].dwell_minutes)*60.0
+			if Frames.call_code(tt.stops[i])==st.code:return float(tt.stops[i].dwell_minutes)*60.0
 		return 0.0
 	# Perf (exact): for a code without "_P", a block's text before its first "_P"
 	# (all of it when it has none) is the code exactly when the block is the code
@@ -470,7 +474,7 @@ static func dwell_left(w: RailWorld,t: Train,st: Dictionary) -> float:
 	var stops: Array=tt.stops
 	for i in range(tt.index+(1 if tt.at_stop else 0),stops.size()):
 		var block: String=str(stops[i].block)
-		if block==code or block.begins_with(prefix):return float(stops[i].dwell_minutes)*60.0
+		if (block==code or block.begins_with(prefix)) and not stops[i].has("boundary"):return float(stops[i].dwell_minutes)*60.0
 	return 0.0
 
 ## dwell_left, kept for the length of one scan in its table (perf, exact: scan

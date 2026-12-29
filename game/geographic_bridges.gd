@@ -78,7 +78,9 @@ static func _underpass(batch,graph: TrackGraph,geo,layout,eid: String,interval: 
 	var span: Dictionary=interval.span
 	# Subways and road underbridges are short spans; a road along a river bank under a long
 	# bridge has no gauge.
-	if float(span.end)-float(span.start)>60.0:return
+	if float(span.end)-float(span.start)>60.0:
+		_low_roads(batch,graph,geo,layout,eid,interval,origin)
+		return
 	var mid_chain: float=(float(span.start)+float(span.end))*.5
 	var mid_s: float=(mid_chain-edge.chainage_start)/(edge.chainage_end-edge.chainage_start)*edge.length
 	if mid_s<interval.start or mid_s>=interval.end:return
@@ -95,6 +97,34 @@ static func _underpass(batch,graph: TrackGraph,geo,layout,eid: String,interval: 
 	var spec: Dictionary=Styles.spec(span,eid,layout)
 	var under: float=Styles.underside(Styles.fitted(spec,graph,geo,eid,interval))
 	Over.rub(batch,geo,layout,ring,p.y-under,origin,preload("res://game/rail_bridge_works.gd").water(span))
+
+## The roads that pass under a long bridge just over the water beside it (Earthworks.underpass_roads `low`): the bar at their
+## clear height, and a low wall to the water.
+static func _low_roads(batch,graph: TrackGraph,geo,layout,eid: String,interval: Dictionary,origin: Vector3) -> void:
+	var Over:=preload("res://game/crossing_dressing_over.gd")
+	var Styles:=preload("res://game/geographic_bridge_styles.gd")
+	var edge: Dictionary=graph.edges[eid]
+	var tiles:={};var ways:={}
+	for i in 9:
+		var p:=graph.position(eid,lerpf(interval.start,interval.end,i/8.0))
+		tiles[Vector2i(floori(p.x/512),floori(p.z/512))]=true
+	for key: Vector2i in tiles:
+		for road in preload("res://game/geographic_earthworks.gd").underpass_roads(geo,key):
+			if not road.low or ways.has(road.way):continue
+			var s: float=(road.s-edge.chainage_start)/(edge.chainage_end-edge.chainage_start)*edge.length
+			if s<interval.start or s>=interval.end:continue
+			ways[road.way]=true
+			var section: Dictionary=layout.section(eid,road.s,origin)
+			if section.is_empty():continue
+			var p:=graph.position_relative(eid,s,origin)
+			var a:=graph.position_relative(eid,maxf(0,s-8),origin);var b:=graph.position_relative(eid,minf(edge.length,s+8),origin)
+			var left: float=(section.points[0]-p).dot(section.right)-2.5
+			var right: float=(section.points[-1]-p).dot(section.right)+2.5
+			var ring:=PackedVector2Array()
+			for q in [a+section.right*left,b+section.right*left,b+section.right*right,a+section.right*right]:ring.append(Vector2(q.x+origin.x,q.z+origin.z))
+			var under: float=Styles.underside(Styles.fitted(Styles.spec(interval.span,eid,layout),graph,geo,eid,interval))
+			Over.rub(batch,geo,layout,ring,p.y-under,origin,null,road.way)
+			Over.shore_wall(batch,geo,road.way,road.crossing,origin)
 
 static func approaches(edge: Dictionary,start: float,end: float,spans: Array) -> Array:
 	var result:=[]

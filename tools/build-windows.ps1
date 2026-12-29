@@ -92,14 +92,19 @@ try {
     # The railway and scenery laid out beforehand, made from exactly what is packaged, and read
     # back against what the game works out itself (docs/load-time.md). A packaged game trusts
     # these files, so a stale copy must never ship: they are always made anew here.
-    foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin')) {
+    foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin', 'train_shadows.bin', 'custom_roads.bin')) {
         $old = Join-Path $projectRoot "data/prepared/$name"
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
     }
     $prepareLog = Join-Path $projectRoot '.local/build-prepare.log'
     & $engine --headless --path $projectRoot --script res://tools/prepare_railway.gd *> $prepareLog
-    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath (Join-Path $projectRoot 'data/prepared/train_shapes.bin'))) { throw "The prepared railway was not made. See $prepareLog" }
+    if ($LASTEXITCODE -ne 0) { throw "The prepared railway was not made. See $prepareLog" }
+    foreach ($name in @('railway.bin', 'scenery.bin', 'train_shapes.bin', 'train_shadows.bin', 'custom_roads.bin')) {
+        if (!(Test-Path -LiteralPath (Join-Path $projectRoot "data/prepared/$name"))) { throw "data/prepared/$name was not made. See $prepareLog" }
+    }
+    $env:TRAIN_GAME_BUILD = '1'  # (a stale or missing file fails these tests instead of being passed over)
     & $engine --headless --path $projectRoot --script res://tests/run_tests.gd -- --filter=test_prepared_ *> $prepareLog
+    $env:TRAIN_GAME_BUILD = $null
     if ($LASTEXITCODE -ne 0) { throw "The prepared railway or scenery differs from what the game works out. See $prepareLog" }
     foreach ($name in @('read-ahead.txt', 'pipelines.res')) {
         if (!(Test-Path -LiteralPath (Join-Path $projectRoot "data/prepared/$name"))) { throw "data/prepared/$name is missing. Run node tools/gather-shader-cache.mjs." }

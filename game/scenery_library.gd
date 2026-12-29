@@ -277,7 +277,7 @@ func material(kind: String) -> Material:
 		finishes[kind]=mat
 		return mat
 	if kind=="broadleaf":
-		mat.shader=load("res://game/shaders/scenery_scanned_leaf.gdshader")
+		mat.shader=load("res://game/shaders/scenery_scanned_leaf.gdshader");mat.render_priority=-2 # (before the mist: docs/ground-mist.md)
 		mat.set_shader_parameter("leaf_albedo",load(ROOT+"tree_small_02_tree_small_02_leaves_diff_1k.png"))
 		mat.set_shader_parameter("leaf_normal",load(ROOT+"tree_small_02_tree_small_02_leaves_nor_gl_1k.png"))
 		mat.set_shader_parameter("use_vertex_tint",true)
@@ -392,7 +392,7 @@ func _collect(node: Node,parent: Transform3D,parts: Array,asset_kind: String="")
 					original.cull_mode=BaseMaterial3D.CULL_DISABLED
 				if original.resource_name.contains("leaves"):
 					var leaves:=ShaderMaterial.new()
-					leaves.shader=load("res://game/shaders/scenery_scanned_leaf.gdshader")
+					leaves.shader=load("res://game/shaders/scenery_scanned_leaf.gdshader");leaves.render_priority=-2 # (before the mist: docs/ground-mist.md)
 					leaves.set_shader_parameter("leaf_albedo",original.albedo_texture)
 					leaves.set_shader_parameter("leaf_normal",original.normal_texture)
 					leaves.set_shader_parameter("crown_height",3.0) # tree_small_02: a lower crown than the broadleaf trees
@@ -492,7 +492,7 @@ func _impostor_mesh(kind: String) -> QuadMesh:
 	mesh.size=Vector2.ONE*size.x
 	mesh.center_offset=Vector3(0,size.y,0)
 	var mat:=ShaderMaterial.new()
-	mat.shader=load("res://game/shaders/scenery_impostor.gdshader")
+	mat.shader=load("res://game/shaders/scenery_impostor.gdshader");mat.render_priority=-2 # (before the mist: docs/ground-mist.md)
 	mat.set_shader_parameter("centre_y",0.0)
 	# Only 8 baked views (45 degrees apart): crossfade neighbouring views. Snapping
 	# made crowns jump as a train passed, which read as shimmer just before the

@@ -14,14 +14,71 @@ static var _finished := {}
 ## trains showed lit windows). Their glass materials are kept here and take a warm emission with
 ## the night (game/train_night_lights.gd set_night); cab glass stays dark.
 const WINDOW_GLOW := Color(1.0, .95, .84)
-const WINDOW_GLOW_ENERGY := 0.9
+## What leaves the pane. It was .9 on a pane .82 dense: a white slab over the lit coach (29 December 2026). In a train
+## farther off no lamp is lit, and the pane's own light stands for them, as much as the far form's (tools/bake_far_trains.gd);
+## where they are lit (ported_train_view.gd: the coach within 14 m of the camera and two on each side) a pane gives little of
+## its own, and the people and the seats show. By day the glass is dark and dense, as real tinted glass looks; with the
+## lamps it turns clear. Frosted glass stays dense.
+const WINDOW_GLOW_ENERGY := 0.31
+const LAMPS_LIT_ENERGY := 0.12
+static var _with_lamps := {}
+## The same pane for a coach whose lamps are lit: made once a material (on the worker that prepares it), then only swapped in.
+static func with_lamps(pane: Material) -> Material:
+	if not pane.has_meta("lit_window") or pane.has_meta("inner_pane"): return pane
+	_lit_lock.lock()
+	var made: Material = _with_lamps.get(pane)
+	_lit_lock.unlock()
+	if made != null: return made
+	made = preload("res://game/material_copy.gd").of(pane)
+	made.set_meta("lamps_lit", true)
+	_lit_lock.lock()
+	_with_lamps[pane] = made
+	if made is StandardMaterial3D: _light_standard(made); _lit_glass.append(made)
+	else: _light_shader(made); _lit_shaders.append(made)
+	_lit_lock.unlock()
+	return made
+const NIGHT_DENSITY := .17
+## These coaches' windows are two sheets, one behind the other: the outer (..._AB_GlassTint) is the window, the inner
+## (..._AB_Glass, which has the door windows too) adds a little. Each was a whole window, and lit: twice the slab.
+const TWIN_PANES := ["ir_humsafar_3a", "ir_tejas_cc", "ir_garibrath_3a", "ir_vistadome", "ir_pantry", "ir_eog"]
+const INNER_BY_DAY := .45
+const INNER_BY_NIGHT := .05
+static func density(by_day: float, night: float) -> float:
+	return lerpf(by_day, minf(by_day, NIGHT_DENSITY), smoothstep(0.0, .5, night))
+static func _by_day(material: Material, colour: Color) -> float:
+	if not material.has_meta("density_by_day"): material.set_meta("density_by_day", colour.a)
+	return material.get_meta("density_by_day")
+static func _light_standard(glass: StandardMaterial3D) -> void:
+	var now := _now(glass, _by_day(glass, glass.albedo_color))
+	glass.albedo_color.a = now.x; glass.emission_energy_multiplier = now.y
+static func _light_shader(glass: ShaderMaterial) -> void:
+	var colour: Color = glass.get_meta("pane_colour"); var now := _now(glass, colour.a)
+	glass.set_shader_parameter("albedo", Color(colour, now.x)); glass.set_shader_parameter("emission_energy", now.y)
+## How dense a pane is at this hour, and the glow it is given (the glow counts by the density).
+static func _now(glass: Material, by_day: float) -> Vector2:
+	if glass.has_meta("inner_pane"): return Vector2(lerpf(by_day, INNER_BY_NIGHT, smoothstep(0.0, .5, _night)), 0.0)
+	var dense := by_day if glass.has_meta("frosted") else density(by_day, _night)
+	return Vector2(dense, (LAMPS_LIT_ENERGY if glass.has_meta("lamps_lit") else WINDOW_GLOW_ENERGY) * _night / dense)
 static var _lit_glass: Array[StandardMaterial3D] = []
+## The same glass as a shader material, where the body it is in was made one so that its doorways can be
+## cut (game/passenger_portals.gd). It kept the light of the moment it was made: dark all night, or lit all day.
+static var _lit_shaders: Array[ShaderMaterial] = []
+static func keep_lit(material: ShaderMaterial) -> void:
+	_lit_lock.lock()
+	if not material.has_meta("pane_colour"):
+		# (Converted from a pane made by night perhaps: what it is by day is noted there.)
+		var colour: Color = material.get_shader_parameter("albedo"); material.set_meta("pane_colour", Color(colour, material.get_meta("density_by_day", colour.a)))
+	_light_shader(material)
+	_lit_shaders.append(material)
+	_lit_lock.unlock()
 static var _lit_lock := Mutex.new()
 static var _night := 0.0
 static func set_night(night: float) -> void:
+	if night == _night: return
 	_lit_lock.lock()
 	_night = night
-	for glass in _lit_glass: glass.emission_energy_multiplier = WINDOW_GLOW_ENERGY * night
+	for glass in _lit_glass: _light_standard(glass)
+	for glass in _lit_shaders: _light_shader(glass)
 	_lit_lock.unlock()
 
 ## Is this glass a passenger window (lit at night)? Not a cab's.
@@ -101,11 +158,16 @@ static func apply(model: Node3D, modern: bool = false, lit: bool = false, stock_
 				glass.metallic = .28
 				glass.roughness = .10
 				glass.metallic_specular = .8
+				if source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: glass.set_meta("plain_glass", true)
+				if model_name in TWIN_PANES and name.ends_with("_ab_glass"):
+					glass.set_meta("inner_pane", true); glass.albedo_color.a = INNER_BY_DAY
 				if lit and lit_window(name):
 					glass.emission_enabled = true
+					glass.set_meta("lit_window", true)
 					glass.emission = WINDOW_GLOW
+					if "frost" in name: glass.set_meta("frosted", true)
 					_lit_lock.lock()
-					glass.emission_energy_multiplier = WINDOW_GLOW_ENERGY * _night
+					_light_standard(glass)
 					_lit_glass.append(glass)
 					_lit_lock.unlock()
 				mesh.set_surface_override_material(surface,glass)

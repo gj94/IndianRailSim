@@ -13,8 +13,9 @@
 56006|56005|Passenger|icf|7|||KTYM ERS|KTYM 1720 ERS 1855|
 16309|16310|MEMU Express|memu3|7|||ERS KTYM KYJ|ERS 0845 KTYM 0959? KYJ 1115?|
 16310|16309|MEMU Express|memu3|7|||KYJ KTYM ERS|KYJ 1505? KTYM 1625 ERS 1750|
+N-ERSKTYM|66315|MEMU|memu3|6|||ERS KTYM|ERS 1620 KTYM 1730?|ev=pattern nonumber why=The new train announced in December 2026: it leaves Ernakulam at 16:20; its number and arrival were not read
 66315|66316|MEMU|memu3|7|||KTYM QLN|KTYM 1740 QLN 2015|
-66316|66315|MEMU|memu3|7|||QLN KTYM|QLN 1440 KTYM 1655|
+66316|66325|MEMU|memu3|7|||QLN KTYM ERS! TCR SRR NIL|QLN 1400 KTYM 1615? ERS 1740 TCR 1924 SRR 2035 NIL 2200|ev=pattern must why=From the new timetable one rake runs through from Kollam to Nilambur, as 66316, 66320 and 66326: eight hours at every station
 66310|66309|MEMU|memu3|6|||QLN KTYM ERS|QLN 2105 KTYM 2253 ERS 0030|
 # ---- Published: Alappuzha line
 66309|66310|MEMU|memu3|6|||ERS ALLP QLN|ERS 2010 ALLP 2122 QLN 2335|
@@ -44,15 +45,14 @@
 56309|56310|Passenger|icf|7|||NCJ TVC TVCN|NCJ 1820 TVCN 1955|
 56308|56102|Passenger|icf|7|||TVC NCJ|TVC 1800 NCJ 2005|shift=15
 # ---- Published: Ernakulam - Thrissur - Shoranur - Kozhikode, Guruvayur
-66319|66320|MEMU|memu3|7|||SRR TCR ERS|SRR 0430 TCR 0520 ERS 0745|
-66320|66319|MEMU|memu3|7|||ERS TCR SRR|ERS 1740 TCR 1924 SRR 2030|
+66319|N-ERSKTYM|MEMU|memu3|7|||SRR TCR ERS|SRR 0430 TCR 0520 ERS 0745|shift=14 why=The real train, with the rake that has come from Nilambur as 66325 at 04:32
 66609|66610|MEMU|memu3|6|||CBE PGT TCR ERS|CBE 0600? PGT 0720 TCR 0856 ERS 1115|ev=pattern why=The real train starts at Palakkad, which has no depot: brought from Coimbatore, its published times from Palakkad on
 66610|66609|MEMU|memu3|6|||ERS TCR PGT CBE|ERS 1445 TCR 1629 PGT 1840? CBE 1955?|ev=pattern why=The real train ends at Palakkad, which has no depot: carried on to Coimbatore, its published times as far as Palakkad
 56624|56623|Passenger|icf|7|||SRR TCR|SRR 1215 TCR 1310|
 56623|56624|Passenger|icf|7|||TCR SRR|TCR 1735 SRR 1845|
 56605|16609|Passenger|icf|7|||SRR TCR|SRR 2210 TCR 2310|why=Its rake makes the morning Kannur Express from Thrissur
 56314|56313|Passenger|icf|7|||ERS TCR GUV|ERS 0610 TCR 0758 GUV 0845|
-56313|56314|Passenger|icf|7|||GUV TCR ERS|GUV 0650 TCR 0718 ERS 0925|
+56313|56314|Passenger|icf|7|||GUV TCR ERS|GUV 0650 TCR 0718 ERS 0925|must
 56318|56317|Passenger|icf|7|||ERS TCR GUV|ERS 1940 TCR 2124 GUV 2230|
 56317|56318|Passenger|icf|7|||GUV TCR ERS|GUV 1325 TCR 1352 ERS 1625|
 56315|56316|Passenger|icf|7|||GUV TCR|GUV 0930 TCR 1010|
@@ -82,8 +82,7 @@
 56612|56611|Passenger|icf|7|||NIL SRR|NIL 0530 SRR 0705|
 56613|56614|Passenger|icf|7|||SRR NIL|SRR 1910 NIL 2050|
 56614|56613|Passenger|icf|7|||NIL SRR|NIL 2015 SRR 2145|
-66326|66325|MEMU|memu3|7|||SRR NIL|SRR 2035 NIL 2205|
-66325|66326|MEMU|memu3|7|||NIL SRR|NIL 0310 VNB 0323 TUV 0331 AAM 0355? SRR 0432?|
+66325|66319|MEMU|memu3|7|||NIL SRR|NIL 0310 VNB 0323 TUV 0331 AAM 0355? SRR 0432?|
 # ---- Published: Tamil Nadu
 56708|56707|Passenger|icf|7||Kanniyakumari|TEN NCJ @S|TEN 0705 NCJ 0835|
 56707|56708|Passenger|icf|7|Kanniyakumari||@S NCJ TEN|NCJ 1850 TEN 2040|
@@ -113,6 +112,8 @@
 56716|56715|Passenger|icf|7|Rameswaram||@MES MDU|MDU 2205|
 56718|56717|MEMU|memu3|7||Tiruchirappalli|MDU DG @TMP|MDU 1830 DG 1957|ev=pattern why=The real train ends at Dindigul, which has no depot: carried on to Tiruchirappalli
 56717|56718|MEMU|memu3|7|Tiruchirappalli||@TMP DG MDU|DG 0755 MDU 0915|ev=pattern why=The real train starts at Dindigul, which has no depot: brought from Tiruchirappalli
+56722|56721|Passenger|icf|6||Tuticorin|TEN MEJ! @PYM|TEN 0745 MEJ 0830?|
+56721|56722|Passenger|icf|6|Tuticorin||@PYM MEJ! TEN|MEJ 1915 TEN 2000|
 # ---- Coimbatore - Pollachi - Palakkad: the real trains joined up, since neither Pollachi nor Palakkad Town has a depot
 56113|66624|MEMU|memu3|7|||CBE PTJ POY! PGT|CBE 0520 POY 0650 PGT 0840|ev=pattern why=Coimbatore to Pollachi (56113) and on as the morning Pollachi to Palakkad train, one rake changing ends at Pollachi
 66624|56113|MEMU|memu3|5|||PGT POY! PTJ CBE|PGT 0940 POY 1125 CBE 1250|ev=pattern why=The rake of 56113 back by Pollachi
@@ -141,3 +142,30 @@ X-TNTPJ|X-TPJTN|MEMU|memu3|0|Tuticorin|Tiruchirappalli|@PYM MEJ VPT MDU DG @TMP|
 X-TPJTN|X-TNTPJ|MEMU|memu3|0|Tiruchirappalli|Tuticorin|@TMP DG MDU VPT MEJ @PYM|DG 1445 MDU 1605 VPT 1710 MEJ 1835|ev=invented want why=Tiruchirappalli to Tuticorin at every station
 X-NTNCJ|X-NCJNT|Passenger|icf|0|||MDU VPT TEN NCJ|MDU 2110 VPT 2210 TEN 0010 NCJ 0145|ev=invented want why=The night's stopping train to Nagercoil
 X-NCJNT|X-NTNCJ|Passenger|icf|0|||NCJ TEN VPT MDU|NCJ 0215 TEN 0350 VPT 0545 MDU 0650|ev=invented want why=The first train of the morning for the small stations below Madurai
+# ---- A stopping train the whole length by day, for the fast ones to pass
+X-CBENCJ|X-NCJCBE|Passenger|icf|0|||CBE PGT TCR ERN KTYM KYJ TVC NCJ|CBE 0540|ev=invented must why=Coimbatore to Nagercoil by Kottayam at every station by day: made up to be overtaken often
+X-NCJCBE|X-CBENCJ|Passenger|icf|0|||NCJ TVC KYJ KTYM ERN TCR PGT CBE|NCJ 0610|ev=invented must why=Nagercoil to Coimbatore by Kottayam at every station by day: made up to be overtaken often
+# ==== The Tamil Nadu side, 27 December 2026 (more trains asked for where there is room)
+# ---- Tamil Nadu side, stopping trains on the lines by Pollachi and Palani
+X-CBEMDV|X-MDVCBE|MEMU|memu3|0|||CBE PTJ POY PLNI DG MDU|CBE 0359 POY 0457 PLNI 0600 DG 0656 MDU 0806|ev=invented want why=A second stopping train of the Pollachi line; Coimbatore's passengers asked in 2025 for the special Coimbatore - Dindigul to run to Madurai every day. A real one ran Coimbatore 09:35 - Dindigul 13:10 and back at 14:00 in February 2025 (06106, 06107)
+X-MDVCBE|X-CBEMDV|MEMU|memu3|0|||MDU DG PLNI POY PTJ CBE|MDU 1433 DG 1544 PLNI 1640 POY 1743 CBE 1840|ev=invented want why=A second stopping train of the Pollachi line; Coimbatore's passengers asked in 2025 for the special Coimbatore - Dindigul to run to Madurai every day. A real one ran Coimbatore 09:35 - Dindigul 13:10 and back at 14:00 in February 2025 (06106, 06107)
+X-CBEPGD|X-PGDCBE|DEMU|demu|0|||CBE PTJ POY! PGT|CBE 1235 POY 1333 PGT 1440|ev=invented want why=Coimbatore to Palakkad by Pollachi at every station, in the hours without a stopping train
+X-PGDCBE|X-CBEPGD|DEMU|demu|0|||PGT POY! PTJ CBE|PGT 0700 POY 0808 CBE 0905|ev=invented want why=Coimbatore to Palakkad by Pollachi at every station, in the hours without a stopping train
+# ---- Tamil Nadu side, stopping trains Nagercoil - Tirunelveli - Madurai - Dindigul
+X-TPJNCK|X-NCKTPJ|MEMU|memu3|0|Tiruchirappalli||@TMP DG MDU VPT TEN NCJ|DG 0510 MDU 0621 VPT 0706 MEJ 0830 TEN 0902 NCJ 1022|ev=invented want why=No such train; the south asked for the stopping trains of Dindigul and Madurai to run on to Nagercoil
+X-NCKTPJ|X-TPJNCK|MEMU|memu3|0||Tiruchirappalli|NCJ TEN VPT MDU DG @TMP|NCJ 1210 TEN 1331 MEJ 1403 VPT 1527 MDU 1612 DG 1722|ev=invented want why=No such train; the south asked for the stopping trains of Dindigul and Madurai to run on to Nagercoil
+X-TENMDV|X-MDVTEN|MEMU|memu3|0|||TEN VPT MDU|TEN 1425 MEJ 1457 VPT 1620 MDU 1705|ev=invented want why=No such train; fills the thin hours at midday
+X-MDVTEN|X-TENMDV|MEMU|memu3|0|||MDU VPT TEN|MDU 1305 VPT 1350 MEJ 1514 TEN 1545|ev=invented want why=No such train; fills the thin hours at midday
+X-MDUTPJ|X-TPJMDU|MEMU|memu3|0||Tiruchirappalli|MDU DG @TMP|MDU 1240 DG 1350|ev=invented want why=No such train; fills the thin hours at midday
+X-TPJMDU|X-MDUTPJ|MEMU|memu3|0|Tiruchirappalli||@TMP DG MDU|DG 1200 MDU 1310|ev=invented want why=No such train; fills the thin hours at midday
+X-MDVTPJ|X-TPJMDV|MEMU|memu3|0||Tiruchirappalli|MDU DG @TMP|MDU 0440 DG 0550|ev=invented want why=No such train; the first stopping train of the morning to Tiruchirappalli
+X-TPJMDV|X-MDVTPJ|MEMU|memu3|0|Tiruchirappalli||@TMP DG MDU|DG 0825 MDU 0935|ev=invented want why=No such train; the first stopping train of the morning to Tiruchirappalli
+X-NCJTEN|X-TENNCJ|DEMU|demu|0|||NCJ TEN|NCJ 0950 TEN 1110|ev=invented want why=No such train; fills the thin hours at midday
+X-TENNCJ|X-NCJTEN|DEMU|demu|0|||TEN NCJ|TEN 1255 NCJ 1415|ev=invented want why=No such train; fills the thin hours at midday
+# ==== Goods engines, approved on 27 December 2026: light runs by night from yard to yard, the engine alone
+L-ERSSRR|L-SRRERS|Light engine|wag12|0|||ERS ~TCR SRR|ERS 2335 SRR 0135|ev=invented want light why=Made up: from the marshalling yard of Ernakulam to Shoranur for a goods train to the north. No WAG-12B has been reported on these lines; its sheds are Nagpur, Saharanpur and Sabarmati
+L-SRRERS|L-ERSSRR|Light engine|wag12|0|||SRR ~TCR ERS|SRR 0230 ERS 0430|ev=invented want light why=Made up: back to the marshalling yard of Ernakulam
+L-CBESRR|L-SRRCBE|Light engine|wag12|0|||CBE ~PGT SRR|CBE 0040 SRR 0255|ev=invented want light why=Made up: from the goods side of Coimbatore (Irugur lies beyond) to Shoranur, where the goods trains of three lines meet. No WAG-12B has been reported on these lines
+L-SRRCBE|L-CBESRR|Light engine|wag12|0|||SRR ~PGT CBE|SRR 0335 CBE 0550|ev=invented want light why=Made up: back to Coimbatore
+L-MDUTEN|L-TENMDU|Light engine|wag9|0|||MDU ~VPT TEN|MDU 2355 TEN 0230|ev=invented want light why=Made up: from Madurai to Tirunelveli for a goods train of Gangaikondan, which has five goods sidings. Erode and Arakkonam have the WAG-9
+L-TENMDU|L-MDUTEN|Light engine|wag9|0|||TEN ~VPT MDU|TEN 0315 MDU 0550|ev=invented want light why=Made up: back to Madurai

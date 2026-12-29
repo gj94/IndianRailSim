@@ -1962,5 +1962,5 @@ func _passenger_seating_changed() -> void:
 	if controller!=null:controller.neutralize()
 
 func _has_passengers() -> bool:
-	if train.lifecycle!="active":return false
+	if train.lifecycle!="active" or preload("res://sim/stock/ported_stock.gd").light_engine(train.stock_kind):return false
 	return train != null and (train.stock_kind == "lhb" or (train.stock_kind.begins_with("ported:") and train.stock_kind.trim_prefix("ported:") in preload("res://sim/stock/ported_stock.gd").CHOICES))

@@ -27,6 +27,7 @@ export class Railway {
       }));
     }
     // Stations and their roads.
+    if (!d.stations[0].yard) throw new Error('The export has no ways between yards and platforms: export the railway again (tools/export_plan_model.gd)');
     this.stations = d.stations; this.codeOf = new Map(d.stations.map((s, i) => [s.code, i]));
     this.roads = []; this.roadOf = new Map(); this.roadOfEdge = new Int32Array(n).fill(-1);
     this.stations.forEach((s, i) => {

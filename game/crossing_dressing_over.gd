@@ -12,6 +12,7 @@ extends RefCounted
 ##   Malayalam and English. Drawn with the railway bridge (geographic_bridges.gd).
 ## Deterministic (way ids, positions); render only; TRAIN_GAME_NO_CROSSING_DRESSING=1 off.
 const Dressing := preload("res://game/crossing_dressing.gd")
+const Earthworks := preload("res://game/geographic_earthworks.gd")
 const Clearance := preload("res://game/geographic_bridge_clearance.gd")
 const PARAPET := 1.1         # solid parapet over the deck surface, over the tracks
 const SCREEN := 2.2          # top of the protection screen over the deck surface
@@ -137,7 +138,7 @@ static func _advert(c, centre: Vector3, face: Basis, id: String, side: float, le
 ## footprint `ring`, absolute plan; `soffit` the deck's underside, absolute), a few metres out
 ## from it each side, the bar 0.3 m under the clear height (at most 4.5 m). Words go to the
 ## batch's "labels" (crossing_dressing_bridges.gd attach_labels()).
-static func rub(batch, geo, layout, ring: PackedVector2Array, soffit: float, origin: Vector3, water = null) -> void:
+static func rub(batch, geo, layout, ring: PackedVector2Array, soffit: float, origin: Vector3, water = null, only := "") -> void:
 	if not enabled():return
 	var bounds:=Rect2(ring[0],Vector2.ZERO)
 	for p in ring:bounds=bounds.expand(p)
@@ -146,10 +147,11 @@ static func rub(batch, geo, layout, ring: PackedVector2Array, soffit: float, ori
 		for z in range(floori(bounds.position.y/512),floori(bounds.end.y/512)+1):
 			for f in geo.tile(Vector2i(x,z)).get("features",[]):
 				if f.kind!="road" or f.tags.get("tunnel","no")!="no" or f.tags.get("highway") in ["proposed","construction","footway","path","steps","cycleway","track"]:continue
-				if done.has(f.id):continue
+				if done.has(f.id) or only!="" and str(f.id)!=only:continue
 				var lines: Array=[f.geometry.coordinates] if f.geometry.type=="LineString" else f.geometry.coordinates
 				var half: float=Clearance.WIDTHS.get(f.tags.get("highway"),4.0)*.5
 				for line in lines:
+					if done.has(f.id):break
 					for i in range(1,line.size()):
 						var a:=Vector2(line[i-1][0]+x*512,line[i-1][1]+z*512);var b:=Vector2(line[i][0]+x*512,line[i][1]+z*512)
 						if a.distance_squared_to(b)<.01:continue
@@ -170,9 +172,48 @@ static func rub(batch, geo, layout, ring: PackedVector2Array, soffit: float, ori
 						var points:=[]
 						for v in line:points.append(Vector2(v[0]+x*512,v[1]+z*512))
 						for sign_value: int in [-1,1]:
-							var spot:=_walk(points,i,centre,sign_value,reach+4.0)
-							if not spot.is_empty():_gauge(batch,geo,layout,f.id,spot.at,spot.dir,half,minf(air-.3,4.5),origin)
+							# Farther out where a mast or a track is in its way; just outside the footprint where the way ends there.
+							var edge:=_way_out(points,i,centre,sign_value,ring,reach)
+							for out: float in [reach+4.0,reach+7.0,reach+10.0,edge+2.5,edge+1.5]:
+								var spot:=_walk(points,i,centre,sign_value,out)
+								if spot.is_empty():continue
+								if _gauge(batch,geo,layout,f.id,spot.at,spot.dir,half,minf(air-.3,4.5),origin):break
 						break
+
+const SHORE_WALL := 0.6       # m a wall stands over a road that runs just over the water
+const SHORE_REACH := 40.0     # m of it each way from the railway
+
+## A low wall between a road under a railway bridge and the water beside it, 0.6 m from its edge.
+static func shore_wall(batch, geo, way: String, crossing: Vector2, origin: Vector3) -> void:
+	if not enabled():return
+	var key:=Vector2i((crossing/512).floor())
+	var water: Array=Earthworks.waters(geo,crossing,SHORE_REACH+15.0)
+	for f in geo.tile(key).get("features",[]):
+		if str(f.id)!=way or f.kind!="road":continue
+		var half: float=Clearance.WIDTHS.get(f.tags.get("highway"),4.0)*.5+.6
+		for line in [f.geometry.coordinates] if f.geometry.type=="LineString" else f.geometry.coordinates:
+			var last:={-1:Vector3.INF,1:Vector3.INF}     # per side of the road
+			for i in range(1,line.size()):
+				var a:=Vector2(line[i-1][0],line[i-1][1])+Vector2(key*512);var b:=Vector2(line[i][0],line[i][1])+Vector2(key*512)
+				var count:=maxi(1,ceili(a.distance_to(b)/3.0))
+				for k in count:
+					var at:=a.lerp(b,(k+.5)/count)
+					var across:=(b-a).normalized().orthogonal()*half
+					var wet:=_wet_sides(water,at,across) if at.distance_to(crossing)<=SHORE_REACH else []
+					for side: int in [-1,1]:
+						var here:=Vector3.INF
+						var spot:=at+across*side
+						if side in wet:here=Vector3(spot.x,_road_height(geo,way,at),spot.y)-origin
+						if here!=Vector3.INF and last[side]!=Vector3.INF and here.distance_to(last[side])<6.0:
+							batch.beam("bridge_concrete",last[side]+Vector3.UP*(SHORE_WALL-1.0)*.5,here+Vector3.UP*(SHORE_WALL-1.0)*.5,.25,Color(.82,.80,.74),SHORE_WALL+1.0)
+						last[side]=here
+
+## The sides of a road (-1, 1; `across` from its middle to the wall on side 1) on which the water lies: the nearer one, both where both are as near.
+static func _wet_sides(water: Array, at: Vector2, across: Vector2) -> Array:
+	for reach: float in [1.0,3.0,6.0,9.0]:
+		var found:=[-1,1].filter(func(side: int) -> bool: return Earthworks.level_near(water,at+across*side,reach)>-INF)
+		if not found.is_empty():return found
+	return []
 
 ## The point `distance` along a polyline from `start` (on segment i-1..i), walking towards
 ## higher indices (`sign_value` 1) or lower: {at, dir (the walking direction)}, {} past its end.
@@ -189,19 +230,30 @@ static func _walk(points: Array, i: int, start: Vector2, sign_value: int, distan
 		left-=step;here=next;k+=sign_value
 	return {}
 
+## How far along a road from `start` its footprint `ring` ends (at most `reach`).
+static func _way_out(points: Array, i: int, start: Vector2, sign_value: int, ring: PackedVector2Array, reach: float) -> float:
+	var d:=0.0
+	while d<reach:
+		var spot:=_walk(points,i,start,sign_value,d)
+		if spot.is_empty() or not Geometry2D.is_point_in_polygon(spot.at,ring):break
+		d+=.5
+	return minf(d,reach)
+
 static func _road_height(geo, way: String, p: Vector2) -> float:
 	var sample: Dictionary=geo.road_profiles.sample(way,p) if geo.road_profiles!=null else {}
 	return float(sample.height) if sample.has("height") else float(geo.ground_at(p.x,p.y))+.07
 
-static func _gauge(batch, geo, layout, way: String, at: Vector2, dir: Vector2, half: float, clear: float, origin: Vector3) -> void:
-	if clear<1.9:return
+static func _gauge(batch, geo, layout, way: String, at: Vector2, dir: Vector2, half: float, clear: float, origin: Vector3) -> bool:
+	if clear<1.9:return true
 	var across:=Vector2(-dir.y,dir.x)
 	var y:=_road_height(geo,way,at)
 	var basis:=Basis(Vector3(across.x,0,across.y),Vector3.UP,Vector3(dir.x,0,dir.y))
 	for s: float in [-1.0,1.0]:
+		var foot:=at+across*s*(half+.6)
+		if not layout.clearance.clear_point(Vector3(foot.x,y,foot.y),3.2):return false
+	for s: float in [-1.0,1.0]:
 		var post2:=at+across*s*(half+.6)
 		var post:=Vector3(post2.x,y,post2.y)-origin
-		if not layout.clearance.clear_point(Vector3(post2.x,y,post2.y),3.2):return
 		var top:=clear+.45
 		var k:=0;var h:=0.0
 		while h<top:
@@ -221,3 +273,4 @@ static func _gauge(batch, geo, layout, way: String, at: Vector2, dir: Vector2, h
 		var face:=Basis.looking_at(-basis.z*facing,Vector3.UP)
 		labels.append({text="ഉയരം %.1f മീ.  HEIGHT %.1f m" % [clear,clear],position=board+basis.z*facing*.03,basis=face,size=40,pixel=.0018})
 	batch.set_meta("labels",labels)
+	return true

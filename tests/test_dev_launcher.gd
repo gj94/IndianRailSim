@@ -158,8 +158,11 @@ func test_a_time_between_the_five_minute_states_is_run_on_to_the_second():
 		if t.speed > r.world.trains[r.service].speed + .001: return "%s runs faster than the chosen %s" % [t.id, r.service]
 	var cancelled := Dev.prepare(_request(["--dev-time=07:24"]), "round_the_clock", Callable(), func(): return true)
 	if cancelled.ok or not "cancelled" in cancelled.reason: return "cancel was not heard"
-	var outside := Dev.prepare(_request(["--dev-time=D2-09:00"]))
-	return true if not outside.ok and "outside the prepared day" in outside.reason else "D2 09:00: %s" % [outside]
+	# The first full hour at least an hour after the day's last state, wherever this day ends.
+	var states: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/timetables/round_the_clock/times/catalogue.json")).states
+	var late := "D2-%02d:00" % (ceili(float(states[-1].clock) / 3600.0) + 1 - 24)
+	var outside := Dev.prepare(_request(["--dev-time=" + late]))
+	return true if not outside.ok and "outside the prepared day" in outside.reason else "%s: %s" % [late, outside]
 
 func test_a_platform_or_a_track_becomes_explore_by_times_start_there():
 	Kerala.todays_railway(false)

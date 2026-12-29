@@ -1,5 +1,7 @@
 # What the main PC does for the whole-map day
 
+**This page is of the 582-train day (R134). For the day of 733 trains: `main-pc-733.md`.**
+
 This branch, `next/whole-map-day`, holds main as of R133 (1362f7de) and the finished day: 582 trains, recorded, checked, packed and
 sealed on PC A. After the merge of R131 to R133 every sealed state was replayed with the merged code (`replay-proof.json`), and the tests
 were run again. So nothing of the day has to be made again on the main PC; what is left are the native library, the states' download, and

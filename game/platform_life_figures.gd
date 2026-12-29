@@ -12,6 +12,7 @@ const VARIANTS := {
 	points = {upper = ["b7a678", "ac9c70", "bfae82"], lower = ["8c7d55", "857650", "93845c"], hold = Vector4(1.22, .30, 0.0, .22), wears = Vector4(.1, .6, 0.0, 0.0)},
 	porter = {upper = ["b3221c", "a81e1a", "bf2a20", "9c1c18"], lower = ["2d3f6b", "3a4a5e", "6e6248", "27365c", "4a3a30", "2d3f6b", "55402c", "33415a"],
 		arm_free = Vector2(0, 1), hold = Vector4(2.5, .2, 0.0, .8), wears = Vector4(0.0, .3, 0.0, .6)},
+	sweeper = {upper = ["2f6b57", "2a5f4f", "35735c"], lower = ["2c3a4a", "33414f", "28343f"], arm_free = Vector2(0, 1), hold = Vector4(2.5, .2, 0.0, .8), wears = Vector4(.1, .2, 0.0, 0.0)},
 	waver = {hold = Vector4(2.5, .2, 0.0, .8)},
 	vendor = {arm_free = Vector2(0, 1), hold = Vector4(2.5, .2, 0.0, .8), wears = Vector4(.1, .4, 0.0, .35)},
 }

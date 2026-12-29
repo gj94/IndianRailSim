@@ -61,8 +61,11 @@ comparison of the data had not:
   `godot --headless --path . --script res://tools/prepare_railway.gd` (about 80 s).
   `tools/build-windows.ps1` always makes them anew and runs `tests/test_prepared_*.gd`, which
   compare what is read back with what the game works out itself.
-- `train_shapes.bin` (0.24 MB, the same step; alone with `-- --trains-only`, 20 s): doorways, route boards, lamps and stone guards of the
+- `train_shapes.bin` (0.44 MB, the same step; alone with `-- --trains-only`, 20 s): doorways, route boards, lamps, stone guards and window panes of the
   train models (`docs/smooth-steps.md`, "Read back from the graphics card"). After a new or changed model it is made again by the build.
+- `train_shadows.bin` (28 MB, made with it): the joined shadow shape of each MEMU and DEMU coach (`docs/other-trains.md`).
+  In a build a missing or outdated file fails `tests/test_prepared_trains.gd`; from source the coaches then throw their
+  shadows part by part, as they did before.
 - A file answers to a key: its format, the engine's version, the map's switches and, from the
   project folder, the date and size of every source. After an edit of `sim/` or `game/` a run
   from source works everything out as before until the files are made again (a longer load,

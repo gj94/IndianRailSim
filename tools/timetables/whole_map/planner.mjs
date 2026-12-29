@@ -39,7 +39,7 @@ export class Day {
       for (const f of this.standsOn(tr, s.k, s.road)) add(this.foul[f], { a: from, b: until, against: this.foul[f ^ 1] });
       if (r) for (const q of r.run.foul) add(this.foul[q.at], { a: r.at + q.in, b: r.at + q.out, against: this.foul[q.at ^ 1] });
       const e = add(this.road[s.road], { a: from, b: until, stand: true });
-      if (x === 0 && !tr.entry) { e.early = s.dep - this.before(N[0], true); e.goes = s.dep; } else e.tight = this.tight(tr, s.k);
+      if (x === 0 && !tr.entry) { e.early = s.dep - this.before(N[0], true, tr.light); e.goes = s.dep; } else e.tight = this.tight(tr, s.k);
       if (this.oneChange(N[s.k].st)) { if (x === 0 && !tr.entry) add(this.change[N[s.k].st], { a: from, b: s.dep, change: true }); if (!r && !tr.exit) add(this.change[N[s.k].st], { a: s.arr, b: s.arr + this.after(tr), change: true }); }
       if (!r) return;
       const { run, at } = r;
@@ -321,6 +321,17 @@ export class Day {
     if (who.has(N[k - 1]?.st) || who.has(N[k + 1]?.st) || !this.usable(tr, k).some(o => !all.has(o))) return 0;
     return BOOK.scarceRoad / Math.min(...who.values());
   }
+  // Whether road r is across the other main for a train at node k: not where it turns back or ends, nor where no road is on its side.
+  across(tr, k, r) {
+    const w = this.w, x = tr.nodes[k]; if (x.reverse || k === tr.nodes.length - 1) return false;
+    return !w.ownSide(r, x.dirOut) && x.roads.some(o => w.ownSide(o, x.dirOut));
+  }
+  // What it costs a train to stand on a road at node k rather than on another. Where a train begins, the side counts only in the last
+  // look (sides.mjs): asked for while the day is laid down, it cost 23 to 39 overtakes in each of three plans.
+  roadPrices(tr, k, last = false) {
+    const x = tr.nodes[k], main = x.S.main[String(x.dirOut)];
+    return r => (this.w.roads[r].id === main ? 0 : BOOK.otherRoad) + (x.second.has(r) ? BOOK.secondRoad : 0) + ((k > 0 || last) && this.across(tr, k, r) ? BOOK.acrossRoad : 0) + this.scarcePrice(tr, k, r);
+  }
   // The sets of roads at a road's station from which rakes out of the depot start one way: where there are enough
   // of them, one is always kept free.
   groupsOf(road) {
@@ -339,10 +350,12 @@ export class Day {
   }
   // Seconds the rake of a journey stands at its first platform before it leaves. It comes some minutes sooner while
   // other platforms are free (early): that matters to a train that can go nowhere else.
-  before(x, early = false) { const way = String(x.dirOut), lead = early ? x.S.early?.[way] ?? x.S.lead[way] : x.S.lead[way]; return lead ? Math.max(BOOK.noDepot, lead - BOOK.depotRun) : BOOK.noDepot; }
+  // An engine alone is on the platform a few minutes after it is called (game's trials: 16 min before the start), so its road is kept from then on.
+  before(x, early = false, light = false) { const way = String(x.dirOut), lead = early ? x.S.early?.[way] ?? x.S.lead[way] : x.S.lead[way]; return lead ? Math.max(BOOK.noDepot, lead - (light ? BOOK.lightRun : BOOK.depotRun)) : BOOK.noDepot; }
 
   // --- the search ---
-  // opts: {widen: seconds more to shift, stands: weight of stands, relax: step of the ladder}
+  // opts: {widen: seconds more to shift, stands: weight of stands, relax: step of the ladder, boost: worth of each train that
+  // goes by beyond the usual, star: the same for certain trains, index -> worth (many.mjs)}
   solve(tr, opts = {}) {
     const began = performance.now(), ci = 3 - tr.rank;
     // The middle of the journey, not its start, is what must be near the train's own time: with much standing on
@@ -428,7 +441,7 @@ export class Day {
   search(tr, opts) {
     const N = tr.nodes, n = N.length, w = this.w, L = this.runs, sh = this.shape(tr);
     if (sh.error) return { fail: sh.error, never: true };
-    const { base, recover, places, early, late } = sh, ci = 3 - tr.rank, widen = opts.widen ?? 0, more = opts.stands ?? 0, ladder = opts.relax ?? 0, soft = opts.soft ?? null;
+    const { base, recover, places, early, late } = sh, ci = 3 - tr.rank, widen = opts.widen ?? 0, more = opts.stands ?? 0, ladder = opts.relax ?? 0, soft = opts.soft ?? null, boost = opts.boost ?? 0, star = opts.star ?? null;
     const timeCost = BOOK.time[ci] * Q / 60;
     // When it wants to start: the first time given, read back to the first station.
     const start = this.wanted(tr, base);
@@ -452,12 +465,12 @@ export class Day {
       const slower = there.filter(o => o.rank < tr.rank), faster = there.filter(o => o.rank > tr.rank), gone = slower.map(o => o.dep);
       for (let i = gone.length - 2; i >= 0; i--) gone[i] = Math.min(gone[i], gone[i + 1]);
       if (!x.call && k > 0 && !isLast && !ahead.length && !meets.length) continue;
-      const mainRoad = x.S.main[String(x.dirOut)], sided = !x.reverse && k > 0 && !isLast && x.roads.some(r => w.ownSide(r, x.dirOut));
+      const mainRoad = x.S.main[String(x.dirOut)], roadPrice = this.roadPrices(tr, k);
       for (const r of this.roadsAt(tr, k)) {
         const lo = loOf(k), hi = hiOf(k), len = hi - lo + 1;
         const dep = new Float32Array(len).fill(INF), from = new Int32Array(len);
         const spare = this.spells(r, lo - 250, hi + 250, spellCache, soft, this.standsOn(tr, k, r), k > 0 && this.tight(tr, k)), S = spare.s, off = lo - spare.lo;
-        const clearOf = Math.ceil(60 / Q), standCost = (w.roads[r].id === mainRoad ? 0 : BOOK.otherRoad) + (x.second.has(r) ? BOOK.secondRoad : 0) + (sided && !w.ownSide(r, x.dirOut) ? BOOK.acrossRoad : 0) + this.scarcePrice(tr, k, r), mainHold = w.roads[r].id === mainRoad ? BOOK.mainStand : 0;
+        const clearOf = Math.ceil(60 / Q), standCost = roadPrice(r), mainHold = w.roads[r].id === mainRoad ? BOOK.mainStand : 0;
         // Slots in which another train stands here before a start, or (at its own start) has just stood here.
         const soon = new Uint8Array(len);
         if (BOOK.startClear > 0) for (const o of this.road[r]) {
@@ -466,7 +479,7 @@ export class Day {
         }
         let any = false;
         if (k === 0) {
-          const lead = tr.entry ? 15 : Math.ceil(this.before(x) / Q);
+          const lead = tr.entry ? 15 : Math.ceil(this.before(x, false, tr.light) / Q);
           const step = 60 / Q, phase = tr.entry ? (tr.entry.secs / Q) % step : 0;
           for (let q = Math.max(0, Math.ceil(s0 / Q) - lo); q < len && (lo + q) * Q <= s1; q++) {
             // The journey starts on a whole minute.
@@ -475,7 +488,7 @@ export class Day {
             const D = q + (tr.entry && x.call ? x.dwell0 ?? 10 : 0);
             if (D >= len) break;
             if ((S[off + q - Math.min(lead, off + q)] !== S[off + D + clearOf] || S[off + q] !== S[off + D + clearOf] || S[off + q] < 0)) continue;
-            if (!tr.entry && this.road[r].some(o => o.tight && o.id !== tr.index && !(soft && soft[o.id]) && T * Q - this.before(x, true) < o.b + BOOK.roadGap && o.a < (T - lead) * Q + BOOK.roadGap)) continue;
+            if (!tr.entry && this.road[r].some(o => o.tight && o.id !== tr.index && !(soft && soft[o.id]) && T * Q - this.before(x, true, tr.light) < o.b + BOOK.roadGap && o.a < (T - lead) * Q + BOOK.roadGap)) continue;
             if (!tr.entry && this.changing(x.st, (T - lead) * Q, (lo + D) * Q, tr.index, soft)) continue;
             const far = Math.abs(T * Q - start) / 60, c = standCost + (!tr.entry && soon[D] ? BOOK.startSoon : 0) + BOOK.shift * far + BOOK.shiftFar * Math.max(0, far - tr.move / 60) - alone[Math.floor((T * Q - s0) / 60)];
             if (c < dep[D]) { dep[D] = c; from[D] = q; any = true; }
@@ -504,12 +517,12 @@ export class Day {
             while (s0k < slower.length && slower[s0k].arr <= T) s0k++;
             while (f0k < faster.length && faster[f0k].arr < T) notBefore = Math.max(notBefore, faster[f0k++].dep);
             const notAfter = s0k < gone.length ? gone[s0k] : Infinity;
-            let xi = x0, yi = y0, passed = 0, met = 0;
+            let xi = x0, yi = y0, passed = 0, met = 0, extra = 0;
             for (let h = 0; h <= capB; h += h < 10 ? 1 : h < 40 ? 3 : 6) { // finer than a half minute only at first: arrivals fill the rest
               const D = q + dw + h; if (D >= len) break;
               if (S[off + D + clearOf] !== sp) break;
               const now = (lo + D) * Q;
-              while (xi < ahead.length && ahead[xi].dep <= now) { if (ahead[xi].arr >= T) passed++; xi++; }
+              while (xi < ahead.length && ahead[xi].dep <= now) { if (ahead[xi].arr >= T) { passed++; if (star) extra += star.get(ahead[xi].id) ?? 0; } xi++; }
               while (yi < meets.length && meets[yi] <= now) { met++; yi++; }
               if (now > notAfter) break;
               if (h < least || now < notBefore) continue;
@@ -517,7 +530,7 @@ export class Day {
               if (passed + met === 0) { if (h > capP || !x.call) continue; if (h) c += minor ? BOOK.plainFlat + BOOK.plainMinor * m : BOOK.plainMajor * m; }
               else { c += BOOK.bookedMinute * m + Math.max(0, m - BOOK.longFrom) * BOOK.longMinute; if (h) c += mainHold; }
               c += more * m;
-              if (passed) c -= BOOK.passed[ci] * Math.min(passed, BOOK.passedMost);
+              if (passed) c -= BOOK.passed[ci] * Math.min(passed, BOOK.passedMost) + boost * passed + extra;
               if (c < dep[D]) { dep[D] = c; from[D] = q; any = true; }
             }
           }
@@ -562,7 +575,7 @@ export class Day {
       const u = runsUsed[t.prev[q]], D = t.slot[q], T = tables[u.table];
       legs.unshift({ run: u.run, at: (T.lo + D) * Q });
       const a = T.from[D];
-      stands.unshift({ k: T.k, road: T.r, arr: (T.lo + a) * Q, dep: (T.lo + D) * Q, lead: T.k === 0 && !tr.entry ? this.before(N[0]) : 0 });
+      stands.unshift({ k: T.k, road: T.r, arr: (T.lo + a) * Q, dep: (T.lo + D) * Q, lead: T.k === 0 && !tr.entry ? this.before(N[0], false, tr.light) : 0 });
       if (T.k === 0) break;
       t = at.get(T.k * 4096 + T.r); q = a;
     }

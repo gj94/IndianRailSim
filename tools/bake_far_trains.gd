@@ -138,6 +138,8 @@ func _data_material(source: Material, key: String, spec: Dictionary) -> ShaderMa
 				i += 1
 			# A coach's glass is mostly the dark behind it.
 			var shade := "\n\tif (far_data == 0 && far_wall > -50.0) { ALBEDO = mix(vec3(.1), ALBEDO, ALPHA * .4); ALPHA = max(ALPHA, .65); }\n" if code.contains("onboard_glass) { ALPHA") else ""
+			# Sealed glass (game/sealed_glass.gd) mirrors, but some of the pale lining behind shows too, least in an LHB coach.
+			if code.contains("sealed_share"): shade += "\n\tif (far_data == 2 && far_wall > -50.0) METALLIC *= far_mirror;\n"; code = code.insert(from, "uniform float far_mirror = 1.0;\n"); i += len("uniform float far_mirror = 1.0;\n")
 			code = code.insert(i, INSIDE + shade + "\n\tALBEDO = %s;\n\tEMISSION = vec3(0.0);\n" % _choice())
 			code = code.insert(from, "uniform int far_data = 0;\nuniform float far_glass = 0.0;\nuniform float far_wall = -100.0;\n")
 			var changed := Shader.new(); changed.code = code; _shaders[shader] = changed
@@ -158,7 +160,7 @@ func _data_material(source: Material, key: String, spec: Dictionary) -> ShaderMa
 			var paint: Color = s.albedo_color
 			# (Behind clear glass: the lining, as the full model without its inside shows it. A coach is
 			# deep and dark, and whole trains turned paler with more; a cab has windows all round.)
-			if glass: paint = (Color(.6, .6, .6) if spec.passengers.is_empty() else Color(.28, .29, .3)).lerp(paint, paint.a)
+			if glass: paint = (Color(.6, .6, .6) if spec.passengers.is_empty() else Color(.28, .29, .3)).lerp(paint, paint.a * .6)   # (.6: the sky in the full pane)
 			paint.a = 1.0
 			made.set_shader_parameter("paint", paint); made.set_shader_parameter("rough", s.roughness); made.set_shader_parameter("metal", s.metallic)
 			if s.albedo_texture != null: made.set_shader_parameter("picture", s.albedo_texture); made.set_shader_parameter("pictured", true)
@@ -168,9 +170,10 @@ func _data_material(source: Material, key: String, spec: Dictionary) -> ShaderMa
 	if source is StandardMaterial3D and not (source as StandardMaterial3D).emission_enabled: lit = false
 	if source is ShaderMaterial and glass: lit = source.get_shader_parameter("window_glow") == true
 	# Twice the share of train_night_glow that leaves the window: the glass of the authored stock is all
-	# but clear (its light counts by its alpha and its mirror, .17), the gj94 stock's glows at half (game/fleet_surface.gd).
-	var glows: float = .34 if source is ShaderMaterial else (source as StandardMaterial3D).albedo_color.a if source is StandardMaterial3D else 0.0
+	# but clear (its light counts by its alpha and its mirror, .17), and the gj94 stock's gives the same (game/fleet_surface.gd).
+	var glows := .34 if source is ShaderMaterial or source is StandardMaterial3D else 0.0
 	made.set_shader_parameter("far_glass", glows if lit else 0.0)
+	made.set_shader_parameter("far_mirror", .75 if key.begins_with("lhb_") else .3)
 	_materials.append(made)
 	return made
 

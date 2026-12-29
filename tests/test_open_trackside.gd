@@ -106,3 +106,23 @@ func test_far_tiles_have_houses_and_cover():
 			if floors<1 or floors>40:return "a far house of %d storeys in %s" % [floors,name]
 		houses+=data.far_count
 	return true if houses>0 else "no far houses anywhere"
+
+## A house stands a metre from the edge of the road that leads up to a level crossing.
+func test_houses_keep_a_metre_from_a_gates_road():
+	var Gates:=preload("res://game/geographic_level_crossings.gd")
+	var cells:=Gates.site_cells()
+	if cells.is_empty():return "no level crossings read"
+	for sites: Array in cells.values():
+		for site: Dictionary in sites:
+			var side: Array=site.row.approaches[1]
+			if side.size()<8:continue
+			var road: Vector2=site.road;var across:=Vector2(-road.y,road.x)
+			var on: Vector2=site.point-road*float(side[7][1])+across*float(side[7][0])
+			var near:=func(gap: float) -> bool: # a house 2 m square beside that place
+				var ring:=PackedVector2Array()
+				for q: Vector2 in [Vector2(0,-1),Vector2(2,-1),Vector2(2,1),Vector2(0,1)]:ring.append(on+across*(site.half+gap+q.x)+road*q.y)
+				return Gates.by_gate_road(ring,Open.GATE_CLEAR)
+			if not near.call(.5) or not near.call(-1.5):return "A house stays within a metre of the road of "+str(site.row.id)
+			if near.call(4.0):return "A house 4 m from the road is left out at "+str(site.row.id)
+			return true
+	return "no gate with a road up to it"

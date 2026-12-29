@@ -17,7 +17,7 @@ const LOOK_AHEAD := 400.0 # metres past its stopping place looked over for point
 static func sort(t: Train) -> String:
 	var kind := t.stock_kind.trim_prefix("ported:")
 	if kind == "demu": return "demu"
-	if kind in ["vb8", "vb16"]: return "vande"
+	if kind in ["vb8", "vb16", "vb8o", "vb16o"]: return "vande"
 	if kind == "ab2": return "pair"
 	if kind in Stock.CHOICES and not Stock.IR_UNITS.has(kind): return "electric" if Places.electric(t) else "diesel"
 	return "memu"

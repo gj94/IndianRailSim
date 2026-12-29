@@ -23,6 +23,7 @@ var game
 var wipers := Wipers.new()
 var view: WindshieldView
 var coach_rain
+var mirror
 var lens
 var _lights := preload("res://game/glass_lights.gd").new()
 var _cab_key := ""
@@ -81,6 +82,9 @@ func _ready() -> void:
 	coach_rain = preload("res://game/coach_window_rain.gd").new()
 	coach_rain.game = game
 	add_child(coach_rain)
+	mirror = preload("res://game/night_mirror.gd").new()
+	mirror.game = game
+	add_child(mirror)
 	lens = preload("res://game/lens_drops.gd").new()
 	lens.game = game
 	add_child(lens)
@@ -174,6 +178,11 @@ func _process(delta: float) -> void:
 	if coach_rain != null:
 		coach_rain.hidden = suppressed
 		coach_rain.update(step, rain, speed)
+		# (On foot in the front vehicle: its cab or, in a unit, the saloon behind it.)
+		var in_front: int = tv.cars.size() - 1 if train.cab_end == 2 and wanted else 0
+		if wanted and not suppressed and (in_cab or (walking and int(tv.walk_car) == in_front and not game.walker.platform.outside and (tv.specs[in_front].get("passengers", []).is_empty() or tv._in_unit_cab()))):
+			mirror.update_cab(in_front, _cab(tv, in_front).forward, coach_rain.wet)
+		else: mirror.update(coach_rain._coach() if not in_cab and not suppressed else -1, coach_rain.wet)
 	if lens != null:
 		lens.exposed = _no_screen and rain > 0.0
 		lens.update(step, rain, speed)

@@ -56,14 +56,14 @@ export function assertCompleteDay(report,pack,packSha,delay){
   // A Vande Bharat starts and ends at a terminal it is named for or beyond the railway.
   // Since the long-haul day (12 Dec 2026, docs/long-haul-day.md) that includes
   // Thiruvananthapuram Central and Coimbatore Junction, and one pair runs between those
-  // two without crossing an edge; 8 and 16 cars both run.
+  // two without crossing an edge; 8 and 16 cars both run, white or orange.
   const inside=['Kozhikode','Shoranur Junction','Thrissur','Ernakulam Junction','Thiruvananthapuram Central','Coimbatore Junction'];
   for(const s of vb){
     const enters=s.stops[0].boundary==='entry',leaves=s.stops.at(-1).boundary==='exit';
     assert.ok(enters||inside.includes(s.stops[0].name),s.id+' must enter from beyond the railway or start at a terminal');
     assert.ok(leaves||inside.includes(s.stops.at(-1).name),s.id+' must leave beyond the railway or end at a terminal');
     assert.ok(enters||s.name.startsWith(s.stops[0].name),s.id+' starts at a station it is not named for');
-    assert.ok(s.stock==='vb16'||s.stock==='vb8',s.id+' must be a Vande Bharat rake');
+    assert.ok(['vb8','vb16','vb8o','vb16o'].includes(s.stock),s.id+' must be a Vande Bharat rake');
   }
   return {services:ids.length,maximum_wait:a.maximum_wait};
 }

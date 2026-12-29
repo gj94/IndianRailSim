@@ -46,6 +46,16 @@ func _kept(w) -> bool:
 		return true
 	return _evaluating
 
+## For a caller that goes through many trains while nothing changes, outside the dispatcher's
+## slice (services entering: WayOut.shut_in): what _committed_routes reads is kept in between.
+func begin_kept(w) -> void:
+	if w._memo_on or _evaluating:return
+	_clear_kept();_claim_cache.clear();_approach_cache.clear();_evaluating=true;_keeping=true
+func end_kept(_w) -> void:
+	if not _keeping:return
+	_clear_kept();_claim_cache.clear();_approach_cache.clear();_evaluating=false;_keeping=false
+var _keeping := false
+
 func _clear_kept() -> void:
 	_committed_cache.clear();_owned_routes=null;_segments_cache.clear()
 
@@ -83,15 +93,25 @@ var _near_writes := -1
 
 ## Those with a road of `st`, or a single line that runs to it.
 func trains_near(w, st: Dictionary) -> Array:
-	if not w._memo_on: return w.active_trains()
+	if not w._memo_on: return _through_at_entry(w, _mask(w, "station|" + str(st.code), [st.code], [])) if w._entering else w.active_trains()
 	return _trains_through(w, _mask(w, "station|" + str(st.code), [st.code], []), null)
 
 ## Those anywhere on a connected part of the single lines (way_out.gd): on a road of one of
 ## `codes`, or on a single line that runs to one or is one of `sections`; and `also`, whose
 ## place the caller is about to change.
 func trains_on_part(w, key: String, codes: Array, sections: Array, also: Train) -> Array:
-	if not w._memo_on: return w.active_trains()
+	if not w._memo_on: return _through_at_entry(w, _mask(w, "part|" + key, codes, sections)) if w._entering else w.active_trains()
 	return _trains_through(w, _mask(w, "part|" + key, codes, sections), also)
+
+## The same while services enter (28 Dec 2026: a start at Shoranur walked all 124 trains, 0.45 s):
+## the mirror still has the railway as it was just before. Since then no train has moved and no
+## route has changed; trains have only left it, or come onto it, and those are added.
+func _through_at_entry(w, mask: int) -> Array:
+	var before := {}
+	for x: Train in w._active_trains: before[x.id] = false
+	for i in w._core.trains_through(mask, w._memo_writes, 25000.0 if w._native_geographic else 5000.0):
+		before[w._active_trains[i].id] = true
+	return w.active_trains().filter(func(x): return before.get(x.id, true))
 
 func _mask(w, key: String, codes: Array, sections: Array) -> int:
 	if w._core.get_instance_id() != _masks_core:_places(w)
@@ -135,9 +155,6 @@ func _places(w) -> void:
 		for dir in [1, -1]:put.call(_exit_station(w, section, dir).get("code", ""), id, dir)
 	for st: Dictionary in w.stations:
 		for road: String in st.platform_tracks:put.call(st.code, road, 0)
-	# (way_out.gd reads a road's station from its name.)
-	for id: String in w.graph.edges:
-		if id.contains("_P"):put.call(id.get_slice("_P", 0), id, 0)
 
 ## Works out, before play, what the decisions ask of the layout the first time a train
 ## comes to each place (game/simulation_warmup.gd; 26 Dec 2026: first questions made steps
@@ -594,7 +611,7 @@ func _other_side_kept(w, t: Train, st: Dictionary, last: Dictionary) -> Dictiona
 	var lane: String = str(detail.get("lane", ""))
 	var own: String = "D" if int(last.dir) == 1 else "U"
 	if lane not in ["D", "U"] or lane == own: return {}
-	if str(t.timetable.stops[-1].block).get_slice("_P", 0) == st.code or Reversal.out_direction(t, st, int(last.dir)) != int(last.dir): return {}
+	if Frames.call_code(t.timetable.stops[-1]) == st.code or Reversal.out_direction(t, st, int(last.dir)) != int(last.dir): return {}
 	# Only where its own side can be reached at all (D cabin's single leg feeds one lane).
 	var reachable := false
 	for road: String in st.platform_tracks:
@@ -759,7 +776,7 @@ func _not_following(w, t: Train, st: Dictionary, claims: Array) -> Array:
 ## t would take one of `roads` at st and leave it running `out` (its way out:
 ## the other way from a reversing call). {} when it may.
 func keep_crossing_road(w, t: Train, st: Dictionary, out: int, roads: Array) -> Dictionary:
-	if t.timetable == null or str(t.timetable.stops[-1].block).get_slice("_P", 0) == st.code: return {}
+	if t.timetable == null or Frames.call_code(t.timetable.stops[-1]) == st.code: return {}
 	var section := onward_section(w, t, st)
 	if section.is_empty(): return {}
 	var receivers := _receivers(w, st, section)
@@ -771,7 +788,7 @@ func keep_crossing_road(w, t: Train, st: Dictionary, out: int, roads: Array) -> 
 	var blockers: Array = []
 	for other: Train in trains_near(w, st):
 		if other == t or other.service_complete or other.timetable == null or other.path.is_empty(): continue
-		if str(other.timetable.stops[-1].block).get_slice("_P", 0) == st.code: continue
+		if Frames.call_code(other.timetable.stops[-1]) == st.code: continue
 		var at_road := ""
 		for seg in other.path:
 			if seg.edge in st.platform_tracks: at_road = seg.edge; break
@@ -1299,7 +1316,7 @@ static func _chainage_sense(w,edge: String,dir: int) -> int:
 
 func _fills_both_ends(w,t: Train,destination: Dictionary,edge: String,dir: int,free_after: int) -> Dictionary:
 	if free_after>0 or t.timetable==null:return {}
-	if str(t.timetable.stops[-1].block).get_slice("_P",0)==destination.code:return {}
+	if Frames.call_code(t.timetable.stops[-1])==destination.code:return {}
 	# Station order runs with chainage; a road's own direction need not.
 	var along:=_chainage_sense(w,edge,dir)
 	if along==0:return {}
@@ -1313,7 +1330,7 @@ func _fills_both_ends(w,t: Train,destination: Dictionary,edge: String,dir: int,f
 		if id.is_empty() or id==t.id:continue
 		var o: Train=w.trains[id]
 		if _chainage_sense(w,o.path[0].edge,o.path[0].dir)!=along or o.service_complete or o.timetable==null:return {}
-		if str(o.timetable.stops[-1].block).get_slice("_P",0)==destination.code:return {}
+		if Frames.call_code(o.timetable.stops[-1])==destination.code:return {}
 	var future=w.dispatcher().future_clearances
 	var routed:={}
 	for road: String in beyond.platform_tracks:
@@ -1330,7 +1347,7 @@ func _fills_both_ends(w,t: Train,destination: Dictionary,edge: String,dir: int,f
 		# A train at beyond heading on, away from destination, that leaves within
 		# a few minutes frees a road there: no standstill, only a short wait.
 		if _chainage_sense(w,o.path[0].edge,o.path[0].dir)==along and (o.timetable==null or not o.timetable.at_stop or Policy.dwell_left(w,o,beyond)<=LOCK_CLEARS_WITHIN):return {}
-		if _chainage_sense(w,o.path[0].edge,o.path[0].dir)==-along and not o.service_complete and o.timetable!=null and str(o.timetable.stops[-1].block).get_slice("_P",0)!=beyond.code:waiting.append(o)
+		if _chainage_sense(w,o.path[0].edge,o.path[0].dir)==-along and not o.service_complete and o.timetable!=null and Frames.call_code(o.timetable.stops[-1])!=beyond.code:waiting.append(o)
 	if waiting.is_empty() or free>0:return {}
 	return {reason="Expect a wait before %s: %s and %s would both be full with trains waiting for each other" % [destination.name,destination.name,beyond.name],
 		blockers=waiting.map(func(o):return {train=o.id,kind="receiving_capacity",resource=destination.code})}
@@ -1410,7 +1427,7 @@ func _yield_to_unblocker(w,t: Train,section: String,entry: Dictionary,destinatio
 		if _outbound_single(w,destination,-dir)!=section:continue
 		if w.dispatcher().waited_seconds(w,s)<UNBLOCK_AFTER:continue
 		# Its journey goes on through this section.
-		if str(s.timetable.stops[-1].block).get_slice("_P",0)==destination.code:continue
+		if Frames.call_code(s.timetable.stops[-1])==destination.code:continue
 		var suitable:=_receiving_roads(w,s,origin,s.path[0].edge,-dir,origin.platform_tracks)
 		if suitable.is_empty() or suitable.any(func(r):return not occ.has(r)):continue
 		# This train's own departure frees one of them: nothing to yield for.
@@ -1418,7 +1435,7 @@ func _yield_to_unblocker(w,t: Train,section: String,entry: Dictionary,destinatio
 		for road: String in suitable:
 			var u: Train=w.trains.get(occ[road])
 			if u==null or u==t or u.timetable==null or u.service_complete or absf(u.speed)>.1 or u.path[0].dir!=dir:continue
-			if str(u.timetable.stops[-1].block).get_slice("_P",0)==origin.code:continue
+			if Frames.call_code(u.timetable.stops[-1])==origin.code:continue
 			var for_u:=_receiving_roads(w,u,destination,entry.edge,dir,available)
 			if for_u.is_empty():continue
 			# Room for both: no choice to make.
@@ -1703,7 +1720,7 @@ func _frees_a_standing_train(w,t: Train,st: Dictionary,claims: Array,road: Strin
 		if other==null or other.path.is_empty() or absf(other.speed)>.1:continue
 		if other.path[0].edge not in st.platform_tracks or other.path[0].dir==t.path[0].dir:continue
 		# It has more of its journey to run, out through that section.
-		if other.timetable==null or str(other.timetable.stops[-1].block).get_slice("_P",0)==st.code:continue
+		if other.timetable==null or Frames.call_code(other.timetable.stops[-1])==st.code:continue
 		if _outbound_single(w,st,other.path[0].dir)!=held:continue
 		var rest: Array=claims.filter(func(c):return c.id!=claim.id)
 		if _can_berth(rest+[{id=t.id,roads=[road]}]):return true
@@ -1773,7 +1790,7 @@ func _escape_capacity(w,t: Train,st: Dictionary,direction: int,own_roads: Array,
 	var future=w.dispatcher().future_clearances
 	if not future.assigned(t,st.code).is_empty():return {} # exclusive, checked escape transaction
 	# A terminating service clears to its local depot, not the next station.
-	if t.timetable==null or str(t.timetable.stops[-1].block).get_slice("_P",0)==st.code:return {}
+	if t.timetable==null or Frames.call_code(t.timetable.stops[-1])==st.code:return {}
 	var section:=_outbound_single(w,st,direction)
 	if section.is_empty():return {}
 	var next:=_exit_station(w,section,direction)

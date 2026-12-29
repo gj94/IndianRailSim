@@ -1,0 +1,8 @@
+{
+  "what": "The slow sections of the disturbed day 'slow' (disturbed_days.py): the same for every plan, as in the acceptance rounds of 27 Dec 2026. Minutes of the day.",
+  "how": "Drawn once from the day's seed (13) among the busiest third of the lines by the traffic of kerala-extension-candidate.json (a7d0d330), and written down here, since that timetable is no longer in the project.",
+  "slow": [
+    {"between": ["KPY", "STKT"], "kmh": 45, "from": 521, "to": 761},
+    {"between": ["DINR", "KRAN"], "kmh": 45, "from": 863, "to": 1103}
+  ]
+}
