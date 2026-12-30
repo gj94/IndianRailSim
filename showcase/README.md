@@ -184,6 +184,18 @@ Every picture was taken in the game itself, in build R135 (28 December 2026), at
 
 ![A window seat in the Vande Bharat](43-window-seat.jpg)
 
+**Among the passengers of a second-class coach**
+
+![Among the passengers of a second-class coach](55-among-passengers.jpg)
+
+**A Humsafar at Ernakulam in the evening**
+
+![A Humsafar at Ernakulam in the evening](56-humsafar-at-ernakulam.jpg)
+
+**Dindigul in the morning**
+
+![Dindigul in the morning](57-dindigul-morning.jpg)
+
 ## When things go wrong
 
 **A landslide on the track**

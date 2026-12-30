@@ -49,13 +49,17 @@ func _light(fittings: Array) -> void:
 		if on: lamp.light_energy = l[0].light_energy * l[3] / STEPS
 
 ## What is always the same of someone who sits, worked out once for each seating (crowd.aboard gives a new list then); of whoever is
-## afoot at every picture. [id, place in the car, kind, how it is drawn, its look, step of light, 0 or a number for the place]
+## afoot at every picture; one for each piece they are drawn with. [id, place in the car, kind, how it is drawn, its look, step of light, 0 or a number for the place]
 func _row(person: Dictionary, pose: Transform3D) -> Array:
 	var seated: bool = person.seated == true
-	var kind := Figures.kind(Figures.PEOPLE[Figures.STYLE[posmod(person.id, Figures.STYLE.size())]], seated)
-	return [person.id, pose.origin, kind, pose * Figures.figure(kind).pose,
-		Figures.custom(Figures.seed_of(person.id), person.get("step", 0.0), person.walk, person.get("cycles", 0.0), person.get("fade", 1.0), person.get("attends", false), 0 if seated else Figures.holding.get(person.id * 31 + 7, 0)),
-		step_of(share_at(_shade, pose.origin, seated)), 0 if seated else hash(pose.origin)]
+	var data := Figures.custom(Figures.seed_of(person.id), person.get("step", 0.0), person.walk, person.get("cycles", 0.0), person.get("fade", 1.0), person.get("attends", false), 0 if seated else Figures.holding.get(person.id * 31 + 7, 0))
+	var parts: Array = Figures.parts(Figures.rider(person.id), person.id, seated)
+	# (The crowd has placed them on their cushion already, and knows how they sit.)
+	if seated and person.has("g"):
+		data.g = person.g
+		if person.thing != "": parts = parts + [person.thing]
+	return parts.map(func(kind: String) -> Array: return [person.id, pose.origin, kind, pose * Figures.figure(kind).pose, data,
+		step_of(share_at(_shade, pose.origin, seated)), 0 if seated else hash(pose.origin)])
 
 static func _in_car(at: Vector3) -> bool: return absf(at.x) <= 1.6 and absf(at.y - 1.3) <= 1.2
 
@@ -64,13 +68,13 @@ func update(crowd, model: Node3D, sides: Array, fittings: Array) -> void:
 	if not is_same(sitting, _sat):
 		_sat = sitting; _rows = []
 		for person: Dictionary in sitting:
-			if _in_car(person.at.origin): _rows.append(_row(person, person.at))
+			if _in_car(person.at.origin): _rows.append_array(_row(person, person.at))
 	var rows := _rows
 	if not crowd.afoot().is_empty():
 		var to_car := model.global_transform.affine_inverse(); rows = _rows.duplicate()
 		for person: Dictionary in crowd.afoot():
 			var pose: Transform3D = to_car * (person.pose as Transform3D)
-			if _in_car(pose.origin) and absf(pose.origin.z) < 14.0: rows.append(_row(person, pose))
+			if _in_car(pose.origin) and absf(pose.origin.z) < 14.0: rows.append_array(_row(person, pose))
 	var here := []; var key := []
 	for side: Dictionary in sides:
 		if side.open.is_empty(): continue

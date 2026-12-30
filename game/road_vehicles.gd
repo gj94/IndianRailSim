@@ -172,7 +172,7 @@ static func octagon(half: float, bottom: float, top: float, cut: float=-1.0, top
 	return [Vector2(-half+cut,bottom),Vector2(half-cut,bottom),Vector2(half,bottom+cut),Vector2(top_half,top-cut),
 		Vector2(top_half-cut,top),Vector2(-top_half+cut,top),Vector2(-top_half,top-cut),Vector2(-half,bottom+cut)]
 
-## A rounded head with its hair, facing -Z,  its half height.
+## A rounded head with its hair, facing -Z, `r` its half height.
 static func head(s: Shape,c: Vector3,r: float) -> void:
 	s.loft([[c.z-r*.85,octagon(r*.5,c.y-r*.55,c.y+r*.5,r*.18)],[c.z-r*.4,octagon(r*.8,c.y-r*.95,c.y+r*.85,r*.32)],
 		[c.z+r*.45,octagon(r*.8,c.y-r*.85,c.y+r*.85,r*.32)],[c.z+r*.9,octagon(r*.45,c.y-r*.45,c.y+r*.45,r*.15)]],[[FLESH,SKIN]])
@@ -199,10 +199,23 @@ static func meshes(kind: String) -> Dictionary:
 			"mini_truck":_mini_truck(near,far)
 			"cycle":load("res://game/road_life.gd").cycle(near,far)
 			"parked_bike":_two_wheeler(near,far,false,false)
-		_cache[kind]={near=near.mesh(),far=far.mesh(),near_triangles=near.v.size()/3,far_triangles=far.v.size()/3}
+		_cache[kind]={near=near.mesh(),bare=_bare(kind),far=far.mesh(),near_triangles=near.v.size()/3,far_triangles=far.v.size()/3}
 	var result: Dictionary=_cache[kind]
 	_lock.unlock()
 	return result
+
+## A two-wheeler or an auto-rickshaw without the rider, for whom one of the new passengers sits there (game/road_life.gd riders()); null of any other kind.
+static func _bare(kind: String) -> ArrayMesh:
+	var near:=Shape.new()
+	if kind=="cycle":
+		load("res://game/road_life.gd").cycle(near,Shape.new(),false)
+	elif kind=="auto_rickshaw":
+		_auto(near,Shape.new(),false)
+	elif kind in ["motorcycle","scooter"]:
+		_two_wheeler(near,Shape.new(),kind=="scooter",false)
+	else:
+		return null
+	return near.mesh()
 
 const DARK := Color(.05,.05,.05)
 const GREY := Color(.22,.23,.23)
@@ -273,7 +286,7 @@ static func _car(s: Shape, f: Shape, length: float, width: float, height: float,
 		f.box(Vector3(side*(w-.16),belt-.16,l+.01),Vector3(.18,.17,.02),Color(.75,.05,.04),TAIL,2)
 
 ## A Bajaj-style auto-rickshaw: painted front cowl, black canvas hood, the driver in khaki.
-static func _auto(s: Shape, f: Shape) -> void:
+static func _auto(s: Shape, f: Shape, driver: bool=true) -> void:
 	# Floor pan and lower body (accent: the black, green or blue lower half).
 	s.loft([[-1.30,octagon(.18,.30,.62,.06)],[-1.10,octagon(.40,.28,.80,.08)],[-.80,octagon(.56,.28,.90,.08)],
 		[-.55,octagon(.58,.28,.82,.08)],[1.18,octagon(.62,.30,.86,.08)],[1.32,octagon(.55,.34,.86,.08)]],[[Color.WHITE,ACCENT]])
@@ -292,16 +305,17 @@ static func _auto(s: Shape, f: Shape) -> void:
 	# Seats, the driver (khaki uniform), handlebar.
 	s.box(Vector3(0,.95,.85),Vector3(1.10,.18,.50),Color(.10,.07,.05),FIXED)
 	s.box(Vector3(0,1.22,1.10),Vector3(1.10,.45,.10),Color(.10,.07,.05),FIXED)
-	s.box(Vector3(0,.95,-.20),Vector3(.40,.12,.38),Color(.10,.07,.05),FIXED)
+	s.box(Vector3(0,.95,-.20) if driver else Vector3(0,.76,-.16),Vector3(.40,.12,.38),Color(.10,.07,.05),FIXED)
 	# (Rounded since 13 Dec 2026, as the two-wheelers' riders: game/road_life.gd.)
 	var life=load("res://game/road_life.gd")
-	life.torso(s,Vector3(0,1.02,-.20),Vector3(0,1.52,-.25),KHAKI,FIXED,KHAKI)
-	life.limb(s,Vector3(0,1.52,-.25),Vector3(0,1.60,-.25),.045,FLESH,SKIN)
-	head(s,Vector3(0,1.68,-.25),.11)
-	for x in [-1.0,1.0]:
-		life.limb(s,Vector3(x*.19,1.47,-.25),Vector3(x*.25,1.22,-.62),.045,KHAKI,FIXED)
-		life.limb(s,Vector3(x*.09,1.03,-.22),Vector3(x*.13,1.00,-.62),.07,KHAKI,FIXED)
-	s.box(Vector3(0,1.20,-.66),Vector3(.62,.04,.04),DARK,FIXED)
+	if driver:
+		life.torso(s,Vector3(0,1.02,-.20),Vector3(0,1.52,-.25),KHAKI,FIXED,KHAKI)
+		life.limb(s,Vector3(0,1.52,-.25),Vector3(0,1.60,-.25),.045,FLESH,SKIN)
+		head(s,Vector3(0,1.68,-.25),.11)
+		for x in [-1.0,1.0]:
+			life.limb(s,Vector3(x*.19,1.47,-.25),Vector3(x*.25,1.22,-.62),.045,KHAKI,FIXED)
+			life.limb(s,Vector3(x*.09,1.03,-.22),Vector3(x*.13,1.00,-.62),.07,KHAKI,FIXED)
+	s.box(Vector3(0,1.20,-.66) if driver else Vector3(0,1.06,-.70),Vector3(.68,.035,.035),DARK,FIXED)
 	# Lamps and plates (yellow: a vehicle for hire).
 	s.box(Vector3(0,.92,-1.205),Vector3(.20,.14,.04),Color(.95,.95,.9),HEAD)
 	for x in [-.25,.25]:s.box(Vector3(x,.96,-1.15),Vector3(.06,.05,.03),Color(1,.55,.1),AMBER)
@@ -327,9 +341,13 @@ static func _two_wheeler(s: Shape, f: Shape, scooter: bool, rider: bool=true) ->
 		# Apron and leg shield, floorboard, the rounded rear body.
 		s.loft([[-.74,octagon(.17,.32,1.02,.05,.14)],[-.58,octagon(.20,.36,1.04,.05,.16)]],[[Color.WHITE,PAINT]])
 		s.box(Vector3(0,.34,-.18),Vector3(.30,.08,.70),DARK,FIXED)
-		s.loft([[.10,octagon(.15,.42,.72,.06)],[.30,octagon(.19,.40,.84,.07)],[.78,octagon(.17,.44,.82,.07)],[.92,octagon(.11,.52,.76,.05)]],[[Color.WHITE,PAINT]])
-		s.box(Vector3(0,.88,.42),Vector3(.30,.08,.62),Color(.06,.06,.06),FIXED)
-		s.box(Vector3(0,1.05,-.66),Vector3(.62,.05,.06),DARK,FIXED)
+		s.loft([[.02,octagon(.14,.40,.62,.06)],[.22,octagon(.18,.38,.73,.07)],[.78,octagon(.17,.42,.74,.07)],[.92,octagon(.11,.50,.70,.05)]],[[Color.WHITE,PAINT]])
+		s.box(Vector3(0,.76,.42),Vector3(.30,.08,.66),Color(.06,.06,.06),FIXED)
+		s.box(Vector3(0,1.05,-.64),Vector3(.40,.07,.12),Color.WHITE,PAINT)
+		for side in [-1.0,1.0]:
+			s.box(Vector3(side*.19,1.05,-.56),Vector3(.05,.04,.14),DARK,FIXED)
+			s.box(Vector3(side*.28,1.05,-.49),Vector3(.15,.032,.034),DARK,FIXED)      # the grips, swept back
+			s.box(Vector3(side*.27,1.19,-.55),Vector3(.12,.075,.02),DARK,FIXED);s.box(Vector3(side*.22,1.11,-.55),Vector3(.014,.12,.014),DARK,FIXED)
 		s.box(Vector3(0,1.02,-.76),Vector3(.14,.10,.05),Color(.95,.95,.9),HEAD)
 		s.box(Vector3(0,.74,.94),Vector3(.14,.07,.04),Color(.75,.05,.04),TAIL)
 	else:
@@ -337,16 +355,21 @@ static func _two_wheeler(s: Shape, f: Shape, scooter: bool, rider: bool=true) ->
 		s.box(Vector3(0,.48,0),Vector3(.26,.30,.42),Color(.12,.12,.12),FIXED)
 		s.box(Vector3(.16,.38,.38),Vector3(.08,.08,.62),Color(.55,.55,.53),CHROME)
 		s.loft([[-.40,octagon(.12,.72,.92,.04)],[-.30,octagon(.16,.70,.98,.05)],[.02,octagon(.15,.70,.94,.05)]],[[Color.WHITE,PAINT]])
-		s.box(Vector3(0,.88,.30),Vector3(.24,.08,.56),Color(.06,.06,.06),FIXED)
-		s.box(Vector3(0,.74,.72),Vector3(.18,.06,.36),Color.WHITE,PAINT)
+		s.box(Vector3(0,.78,.30),Vector3(.24,.08,.62),Color(.06,.06,.06),FIXED)
+		s.box(Vector3(0,.72,.72),Vector3(.18,.07,.36),Color.WHITE,PAINT)
 		s.box(Vector3(0,.70,front+.18),Vector3(.05,.62,.05),GREY,CHROME)
-		s.box(Vector3(0,1.04,-.42),Vector3(.70,.04,.05),DARK,FIXED)
+		s.box(Vector3(0,1.02,-.44),Vector3(.36,.035,.04),DARK,FIXED)
+		for side in [-1.0,1.0]:
+			s.box(Vector3(side*.19,1.02,-.385),Vector3(.035,.035,.13),DARK,FIXED)
+			s.box(Vector3(side*.28,1.02,-.33),Vector3(.17,.034,.036),DARK,FIXED)      # the grips, swept back
+			s.box(Vector3(side*.27,1.18,-.41),Vector3(.12,.075,.02),DARK,FIXED);s.box(Vector3(side*.22,1.10,-.41),Vector3(.014,.14,.014),DARK,FIXED)
+			s.box(Vector3(side*.16,.33,.02),Vector3(.12,.03,.05),DARK,FIXED)          # the footrests
 		s.box(Vector3(0,.96,-.62),Vector3(.15,.13,.08),Color(.95,.95,.9),HEAD)
 		s.box(Vector3(0,.80,.90),Vector3(.12,.06,.05),Color(.75,.05,.04),TAIL)
 	# The rider: trousers, shirt, arms to the bars, helmet.
 	# (None on a parked one: road life, docs/road-life.md. LEG is the left shin: the shader
 	# puts that foot down when the machine stands.)
-	var seat:=.90 if scooter else .92
+	var seat:=.80 if scooter else .82
 	var hip_z:=.30 if scooter else .28
 	if rider:
 		# Rounded since 13 Dec 2026 (game/road_life.gd limb(), torso(): the riders stand at the
@@ -354,7 +377,7 @@ static func _two_wheeler(s: Shape, f: Shape, scooter: bool, rider: bool=true) ->
 		var life=load("res://game/road_life.gd")
 		var lean:=.05 if scooter else .12
 		var trousers:=Color(.10,.11,.16)
-		var bar:=Vector3(0,1.05,-.66) if scooter else Vector3(0,1.04,-.42)
+		var bar:=Vector3(0,1.05,-.50) if scooter else Vector3(0,1.02,-.34)
 		life.torso(s,Vector3(0,seat+.05,hip_z),Vector3(0,seat+.60,hip_z-lean-.04),Color.WHITE,ACCENT,trousers)
 		for side in [-1.0,1.0]:
 			var knee:=Vector3(side*.17,seat-.02,hip_z-.42)

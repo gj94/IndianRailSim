@@ -53,6 +53,8 @@ platforms (`game/passenger_crowd.gd`).
   renderer. The coach moves them; the people's vertex
   shader breathes, shifts and glances for them; the engine's visibility ranges cull them. No
   script runs for a figure once it is made.
+- **The new people** (29 December 2026, `docs/people.md`, "At a coach door") are a head and an outfit, two batches with four levels: full detail only near, and only at the doors.
+  The crew and the guard wear them as soon as an outfit marks sets of colours as `"crew": "pilot"` or `"guard"`; until then the old figures do.
 - **A hand on the rail and the guard's raised arm** are the shader's umbrella arm (custom
   data `holds`); two talking are its talking pair (`talks`). Everybody at a door stands clear
   of the leaf swung in at one jamb (which jamb comes from the portal's leaves). **Uniforms** are seeds chosen so the shader's palette gives a white or a
@@ -234,6 +236,10 @@ shuts the doors when the camera is 6 km away.
   (`passenger_portals.gd` makes none for a vehicle without seats): where the last vehicle is
   one of them the guard rides the coach next to it.
 - The guard and the crew are passenger figures in the nearest clothes (no cap, no badge).
+- New people at the windows hold their hands as for a phone, paper or bag, but the thing itself is drawn only by the riding crowd.
+- Cost of the new people (29 December 2026, 3840x2160, High, RTX 4090 Laptop, `tools/look_train_life.gd --trains=icf,lhb --gpu`, people shown and hidden in turn, eight
+  pairs each): from the platform 0.34 ms against 0.15 ms with the old ones, from the cab 0.18 against 0.08. A train coming in (`--late=lhb|memu3`): longest frame 6.0 to 6.5 ms
+  against 5.7 to 6.9 ms, no pipeline compiled.
 - The glazing of AC berth coaches keeps its own evening glow in the small hours (one global
   for all glass, `game/fleet_surface.gd`); only the saloon behind it goes dark.
 - Smoke rises through a platform roof or a bridge over the line.

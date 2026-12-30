@@ -12,10 +12,17 @@ const RIDERS := 6
 const STYLE := [0, 3, 1, 4, 2, 3, 5, 4]
 ## Full mesh to LOD_NEAR metres, about 2800 triangles to LOD_MID, about 700 beyond, nothing past LOD_END.
 const LOD_NEAR := 16.0
+## The new people have four meshes: 14,000 triangles to LOD_NEAR_NEW, 8000 to LOD_MID_NEW, 3000 beyond; 600 for the shadow and from LOD_FAR_NEW on.
+const LOD_NEAR_NEW := 2.0
+const LOD_MID_NEW := 14.0
 const LOD_MID := 70.0
 const LOD_END := 240.0
+## From here on the new people are one mesh of 600 triangles (level FAR: passenger_people.gd whole()).
+const LOD_FAR_NEW := 26.0
+const FAR := 4
 ## A person changes level a little later than they changed the other way, so nobody flickers.
 const LOD_SLACK := 1.08
+const People := preload("res://game/passenger_people.gd")
 const SHADER := preload("res://game/shaders/passenger_real.gdshader")
 
 const SHIRTS := ["a9c4de", "ecece6", "e6dcc0", "c4c6c8", "b5cdb0", "e2bec0", "8fb3d9", "cdb999", "5e7fa8", "8e9c78", "7a3038", "c9a04a"]
@@ -81,8 +88,15 @@ static func manifest() -> Dictionary:
 		_manifest = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/people/manifest.json"))
 	return _manifest
 
-## {meshes: [full, mid, low], material, pose: Transform3D, info} of "pax_..." (main thread).
+## What the person `id` is drawn with where a plan calls for `person` (of PEOPLE): the names of the figures, for figure().
+## One of the old figures, or the head and the outfit of one of the new people (game/passenger_people.gd).
+static func parts(person: String, id: int, is_seated: bool) -> Array:
+	var new_ones: Array = People.stand_in(person, id, is_seated)
+	return People.with_cut(new_ones) if not new_ones.is_empty() else [kind(person, is_seated)]
+
+## {meshes: [full, mid, low, and of the new people one for the shadow], material, pose: Transform3D, info} of "pax_..." (main thread), or of a piece of the new people.
 static func figure(kind_name: String) -> Dictionary:
+	if not kind_name.begins_with("pax_"): return People.piece(kind_name)
 	_lock.lock()
 	var found: Dictionary = _figures.get(kind_name, {})
 	_lock.unlock()
@@ -205,16 +219,14 @@ static func tints(colours: Array, reference: Array) -> PackedVector3Array:
 		out.append(Vector3(c.r / base.r, c.g / base.g, c.b / base.b))
 	return out
 
-## 0 full mesh, 1 mid, 2 low, 3 not drawn. `previous` (-1 none) gives hysteresis.
-static func lod_for(distance: float, previous: int = -1) -> int:
+## 0 full mesh, 1 mid, 2 low, 3 not drawn. `previous` (-1 none) gives hysteresis. `fresh`: one of the new people (made of pieces).
+static func lod_for(distance: float, previous: int = -1, fresh := false) -> int:
 	var d := distance / maxf(detail, .25)
-	var bounds := [LOD_NEAR * near_scale, LOD_MID, LOD_END]
-	for level in 3:
-		var limit: float = bounds[level]
-		# Staying at a finer level is allowed a little further out than entering it.
-		if previous >= 0 and previous <= level: limit *= LOD_SLACK
-		if d <= limit: return level
-	return 3
+	# Staying at a finer level is allowed a little further out than entering it.
+	if d <= (LOD_NEAR_NEW if fresh else LOD_NEAR) * near_scale * (LOD_SLACK if previous == 0 else 1.0): return 0
+	if d <= (LOD_MID_NEW if fresh else LOD_MID) * (LOD_SLACK if previous == 0 or previous == 1 else 1.0): return 1
+	if fresh and d <= LOD_FAR_NEW * (LOD_SLACK if previous >= 0 and previous <= 2 else 1.0): return 2
+	return (FAR if fresh else 2) if d <= LOD_END * (LOD_SLACK if previous >= 0 and previous != 3 else 1.0) else 3
 
 ## Per-person seed 0..1 from an id: everything that differs between people hangs on it.
 static func seed_of(id: int) -> float:
@@ -277,13 +289,21 @@ static func _turn_x(p: Vector3, pivot: Vector3, angle: float) -> Vector3:
 static func rider(id: int) -> String:
 	return PEOPLE[STYLE[posmod(id, STYLE.size())]]
 
+## Whether the one who is drawn for this `person` takes the short steps of a mundu or a sari.
+static func skirted(person: String, id: int) -> bool:
+	var pieces: Array = People.cast(person, id, false)
+	return wears_skirt(person) if pieces.is_empty() else bool(People.info(pieces[1]).get("skirted", false))
+
 static func wears_skirt(person: String) -> bool:
 	return person in ["man_mundu", "woman_sari", "elder_mundu"]
 
 ## Sets every loaded figure's clock. The game passes simulation time; without a game
 ## (tools/look.gd) the crowds call tick() and the wall clock runs the idle movement.
+## (One value in the shaders, not one in each material: the renderer had to renew some two hundred of them in every frame.)
+static var _time := -1.0
 static func set_time(time: float) -> void:
-	for key in _figures: (_figures[key].material as ShaderMaterial).set_shader_parameter("simulation_time", time)
+	if time == _time: return
+	_time = time; RenderingServer.global_shader_parameter_set(&"passenger_clock", time)
 
 static func tick() -> void:
 	if game_clock: return

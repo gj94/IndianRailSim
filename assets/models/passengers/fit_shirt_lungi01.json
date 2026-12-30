@@ -1,0 +1,109 @@
+{
+ "garment": "shirt_lungi",
+ "skirted": true,
+ "neck": "collar",
+ "ages": [
+  "middle",
+  "old"
+ ],
+ "sets": [
+  {
+   "a": [
+    "shirt_check_small",
+    "c4b8a2"
+   ],
+   "b": [
+    "lungi_check",
+    "5a6b7c"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "cfd3cf"
+   ],
+   "b": [
+    "mundu_line",
+    "ece5d2"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "9aa7ae"
+   ],
+   "b": [
+    "lungi_check",
+    "7a4238"
+   ]
+  },
+  {
+   "a": [
+    "shirt_stripe",
+    "cfc4b4"
+   ],
+   "b": [
+    "lungi_stripe",
+    "4a5a4a"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "d8cfba"
+   ],
+   "b": [
+    "lungi_check",
+    "3f4c66"
+   ]
+  },
+  {
+   "a": [
+    "shirt_check_large",
+    "8a8f8a"
+   ],
+   "b": [
+    "mundu_line",
+    "e9e1cc"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "b8a58c"
+   ],
+   "b": [
+    "lungi_stripe",
+    "6a4a5a"
+   ]
+  },
+  {
+   "a": [
+    "shirt_check_small",
+    "8fa0a8"
+   ],
+   "b": [
+    "lungi_check",
+    "6a6a4a"
+   ]
+  }
+ ],
+ "sit": false,
+ "sex": "m",
+ "tris": [
+  14194,
+  5277,
+  1986,
+  401
+ ],
+ "min": [
+  -0.363,
+  0.0005,
+  -0.2635
+ ],
+ "max": [
+  0.363,
+  1.5161,
+  0.147
+ ]
+}

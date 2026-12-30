@@ -144,7 +144,7 @@ static func dress(model: Node3D, key: String, openings) -> void:
 			shadow.set_surface_override_material(s, _material(key, mesh, shape[1][s]))
 			cut = cut or shape[1][s][1]
 		if cut:
-			shadow.set_instance_shader_parameter("passage_connected", mesh.get_instance_shader_parameter("passage_connected"))
+			if mesh.has_meta("passage_connected"): shadow.set_instance_shader_parameter("passage_connected", mesh.get_meta("passage_connected"))  # not from the renderer (turned_panes.gd)
 			openings.meshes.append(shadow)
 		mesh.add_child(shadow)
 

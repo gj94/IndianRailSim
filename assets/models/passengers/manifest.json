@@ -1,0 +1,3399 @@
+{
+	"fit_churidar01": {
+		"ages": [
+			"young",
+			"middle"
+		],
+		"garment": "churidar",
+		"max": [
+			0.3015,
+			1.3082,
+			0.1121
+		],
+		"min": [
+			-0.3072,
+			0.0005,
+			-0.1869
+		],
+		"neck": "round",
+		"sets": [
+			{
+				"a": [
+					"kurta_flowers",
+					"2f6467"
+				],
+				"b": [
+					"knit",
+					"ece4d0"
+				],
+				"c": [
+					"dupatta",
+					"d9cba6"
+				]
+			},
+			{
+				"a": [
+					"kurta_block",
+					"6b3a55"
+				],
+				"b": [
+					"knit",
+					"e9e2d2"
+				],
+				"c": [
+					"dupatta_dyed",
+					"6b3a55"
+				]
+			},
+			{
+				"a": [
+					"kurta_dots",
+					"7c5a3a"
+				],
+				"b": [
+					"knit",
+					"2b2a2d"
+				],
+				"c": [
+					"dupatta",
+					"3a3336"
+				]
+			},
+			{
+				"a": [
+					"kurta_trellis",
+					"4d6a86"
+				],
+				"b": [
+					"knit",
+					"f0ebdf"
+				],
+				"c": [
+					"dupatta",
+					"cfd4cf"
+				]
+			},
+			{
+				"a": [
+					"handloom",
+					"8a7c56"
+				],
+				"b": [
+					"knit",
+					"4a2f2a"
+				],
+				"c": [
+					"dupatta_dyed",
+					"6a3b32"
+				]
+			},
+			{
+				"a": [
+					"kurta_flowers",
+					"9a5f62"
+				],
+				"b": [
+					"knit",
+					"efe7d8"
+				],
+				"c": [
+					"dupatta",
+					"dbc8b4"
+				]
+			},
+			{
+				"a": [
+					"kurta_block",
+					"55704f"
+				],
+				"b": [
+					"knit",
+					"e8dfc8"
+				],
+				"c": [
+					"dupatta",
+					"d8cda6"
+				]
+			},
+			{
+				"a": [
+					"kurta_dots",
+					"3e4766"
+				],
+				"b": [
+					"knit",
+					"d9d3c6"
+				],
+				"c": [
+					"dupatta_dyed",
+					"3e4766"
+				]
+			},
+			{
+				"a": [
+					"kurta_flowers",
+					"c9b98f"
+				],
+				"b": [
+					"knit",
+					"6d4238"
+				],
+				"c": [
+					"dupatta",
+					"8d5a48"
+				]
+			},
+			{
+				"a": [
+					"kurta_trellis",
+					"6d5a78"
+				],
+				"b": [
+					"knit",
+					"e6dfd3"
+				],
+				"c": [
+					"dupatta_dyed",
+					"7d6a88"
+				]
+			}
+		],
+		"sex": "w",
+		"sit": false,
+		"skirted": true,
+		"tris": [
+			14934.0,
+			5079.0,
+			1908.0,
+			406.0
+		]
+	},
+	"fit_churidar01_sit": {
+		"ages": [
+			"young",
+			"middle"
+		],
+		"garment": "churidar",
+		"max": [
+			0.3015,
+			1.0268,
+			0.1558
+		],
+		"min": [
+			-0.3015,
+			0.0595,
+			-0.5345
+		],
+		"neck": "round",
+		"sets": [
+			{
+				"a": [
+					"kurta_flowers",
+					"2f6467"
+				],
+				"b": [
+					"knit",
+					"ece4d0"
+				],
+				"c": [
+					"dupatta",
+					"d9cba6"
+				]
+			},
+			{
+				"a": [
+					"kurta_block",
+					"6b3a55"
+				],
+				"b": [
+					"knit",
+					"e9e2d2"
+				],
+				"c": [
+					"dupatta_dyed",
+					"6b3a55"
+				]
+			},
+			{
+				"a": [
+					"kurta_dots",
+					"7c5a3a"
+				],
+				"b": [
+					"knit",
+					"2b2a2d"
+				],
+				"c": [
+					"dupatta",
+					"3a3336"
+				]
+			},
+			{
+				"a": [
+					"kurta_trellis",
+					"4d6a86"
+				],
+				"b": [
+					"knit",
+					"f0ebdf"
+				],
+				"c": [
+					"dupatta",
+					"cfd4cf"
+				]
+			},
+			{
+				"a": [
+					"handloom",
+					"8a7c56"
+				],
+				"b": [
+					"knit",
+					"4a2f2a"
+				],
+				"c": [
+					"dupatta_dyed",
+					"6a3b32"
+				]
+			},
+			{
+				"a": [
+					"kurta_flowers",
+					"9a5f62"
+				],
+				"b": [
+					"knit",
+					"efe7d8"
+				],
+				"c": [
+					"dupatta",
+					"dbc8b4"
+				]
+			},
+			{
+				"a": [
+					"kurta_block",
+					"55704f"
+				],
+				"b": [
+					"knit",
+					"e8dfc8"
+				],
+				"c": [
+					"dupatta",
+					"d8cda6"
+				]
+			},
+			{
+				"a": [
+					"kurta_dots",
+					"3e4766"
+				],
+				"b": [
+					"knit",
+					"d9d3c6"
+				],
+				"c": [
+					"dupatta_dyed",
+					"3e4766"
+				]
+			},
+			{
+				"a": [
+					"kurta_flowers",
+					"c9b98f"
+				],
+				"b": [
+					"knit",
+					"6d4238"
+				],
+				"c": [
+					"dupatta",
+					"8d5a48"
+				]
+			},
+			{
+				"a": [
+					"kurta_trellis",
+					"6d5a78"
+				],
+				"b": [
+					"knit",
+					"e6dfd3"
+				],
+				"c": [
+					"dupatta_dyed",
+					"7d6a88"
+				]
+			}
+		],
+		"sex": "w",
+		"sit": true,
+		"skirted": true,
+		"tris": [
+			14161.0,
+			5180.0,
+			1934.0,
+			413.0
+		]
+	},
+	"fit_sari01": {
+		"ages": [
+			"middle",
+			"old"
+		],
+		"garment": "sari",
+		"max": [
+			0.3015,
+			1.3078,
+			0.1348
+		],
+		"min": [
+			-0.3015,
+			0.0005,
+			-0.1921
+		],
+		"neck": "blouse",
+		"sets": [
+			{
+				"a": [
+					"sari_buta",
+					"6b2430"
+				],
+				"c": [
+					"handloom",
+					"5d4322"
+				]
+			},
+			{
+				"a": [
+					"sari_floral",
+					"2f4d42"
+				],
+				"c": [
+					"crepe",
+					"3c3440"
+				]
+			},
+			{
+				"a": [
+					"sari_check",
+					"8a7a5c"
+				],
+				"c": [
+					"handloom",
+					"5a2630"
+				]
+			},
+			{
+				"a": [
+					"sari_plain",
+					"4a5a78"
+				],
+				"c": [
+					"crepe",
+					"93763f"
+				]
+			},
+			{
+				"a": [
+					"sari_floral",
+					"7d4a5c"
+				],
+				"c": [
+					"crepe",
+					"3c3440"
+				]
+			},
+			{
+				"a": [
+					"sari_buta",
+					"2e4a3a"
+				],
+				"c": [
+					"handloom",
+					"5d4322"
+				]
+			},
+			{
+				"a": [
+					"sari_check",
+					"4f6672"
+				],
+				"c": [
+					"handloom",
+					"5a2630"
+				]
+			},
+			{
+				"a": [
+					"sari_plain",
+					"8c5a3c"
+				],
+				"c": [
+					"crepe",
+					"93763f"
+				]
+			},
+			{
+				"a": [
+					"sari_floral",
+					"8e8468"
+				],
+				"c": [
+					"crepe",
+					"3c3440"
+				]
+			},
+			{
+				"a": [
+					"sari_silk",
+					"5e2440"
+				],
+				"c": [
+					"satin",
+					"8f7436"
+				]
+			}
+		],
+		"sex": "w",
+		"sit": false,
+		"skirted": true,
+		"tris": [
+			14715.0,
+			4912.0,
+			1991.0,
+			408.0
+		]
+	},
+	"fit_sari01_sit": {
+		"ages": [
+			"middle",
+			"old"
+		],
+		"garment": "sari",
+		"max": [
+			0.3015,
+			1.0264,
+			0.2201
+		],
+		"min": [
+			-0.3372,
+			0.0005,
+			-0.5345
+		],
+		"neck": "blouse",
+		"sets": [
+			{
+				"a": [
+					"sari_buta",
+					"6b2430"
+				],
+				"c": [
+					"handloom",
+					"5d4322"
+				]
+			},
+			{
+				"a": [
+					"sari_floral",
+					"2f4d42"
+				],
+				"c": [
+					"crepe",
+					"3c3440"
+				]
+			},
+			{
+				"a": [
+					"sari_check",
+					"8a7a5c"
+				],
+				"c": [
+					"handloom",
+					"5a2630"
+				]
+			},
+			{
+				"a": [
+					"sari_plain",
+					"4a5a78"
+				],
+				"c": [
+					"crepe",
+					"93763f"
+				]
+			},
+			{
+				"a": [
+					"sari_floral",
+					"7d4a5c"
+				],
+				"c": [
+					"crepe",
+					"3c3440"
+				]
+			},
+			{
+				"a": [
+					"sari_buta",
+					"2e4a3a"
+				],
+				"c": [
+					"handloom",
+					"5d4322"
+				]
+			},
+			{
+				"a": [
+					"sari_check",
+					"4f6672"
+				],
+				"c": [
+					"handloom",
+					"5a2630"
+				]
+			},
+			{
+				"a": [
+					"sari_plain",
+					"8c5a3c"
+				],
+				"c": [
+					"crepe",
+					"93763f"
+				]
+			},
+			{
+				"a": [
+					"sari_floral",
+					"8e8468"
+				],
+				"c": [
+					"crepe",
+					"3c3440"
+				]
+			},
+			{
+				"a": [
+					"sari_silk",
+					"5e2440"
+				],
+				"c": [
+					"satin",
+					"8f7436"
+				]
+			}
+		],
+		"sex": "w",
+		"sit": true,
+		"skirted": true,
+		"tris": [
+			14120.0,
+			5243.0,
+			1918.0,
+			447.0
+		]
+	},
+	"fit_shirt_lungi01": {
+		"ages": [
+			"middle",
+			"old"
+		],
+		"garment": "shirt_lungi",
+		"max": [
+			0.363,
+			1.5161,
+			0.147
+		],
+		"min": [
+			-0.363,
+			0.0005,
+			-0.2635
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_check_small",
+					"c4b8a2"
+				],
+				"b": [
+					"lungi_check",
+					"5a6b7c"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"cfd3cf"
+				],
+				"b": [
+					"mundu_line",
+					"ece5d2"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"9aa7ae"
+				],
+				"b": [
+					"lungi_check",
+					"7a4238"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"cfc4b4"
+				],
+				"b": [
+					"lungi_stripe",
+					"4a5a4a"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"d8cfba"
+				],
+				"b": [
+					"lungi_check",
+					"3f4c66"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_large",
+					"8a8f8a"
+				],
+				"b": [
+					"mundu_line",
+					"e9e1cc"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b8a58c"
+				],
+				"b": [
+					"lungi_stripe",
+					"6a4a5a"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"8fa0a8"
+				],
+				"b": [
+					"lungi_check",
+					"6a6a4a"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": false,
+		"skirted": true,
+		"tris": [
+			14194.0,
+			5277.0,
+			1986.0,
+			401.0
+		]
+	},
+	"fit_shirt_lungi01_sit": {
+		"ages": [
+			"middle",
+			"old"
+		],
+		"garment": "shirt_lungi",
+		"max": [
+			0.363,
+			1.1222,
+			0.1333
+		],
+		"min": [
+			-0.363,
+			-0.0017,
+			-0.6134
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_check_small",
+					"c4b8a2"
+				],
+				"b": [
+					"lungi_check",
+					"5a6b7c"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"cfd3cf"
+				],
+				"b": [
+					"mundu_line",
+					"ece5d2"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"9aa7ae"
+				],
+				"b": [
+					"lungi_check",
+					"7a4238"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"cfc4b4"
+				],
+				"b": [
+					"lungi_stripe",
+					"4a5a4a"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"d8cfba"
+				],
+				"b": [
+					"lungi_check",
+					"3f4c66"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_large",
+					"8a8f8a"
+				],
+				"b": [
+					"mundu_line",
+					"e9e1cc"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b8a58c"
+				],
+				"b": [
+					"lungi_stripe",
+					"6a4a5a"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"8fa0a8"
+				],
+				"b": [
+					"lungi_check",
+					"6a6a4a"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": true,
+		"skirted": true,
+		"tris": [
+			14963.0,
+			5122.0,
+			1875.0,
+			487.0
+		]
+	},
+	"fit_shirt_mundu01": {
+		"ages": [
+			"middle",
+			"old"
+		],
+		"garment": "shirt_mundu",
+		"max": [
+			0.363,
+			1.5161,
+			0.1461
+		],
+		"min": [
+			-0.363,
+			0.0005,
+			-0.2155
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_check_small",
+					"9fb6cc"
+				],
+				"b": [
+					"mundu_line",
+					"f1ecdc"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"e9e7df"
+				],
+				"b": [
+					"mundu_gold",
+					"f0e9d5"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b9c9d6"
+				],
+				"b": [
+					"mundu_line",
+					"f3efe3"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"cfd6da"
+				],
+				"b": [
+					"mundu_gold",
+					"f1ebd9"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"d9cdb2"
+				],
+				"b": [
+					"mundu_line",
+					"efe8d6"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"c9bfae"
+				],
+				"b": [
+					"mundu_line",
+					"f2eee2"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b8c4b0"
+				],
+				"b": [
+					"mundu_gold",
+					"f0e9d5"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"d8c4bf"
+				],
+				"b": [
+					"mundu_line",
+					"f1ecdc"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"8f9aa3"
+				],
+				"b": [
+					"mundu_gold",
+					"f2ecdb"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"c9a9a3"
+				],
+				"b": [
+					"mundu_line",
+					"f3efe3"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": false,
+		"skirted": true,
+		"tris": [
+			14241.0,
+			5395.0,
+			1982.0,
+			400.0
+		]
+	},
+	"fit_shirt_mundu01_sit": {
+		"ages": [
+			"middle",
+			"old"
+		],
+		"garment": "shirt_mundu",
+		"max": [
+			0.363,
+			1.1222,
+			0.1189
+		],
+		"min": [
+			-0.363,
+			-0.0066,
+			-0.6134
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_check_small",
+					"9fb6cc"
+				],
+				"b": [
+					"mundu_line",
+					"f1ecdc"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"e9e7df"
+				],
+				"b": [
+					"mundu_gold",
+					"f0e9d5"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b9c9d6"
+				],
+				"b": [
+					"mundu_line",
+					"f3efe3"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"cfd6da"
+				],
+				"b": [
+					"mundu_gold",
+					"f1ebd9"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"d9cdb2"
+				],
+				"b": [
+					"mundu_line",
+					"efe8d6"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"c9bfae"
+				],
+				"b": [
+					"mundu_line",
+					"f2eee2"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b8c4b0"
+				],
+				"b": [
+					"mundu_gold",
+					"f0e9d5"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"d8c4bf"
+				],
+				"b": [
+					"mundu_line",
+					"f1ecdc"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"8f9aa3"
+				],
+				"b": [
+					"mundu_gold",
+					"f2ecdb"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"c9a9a3"
+				],
+				"b": [
+					"mundu_line",
+					"f3efe3"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": true,
+		"skirted": true,
+		"tris": [
+			14429.0,
+			5024.0,
+			1872.0,
+			431.0
+		]
+	},
+	"fit_shirt_office01": {
+		"ages": [
+			"young",
+			"middle",
+			"old"
+		],
+		"as": [
+			"man_office",
+			"man_trousers",
+			"man_phone"
+		],
+		"garment": "shirt_trousers",
+		"max": [
+			0.363,
+			1.5161,
+			0.1265
+		],
+		"min": [
+			-0.363,
+			0.0005,
+			-0.2081
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_plain",
+					"8fb0cf"
+				],
+				"b": [
+					"twill",
+					"232a3c"
+				],
+				"crew": "pilot"
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"eeeeea"
+				],
+				"b": [
+					"twill",
+					"2b2c31"
+				],
+				"crew": "guard"
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"d3dbe2"
+				],
+				"b": [
+					"twill",
+					"2b303b"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"b9c7d6"
+				],
+				"b": [
+					"twill",
+					"3d3a38"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"e6e2d6"
+				],
+				"b": [
+					"twill",
+					"4b4238"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"c2b8a8"
+				],
+				"b": [
+					"twill",
+					"2c2f36"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"a9b7a6"
+				],
+				"b": [
+					"twill",
+					"35383a"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"d9cfc9"
+				],
+				"b": [
+					"twill",
+					"303648"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b98f8a"
+				],
+				"b": [
+					"twill",
+					"3a3c42"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"8fa4b8"
+				],
+				"b": [
+					"twill",
+					"5a5247"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": false,
+		"skirted": false,
+		"tris": [
+			14491.0,
+			5206.0,
+			1985.0,
+			427.0
+		]
+	},
+	"fit_shirt_office01_sit": {
+		"ages": [
+			"young",
+			"middle",
+			"old"
+		],
+		"as": [
+			"man_office",
+			"man_trousers",
+			"man_phone"
+		],
+		"garment": "shirt_trousers",
+		"max": [
+			0.363,
+			1.1222,
+			0.1598
+		],
+		"min": [
+			-0.363,
+			-0.0017,
+			-0.6295
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_plain",
+					"8fb0cf"
+				],
+				"b": [
+					"twill",
+					"232a3c"
+				],
+				"crew": "pilot"
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"eeeeea"
+				],
+				"b": [
+					"twill",
+					"2b2c31"
+				],
+				"crew": "guard"
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"d3dbe2"
+				],
+				"b": [
+					"twill",
+					"2b303b"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"b9c7d6"
+				],
+				"b": [
+					"twill",
+					"3d3a38"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"e6e2d6"
+				],
+				"b": [
+					"twill",
+					"4b4238"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"c2b8a8"
+				],
+				"b": [
+					"twill",
+					"2c2f36"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"a9b7a6"
+				],
+				"b": [
+					"twill",
+					"35383a"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"d9cfc9"
+				],
+				"b": [
+					"twill",
+					"303648"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b98f8a"
+				],
+				"b": [
+					"twill",
+					"3a3c42"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"8fa4b8"
+				],
+				"b": [
+					"twill",
+					"5a5247"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": true,
+		"skirted": false,
+		"tris": [
+			14467.0,
+			5210.0,
+			1856.0,
+			437.0
+		]
+	},
+	"fit_shirt_trousers01": {
+		"ages": [
+			"young",
+			"middle",
+			"old"
+		],
+		"garment": "shirt_trousers",
+		"max": [
+			0.363,
+			1.5161,
+			0.1404
+		],
+		"min": [
+			-0.363,
+			0.0005,
+			-0.1919
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_check_small",
+					"9fb6cc"
+				],
+				"b": [
+					"twill",
+					"4a4d52"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"dfe3e4"
+				],
+				"b": [
+					"twill",
+					"2f3440"
+				],
+				"crew": "guard"
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"d6cdbd"
+				],
+				"b": [
+					"twill",
+					"5b5146"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"7f9ab8"
+				],
+				"b": [
+					"twill",
+					"262c3a"
+				],
+				"crew": "pilot"
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b9a58a"
+				],
+				"b": [
+					"twill",
+					"3c3733"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_large",
+					"8f7f86"
+				],
+				"b": [
+					"twill",
+					"6a6256"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"6f7d6a"
+				],
+				"b": [
+					"twill",
+					"8b7d66"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"b8c6d4"
+				],
+				"b": [
+					"twill",
+					"3a3f4a"
+				]
+			},
+			{
+				"a": [
+					"shirt_print",
+					"c9b7a4"
+				],
+				"b": [
+					"twill",
+					"40414a"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"c4c9b4"
+				],
+				"b": [
+					"twill",
+					"544a40"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"b58f84"
+				],
+				"b": [
+					"twill",
+					"33363d"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"8d5f58"
+				],
+				"b": [
+					"twill",
+					"74695a"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": false,
+		"skirted": false,
+		"tris": [
+			14154.0,
+			5089.0,
+			1976.0,
+			401.0
+		]
+	},
+	"fit_shirt_trousers01_floor_sit": {
+		"ages": [
+			"young",
+			"middle",
+			"old"
+		],
+		"garment": "shirt_trousers",
+		"max": [
+			0.363,
+			1.1222,
+			0.1301
+		],
+		"min": [
+			-0.363,
+			-0.0017,
+			-0.6134
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_check_small",
+					"9fb6cc"
+				],
+				"b": [
+					"twill",
+					"4a4d52"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"dfe3e4"
+				],
+				"b": [
+					"twill",
+					"2f3440"
+				],
+				"crew": "guard"
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"d6cdbd"
+				],
+				"b": [
+					"twill",
+					"5b5146"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"7f9ab8"
+				],
+				"b": [
+					"twill",
+					"262c3a"
+				],
+				"crew": "pilot"
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b9a58a"
+				],
+				"b": [
+					"twill",
+					"3c3733"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_large",
+					"8f7f86"
+				],
+				"b": [
+					"twill",
+					"6a6256"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"6f7d6a"
+				],
+				"b": [
+					"twill",
+					"8b7d66"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"b8c6d4"
+				],
+				"b": [
+					"twill",
+					"3a3f4a"
+				]
+			},
+			{
+				"a": [
+					"shirt_print",
+					"c9b7a4"
+				],
+				"b": [
+					"twill",
+					"40414a"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"c4c9b4"
+				],
+				"b": [
+					"twill",
+					"544a40"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"b58f84"
+				],
+				"b": [
+					"twill",
+					"33363d"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"8d5f58"
+				],
+				"b": [
+					"twill",
+					"74695a"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": true,
+		"skirted": false,
+		"tris": [
+			14304.0,
+			5103.0,
+			1885.0,
+			445.0
+		]
+	},
+	"fit_shirt_trousers01_sit": {
+		"ages": [
+			"young",
+			"middle",
+			"old"
+		],
+		"garment": "shirt_trousers",
+		"max": [
+			0.363,
+			1.1222,
+			0.1184
+		],
+		"min": [
+			-0.363,
+			-0.0017,
+			-0.6134
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"shirt_check_small",
+					"9fb6cc"
+				],
+				"b": [
+					"twill",
+					"4a4d52"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"dfe3e4"
+				],
+				"b": [
+					"twill",
+					"2f3440"
+				],
+				"crew": "guard"
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"d6cdbd"
+				],
+				"b": [
+					"twill",
+					"5b5146"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"7f9ab8"
+				],
+				"b": [
+					"twill",
+					"262c3a"
+				],
+				"crew": "pilot"
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"b9a58a"
+				],
+				"b": [
+					"twill",
+					"3c3733"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_large",
+					"8f7f86"
+				],
+				"b": [
+					"twill",
+					"6a6256"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"6f7d6a"
+				],
+				"b": [
+					"twill",
+					"8b7d66"
+				]
+			},
+			{
+				"a": [
+					"shirt_stripe",
+					"b8c6d4"
+				],
+				"b": [
+					"twill",
+					"3a3f4a"
+				]
+			},
+			{
+				"a": [
+					"shirt_print",
+					"c9b7a4"
+				],
+				"b": [
+					"twill",
+					"40414a"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"c4c9b4"
+				],
+				"b": [
+					"twill",
+					"544a40"
+				]
+			},
+			{
+				"a": [
+					"shirt_check_small",
+					"b58f84"
+				],
+				"b": [
+					"twill",
+					"33363d"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"8d5f58"
+				],
+				"b": [
+					"twill",
+					"74695a"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": true,
+		"skirted": false,
+		"tris": [
+			14122.0,
+			5055.0,
+			1981.0,
+			435.0
+		]
+	},
+	"fit_tshirt_jeans01": {
+		"ages": [
+			"young"
+		],
+		"garment": "tshirt_jeans",
+		"max": [
+			0.363,
+			1.4805,
+			0.2114
+		],
+		"min": [
+			-0.363,
+			0.0005,
+			-0.2071
+		],
+		"neck": "round",
+		"sets": [
+			{
+				"a": [
+					"knit",
+					"39465c"
+				],
+				"b": [
+					"denim",
+					"3f5878"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"c8c6be"
+				],
+				"b": [
+					"denim",
+					"2b3a55"
+				],
+				"c": [
+					"knit",
+					"35353a"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"4a4a4c"
+				],
+				"b": [
+					"denim",
+					"6d8198"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit_stripe",
+					"8a9aa6"
+				],
+				"b": [
+					"denim",
+					"2b3a55"
+				],
+				"c": [
+					"knit",
+					"84888c"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"6e2f33"
+				],
+				"b": [
+					"denim",
+					"33353a"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"52644e"
+				],
+				"b": [
+					"denim",
+					"3f5878"
+				],
+				"c": [
+					"knit",
+					"35353a"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"a5803e"
+				],
+				"b": [
+					"denim",
+					"2b3a55"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"8f969c"
+				],
+				"b": [
+					"denim",
+					"33353a"
+				],
+				"c": [
+					"knit",
+					"35353a"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"2f5a62"
+				],
+				"b": [
+					"denim",
+					"6d8198"
+				],
+				"c": [
+					"knit",
+					"84888c"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"d8d0bc"
+				],
+				"b": [
+					"denim",
+					"3f5878"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": false,
+		"skirted": false,
+		"tris": [
+			14600.0,
+			5318.0,
+			1969.0,
+			427.0
+		]
+	},
+	"fit_tshirt_jeans01_sit": {
+		"ages": [
+			"young"
+		],
+		"garment": "tshirt_jeans",
+		"max": [
+			0.363,
+			1.0812,
+			0.1175
+		],
+		"min": [
+			-0.363,
+			-0.0017,
+			-0.6285
+		],
+		"neck": "round",
+		"sets": [
+			{
+				"a": [
+					"knit",
+					"39465c"
+				],
+				"b": [
+					"denim",
+					"3f5878"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"c8c6be"
+				],
+				"b": [
+					"denim",
+					"2b3a55"
+				],
+				"c": [
+					"knit",
+					"35353a"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"4a4a4c"
+				],
+				"b": [
+					"denim",
+					"6d8198"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit_stripe",
+					"8a9aa6"
+				],
+				"b": [
+					"denim",
+					"2b3a55"
+				],
+				"c": [
+					"knit",
+					"84888c"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"6e2f33"
+				],
+				"b": [
+					"denim",
+					"33353a"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"52644e"
+				],
+				"b": [
+					"denim",
+					"3f5878"
+				],
+				"c": [
+					"knit",
+					"35353a"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"a5803e"
+				],
+				"b": [
+					"denim",
+					"2b3a55"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"8f969c"
+				],
+				"b": [
+					"denim",
+					"33353a"
+				],
+				"c": [
+					"knit",
+					"35353a"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"2f5a62"
+				],
+				"b": [
+					"denim",
+					"6d8198"
+				],
+				"c": [
+					"knit",
+					"84888c"
+				]
+			},
+			{
+				"a": [
+					"knit",
+					"d8d0bc"
+				],
+				"b": [
+					"denim",
+					"3f5878"
+				],
+				"c": [
+					"knit",
+					"dedcd4"
+				]
+			}
+		],
+		"sex": "m",
+		"sit": true,
+		"skirted": false,
+		"tris": [
+			14330.0,
+			5050.0,
+			1895.0,
+			425.0
+		]
+	},
+	"fit_uniform01": {
+		"ages": [
+			"young"
+		],
+		"garment": "uniform",
+		"max": [
+			0.3017,
+			1.2927,
+			0.216
+		],
+		"min": [
+			-0.3017,
+			0.0005,
+			-0.1802
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"uniform_check",
+					"b9c6d8"
+				],
+				"b": [
+					"twill",
+					"2c3650"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"e6e6e2"
+				],
+				"b": [
+					"twill",
+					"33405c"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"dfe5ea"
+				],
+				"b": [
+					"twill",
+					"4a4e54"
+				]
+			},
+			{
+				"a": [
+					"uniform_check",
+					"cdbfae"
+				],
+				"b": [
+					"twill",
+					"5b3530"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"ece3cc"
+				],
+				"b": [
+					"twill",
+					"6a4a32"
+				]
+			},
+			{
+				"a": [
+					"uniform_check",
+					"aebfae"
+				],
+				"b": [
+					"twill",
+					"2e4438"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"c4d3e2"
+				],
+				"b": [
+					"twill",
+					"2a2f3e"
+				]
+			},
+			{
+				"a": [
+					"uniform_check",
+					"c9b3b3"
+				],
+				"b": [
+					"twill",
+					"4c2c34"
+				]
+			}
+		],
+		"sex": "c",
+		"sit": false,
+		"skirted": false,
+		"tris": [
+			14498.0,
+			5187.0,
+			1942.0,
+			436.0
+		]
+	},
+	"fit_uniform01_sit": {
+		"ages": [
+			"young"
+		],
+		"garment": "uniform",
+		"max": [
+			0.3017,
+			1.0293,
+			0.1369
+		],
+		"min": [
+			-0.3017,
+			0.0573,
+			-0.5273
+		],
+		"neck": "collar",
+		"sets": [
+			{
+				"a": [
+					"uniform_check",
+					"b9c6d8"
+				],
+				"b": [
+					"twill",
+					"2c3650"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"e6e6e2"
+				],
+				"b": [
+					"twill",
+					"33405c"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"dfe5ea"
+				],
+				"b": [
+					"twill",
+					"4a4e54"
+				]
+			},
+			{
+				"a": [
+					"uniform_check",
+					"cdbfae"
+				],
+				"b": [
+					"twill",
+					"5b3530"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"ece3cc"
+				],
+				"b": [
+					"twill",
+					"6a4a32"
+				]
+			},
+			{
+				"a": [
+					"uniform_check",
+					"aebfae"
+				],
+				"b": [
+					"twill",
+					"2e4438"
+				]
+			},
+			{
+				"a": [
+					"shirt_plain",
+					"c4d3e2"
+				],
+				"b": [
+					"twill",
+					"2a2f3e"
+				]
+			},
+			{
+				"a": [
+					"uniform_check",
+					"c9b3b3"
+				],
+				"b": [
+					"twill",
+					"4c2c34"
+				]
+			}
+		],
+		"sex": "c",
+		"sit": true,
+		"skirted": false,
+		"tris": [
+			14456.0,
+			5199.0,
+			1863.0,
+			438.0
+		]
+	},
+	"head_c01": {
+		"age": "young",
+		"cut": [
+			1140.0,
+			192.0
+		],
+		"grey": 0.0,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.02752,
+				1.36708,
+				-0.11979
+			],
+			"eye_R": [
+				0.02752,
+				1.36708,
+				-0.11979
+			],
+			"jaw": [
+				0.0,
+				1.33573,
+				-0.06036
+			],
+			"lid_L": [
+				-0.02749,
+				1.36706,
+				-0.1198
+			],
+			"lid_R": [
+				0.02749,
+				1.36706,
+				-0.1198
+			]
+		},
+		"lid_shut": 0.734,
+		"max": [
+			0.1138,
+			1.4779,
+			0.0653
+		],
+		"min": [
+			-0.1138,
+			1.1168,
+			-0.1574
+		],
+		"sex": "c",
+		"sit": false,
+		"tris": [
+			7539.0,
+			2304.0,
+			995.0,
+			196.0
+		]
+	},
+	"head_c02": {
+		"age": "young",
+		"cut": [
+			1114.0,
+			452.0
+		],
+		"grey": 0.0,
+		"hair": "plait",
+		"joints": {
+			"eye_L": [
+				-0.02621,
+				1.35913,
+				-0.11204
+			],
+			"eye_R": [
+				0.02621,
+				1.35913,
+				-0.11204
+			],
+			"jaw": [
+				0.0,
+				1.33211,
+				-0.06207
+			],
+			"lid_L": [
+				-0.02616,
+				1.35913,
+				-0.1121
+			],
+			"lid_R": [
+				0.02616,
+				1.35913,
+				-0.1121
+			]
+		},
+		"lid_shut": 0.791,
+		"max": [
+			0.1138,
+			1.4619,
+			0.0867
+		],
+		"min": [
+			-0.1138,
+			1.1168,
+			-0.15
+		],
+		"sex": "c",
+		"sit": false,
+		"tris": [
+			8532.0,
+			2044.0,
+			995.0,
+			195.0
+		]
+	},
+	"head_m01": {
+		"age": "middle",
+		"cut": [
+			1750.0,
+			576.0
+		],
+		"grey": 0.0,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.02986,
+				1.60435,
+				-0.13157
+			],
+			"eye_R": [
+				0.02986,
+				1.60435,
+				-0.13157
+			],
+			"jaw": [
+				0.0,
+				1.57126,
+				-0.06327
+			],
+			"lid_L": [
+				-0.02966,
+				1.60423,
+				-0.13158
+			],
+			"lid_R": [
+				0.02966,
+				1.60423,
+				-0.13158
+			]
+		},
+		"lid_shut": 0.614,
+		"max": [
+			0.113,
+			1.7229,
+			0.0692
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.1769
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			7937.0,
+			1919.0,
+			996.0,
+			196.0
+		]
+	},
+	"head_m02": {
+		"age": "young",
+		"cut": [
+			1746.0,
+			552.0
+		],
+		"grey": 0.0,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.02867,
+				1.60396,
+				-0.13297
+			],
+			"eye_R": [
+				0.02687,
+				1.60396,
+				-0.13297
+			],
+			"jaw": [
+				0.0,
+				1.57074,
+				-0.06311
+			],
+			"lid_L": [
+				-0.02837,
+				1.60391,
+				-0.13192
+			],
+			"lid_R": [
+				0.02705,
+				1.60391,
+				-0.13192
+			]
+		},
+		"lid_shut": 0.638,
+		"max": [
+			0.113,
+			1.7318,
+			0.0692
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.1741
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			7540.0,
+			1944.0,
+			996.0,
+			196.0
+		]
+	},
+	"head_m03": {
+		"age": "old",
+		"cut": [
+			636.0,
+			324.0
+		],
+		"grey": 0.72,
+		"hair": "bald",
+		"joints": {
+			"eye_L": [
+				-0.02785,
+				1.61018,
+				-0.13407
+			],
+			"eye_R": [
+				0.02785,
+				1.60718,
+				-0.13425
+			],
+			"jaw": [
+				0.0,
+				1.57386,
+				-0.06556
+			],
+			"lid_L": [
+				-0.02766,
+				1.60976,
+				-0.133
+			],
+			"lid_R": [
+				0.02766,
+				1.60776,
+				-0.13313
+			]
+		},
+		"lid_shut": 0.53,
+		"max": [
+			0.113,
+			1.7177,
+			0.0692
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.1849
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			5964.0,
+			2171.0,
+			995.0,
+			195.0
+		]
+	},
+	"head_m04": {
+		"age": "middle",
+		"cut": [
+			1590.0,
+			528.0
+		],
+		"grey": 0.0,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.02999,
+				1.60551,
+				-0.13149
+			],
+			"eye_R": [
+				0.02999,
+				1.60551,
+				-0.13149
+			],
+			"jaw": [
+				0.0,
+				1.57131,
+				-0.06288
+			],
+			"lid_L": [
+				-0.02986,
+				1.60539,
+				-0.1315
+			],
+			"lid_R": [
+				0.02986,
+				1.60539,
+				-0.1315
+			]
+		},
+		"lid_shut": 0.589,
+		"max": [
+			0.113,
+			1.7205,
+			0.0692
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.176
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			7540.0,
+			1968.0,
+			996.0,
+			196.0
+		]
+	},
+	"head_m05": {
+		"age": "young",
+		"cut": [
+			3736.0,
+			1220.0
+		],
+		"grey": 0.0,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.02938,
+				1.60509,
+				-0.13172
+			],
+			"eye_R": [
+				0.02938,
+				1.60509,
+				-0.13172
+			],
+			"jaw": [
+				0.0,
+				1.57103,
+				-0.06347
+			],
+			"lid_L": [
+				-0.02929,
+				1.60502,
+				-0.13144
+			],
+			"lid_R": [
+				0.02929,
+				1.60502,
+				-0.13144
+			]
+		},
+		"lid_shut": 0.569,
+		"max": [
+			0.113,
+			1.7395,
+			0.0765
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.1756
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			6223.0,
+			1276.0,
+			995.0,
+			195.0
+		]
+	},
+	"head_m06": {
+		"age": "old",
+		"cut": [
+			2434.0,
+			1302.0
+		],
+		"grey": 0.66,
+		"hair": "cap",
+		"joints": {
+			"eye_L": [
+				-0.02753,
+				1.60606,
+				-0.13302
+			],
+			"eye_R": [
+				0.02993,
+				1.60606,
+				-0.13302
+			],
+			"jaw": [
+				0.0,
+				1.57222,
+				-0.06448
+			],
+			"lid_L": [
+				-0.02764,
+				1.60595,
+				-0.13239
+			],
+			"lid_R": [
+				0.0294,
+				1.60595,
+				-0.13239
+			]
+		},
+		"lid_shut": 0.564,
+		"max": [
+			0.113,
+			1.7257,
+			0.0692
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.185
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			6022.0,
+			1193.0,
+			995.0,
+			196.0
+		]
+	},
+	"head_m07": {
+		"age": "young",
+		"cut": [
+			1740.0,
+			408.0
+		],
+		"grey": 0.0,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.02792,
+				1.60448,
+				-0.12779
+			],
+			"eye_R": [
+				0.02792,
+				1.60448,
+				-0.12779
+			],
+			"jaw": [
+				0.0,
+				1.5712,
+				-0.06002
+			],
+			"lid_L": [
+				-0.02787,
+				1.60449,
+				-0.12705
+			],
+			"lid_R": [
+				0.02787,
+				1.60449,
+				-0.12705
+			]
+		},
+		"lid_shut": 0.728,
+		"max": [
+			0.113,
+			1.7347,
+			0.0692
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.167
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			7540.0,
+			2087.0,
+			996.0,
+			196.0
+		]
+	},
+	"head_m08": {
+		"age": "middle",
+		"cut": [
+			1258.0,
+			240.0
+		],
+		"grey": 0.0,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.02812,
+				1.60529,
+				-0.13286
+			],
+			"eye_R": [
+				0.02812,
+				1.60709,
+				-0.13281
+			],
+			"jaw": [
+				0.0,
+				1.57202,
+				-0.06426
+			],
+			"lid_L": [
+				-0.02799,
+				1.60539,
+				-0.13191
+			],
+			"lid_R": [
+				0.02799,
+				1.60671,
+				-0.13188
+			]
+		},
+		"lid_shut": 0.564,
+		"max": [
+			0.113,
+			1.7265,
+			0.0692
+		],
+		"min": [
+			-0.113,
+			1.3316,
+			-0.1804
+		],
+		"sex": "m",
+		"sit": false,
+		"tris": [
+			7924.0,
+			2256.0,
+			996.0,
+			195.0
+		]
+	},
+	"head_w01": {
+		"age": "middle",
+		"cut": [
+			1106.0,
+			432.0
+		],
+		"grey": 0.0,
+		"hair": "bun",
+		"joints": {
+			"eye_L": [
+				-0.02569,
+				1.44027,
+				-0.11072
+			],
+			"eye_R": [
+				0.02569,
+				1.44237,
+				-0.11072
+			],
+			"jaw": [
+				0.0,
+				1.41092,
+				-0.05187
+			],
+			"lid_L": [
+				-0.02567,
+				1.4406,
+				-0.10901
+			],
+			"lid_R": [
+				0.02567,
+				1.44214,
+				-0.10901
+			]
+		},
+		"lid_shut": 0.697,
+		"max": [
+			0.1167,
+			1.5367,
+			0.0739
+		],
+		"min": [
+			-0.1167,
+			1.1681,
+			-0.1544
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			8340.0,
+			2064.0,
+			995.0,
+			196.0
+		]
+	},
+	"head_w02": {
+		"age": "young",
+		"cut": [
+			1258.0,
+			524.0
+		],
+		"grey": 0.0,
+		"hair": "plait",
+		"joints": {
+			"eye_L": [
+				-0.02601,
+				1.43722,
+				-0.10915
+			],
+			"eye_R": [
+				0.02601,
+				1.43722,
+				-0.10915
+			],
+			"jaw": [
+				0.0,
+				1.4067,
+				-0.05233
+			],
+			"lid_L": [
+				-0.02598,
+				1.43724,
+				-0.10791
+			],
+			"lid_R": [
+				0.02598,
+				1.43724,
+				-0.10791
+			]
+		},
+		"lid_shut": 0.738,
+		"max": [
+			0.1167,
+			1.5386,
+			0.0992
+		],
+		"min": [
+			-0.1167,
+			1.0661,
+			-0.1508
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			9167.0,
+			1972.0,
+			995.0,
+			195.0
+		]
+	},
+	"head_w03": {
+		"age": "old",
+		"cut": [
+			1222.0,
+			488.0
+		],
+		"grey": 0.7,
+		"hair": "bun",
+		"joints": {
+			"eye_L": [
+				-0.02596,
+				1.45284,
+				-0.1058
+			],
+			"eye_R": [
+				0.02596,
+				1.44984,
+				-0.1058
+			],
+			"jaw": [
+				0.0,
+				1.42079,
+				-0.04832
+			],
+			"lid_L": [
+				-0.02595,
+				1.45253,
+				-0.10398
+			],
+			"lid_R": [
+				0.02595,
+				1.45053,
+				-0.10399
+			]
+		},
+		"lid_shut": 0.617,
+		"max": [
+			0.1167,
+			1.5598,
+			0.0741
+		],
+		"min": [
+			-0.1167,
+			1.1681,
+			-0.154
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			8712.0,
+			2008.0,
+			995.0,
+			203.0
+		]
+	},
+	"head_w04": {
+		"age": "middle",
+		"cut": [
+			192.0
+		],
+		"grey": 0.0,
+		"hair": "scarf",
+		"joints": {
+			"eye_L": [
+				-0.02768,
+				1.44286,
+				-0.10601
+			],
+			"eye_R": [
+				0.02948,
+				1.44286,
+				-0.10601
+			],
+			"jaw": [
+				0.0,
+				1.41053,
+				-0.05057
+			],
+			"lid_L": [
+				-0.02792,
+				1.44284,
+				-0.10592
+			],
+			"lid_R": [
+				0.02924,
+				1.44284,
+				-0.10592
+			]
+		},
+		"lid_shut": 0.685,
+		"max": [
+			0.1527,
+			1.5489,
+			0.1298
+		],
+		"min": [
+			-0.1522,
+			1.2534,
+			-0.1496
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			8196.0,
+			2496.0,
+			996.0,
+			196.0
+		]
+	},
+	"head_w05": {
+		"age": "young",
+		"cut": [
+			2336.0,
+			701.0
+		],
+		"grey": 0.0,
+		"hair": "loose",
+		"joints": {
+			"eye_L": [
+				-0.02741,
+				1.44007,
+				-0.10689
+			],
+			"eye_R": [
+				0.02741,
+				1.44007,
+				-0.10689
+			],
+			"jaw": [
+				0.0,
+				1.40855,
+				-0.051
+			],
+			"lid_L": [
+				-0.0274,
+				1.44005,
+				-0.10627
+			],
+			"lid_R": [
+				0.0274,
+				1.44005,
+				-0.10627
+			]
+		},
+		"lid_shut": 0.71,
+		"max": [
+			0.1167,
+			1.5423,
+			0.0623
+		],
+		"min": [
+			-0.1167,
+			1.1681,
+			-0.149
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			8672.0,
+			1794.0,
+			995.0,
+			196.0
+		]
+	},
+	"head_w06": {
+		"age": "middle",
+		"cut": [
+			1114.0,
+			432.0
+		],
+		"grey": 0.0,
+		"hair": "bun",
+		"joints": {
+			"eye_L": [
+				-0.02865,
+				1.44753,
+				-0.10544
+			],
+			"eye_R": [
+				0.02865,
+				1.44753,
+				-0.10544
+			],
+			"jaw": [
+				0.0,
+				1.41628,
+				-0.05027
+			],
+			"lid_L": [
+				-0.02866,
+				1.44749,
+				-0.10529
+			],
+			"lid_R": [
+				0.02866,
+				1.44749,
+				-0.10529
+			]
+		},
+		"lid_shut": 0.621,
+		"max": [
+			0.1167,
+			1.5505,
+			0.0773
+		],
+		"min": [
+			-0.1167,
+			1.1681,
+			-0.1511
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			8639.0,
+			2063.0,
+			996.0,
+			195.0
+		]
+	},
+	"head_w07": {
+		"age": "middle",
+		"cut": [
+			1948.0,
+			976.0
+		],
+		"grey": 0.0,
+		"hair": "plait",
+		"joints": {
+			"eye_L": [
+				-0.02522,
+				1.44017,
+				-0.1084
+			],
+			"eye_R": [
+				0.02522,
+				1.44017,
+				-0.1084
+			],
+			"jaw": [
+				0.0,
+				1.40816,
+				-0.05132
+			],
+			"lid_L": [
+				-0.02519,
+				1.44029,
+				-0.10647
+			],
+			"lid_R": [
+				0.02519,
+				1.44029,
+				-0.10647
+			]
+		},
+		"lid_shut": 0.67,
+		"max": [
+			0.1167,
+			1.5547,
+			0.1051
+		],
+		"min": [
+			-0.1167,
+			1.1681,
+			-0.1547
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			8373.0,
+			1520.0,
+			995.0,
+			213.0
+		]
+	},
+	"head_w08": {
+		"age": "old",
+		"cut": [
+			1238.0,
+			228.0
+		],
+		"grey": 0.68,
+		"hair": "short",
+		"joints": {
+			"eye_L": [
+				-0.0285,
+				1.44713,
+				-0.10489
+			],
+			"eye_R": [
+				0.0285,
+				1.44713,
+				-0.10489
+			],
+			"jaw": [
+				0.0,
+				1.41633,
+				-0.04867
+			],
+			"lid_L": [
+				-0.0285,
+				1.44714,
+				-0.10454
+			],
+			"lid_R": [
+				0.0285,
+				1.44714,
+				-0.10454
+			]
+		},
+		"lid_shut": 0.653,
+		"max": [
+			0.1167,
+			1.5593,
+			0.0623
+		],
+		"min": [
+			-0.1167,
+			1.1681,
+			-0.1509
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			7588.0,
+			2267.0,
+			996.0,
+			196.0
+		]
+	},
+	"head_w09": {
+		"age": "old",
+		"cut": [
+			192.0
+		],
+		"grey": 0.0,
+		"hair": "scarf",
+		"joints": {
+			"eye_L": [
+				-0.02652,
+				1.44791,
+				-0.10585
+			],
+			"eye_R": [
+				0.02652,
+				1.45031,
+				-0.10585
+			],
+			"jaw": [
+				0.0,
+				1.41866,
+				-0.04873
+			],
+			"lid_L": [
+				-0.02651,
+				1.44831,
+				-0.10439
+			],
+			"lid_R": [
+				0.02651,
+				1.45007,
+				-0.10439
+			]
+		},
+		"lid_shut": 0.639,
+		"max": [
+			0.1538,
+			1.5636,
+			0.1276
+		],
+		"min": [
+			-0.1483,
+			1.2537,
+			-0.1546
+		],
+		"sex": "w",
+		"sit": false,
+		"tris": [
+			8311.0,
+			2496.0,
+			996.0,
+			196.0
+		]
+	}
+}

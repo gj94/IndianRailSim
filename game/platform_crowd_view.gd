@@ -22,7 +22,13 @@ const STANDING := [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6, 7, 7, 8, 0, 3, 1, 4, 6, 8]
 ## [figure index into Figures.PEOPLE, seated, Transform3D in this node's space, id]; _ready adds
 ## [talks (0, or 1 / 2 for the two of a pair), the pair's phase] and turns pairs to each other.
 var people: Array = []
-var _batches := {}       # figure*8 + seated*4 + level -> Batch
+var _batches := {}       # figure (numbers) * 4 + level -> Batch
+var _numbers := {}       # figure's name -> its number here
+var _ways := PackedFloat32Array()   # how each of the new people who sit does so (passenger_people.gd sitting())
+var benches := {}        # number of somebody who sits -> the kind of bench, where it is known (platform_settled.gd)
+var _parts: Array[PackedInt32Array] = []   # what each person is drawn with: one old figure, or a head and an outfit
+var _wholes := PackedInt32Array()                 # and in one piece, from farther still (whole()); -1: there is none
+var _fars: Array[PackedInt32Array] = []    # the same from the far level on (passenger_people.gd far())
 var _levels := PackedInt32Array()
 ## 1 for whoever stands under open sky: in rain their clothes, hair and skin wet
 ## (game/shaders/passenger_real.gdshader, flag 128 in the custom data's alpha).
@@ -106,8 +112,8 @@ func _ready() -> void:
 	_radius = box.size.length() * .5 + 2.0
 	_levels.resize(people.size())
 	_levels.fill(3)
-	_index.resize(people.size()); _index.fill(-1)
-	_shadow.resize(people.size()); _shadow.fill(-1)
+	_index.resize(people.size() * 4); _index.fill(-1)      # (four places a person: head, outfit, loose hair, what they hold)
+	_shadow.resize(people.size() * 4); _shadow.fill(-1)
 	_box = box.grow(6.0)
 	var spots := []
 	for person in people: spots.append([(person[2] as Transform3D).origin, person[1], person[3], person[0]])
@@ -128,8 +134,10 @@ class Batch:
 	var node: MultiMeshInstance3D
 	var pose := Transform3D.IDENTITY
 	var buf := PackedFloat32Array()
+	var who := PackedInt32Array()   # person * 4 + piece, at each place
 	var count := 0
 	var dirty := false
+	var last := 9        # (the last level there is anything of it)
 	func put(i: int, xf: Transform3D, data: Color) -> void:
 		var o := i * 16
 		var b := xf.basis; var t := xf.origin
@@ -138,6 +146,13 @@ class Batch:
 		buf[o + 8] = b.x.z; buf[o + 9] = b.y.z; buf[o + 10] = b.z.z; buf[o + 11] = t.z
 		buf[o + 12] = data.r; buf[o + 13] = data.g; buf[o + 14] = data.b; buf[o + 15] = data.a
 		dirty = true
+	## The place `i` is free: the last one comes there. Who that was (-1: `i` was the last).
+	func take(i: int) -> int:
+		count -= 1
+		if i == count: return -1
+		for k in 16: buf[i * 16 + k] = buf[count * 16 + k]
+		who[i] = who[count]; dirty = true
+		return who[i]
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
@@ -166,12 +181,14 @@ func _process(_delta: float) -> void:
 		for p in drawn:
 			var i: int = p.index
 			var level := _levels[i]
-			if level > 2: continue
+			if level == 3: continue
 			_write(i)
 		_send()
 		move_usec += Time.get_ticks_usec() - began_moves
 		move_most = maxi(move_most, Time.get_ticks_usec() - _move_began)
 		return
+	# (Whom the camera's way or their own brought to another level changes places; everybody is written only when something else changed.)
+	var all := still or not _built or _sorted_at.x == INF or _detail != Figures.detail or _holding != Figures.holding_version
 	_sorted_at = eye
 	_sorted_msec = Time.get_ticks_msec()
 	_walked = false
@@ -180,23 +197,11 @@ func _process(_delta: float) -> void:
 	var began := Time.get_ticks_usec()
 	if still and _built and not _changed(eye): return
 	if not _built: _build()
-	for key in _batches: _batches[key].count = 0
-	for i in people.size():
-		var person: Array = people[i]
-		var away_from := eye.distance_to(moves.people[i].at if moves != null else (person[2] as Transform3D).origin)
-		var level := Figures.lod_for(away_from, _levels[i] if _levels[i] < 3 else -1)
-		if still and _night and day[i] != 0: level = 3
-		_levels[i] = level
-		if moves != null: moves.people[i].lod = level
-		_index[i] = -1; _shadow[i] = -1
-		if level > 2: continue
-		var base: int = person[0] * 8 + (4 if person[1] else 0)
-		var batch: Batch = _batches[base + level]
-		_index[i] = batch.count; batch.count += 1
-		if level <= 1 and (not still or away_from < STILL_SHADOW):
-			batch = _batches[base + 3]
-			_shadow[i] = batch.count; batch.count += 1
-		_write(i)
+	if all: _sort_all(eye)
+	else:
+		_sort_changed(eye)
+		for p in drawn:
+			if _levels[p.index] != 3: _write(p.index)
 	for key in _batches:
 		var batch: Batch = _batches[key]
 		if batch.mm.visible_instance_count != batch.count: batch.mm.visible_instance_count = batch.count
@@ -205,20 +210,72 @@ func _process(_delta: float) -> void:
 	sorts += 1
 	sort_usec += Time.get_ticks_usec() - began
 
+func _sort_all(eye: Vector3) -> void:
+	for key in _batches: _batches[key].count = 0
+	_index.fill(-1); _shadow.fill(-1)
+	for i in people.size():
+		var away := eye.distance_to(moves.people[i].at if moves != null else (people[i][2] as Transform3D).origin)
+		var level := Figures.lod_for(away, _levels[i] if _levels[i] != 3 else -1, _parts[i].size() > 1)
+		if still and _night and day[i] != 0: level = 3
+		_enter(i, level, away)
+
+## The same, for those alone whose level is another now: a dozen of three hundred when the camera has gone a step.
+func _sort_changed(eye: Vector3) -> void:
+	for i in people.size():
+		var away := eye.distance_to(moves.people[i].at if moves != null else (people[i][2] as Transform3D).origin)
+		var level := Figures.lod_for(away, _levels[i] if _levels[i] != 3 else -1, _parts[i].size() > 1)
+		if level == _levels[i]: continue
+		_leave(i)
+		_enter(i, level, away)
+
+## Person `i` into the batches of `level`, at their end.
+func _enter(i: int, level: int, away: float) -> void:
+	_levels[i] = level
+	if moves != null: moves.people[i].lod = mini(level, 2) if level != 3 else 3
+	if level == 3: return
+	var parts := _parts[i]
+	for k in _pieces(i, level):
+		var batch: Batch = _batch(i, k, level)
+		if level > batch.last: continue
+		_index[i * 4 + k] = batch.count; batch.who[batch.count] = i * 4 + k; batch.count += 1
+		if batch.last > 2 and level <= 1 and (not still or away < STILL_SHADOW):
+			batch = _batches[parts[k] * 4 + 3]
+			_shadow[i * 4 + k] = batch.count; batch.who[batch.count] = i * 4 + k; batch.count += 1
+	_write(i)
+
+## How many pieces person `i` is drawn in at `level`, and the batch of one of them: near by their own, then those of the common heads,
+## far off one for all of them.
+func _pieces(i: int, level: int) -> int: return 1 if level == Figures.FAR and _wholes[i] >= 0 else _parts[i].size()
+func _batch(i: int, k: int, level: int) -> Batch:
+	if level < 2: return _batches[_parts[i][k] * 4 + level]
+	return _batches[(_wholes[i] if level == Figures.FAR and _wholes[i] >= 0 else _fars[i][k]) * 4 + 2]
+
+## Out of the batches they are in; the last one of each takes the place that is free.
+func _leave(i: int) -> void:
+	var parts := _parts[i]
+	for k in parts.size():
+		if _index[i * 4 + k] >= 0:
+			var batch := _batch(i, k, _levels[i]); var who := batch.take(_index[i * 4 + k])
+			if who >= 0: _index[who] = _index[i * 4 + k]
+			_index[i * 4 + k] = -1
+		if _shadow[i * 4 + k] >= 0:
+			var batch: Batch = _batches[parts[k] * 4 + 3]; var who := batch.take(_shadow[i * 4 + k])
+			if who >= 0: _shadow[who] = _shadow[i * 4 + k]
+			_shadow[i * 4 + k] = -1
+
 ## Of people who keep their places: does any of them look different from here than from where the eye was last? If
 ## not, nothing is written and nothing sent.
 func _changed(eye: Vector3) -> bool:
 	for i in people.size():
 		var away: float = eye.distance_to((people[i][2] as Transform3D).origin)
-		var level := Figures.lod_for(away, _levels[i] if _levels[i] < 3 else -1)
+		var level := Figures.lod_for(away, _levels[i] if _levels[i] != 3 else -1, _parts[i].size() > 1)
 		if _night and day[i] != 0: level = 3
-		if level != _levels[i] or (level <= 1 and (away < STILL_SHADOW) != (_shadow[i] >= 0)): return true
+		if level != _levels[i] or (level <= 1 and (away < STILL_SHADOW) != (_shadow[i * 4] >= 0)): return true
 	return false
 
 ## One person as they are now, into the batch they are drawn with and into the shadows'.
 func _write(i: int) -> void:
 	var person: Array = people[i]
-	var base: int = person[0] * 8 + (4 if person[1] else 0)
 	var at: Transform3D = person[2]
 	var data: Color
 	var who: int = person[3]
@@ -233,12 +290,15 @@ func _write(i: int) -> void:
 		data = Figures.custom(p.person_seed, p.step, p.walk, p.cycles if talks == 0 else person[5], 1.0, false, Figures.holding.get(who, 0), talks)
 		data.a += 256.0 * roundi(p.hunch * 15.0) + 4096.0 * roundi(p.brace * 15.0)
 	data.a += 128.0 if i < _open.size() and _open[i] != 0 else 65536.0   # (open sky, or under a roof)
-	if _index[i] >= 0:
-		var batch: Batch = _batches[base + _levels[i]]
-		batch.put(_index[i], at * batch.pose, data)
-	if _shadow[i] >= 0:
-		var batch: Batch = _batches[base + 3]
-		batch.put(_shadow[i], at * batch.pose, data)
+	var parts := _parts[i]
+	if person[1] and parts.size() > 1: data.g = _ways[i]
+	for k in parts.size():
+		if _index[i * 4 + k] >= 0:
+			var batch := _batch(i, k, _levels[i])
+			batch.put(_index[i * 4 + k], at * batch.pose, data)
+		if _shadow[i * 4 + k] >= 0:
+			var batch: Batch = _batches[parts[k] * 4 + 3]
+			batch.put(_shadow[i * 4 + k], at * batch.pose, data)
 
 func _send() -> void:
 	for key in _batches:
@@ -339,8 +399,8 @@ static func talkers(spots: Array) -> Dictionary:
 
 ## How many people stand at each level of detail seen from `eye` (this node's space); for tests.
 func census(eye: Vector3) -> Array:
-	var counts := [0, 0, 0, 0]
-	for person in people: counts[Figures.lod_for(eye.distance_to((person[2] as Transform3D).origin))] += 1
+	var counts := [0, 0, 0, 0, 0]
+	for i in people.size(): counts[Figures.lod_for(eye.distance_to((people[i][2] as Transform3D).origin), -1, i < _parts.size() and _parts[i].size() > 1)] += 1
 	return counts
 
 ## Every batch at once (the camera came into reach before they were all made).
@@ -351,33 +411,55 @@ func _build() -> void:
 func _make_some() -> void:
 	if not _counted:
 		_counted = true
-		var counts := {}
-		for person in people:
-			var base: int = person[0] * 8 + (4 if person[1] else 0)
-			counts[base] = counts.get(base, 0) + 1
-		for base: int in counts: _to_make.append([base, counts[base]])
+		var counts := {}; var far_counts := {}
+		const Settled := preload("res://game/platform_settled.gd")
+		for n in people.size():
+			var person: Array = people[n]; var parts := PackedInt32Array(); var fars := PackedInt32Array(); var floor: bool = person[0] >= Settled.FLOOR_FIRST
+			var names: Array = Figures.parts(Settled.ON_FLOOR[person[0] - Settled.FLOOR_FIRST] if floor else Figures.PEOPLE[person[0]], person[3], person[1])
+			if floor and names.size() == 1: names = [Settled.figure_name(person[0], true)]
+			elif floor: names = Figures.People.on_floor(names)
+			var way := 0.0
+			if person[1] and names.size() > 1:
+				var sits: Dictionary = Figures.People.Motion.on_floor(person[3], Figures.seed_of(person[3]), Figures.People.crossed_only(names)) if floor else Figures.People.sitting(person[3], names, "", -1, benches.get(n, ""))
+				way = sits.g
+				if floor or benches.has(n): person[2] = (person[2] as Transform3D) * (sits.place as Transform3D)
+				if sits.get("thing", "") != "": names = names + [sits.thing]
+			_ways.append(way)
+			for name: String in names:
+				if not _numbers.has(name): _numbers[name] = _numbers.size()
+				parts.append(_numbers[name]); counts[name] = counts.get(name, 0) + 1
+				var other: String = Figures.People.far(name)
+				if not _numbers.has(other): _numbers[other] = _numbers.size()
+				fars.append(_numbers[other]); far_counts[other] = far_counts.get(other, 0) + 1
+			var one: String = Figures.People.whole(names)
+			if one != "":
+				if not _numbers.has(one): _numbers[one] = _numbers.size()
+				far_counts[one] = far_counts.get(one, 0) + 1
+			_wholes.append(_numbers[one] if one != "" else -1)
+			_parts.append(parts); _fars.append(fars)
+		for name: String in _numbers: _to_make.append([name, counts.get(name, 0), far_counts.get(name, 0)])
 	if not _to_make.is_empty():
 		var next: Array = _to_make.pop_back()
-		var base: int = next[0]
-		var is_seated: bool = (base & 4) != 0
-		var figure: Dictionary = Figures.figure(preload("res://game/platform_settled.gd").figure_name(base >> 3, is_seated))
+		var figure: Dictionary = Figures.figure(next[0])
 		# Full, mid, low, and the low mesh again as the shadow of those within the mid distance.
 		for level in 4:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
-			mm.mesh = figure.meshes[2 if level == 3 else level]
-			mm.instance_count = next[1]
+			mm.mesh = figure.meshes[figure.meshes.size() - 1 if level == 3 else level]
+			var most: int = next[2 if level == 2 else 1]
+			mm.instance_count = most
 			mm.visible_instance_count = 0
 			mm.custom_aabb = AABB(_box.position - Vector3(8, 1, 8), _box.size + Vector3(16, 3, 16))
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = mm
-			node.name = "%s_%d" % [preload("res://game/platform_settled.gd").figure_name(base >> 3, is_seated), level]
+			if not str(next[0]).begins_with("pax_"): node.material_override = figure.get("shadow", figure.material) if level == 3 else figure.material
+			node.name = "%s_%d" % [next[0], level]
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visible = false
 			add_child(node)
 			var batch := Batch.new()
-			batch.mm = mm; batch.node = node; batch.pose = figure.pose
-			batch.buf.resize(int(next[1]) * 16)
-			_batches[base + level] = batch
+			batch.mm = mm; batch.node = node; batch.pose = figure.pose; batch.last = figure.get("last", 9)
+			batch.buf.resize(most * 16); batch.who.resize(most)
+			_batches[int(_numbers[next[0]]) * 4 + level] = batch
 	_built = _to_make.is_empty()

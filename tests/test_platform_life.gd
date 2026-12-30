@@ -280,6 +280,23 @@ func test_everybody_comes_to_rest_without_trains():
 	if sellers > 0 and resting < sellers / 10: return "sellers are looked at every frame even while they wait (%d of %d)" % [resting, sellers]
 	return true if busy == 0 else "%d people who only stand are still looked at every frame" % busy
 
+## Nobody is an old figure whose clothes there are, and those who work wear their own colours and no passenger does.
+func test_working_people_are_new_ones_in_their_own_colours():
+	const People := preload("res://game/passenger_people.gd")
+	if not People.any(): return true
+	var node := _life("ERS")
+	var wrong := ""
+	for a in node.actors:
+		if a.bare or not a.fresh: continue
+		var fit: Dictionary = a.parts[1].group.figure
+		var plain: Dictionary = People.piece(a.parts[1].group.name.get_slice("#", 0))
+		if (a.role in ["master", "pointsman", "porter", "sweeper", "tea", "snack", "drinks", "waver"]) == (fit.material == plain.material): wrong = "a %s has the passengers' arms and colours, or a passenger another's" % a.role
+		if a.role == "porter" and (fit.material.get_shader_parameter("set_a")[0] as Vector4).x < 3.0 * (fit.material.get_shader_parameter("set_a")[0] as Vector4).y: wrong = "a porter's shirt is not red"
+	for a in node.actors:
+		if not a.bare and not a.fresh and not Staff.pieces(node.plan.actors[a.slot].figure, node.plan.actors[a.slot].variant, a.id).is_empty(): wrong = "a %s is an old figure though there are clothes" % a.role
+	node.free()
+	return true if wrong == "" else wrong
+
 func test_off_switch_is_read_once():
 	return true if typeof(Life.off) == TYPE_BOOL else "no off switch"
 
@@ -292,18 +309,19 @@ func test_batches_draw_only_the_people_in_reach():
 	var drawn := 0
 	var in_reach := 0
 	for key in node._groups:
-		for level in 3: drawn += (node._groups[key].mms[level] as MultiMesh).visible_instance_count
+		for level in 3: drawn += (node._groups[key].mms[level] as MultiMesh).visible_instance_count if node._groups[key].mms[level] != null else 0
 	for a in node.actors:
-		if a.level < 3: in_reach += 1
-	var master_full := m.level == 0 and m.index >= 0 and m.shadow >= 0
+		# (A new person is a head, an outfit and, near by, the loose hair.)
+		for part in a.parts: in_reach += int(a.level < 3 and part.group.mms[a.level] != null)
+	var master_full: bool = m.level == (1 if m.fresh else 0) and m.parts.all(func(p): return p.index >= 0) and m.parts[0].shadow >= 0
 	# A kilometre away nobody is drawn.
 	for k in 3: node.think(1.0 + k * .2, none, m.pos + Vector3(1000, 0, 0), false)   # (a third of the people at each think)
 	var far := 0
 	for key in node._groups:
-		for level in 4: far += (node._groups[key].mms[level] as MultiMesh).visible_instance_count
+		for level in 4: far += (node._groups[key].mms[level] as MultiMesh).visible_instance_count if node._groups[key].mms[level] != null else 0
 	node.free()
 	if not master_full: return "the master three metres away is not drawn in full with a shadow"
-	if drawn != in_reach: return "%d instances drawn for %d people in reach" % [drawn, in_reach]
+	if drawn != in_reach: return "%d instances drawn for %d pieces of people in reach" % [drawn, in_reach]
 	return true if far == 0 else "%d instances still drawn from a kilometre away" % far
 
 ## The station builder's hook runs on worker threads, several stations at once: each gets its

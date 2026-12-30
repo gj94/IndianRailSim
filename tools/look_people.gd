@@ -6,6 +6,8 @@ extends "res://tools/look.gd"
 ##              (game/weather_umbrellas.gd; no rain is drawn, this is for the people)
 ## pf<metres>   eye height on the platform of the place's road, that far along it from one
 ##              of the waiting groups (--who=<n> picks the group; default the middle one)
+## floor<n>, seat<n>, stand<n>   the n-th of those who sit on the floor, on the chairs and benches, or stand at a stall
+##              (game/platform_settled.gd), from 1.8 m in front (--off=, --aside= metres)
 ## Every other view and option is look.gd's.
 const Plan := preload("res://game/platform_crowd_plan.gd")
 const Bands := preload("res://game/station_platform_bands.gd")
@@ -13,6 +15,8 @@ const Umbrellas := preload("res://game/weather_umbrellas.gd")
 var umbrellas: Node3D
 
 func _frame(place: Dictionary, view: String) -> bool:
+	for how in ["floor", "seat", "stand"]:
+		if view.begins_with(how) and view.trim_prefix(how).is_valid_int(): return _settled(place, how, int(view.trim_prefix(how)))
 	if not view.begins_with("pf"): return super(place, view)
 	var g: TrackGraph = world.graph
 	for station: Dictionary in world.stations:
@@ -63,8 +67,35 @@ func _frame(place: Dictionary, view: String) -> bool:
 			var open_air := 0
 			for entry: Array in umbrellas._people:
 				if not entry[0].covered: open_air += 1
+			if args.has("new"):
+				# One of the new people under an umbrella (--new=<n>), from close by, a little in front of them.
+				var found: Array = umbrellas._people.filter(func(e): return umbrellas._up.has(e[0].id) and Umbrellas.Figures.parts(Umbrellas.Figures.PEOPLE[e[0].figure], e[0].id, e[0].seated).size() > 1)
+				print("LOOK %d new people with an umbrella up" % found.size())
+				if not found.is_empty():
+					var e: Array = found[int(str(args.new)) % found.size()]; var at: Vector3 = (e[2].frame as Transform3D) * (e[0].at as Vector3); var way: Vector3 = e[0].fwd
+					cam.aim(at + way * away + way.cross(Vector3.UP) * away * .6 + Vector3.UP * 1.5, at + Vector3.UP * 1.25)
 			print("LOOK rain: %d people near, %d in the open, %d umbrellas, %d towels" % [umbrellas._people.size(), open_air, umbrellas.umbrella_mm.visible_instance_count, umbrellas.towel_mm.visible_instance_count])
 		print("LOOK people on %s %s, %d waiting there, group at s=%.0f" % [station.code, road, plan[road].size(), item.s])
 		return true
 	printerr("LOOK no waiting crowd at ", place.tag)
+	return false
+
+func _settled(place: Dictionary, how: String, n: int) -> bool:
+	var Kit := preload("res://game/station_life_kit.gd"); var g: TrackGraph = world.graph
+	for station: Dictionary in world.stations:
+		if station.code != place.get("station", str(args.get("at", ""))) and not station.platform_tracks.has(place.edge): continue
+		var found := []
+		for face: Dictionary in Bands.faces(station):
+			if not Bands.usable(face): continue
+			var nav = null if Kit.known(world, station, face) else preload("res://game/platform_navigation.gd").new(world, face.edge, int(face.platform_side))
+			if nav != null and nav.edge.is_empty(): continue
+			for one: Dictionary in Kit.people(world, station, face, nav): if one.how == how: found.append([face, one])
+		print("LOOK %d %s people at %s" % [found.size(), how, station.code])
+		if found.is_empty(): return false
+		var face: Dictionary = found[n % found.size()][0]; var one: Dictionary = found[n % found.size()][1]
+		var ahead: Vector3 = g.tangent(face.edge, one.s, 1); var out: Vector3 = ahead.cross(Vector3.UP) * face.platform_side
+		var person: Vector3 = g.position(face.edge, one.s) + out * float(one.lateral) + Vector3.UP * 1.27; var high := {"floor": .45, "seat": .85, "stand": 1.1}[how] as float
+		lamp_car.visible = false
+		cam.aim(person - out * float(args.get("off", "1.8")) + ahead * float(args.get("aside", "0.9")) + Vector3.UP * (high + .45) - wv.coordinate_origin, person + Vector3.UP * high - wv.coordinate_origin)
+		return true
 	return false

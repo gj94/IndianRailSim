@@ -80,8 +80,9 @@ Many more, with a caption each: **[the showcase](showcase/README.md)**.
   what is guessed is written down for each (`docs/cabs/`).
 - **Inside:** coach interiors with seats you can sit in,
   doors that open at stations, vestibules, passengers boarding and alighting at stations.
-- **People:** passengers who walk with a real stride, shift their weight while they wait, glance
-  along the line and doze in their seats; a waiting crowd on every platform.
+- **People:** men, women and children in saris, churidars, mundus, shirts and school uniforms,
+  mixed anew for every person. They walk with a real stride, wait, talk on the telephone, read
+  the paper, doze at the window or stand in the open door; a waiting crowd on every platform.
 - **At stations:** departure and arrival screens that know their own platform, and a public
   address announcing trains arriving, leaving and running late (the voice clips are made on your
   PC: `docs/station-announcements.md`).

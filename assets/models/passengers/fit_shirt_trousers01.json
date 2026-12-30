@@ -1,0 +1,152 @@
+{
+ "skirted": false,
+ "garment": "shirt_trousers",
+ "neck": "collar",
+ "ages": [
+  "young",
+  "middle",
+  "old"
+ ],
+ "sets": [
+  {
+   "a": [
+    "shirt_check_small",
+    "9fb6cc"
+   ],
+   "b": [
+    "twill",
+    "4a4d52"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "dfe3e4"
+   ],
+   "b": [
+    "twill",
+    "2f3440"
+   ],
+   "crew": "guard"
+  },
+  {
+   "a": [
+    "shirt_stripe",
+    "d6cdbd"
+   ],
+   "b": [
+    "twill",
+    "5b5146"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "7f9ab8"
+   ],
+   "b": [
+    "twill",
+    "262c3a"
+   ],
+   "crew": "pilot"
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "b9a58a"
+   ],
+   "b": [
+    "twill",
+    "3c3733"
+   ]
+  },
+  {
+   "a": [
+    "shirt_check_large",
+    "8f7f86"
+   ],
+   "b": [
+    "twill",
+    "6a6256"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "6f7d6a"
+   ],
+   "b": [
+    "twill",
+    "8b7d66"
+   ]
+  },
+  {
+   "a": [
+    "shirt_stripe",
+    "b8c6d4"
+   ],
+   "b": [
+    "twill",
+    "3a3f4a"
+   ]
+  },
+  {
+   "a": [
+    "shirt_print",
+    "c9b7a4"
+   ],
+   "b": [
+    "twill",
+    "40414a"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "c4c9b4"
+   ],
+   "b": [
+    "twill",
+    "544a40"
+   ]
+  },
+  {
+   "a": [
+    "shirt_check_small",
+    "b58f84"
+   ],
+   "b": [
+    "twill",
+    "33363d"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "8d5f58"
+   ],
+   "b": [
+    "twill",
+    "74695a"
+   ]
+  }
+ ],
+ "sit": false,
+ "sex": "m",
+ "tris": [
+  14154,
+  5089,
+  1976,
+  401
+ ],
+ "min": [
+  -0.363,
+  0.0005,
+  -0.1919
+ ],
+ "max": [
+  0.363,
+  1.5161,
+  0.1404
+ ]
+}

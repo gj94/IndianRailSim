@@ -1,4 +1,35 @@
-**Play folders kept:** in `export/` R133 (the last that opens games saved before R134) to R137; in `D:/Games` R135, R136 and R137. The older ones were deleted at the user's word, 27 and 28 December 2026.
+**Play folders kept:** in `export/` R133 (the last that opens games saved before R134) to R138; in `D:/Games` R135, R136 and R137. The older ones were deleted at the user's word, 27 and 28 December 2026.
+
+## R138 — new passengers (local, 31 December 2026)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R138-Windows/TrainGame.exe` (5.8 GB, 604 files). A finished build is committed and pushed as usual.
+
+- **In it:** `docs/r138-release-notes.md`. Source `a8908fb55`, no uncommitted changes. `sim/`, the day, the route data and the native library are those of R137; the seal was checked again before the build.
+- **Suite** (native, on `a8908fb55`, the very source): 3,414 passed, none failed. Built with `-SkipTests`. 540 compiled shader files, gathered with the new people.
+- **The package**, 3840x2160, High, about 50 s of play each after the first 5 s, alone on the graphics card. Two builds were made from the same people: the figures of R138 are the first one's (`cf401eb5c`), those marked * were driven again in the final one:
+
+| Place | median / p95 / p99 / worst, ms | over 33 ms | median in R137 |
+|---|---|---|---|
+| K1 09:05, looking back along the train, clear | 14.3 / 16.8 / 18.2 / 44.3 and 14.8 / 17.1 / 18.5 / 43.1 | 2, 2 | 13.8 and 14.4, the same day |
+| Dindigul platform, 08:00, clear | 16.0 / 16.4 / 17.0 / 33.7 and 16.1 / 16.6 / 17.0 / 45.4 | 1, 1 | 15.8 and 15.9, the same day |
+| V009 10:20, clear, cab | 14.2 / 16.5 / 17.8 / 39.9 | 2 | 13.5 |
+| V009 10:20, heavy rain, cab | 17.8 / 20.3 / 21.7 / 30.0 | 0 | 17.7 |
+| K1 09:05, clear, cab | 14.7 / 16.4 / 17.7 / 43.4 | 2 | 14.3 |
+| M168 20:51, light rain, head out | 10.9 / 14.9 / 18.1 / 35.9 | 1 | 11.2 |
+| L243 21:12, head out | 13.3 / 15.2 / 16.7 / 22.1 | 0 | 13.1 |
+| Ernakulam platform 1, 08:40, heavy rain | 19.1 / 19.8 / 20.5 / 39.8 | 2 | 18.3 |
+| Ernakulam platform 1, 18:30, clear | 14.4 / 14.8 / 15.4 / 32.2 | 0 | 14.1 |
+| * Ernakulam platform 1, 18:30, clear | 14.0 / 14.3 / 14.7 / 31.3 | 0 | 14.1 |
+| * Ernakulam platform 1, 08:40, heavy rain | 18.8 / 19.4 / 19.9 / 31.4 | 0 | 18.3 |
+| * K1 09:05, looking back along the train, clear | 14.8 / 17.1 / 18.4 / 38.4 | 2 | 13.8 and 14.4 |
+| * V009 10:20, heavy rain, cab | 17.8 / 20.5 / 21.4 / 30.6 | 0 | 17.7 |
+
+  In the first 5 s of the four: two or three frames over 33 ms each, the longest 47 to 68 ms.
+- **Video memory:** 0.55 GB more than R137 at a full platform (11.35 GB at 4K High).
+- **The first R138** (`cf401eb5c`) was not given out: elbows came through the sides of nearly every coach. Cured and tested (`docs/people.md`, "Elbows").
+- **A crash on foot, in R137 too,** was found and cured on the way (`docs/walking.md`). Seven starts of the final package under the crash catcher, five on foot (Ernakulam twice, Shoranur, Dindigul, Thiruvananthapuram) and two of M054 10:15 in the cab, ended by themselves.
+- **Not explained:** one crash from source on 30 December (M054 10:15, cab, heavy rain), before the last changes; the cure above does not touch what runs in a cab.
+- **Not proven:** a long journey driven by hand; the new people seen by anybody but the makers; a game saved in R137 loaded in this package (nothing saved has changed).
 
 ## R137 — a day of 733 trains, stations walked from end to end, a service of your own (local, 29 December 2026)
 

@@ -25,7 +25,8 @@ static var off := OS.get_environment("TRAIN_GAME_NO_SETTLED_PEOPLE") == "1"
 ## Main thread, before the station builders: the figures nobody else has loaded.
 static func prepare() -> void:
 	if off: return
-	for person: String in ON_FLOOR: Figures.figure("pax_floor_" + person)
+	for person: String in ON_FLOOR:
+		if Figures.parts(person, 0, true).size() == 1: Figures.figure("pax_floor_" + person)     # (else one of the new people sits there)
 
 static func figure_name(number: int, seated: bool) -> String:
 	return "pax_floor_" + ON_FLOOR[number - FLOOR_FIRST] if number >= FLOOR_FIRST else Figures.kind(Figures.PEOPLE[number], seated)
@@ -50,7 +51,7 @@ static func plan(f, quiet: bool) -> Array:
 			var near := clampf(1.0 - (absf(float(item.s) - heart) - 30.0) / 90.0, .12, 1.0)
 			var full: float = share * near * r.randf_range(.3, 1.7)
 			for x: float in PLACES[item.kind]:
-				if r.randf() < full: place.call(float(item.s) + x * f.side, float(item.lateral) + .05, r.randf_range(-.12, .12), "seat", r.randi_range(0, Figures.RIDERS - 1))
+				if r.randf() < full: place.call(float(item.s) + x * f.side, float(item.lateral) + .05, r.randf_range(-.12, .12), "seat", r.randi_range(0, Figures.RIDERS - 1)).seat = item.kind
 	if quiet: return out
 	for item: Dictionary in f.out.duplicate():
 		if COUNTERS.has(item.kind):
@@ -112,6 +113,7 @@ static func seat(root: Node3D, w, station: Dictionary, origin: Vector3, luggage:
 			var at: Vector3 = graph.position_relative(face.edge, one.s, origin) + out * float(one.lateral) + Vector3.UP * 1.27
 			var look := Vector3(-out.x, 0, -out.z).normalized().rotated(Vector3.UP, float(one.turn))
 			crowd.add(Transform3D(Basis.looking_at(look), at), one.id, one.how != "stand", false, {}, int(one.figure))
+			if one.has("seat"): crowd.benches[crowd.people.size() - 1] = one.seat
 			crowd.day.append(0 if one.bags.is_empty() and posmod(int(one.id) / 11, 10) < {"seat": 3, "floor": 1, "stand": 2}[one.how] else 1)
 			for bag: Dictionary in one.bags:
 				var lateral: float = EDGE + float(face.platform_width) * .5 + float(bag.across)

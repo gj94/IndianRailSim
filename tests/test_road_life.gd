@@ -581,3 +581,24 @@ func test_a_long_queue_backs_up_along_the_road_that_leads_to_a_short_approach():
 		for car: Sim.Car in approach.cars:
 			if car.s>float(stop.s)+.06:return "a vehicle of the backed-up queue passed the stop line of the shut gate"
 	return true
+
+## The new people on two-wheelers (road_life.gd RIDERS) hold the grips of road_vehicles.gd's machines, and put a foot down when they wait.
+func test_riders_hold_the_bars_and_put_a_foot_down():
+	const Motion:=preload("res://game/passenger_motion.gd")
+	const People:=preload("res://game/passenger_people.gd")
+	if not People.on or not People.any():return true
+	var grips:={motorcycle=Vector3(.28,1.02,-.33),scooter=Vector3(.28,1.05,-.49),cycle=Vector3(.23,.95,-.36),auto_rickshaw=Vector3(.28,1.06,-.70)}
+	for kind: String in RoadLife.RIDERS:
+		for one: Array in RoadLife.RIDERS[kind]:
+			var sex:="w" if str(one[0]).begins_with("woman") else "m"
+			for clip: String in [one[1],one[1]+"_stop"]:
+				for side in ["L","R"]:
+					var want: Vector3=grips[kind];if side=="L":want.x=-want.x
+					var is_at: Vector3=Motion.bone_in(sex,"prop_"+side,clip).origin+one[2]
+					if is_at.distance_to(want)>.09:return "%s, %s: the %s hand is at %s, the grip at %s" % [kind,clip,side,is_at,want]
+			var foot: float=(Motion.bone_in(sex,"foot_L",one[1]+"_stop").origin+one[2]).y
+			if kind!="auto_rickshaw" and (foot<.05 or foot>.20):return "%s: the ankle of a waiting rider is %.2f m over the road" % [kind,foot]
+		var riders:=RoadLife.riders(kind)
+		if riders.size()!=RoadLife.RIDERS[kind].size()*(3 if kind in ["motorcycle","scooter"] else 2):return "%s has %d pieces of riders" % [kind,riders.size()]
+		if kind!="auto_rickshaw" and Vehicles.meshes(kind).bare.get_aabb().end.y>1.35:return "somebody made of boxes still rides the %s" % kind
+	return true

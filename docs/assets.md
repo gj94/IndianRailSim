@@ -780,3 +780,85 @@ No downloads. Nothing bought. All of it is made by scripts in the repository.
   and the flags are drawn from numbers, not after the official artwork. Photographs were looked at for layout and colour only.
 - `assets/models/ported/far/vb_*_orange_colour.png`: the far form's colours, from the blue train's own pictures and the orange paint
   (`tools/blender/vb_orange_scene.py`, `tools/vb_orange_charts.gd`). The cars themselves are the owner's Vande Bharat models, unchanged.
+
+## The new passengers: how cloth is woven (2026-12-29)
+- `assets/models/passengers/weaves.res`: made by `tools/pack_people.gd --weaves=<folder>` from seven cloth scans of Poly Haven
+  (polyhaven.com), CC0: stretch_poplin, terlenka, cotton_jersey, crepe_satin, denim_fabric_04, rough_linen, crepe_georgette
+  (gingham_check was fetched too and is not in it). 2K pictures of colour, normal and roughness, taken with the user's yes;
+  the originals are not in the repository.
+
+## The new passengers: heads, hands and feet (agent faces, 2026-12-29)
+- `assets/models/passengers/head_*.glb`, `head_*_colour/_normal/_orm.webp`: made by `tools/blender/people/heads.py` (background Blender). Not in the likeness of anybody.
+  - Shape: the MakeHuman base mesh and its targets through MPFB 2.0.18, CC0 (makehumancommunity.org). Settings of our own in `people_list.py`.
+  - Skin: from the head pictures of the Microsoft Rocketbox avatars (github.com/microsoft/Microsoft-Rocketbox), MIT, fetched with the user's yes: colour, fine normals
+    and gloss of Male_Adult_15, Male_Adult_17, Business_Male_05, Business_Female_01, Medical_Female_02, Female_Adult_06, mapped on our own faces, their light and tone taken out.
+    Round them the CC0 skins of the MakeHuman packs `skins01`, `skins02` and `makehuman_system_assets`; creases, stubble, lids, eyes and scalp are painted in code.
+  - Hair, lashes, moustaches, spectacles, studs: original, drawn in code.
+- Skin of arms, hands, shins and feet (`limbs.py`): MakeHuman packs `skins01`, `skins02` (CC0), nails, creases and veins painted in code.
+- No skin with genitals was used. The originals are not in the repository.
+
+Notice for Microsoft Rocketbox:
+
+> MIT License
+> 
+> Copyright (c) 2020 Microsoft
+> 
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+> 
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+> 
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## New passengers: clothes (gj94, 29 December 2026)
+Everything here is our own work, made by scripts in `tools/blender/people/`; no model, pattern or picture of others is in it.
+
+| What | Made by | Licence |
+|---|---|---|
+| Outfits `assets/models/passengers/fit_*.glb` with their maps: patterns cut in metres, sewn and draped on our standard bodies by our own cloth solver, folds and seams baked from the dense cloth | `clothes.py`, `clothes_cut.py`, `clothes_make.py`, `clothes_kit.py`, `clothlib/clothlib.cpp` | our own |
+| Shoes, trainers, sandals, belt with its buckle, backpack, collars, buttons on the outfits, modelled by formula; the outfits' list and colours; the cut for sitting on the floor (`fit_*_floor_sit`) | `clothes_wardrobe.py`, `clothes_floor.py` | our own |
+| Fabrics `assets/models/passengers/fabrics/` (checks, stripes, prints, borders, kasavu), all drawn by formula | `clothes_fabrics.py` | our own |
+| Skin of arms, hands, shins and feet on the outfits: `skin_M`, `skin_W` of "New passengers: heads" (`limbs.py`), see there | `clothes.py` | as there |
+| Standard bodies the clothes were draped on: MPFB / MakeHuman base mesh (nothing of it is exported but arms, hands, feet) | `skeleton.py` | CC0 |
+
+The weave under the fabrics (`weaves.res`) is from Poly Haven's scans, see the section on the look of the new passengers.
+
+## Movements of the new passengers (agent motion, 2026-12-29)
+- `assets/models/passengers/poses.res`, `poses.json` and `tools/blender/people/moves.npz`: 21 of the recorded movements of the Microsoft Rocketbox
+  Avatar Library (standing, waiting, listening, talking, telephoning, carrying, sitting), turned to our own skeleton, with hands, legs,
+  walk and all other poses made here in `tools/blender/people/poses.py`. **MIT licence**, the notice belongs with the game:
+
+  > MIT License
+  >
+  > Copyright (c) 2020 Microsoft
+  >
+  > Permission is hereby granted, free of charge, to any person obtaining a copy
+  > of this software and associated documentation files (the "Software"), to deal
+  > in the Software without restriction, including without limitation the rights
+  > to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  > copies of the Software, and to permit persons to whom the Software is
+  > furnished to do so, subject to the following conditions:
+  >
+  > The above copyright notice and this permission notice shall be included in all
+  > copies or substantial portions of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  > IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  > FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  > AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  > SOFTWARE.
+
+- `game/passenger_things.gd` (telephone, newspaper, bags): original, built in code. `seats.json`, `seat_walls.json`: measured from the project's own coaches.

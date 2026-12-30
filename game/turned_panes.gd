@@ -25,7 +25,7 @@ static func add(model: Node3D, model_name: String) -> MeshInstance3D:
 	var from: PackedInt32Array = mesh.get_meta("surfaces")
 	for s in from.size(): node.set_surface_override_material(s, body.get_active_material(from[s]))
 	body.get_parent().add_child(node)
-	for own: String in ["passenger_openings", "passage_connected"]:
-		var value = body.get_instance_shader_parameter(own)
-		if value != null: node.set_instance_shader_parameter(own, value)
+	# From the body's meta, never from the renderer, which would stop the game until the render thread has caught up (R137 did,
+	# for every coach that was built). The doorways' openings are not set yet here: the portal tells this sheet with the rest.
+	if body.has_meta("passage_connected"): node.set_instance_shader_parameter("passage_connected", body.get_meta("passage_connected"))
 	return node

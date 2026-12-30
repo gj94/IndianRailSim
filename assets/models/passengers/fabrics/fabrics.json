@@ -1,0 +1,498 @@
+[
+ {
+  "name": "shirt_plain",
+  "file": "00_shirt_plain.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.05,
+  "rough": 0.85,
+  "weave": 0,
+  "through": 0.25
+ },
+ {
+  "name": "shirt_check_small",
+  "file": "01_shirt_check_small.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.05,
+  "rough": 0.85,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "shirt_check_large",
+  "file": "02_shirt_check_large.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.05,
+  "rough": 0.85,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "shirt_stripe",
+  "file": "03_shirt_stripe.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.06,
+  "rough": 0.82,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "shirt_stripe_wide",
+  "file": "04_shirt_stripe_wide.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.06,
+  "rough": 0.82,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "shirt_print",
+  "file": "05_shirt_print.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.05,
+  "rough": 0.84,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "mundu_line",
+  "file": "06_mundu_line.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.08,
+  "rough": 0.9,
+  "weave": 0,
+  "through": 0.35
+ },
+ {
+  "name": "mundu_gold",
+  "file": "07_mundu_gold.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.15,
+  "rough": 0.9,
+  "weave": 0,
+  "through": 0.35
+ },
+ {
+  "name": "mundu_green",
+  "file": "08_mundu_green.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.08,
+  "rough": 0.9,
+  "weave": 0,
+  "through": 0.35
+ },
+ {
+  "name": "kasavu",
+  "file": "09_kasavu.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.2,
+  "rough": 0.9,
+  "weave": 0,
+  "through": 0.35
+ },
+ {
+  "name": "lungi_check",
+  "file": "10_lungi_check.webp",
+  "size": [
+   0.48,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.03,
+  "rough": 0.9,
+  "weave": 5,
+  "through": 0.15
+ },
+ {
+  "name": "lungi_stripe",
+  "file": "11_lungi_stripe.webp",
+  "size": [
+   0.48,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.03,
+  "rough": 0.9,
+  "weave": 5,
+  "through": 0.15
+ },
+ {
+  "name": "sari_buta",
+  "file": "12_sari_buta.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.18,
+  "rough": 0.75,
+  "weave": 5,
+  "through": 0.12
+ },
+ {
+  "name": "sari_floral",
+  "file": "13_sari_floral.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.12,
+  "rough": 0.72,
+  "weave": 6,
+  "through": 0.3
+ },
+ {
+  "name": "sari_check",
+  "file": "14_sari_check.webp",
+  "size": [
+   0.6,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.06,
+  "rough": 0.88,
+  "weave": 5,
+  "through": 0.2
+ },
+ {
+  "name": "sari_plain",
+  "file": "15_sari_plain.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.16,
+  "rough": 0.7,
+  "weave": 6,
+  "through": 0.25
+ },
+ {
+  "name": "sari_silk",
+  "file": "16_sari_silk.webp",
+  "size": [
+   0.575,
+   1.15
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.55,
+  "rough": 0.5,
+  "weave": 3,
+  "through": 0.05
+ },
+ {
+  "name": "kurta_flowers",
+  "file": "17_kurta_flowers.webp",
+  "size": [
+   0.4,
+   0.4
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.05,
+  "rough": 0.85,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "kurta_block",
+  "file": "18_kurta_block.webp",
+  "size": [
+   0.28,
+   0.28
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.04,
+  "rough": 0.87,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "kurta_trellis",
+  "file": "19_kurta_trellis.webp",
+  "size": [
+   0.17,
+   0.17
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.05,
+  "rough": 0.85,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "kurta_dots",
+  "file": "20_kurta_dots.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.06,
+  "rough": 0.84,
+  "weave": 0,
+  "through": 0.2
+ },
+ {
+  "name": "handloom",
+  "file": "21_handloom.webp",
+  "size": [
+   0.4,
+   0.4
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.04,
+  "rough": 0.9,
+  "weave": 5,
+  "through": 0.2
+ },
+ {
+  "name": "dupatta",
+  "file": "22_dupatta.webp",
+  "size": [
+   0.4,
+   0.9
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.1,
+  "rough": 0.75,
+  "weave": 6,
+  "through": 0.5
+ },
+ {
+  "name": "dupatta_dyed",
+  "file": "23_dupatta_dyed.webp",
+  "size": [
+   0.4,
+   0.9
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.08,
+  "rough": 0.78,
+  "weave": 6,
+  "through": 0.5
+ },
+ {
+  "name": "twill",
+  "file": "24_twill.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.05,
+  "rough": 0.8,
+  "weave": 1,
+  "through": 0
+ },
+ {
+  "name": "denim",
+  "file": "25_denim.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.02,
+  "rough": 0.9,
+  "weave": 4,
+  "through": 0
+ },
+ {
+  "name": "knit",
+  "file": "26_knit.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.03,
+  "rough": 0.9,
+  "weave": 2,
+  "through": 0.1
+ },
+ {
+  "name": "knit_stripe",
+  "file": "27_knit_stripe.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.03,
+  "rough": 0.9,
+  "weave": 2,
+  "through": 0.1
+ },
+ {
+  "name": "uniform_check",
+  "file": "28_uniform_check.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.04,
+  "rough": 0.86,
+  "weave": 0,
+  "through": 0.15
+ },
+ {
+  "name": "crepe",
+  "file": "29_crepe.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.1,
+  "rough": 0.75,
+  "weave": 6,
+  "through": 0.05
+ },
+ {
+  "name": "satin",
+  "file": "30_satin.webp",
+  "size": [
+   0.32,
+   0.32
+  ],
+  "offset": [
+   0,
+   0
+  ],
+  "sheen": 0.35,
+  "rough": 0.55,
+  "weave": 3,
+  "through": 0.05
+ }
+]

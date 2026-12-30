@@ -152,3 +152,40 @@ func test_both_sides_of_a_coach_have_glass():
 		model.free()
 		if area[-1.0] < .6 * area[1.0] or area[1.0] < .6 * area[-1.0]: return "%s: %.1f m2 of glass on the left, %.1f on the right" % [key, area[-1.0], area[1.0]]
 	return true
+
+## Asking the renderer for a value back stops the game until the render thread has caught up: R137 did it for every coach that was
+## built (found 29 December 2026). What is copied from mesh to mesh is kept in the mesh's meta.
+func test_the_game_never_asks_the_renderer_for_an_instance_value():
+	var found := []
+	var folders := ["res://game"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(folder): folders.append(folder.path_join(sub))
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() != "gd": continue
+			var number := 0
+			for line in FileAccess.get_file_as_string(folder.path_join(file)).split("\n"):
+				number += 1
+				if "get_instance_shader_parameter(" in line.get_slice("#", 0): found.append("%s:%d" % [folder.path_join(file), number])
+	return true if found.is_empty() else "asks the renderer back: " + ", ".join(found)
+
+func test_a_turned_sheet_and_the_shadows_know_the_open_passage():
+	var View := preload("res://game/ported_train_view.gd")
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/ported/manifest.json"))
+	for key in ["ir_humsafar_3a", "ir_memu_dmc"]:
+		for ends in [[], [1], [-1, 1]]:
+			var model: Node3D = (load("res://assets/models/ported/%s.glb" % key) as PackedScene).instantiate()
+			View.apply_materials(model, key, catalog[key])
+			var portal = preload("res://game/passenger_portals.gd").new(model, key, catalog[key], ends)
+			var node := preload("res://game/turned_panes.gd").add(model, key)
+			preload("res://game/train_shadow_shapes.gd").dress(model, key, portal)
+			var want := Vector2(1 if -1 in ends else 0, 1 if 1 in ends else 0)
+			var said := ""
+			if node == null: said = "no turned sheets"
+			elif node.get_instance_shader_parameter("passage_connected") != want: said = "the turned sheet has %s, not %s" % [node.get_instance_shader_parameter("passage_connected"), want]
+			for mesh: MeshInstance3D in portal.meshes:
+				if str(mesh.name).begins_with("Shadow_") and mesh.get_instance_shader_parameter("passage_connected") != want: said = "%s does not know the passage" % mesh.name
+			portal = null
+			model.free()
+			if said != "": return "%s %s: %s" % [key, ends, said]
+	return true

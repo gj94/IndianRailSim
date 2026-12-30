@@ -142,6 +142,7 @@ var hang_watch:=preload("res://game/hang_watchdog.gd").new()
 
 func _ready() -> void:
 	StartupTrace.mark("engine start and scene load")
+	preload("res://game/passenger_people.gd").begin() # (begun at Home already, but for a start without it)
 	StartScreen.beat("Setting out the railway",.08)
 	# Small things, track parts and trains do not feed SDFGI (game/gi_participation.gd).
 	# `--gi-all` keeps the old behaviour for comparison.

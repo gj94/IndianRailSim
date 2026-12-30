@@ -107,9 +107,13 @@ static func prepare(parent: Node = null, railway = null) -> void:
 		RenderingServer.global_shader_parameter_add(&"line_life_clock", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	var shader: Shader = load(FIGURE_SHADER_PATH)
 	var palette := _palette_texture()
-	var made := {}
+	var made := {}; var heads := {}
 	for seated in [false, true]:
 		for person: String in (SEATED if seated else STANDING):
+			var pieces := _look(person, seated, heads)
+			if not pieces.is_empty():
+				made[("seated:" if seated else "") + person] = _new_person(pieces, seated, palette)
+				continue
 			var figure: Dictionary = Figures.figure(Figures.kind(person, seated))
 			var theirs: ShaderMaterial = figure.material
 			var mine := ShaderMaterial.new()
@@ -118,7 +122,7 @@ static func prepare(parent: Node = null, railway = null) -> void:
 			props_material.shader = shader
 			for uniform in Figures.SHADER.get_shader_uniform_list():
 				var value = theirs.get_shader_parameter(uniform.name)
-				if value == null or uniform.name == "simulation_time": continue
+				if value == null: continue
 				mine.set_shader_parameter(uniform.name, value)
 				if uniform.name != "albedo_tex": props_material.set_shader_parameter(uniform.name, value)
 			mine.set_shader_parameter("seated", seated)
@@ -135,6 +139,38 @@ static func prepare(parent: Node = null, railway = null) -> void:
 	_prepared = true
 	_manage(parent, railway)
 	if debug: print("LINELIFE prepared %d figures in %d ms" % [made.size(), Time.get_ticks_msec() - began])
+
+## The new people (game/passenger_people.gd) for the figure `person`: [head, outfit], a head nobody of `heads` has if there is one; []: none yet.
+const People := preload("res://game/passenger_people.gd")
+const LINE_SHADER := preload("res://game/shaders/passenger_line.gdshader")
+const LINE_PROP_SHADER := preload("res://game/shaders/passenger_line_prop.gdshader")
+static func _look(person: String, seated: bool, heads: Dictionary) -> Array:
+	var chosen := []
+	for n in 300:
+		var pieces: Array = People.cast(person, person.hash() % 1009 + n, seated)
+		if pieces.is_empty(): break
+		if chosen.is_empty(): chosen = pieces
+		if not heads.has(pieces[0].trim_suffix("_sit")): chosen = pieces; break
+	if not chosen.is_empty(): heads[chosen[0].trim_suffix("_sit")] = true
+	return chosen
+## What _build_nodes() draws them with: {parts: [{meshes, material, pose}], props, prop_material, pose}.
+static func _new_person(pieces: Array, seated: bool, palette: Texture2D) -> Dictionary:
+	var parts := []; var fit: Dictionary = People.info(pieces[1]); var sex: String = fit.get("sex", "m")
+	var skirted: bool = fit.get("skirted", false)
+	for name: String in pieces:
+		var piece: Dictionary = People.piece(name)
+		var material: ShaderMaterial = piece.material.duplicate(); material.shader = LINE_SHADER
+		People.Motion.line(material, sex, seated)
+		material.set_shader_parameter("line_short", .72 if skirted else 1.0)
+		if name == pieces[0] and not seated: People.Motion.walks(material, sex, skirted)      # (a head goes as its wearer's skirt does)
+		parts.append({meshes = piece.meshes, material = material, pose = piece.pose})
+	var held := ShaderMaterial.new(); held.shader = LINE_PROP_SHADER
+	People.Motion.configure(held, {sex = sex, skirted = skirted}, seated); People.Motion.line(held, sex, seated)
+	held.set_shader_parameter("line_short", .72 if skirted else 1.0); held.set_shader_parameter("colour_tex", palette)
+	var entry := {wears = pieces, parts = parts, pose = Transform3D.IDENTITY, prop_material = held, props = {}}
+	if not seated:
+		for prop: String in PROPS: entry.props[prop] = _hung_prop(sex, People.info(pieces[0]), prop)
+	return entry
 
 ## The one node, under the world's root; `railway` (the RailWorld) gives it the time.
 static func _manage(parent: Node, railway) -> void:
@@ -210,10 +246,12 @@ const PROPS := {
 	bundle = ["head", Vector4.ZERO],
 	basket = ["head", Vector4.ZERO],
 	pot = ["head", Vector4.ZERO],
+	helmet = ["head", Vector4.ZERO],
+	red_flag = ["arm", Vector4(0, 1.45, 0, .06)],
 }
 ## Palette columns (16 across; the rows only repeat them: a prop's UV.y says when it is there).
-const INK := {black = 0, green = 1, red = 2, wood = 3, steel = 4, white = 5, jute = 6, lamp = 7, blue = 8, straw = 9, cloth_red = 10, grey = 11, brass = 12, cloth_green = 13, bamboo = 14, rust = 15}
-const INKS := ["101012", "1f7a3a", "b5221c", "6b4a2c", "3a3c40", "d9d6cc", "a58a5c", "fff0b0", "2f5fa8", "8f7a4a", "8e2a2e", "8a8c8a", "b8923a", "4a6a3a", "9a8a4e", "6a3a26"]
+const INK := {black = 0, green = 1, red = 2, wood = 3, steel = 4, white = 5, jute = 6, lamp = 7, blue = 8, straw = 9, cloth_red = 10, grey = 11, helmet = 12, cloth_green = 13, bamboo = 14, rust = 15}
+const INKS := ["101012", "1f7a3a", "b5221c", "6b4a2c", "3a3c40", "d9d6cc", "a58a5c", "fff0b0", "2f5fa8", "8f7a4a", "8e2a2e", "8a8c8a", "f0b81c", "4a6a3a", "9a8a4e", "6a3a26"]
 enum {ALWAYS, IN_RAIN, AT_NIGHT, TOOL}
 
 static func _palette_texture() -> ImageTexture:
@@ -311,6 +349,29 @@ static func _prop_mesh(figure: Dictionary, prop: String) -> ArrayMesh:
 	var top: float = figure.info.get("godot_max", [0, 1.7, 0])[1]
 	var crown: Vector3 = to_mesh * Vector3(0, top - .015, -.03)
 	var ground: float = (to_mesh * Vector3.ZERO).y
+	_shape_of(shape, prop, grip, crown, ground, side_sign)
+	var colours := PackedColorArray()
+	var carried := Color(.5, .8 if right else .6, 1, 1) if on_arm else Color(.5, 0, 0, 0)
+	for i in shape.points.size():
+		colours.append(carried)
+		if on_arm:
+			var p := shape.points[i]
+			var tip := arm_rest(p + shape.normals[i], shoulder, elbow, pose, side_sign)
+			shape.points[i] = arm_rest(p, shoulder, elbow, pose, side_sign)
+			shape.normals[i] = (tip - shape.points[i]).normalized()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = shape.points
+	arrays[Mesh.ARRAY_NORMAL] = shape.normals
+	arrays[Mesh.ARRAY_TEX_UV] = shape.uvs
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_INDEX] = shape.indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+## What a prop is made of, round the hand's `grip` or on the `crown` of a head.
+static func _shape_of(shape: Shape, prop: String, grip: Vector3, crown: Vector3, ground: float, side_sign: float) -> void:
 	match prop:
 		"bar":      # a trackman's crowbar, its point on the ballast
 			shape.rod(Vector3(grip.x + .02, ground + .02, grip.z - .1), Vector3(grip.x, grip.y + .62, grip.z + .03), .014, INK.steel, TOOL, 5)
@@ -319,10 +380,12 @@ static func _prop_mesh(figure: Dictionary, prop: String) -> ArrayMesh:
 		"hammer":   # a keyman's long-handled hammer, carried head down
 			shape.rod(Vector3(grip.x, grip.y + .12, grip.z + .04), Vector3(grip.x + .01, grip.y - .62, grip.z - .2), .013, INK.wood, TOOL, 5)
 			shape.box(Vector3(grip.x + .01, grip.y - .63, grip.z - .2), Vector3(.022, .022, .07), Basis(Vector3.RIGHT, .3), INK.steel, TOOL)
-		"flag":     # a hand signal flag on a short staff, in line with the arm held out
+		"helmet":
+			shape.turned(crown + Vector3(0, -.105, -.01), [[.155, .0], [.128, .012], [.124, .06], [.098, .115], [.05, .145], [.0, .152]], INK.helmet, ALWAYS, 12, Basis.IDENTITY.scaled(Vector3(.92, 1, 1.08)))
+		"flag", "red_flag":     # a hand signal flag on a short staff, in line with the arm held out
 			var out := Vector3(side_sign, 0, 0)
 			shape.rod(grip - out * .08, grip + out * .5, .009, INK.wood, ALWAYS, 4)
-			shape.quad(grip + out * .12, grip + out * .5, grip + out * .5 + Vector3(0, -.34, .02), grip + out * .12 + Vector3(0, -.34, -.02), INK.green, ALWAYS)
+			shape.quad(grip + out * .12, grip + out * .5, grip + out * .5 + Vector3(0, -.34, .02), grip + out * .12 + Vector3(0, -.34, -.02), INK.green if prop == "flag" else INK.red, ALWAYS)
 		"umbrella", "parasol":   # (a parasol is the same umbrella, up against the sun too)
 			var when := IN_RAIN if prop == "umbrella" else ALWAYS
 			shape.rod(grip + Vector3(0, -.06, 0), grip + Vector3(0, .62, 0), .007, INK.steel, when, 4)
@@ -351,22 +414,40 @@ static func _prop_mesh(figure: Dictionary, prop: String) -> ArrayMesh:
 			shape.turned(crown + Vector3(0, .13, 0), [[.21, 0.0], [.14, .08], [.0, .11]], INK.cloth_green, ALWAYS, 8)
 		"pot":      # a steel pot of water
 			shape.turned(crown, [[.06, 0.0], [.15, .07], [.17, .16], [.1, .25], [.12, .29]], INK.grey, ALWAYS, 10)
-	var colours := PackedColorArray()
-	var carried := Color(.5, .8 if right else .6, 1, 1) if on_arm else Color(.5, 0, 0, 0)
+
+## The same for a new person: hung on the bone that bears it (passenger_line_prop.gdshader), in the pose they have it in.
+const HUNG := {bar = "work_bar", stick = "work_bar_rest", hammer = "arm_carry", lamp = "arm_carry", flag = "arm_flag", red_flag = "arm_flag", umbrella = "arm_umbrella", parasol = "arm_umbrella", broom = "work_sweep", rod = "work_cast"}
+static func _hung_prop(sex: String, head: Dictionary, prop: String) -> ArrayMesh:
+	var Motion := People.Motion; var shape := Shape.new(); var bones: Array = Motion.info().bones; var body: Dictionary = Motion.info().bodies[sex]
+	var bone := "prop_R" if HUNG.has(prop) else "head"; var number := bones.find(bone)
+	var rest := Vector3(body.joints[number][0], body.joints[number][1], body.joints[number][2]); var from := Transform3D(Basis.IDENTITY, rest)
+	if HUNG.has(prop): from = Motion.bone_in(sex, bone, HUNG[prop], Motion.LINE_CALM if HUNG[prop].begins_with("arm_") else "")
+	var grip := from.origin; var crown := Vector3(0, head.get("max", [0, rest.y + .16, 0])[1] - .015, rest.z - .01)
+	match prop:
+		"flag", "red_flag":     # on a staff upright in the fist, the cloth away from them
+			var out := Vector3(.62, 0, -.78)
+			shape.rod(grip - Vector3(0, .08, 0), grip + Vector3(0, .52, 0), .009, INK.wood, TOOL, 4)
+			shape.quad(grip + Vector3(0, .16, 0), grip + out * .38 + Vector3(0, .13, 0), grip + out * .38 + Vector3(0, .47, 0), grip + Vector3(0, .5, 0), INK.green if prop == "flag" else INK.red, TOOL)
+		"broom":    # both hands are on it: work_sweep in tools/blender/people/poses.py
+			var along := Vector3(0, -.722, -.692); var end := grip + along * ((grip.y - .03) / .722)
+			shape.rod(grip - along * .22, end - along * .34, .009, INK.wood, ALWAYS, 4)
+			shape.rod(end - along * .34, end, .014, INK.bamboo, ALWAYS, 5, .07)
+		"rod":      # as work_cast holds it
+			var tip: Vector3 = grip + Vector3(0, .4, -.917) * 3.1
+			shape.rod(grip - Vector3(0, .4, -.917) * .25, tip, .011, INK.bamboo, ALWAYS, 4, .004)
+			shape.rod(tip, tip + Vector3(0, -2.3, -.25), .003, INK.white, ALWAYS, 3)
+		"bar":
+			shape.rod(Vector3(grip.x, .02, grip.z), Vector3(grip.x, grip.y + .30, grip.z), .014, INK.steel, TOOL, 5)
+		"stick":
+			shape.rod(Vector3(grip.x, .02, grip.z), Vector3(grip.x, grip.y + .35, grip.z), .012, INK.bamboo, TOOL, 5, .010)
+		_: _shape_of(shape, prop, grip, crown, 0.0, 1.0)
+	var back := from.affine_inverse(); var joints := PackedInt32Array(); var weights := PackedFloat32Array()
 	for i in shape.points.size():
-		colours.append(carried)
-		if on_arm:
-			var p := shape.points[i]
-			var tip := arm_rest(p + shape.normals[i], shoulder, elbow, pose, side_sign)
-			shape.points[i] = arm_rest(p, shoulder, elbow, pose, side_sign)
-			shape.normals[i] = (tip - shape.points[i]).normalized()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = shape.points
-	arrays[Mesh.ARRAY_NORMAL] = shape.normals
-	arrays[Mesh.ARRAY_TEX_UV] = shape.uvs
-	arrays[Mesh.ARRAY_COLOR] = colours
-	arrays[Mesh.ARRAY_INDEX] = shape.indices
+		shape.points[i] = rest + back * shape.points[i]; shape.normals[i] = (back.basis * shape.normals[i]).normalized()
+		joints.append_array([number, 0, 0, 0]); weights.append_array([1.0, 0.0, 0.0, 0.0])
+	var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = shape.points; arrays[Mesh.ARRAY_NORMAL] = shape.normals; arrays[Mesh.ARRAY_TEX_UV] = shape.uvs
+	arrays[Mesh.ARRAY_BONES] = joints; arrays[Mesh.ARRAY_WEIGHTS] = weights; arrays[Mesh.ARRAY_INDEX] = shape.indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -1200,6 +1281,7 @@ static func _build_nodes(c, placed: Array) -> int:
 		for item in members:
 			if not by_figure.has(item.figure): by_figure[item.figure] = []
 			by_figure[item.figure].append(item)
+			if _figures[item.figure].has("parts"): item.custom.b = _with_props(roundi(item.custom.b), item.props)
 			for prop: String in item.props:
 				var key := [item.figure, prop]
 				if not by_prop.has(key): by_prop[key] = []
@@ -1214,9 +1296,11 @@ static func _build_nodes(c, placed: Array) -> int:
 			first = 0 if off_line < NEAR + 3.0 else (1 if off_line < MID + 6.0 else 2)
 		for figure: String in by_figure:
 			var entry: Dictionary = _figures[figure]
-			for level in range(first, 3):
-				var node := _batch(entry.meshes[level], entry.material, entry.pose, by_figure[figure], middle, box)
-				node.name = "LineLife_%d_%s_%d" % [id, figure.replace(":", "_"), level]
+			# (A new person is two pieces, outfit and head, with the same instances.)
+			for turn in range(first, 3) if not entry.has("parts") else range(first, 6).filter(func(l): return l % 3 >= first):
+				var level: int = turn % 3; var part: Dictionary = entry if not entry.has("parts") else entry.parts[turn / 3]
+				var node := _batch(part.meshes[level], part.material, part.pose, by_figure[figure], middle, box)
+				node.name = "LineLife_%d_%s_%d%s" % [id, figure.replace(":", "_"), level, "" if turn < 3 else "_fit"]
 				node.visibility_range_begin = 0.0 if level == first else [0.0, NEAR, MID][level]
 				node.visibility_range_end = [NEAR, MID, far][level]
 				# (No margins between the levels: with the fade off a margin is a hysteresis band, and a
@@ -1260,6 +1344,29 @@ static func _build_nodes(c, placed: Array) -> int:
 		c.root.add_child(node)
 		nodes += 1
 	return nodes
+
+## One of them by themselves, for others who put people beside the line (work_sites.gd): a node whose -Z they face; null when there are none.
+static func somebody(figure: String, pose: int, flags: float, props: Array, person_seed: float, far: float) -> Node3D:
+	if off or not _prepared or not _figures.has(figure) or not _figures[figure].has("parts"): return null
+	var entry: Dictionary = _figures[figure]; var root := Node3D.new(); var box := AABB(Vector3(-1.2, -.5, -1.2), Vector3(2.4, 3.2, 2.4))
+	var alone := [{at = Vector3.ZERO, yaw = 0.0, scale = 1.0, custom = Color(person_seed, 0, _with_props(pose, props), 1.0 + flags)}]
+	for part: Dictionary in entry.parts:
+		for level in 3:
+			var node := _batch(part.meshes[level], part.material, part.pose, alone, Vector3.ZERO, box)
+			node.visibility_range_begin = [0.0, NEAR, MID][level]; node.visibility_range_end = [NEAR, MID, far][level]
+			if level == 2: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(node)
+	for prop: String in props:
+		var node := _batch(entry.props[prop], entry.prop_material, entry.pose, alone, Vector3.ZERO, box)
+		node.visibility_range_end = minf(far, 400.0); node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(node)
+	return root
+
+## The pose as the new people's shader has it: whoever stands or walks with something in the hand (HOLD, CARRY in line_people.gdshaderinc).
+static func _with_props(pose: int, props: Array) -> float:
+	if pose == STAND and ("stick" in props or "bar" in props): return 10.0
+	if pose == STAND and ("hammer" in props or "lamp" in props): return 11.0
+	return float(pose)
 
 static func _batch(mesh: Mesh, material: Material, pose: Transform3D, members: Array, middle: Vector3, box: AABB) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()

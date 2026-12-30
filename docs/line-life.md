@@ -89,6 +89,10 @@ wet as on the platforms.
   shader moves them exactly as it moves that arm or head, so a flag stays in the hand
   whatever the arm does. Each is modelled in the pose it is used in and taken back to the
   rest pose through the inverse of the shader's arm (`arm_posed`, `arm_rest`).
+- **Since 29 December 2026 the people are the new ones** (`docs/people.md`, "Beside the line"): a head and an outfit, two nodes a level where
+  there was one, on `passenger_line.gdshader`; what they do and when is `line_people.gdshaderinc`, by the same rules and the same
+  instance data as before. Props hang on the bone of the hand. The above is for `TRAIN_GAME_OLD_PEOPLE=1` and for figures without
+  clothes of their own yet (the schoolboy). `somebody()` gives one of them alone: the gangs at the temporary speed restrictions (`work_sites.gd`).
 - **Animals** (`scenery_line_life.py`): chains of metaballs along the bones, meshed and
   reduced (cow 1176 triangles, buffalo 1208, goat 796, dog 656, hen 372), with plain horns,
   ears and combs; a roadster bicycle (644; on its stand, and with the stand up for a rider),

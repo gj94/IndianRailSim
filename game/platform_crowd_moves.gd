@@ -165,7 +165,7 @@ func add(id: int, figure: int, road: String, seated: bool, open: bool, home: Vec
 	p.out = Vector3(away.x, 0, away.z).normalized()
 	p.along = Vector3(onward.x, 0, onward.z).normalized()
 	p.person_seed = Figures.seed_of(id)
-	p.skirt = Figures.wears_skirt(Figures.PEOPLE[figure])
+	p.skirt = Figures.skirted(Figures.PEOPLE[figure], id)
 	p.r = fposmod(p.person_seed * 53.9 + .17, 1.0)
 	p.r2 = fposmod(p.person_seed * 87.1 + .61, 1.0)
 	p.at = p.home_at; p.place = home; p.fwd = p.home_face

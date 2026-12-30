@@ -1,0 +1,129 @@
+{
+ "garment": "sari",
+ "skirted": true,
+ "neck": "blouse",
+ "ages": [
+  "middle",
+  "old"
+ ],
+ "sets": [
+  {
+   "a": [
+    "sari_buta",
+    "6b2430"
+   ],
+   "c": [
+    "handloom",
+    "5d4322"
+   ]
+  },
+  {
+   "a": [
+    "sari_floral",
+    "2f4d42"
+   ],
+   "c": [
+    "crepe",
+    "3c3440"
+   ]
+  },
+  {
+   "a": [
+    "sari_check",
+    "8a7a5c"
+   ],
+   "c": [
+    "handloom",
+    "5a2630"
+   ]
+  },
+  {
+   "a": [
+    "sari_plain",
+    "4a5a78"
+   ],
+   "c": [
+    "crepe",
+    "93763f"
+   ]
+  },
+  {
+   "a": [
+    "sari_floral",
+    "7d4a5c"
+   ],
+   "c": [
+    "crepe",
+    "3c3440"
+   ]
+  },
+  {
+   "a": [
+    "sari_buta",
+    "2e4a3a"
+   ],
+   "c": [
+    "handloom",
+    "5d4322"
+   ]
+  },
+  {
+   "a": [
+    "sari_check",
+    "4f6672"
+   ],
+   "c": [
+    "handloom",
+    "5a2630"
+   ]
+  },
+  {
+   "a": [
+    "sari_plain",
+    "8c5a3c"
+   ],
+   "c": [
+    "crepe",
+    "93763f"
+   ]
+  },
+  {
+   "a": [
+    "sari_floral",
+    "8e8468"
+   ],
+   "c": [
+    "crepe",
+    "3c3440"
+   ]
+  },
+  {
+   "a": [
+    "sari_silk",
+    "5e2440"
+   ],
+   "c": [
+    "satin",
+    "8f7436"
+   ]
+  }
+ ],
+ "sit": true,
+ "sex": "w",
+ "tris": [
+  14120,
+  5243,
+  1918,
+  447
+ ],
+ "min": [
+  -0.3372,
+  0.0005,
+  -0.5345
+ ],
+ "max": [
+  0.3015,
+  1.0264,
+  0.2201
+ ]
+}

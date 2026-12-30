@@ -339,6 +339,9 @@ func test_people_behind_the_shut_doors_stand_on_the_other_side_inside_the_body()
 ## the camera, holds their doors open, seats the crew, stands the guard at the rear with his
 ## flag, and lets everything go again when the camera is far away.
 func test_the_manager_peoples_a_train_near_the_camera_and_lets_it_go_far_away():
+	# (The night is everybody's: test_day_night.gd before this one leaves it dark, and the guard shows his lamp.)
+	var night_before: float = Life.NightLights._night
+	Life.NightLights._night = 0.0
 	var world := RailWorld.new()
 	world.graph.add_node("a", Vector3.ZERO)
 	world.graph.add_node("b", Vector3(3000, 0, 0))
@@ -415,6 +418,7 @@ func test_the_manager_peoples_a_train_near_the_camera_and_lets_it_go_far_away():
 			var portal = view.passenger_portals[pair[0]]
 			var reach: PackedInt32Array = Life.door_meshes(portal, pair[1], view.cars[pair[0]])
 			if Vector4(portal.meshes[reach[0]].get_instance_shader_parameter("passenger_openings")).y != 0.0: failure = "a door left open on a train out of sight"
+	Life.NightLights._night = night_before
 	holder.queue_free()
 	return true if failure.is_empty() else failure
 
@@ -444,9 +448,10 @@ func test_two_talking_at_a_door_face_each_other_and_share_a_turn():
 ## Somebody at a door is drawn from wherever the coach is first seen: no gap between two levels of detail, before
 ## and after the finer figures are made. (The engine shows a hidden node only a margin inside its range.)
 func test_no_gap_between_the_figures_levels() -> Variant:
-	for style in [0,1,2]:
+	for each in 6:
+		var style:=each%3
 		var parent:=Node3D.new()
-		var set_: Dictionary=Life.batch(parent,"pax_elder_mundu",[{pose=Transform3D.IDENTITY,seed=.3,rank=.1}],90.0,style)
+		var set_: Dictionary=Life.batch(parent,"pax_elder_mundu" if each<3 else "head_w01",[{pose=Transform3D.IDENTITY,seed=.3,rank=.1}],90.0,style)
 		for round in 2:
 			for step in range(1,880):
 				var d:=step*.1;var drawn:=0
@@ -456,7 +461,7 @@ func test_no_gap_between_the_figures_levels() -> Variant:
 					if near_enough and d<node.visibility_range_end-end_margin+.001:drawn+=1
 				if drawn==0:
 					parent.free()
-					return "style %d: nobody drawn at %.1f m" % [style,d]
+					return "%s, style %d: nobody drawn at %.1f m" % [set_.kind,style,d]
 			Life.finer(set_)
 		parent.free()
 	return true
@@ -464,4 +469,66 @@ func test_no_gap_between_the_figures_levels() -> Variant:
 func test_off_switch_is_read_once():
 	# The switch is a static read at load: the variable exists and is a bool either way.
 	if typeof(Life.enabled) != TYPE_BOOL: return "no off switch"
+	return true
+
+## The new people at a door have their hand round the rail that is there, whatever their size, and their feet on the floor inside.
+func test_a_hand_at_the_door_is_on_the_rail():
+	var catalog := _catalog(); var ways := {}
+	for model: String in ["icf_sl", "lhb_gs", "ab2_gs", "ir_antyodaya_gs", "icf_3a"]:
+		var rails: Vector2 = Life.RAILS[model.get_slice("_", 0)]
+		for index in 60:
+			for ahead in [-1.0, 1.0]:
+				var plan: Dictionary = Life.plan_car("S091", index, model, catalog[model].passengers, ahead, 0, 0, index % 3 == 0)
+				for who: Dictionary in plan.standers + plan.steps:
+					if str(who.way) == "": continue
+					ways[who.way] = true
+					var hand: Vector3 = (who.pose as Transform3D) * Life.Figures.People.Motion.rail_point("w" if who.kind.begins_with("woman") else ("c" if who.kind == "school_boy" else "m"), who.way, who.seed)
+					var door: Dictionary = {}
+					for d: Dictionary in Life.doors_of(model):
+						if signf(d.x) == plan.side and (door.is_empty() or absf(d.z - hand.z) < absf(door.z - hand.z)): door = d
+					var off := Vector2(absf(hand.x) - absf(door.x) - rails.y, absf(hand.z - door.z) - rails.x)
+					if off.length() > .01: return "%s car %d %s: the hand is %s from the rail" % [model, index, who.way, off]
+					if hand.y < Life.door_floor(model) + .3 or hand.y > Life.door_floor(model) + 1.6: return "%s: a hand %.2f m over the floor" % [who.way, hand.y - Life.door_floor(model)]
+					if int(who.get("talks", 0)) != 0: return "somebody talks with a hand on the rail"
+	for way in ["door_rail_L", "door_rail_R", "door_lean_L", "door_lean_R", "door_step_L", "door_step_R"]:
+		if not ways.has(way): return "nobody stands as " + way
+	return true
+
+func test_a_vehicle_needs_few_batches_of_new_people():
+	if not Life.Figures.People.on: return true
+	var people := []
+	for n in 40: people.append({pose = Transform3D.IDENTITY, kind = ["man_mundu", "woman_sari", "woman_churidar", "woman_bag", "man_trousers"][n % 5], seed = fposmod(n * .618, 1.0), rank = .5})
+	var pieces: Dictionary = Life.by_piece(people, true, 2, 2); var fits := 0; var heads := 0; var there := 0
+	for name: String in pieces:
+		fits += int(name.begins_with("fit_")); heads += int(name.begins_with("head_") and not "_cut" in name)
+		if not name.begins_with("head_"): there += pieces[name].size()
+	if fits > 3 or heads > 3: return "%d outfits and %d heads" % [fits, heads]     # (two, and one more for a sex that is not there yet)
+	return there == 40 or "%d of 40 people have clothes" % there
+
+## Loose hair and what is in somebody's hands cost a batch only for whoever is close.
+func test_small_pieces_are_for_near_by_only():
+	var People := Life.Figures.People
+	if not People.any(): return true
+	var kinds := ["thing_1_m"]
+	for name: String in People.all_pieces(): if name.ends_with("_cut"): kinds.append(name); break
+	for kind: String in kinds:
+		for style in 3:
+			var parent := Node3D.new(); var set_: Dictionary = Life.batch(parent, kind, [{pose = Transform3D.IDENTITY, seed = .3, rank = .1}], Life.WINDOW_RANGE, style)
+			Life.finer(set_)
+			var far: bool = set_.nodes.size() != 1 or set_.nodes[0].visibility_range_end > 15.0
+			parent.free()
+			if far: return "%s, style %d is drawn from far off" % [kind, style]
+	return true
+
+## Without the figures' shader somebody is white and stands as they were modelled.
+func test_everybody_on_a_train_is_drawn_with_the_shader_of_people():
+	for kind: String in ["pax_man_trousers", "head_w01", "fit_churidar01", "fit_churidar01_sit"]:
+		for style in 3:
+			var parent := Node3D.new()
+			var set_: Dictionary = Life.batch(parent, kind, [{pose = Transform3D.IDENTITY, seed = .3, rank = .1}], 240.0, style)
+			Life.finer(set_)
+			for node: MultiMeshInstance3D in set_.nodes:
+				var material: Material = node.material_override if node.material_override != null else node.multimesh.mesh.surface_get_material(0)
+				if not material is ShaderMaterial or (material as ShaderMaterial).shader == null: parent.free(); return "%s, style %d is drawn without the people's shader" % [kind, style]
+			parent.free()
 	return true

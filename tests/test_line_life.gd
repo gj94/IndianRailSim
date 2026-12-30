@@ -2,6 +2,7 @@ extends RefCounted
 ## People and animals beside the line (game/line_life.gd, docs/line-life.md) on a straight
 ## double line across 25 tiles (13 km) with a station, houses and paddy.
 const LineLife := preload("res://game/line_life.gd")
+const Motion := preload("res://game/passenger_motion.gd")
 const Details := preload("res://game/trackside_details.gd")
 const Pway := preload("res://game/pway_scenery.gd")
 const Chunk := preload("res://game/geographic_scenery_chunk.gd")
@@ -226,3 +227,36 @@ func test_a_prop_goes_back_to_the_rest_pose_and_out_again():
 	var hand := LineLife.arm_posed(Vector3(.235, .82, -.05), shoulder, elbow, Vector4(0, PI * .5, 0, 0), 1.0)
 	if absf(hand.y - shoulder.y) > .08 or hand.x < .6: return "Arm out: hand at %s" % hand
 	return true
+
+## The new people's hands are on what they work with (tools/blender/people/poses.py work_*, line_life.gd _hung_prop()).
+func test_new_people_have_their_tools_in_both_hands():
+	for sex: String in ["m", "w"]:
+		var hand := func(side: String, clip: String) -> Vector3: return Motion.bone_in(sex, "prop_" + side, clip).origin
+		var bar: Vector3 = hand.call("R", "work_bar") - hand.call("L", "work_bar")
+		if Vector2(bar.x, bar.z).length() > .03 or bar.y < .15: return "%s: the hands on the bar are %s apart" % [sex, bar]
+		var right: Vector3 = hand.call("R", "work_sweep"); var apart: Vector3 = hand.call("L", "work_sweep") - right; var along := Vector3(0, -.722, -.692)
+		if (apart - along * apart.dot(along)).length() > .04: return "%s: the left hand is %.3f m off the broom" % [sex, (apart - along * apart.dot(along)).length()]
+		if hand.call("R", "work_field").y > .8: return "%s: nobody works in the field with a hand at %s" % [sex, hand.call("R", "work_field")]
+		for side in ["L", "R"]:
+			var grip: Vector3 = hand.call(side, "sit_ride")
+			if grip.distance_to(Vector3(.235 if side == "R" else -.235, .53, -.50)) > .06: return "%s: a rider's hand %s at %s" % [sex, side, grip]
+	return true
+
+func test_new_people_stand_beside_the_line():
+	const People := preload("res://game/passenger_people.gd")
+	if not People.on or not People.any(): return true
+	LineLife.prepare()
+	var new_ones := 0
+	for figure: String in LineLife._figures:
+		var entry: Dictionary = LineLife._figures[figure]
+		if not entry.has("parts"):
+			if not figure.ends_with("school_boy"): return "%s is still an old figure" % figure
+			continue
+		new_ones += 1
+		if entry.parts.size() != 2: return "%s is not a head and an outfit" % figure
+		if not figure.begins_with("seated:") and entry.props.size() != LineLife.PROPS.size(): return "%s lacks a prop" % figure
+		# (Their clips are their own: a list shared with the passengers made those on the floor stoop as in a field.)
+		var theirs: PackedVector4Array = People.piece(entry.wears[1]).material.get_shader_parameter("pose_clip")
+		if theirs == entry.parts[1].material.get_shader_parameter("pose_clip"): return "%s shares its clips with the passengers" % figure
+	if new_ones < 8: return "%d new people beside the line" % new_ones
+	return true if LineLife.somebody("man_trousers", LineLife.GANG, LineLife.HIVIS, ["helmet", "bar"], .3, 900.0) != null else "nobody for the work sites"

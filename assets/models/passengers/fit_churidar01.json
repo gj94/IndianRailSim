@@ -1,0 +1,169 @@
+{
+ "garment": "churidar",
+ "skirted": true,
+ "neck": "round",
+ "ages": [
+  "young",
+  "middle"
+ ],
+ "sets": [
+  {
+   "a": [
+    "kurta_flowers",
+    "2f6467"
+   ],
+   "b": [
+    "knit",
+    "ece4d0"
+   ],
+   "c": [
+    "dupatta",
+    "d9cba6"
+   ]
+  },
+  {
+   "a": [
+    "kurta_block",
+    "6b3a55"
+   ],
+   "b": [
+    "knit",
+    "e9e2d2"
+   ],
+   "c": [
+    "dupatta_dyed",
+    "6b3a55"
+   ]
+  },
+  {
+   "a": [
+    "kurta_dots",
+    "7c5a3a"
+   ],
+   "b": [
+    "knit",
+    "2b2a2d"
+   ],
+   "c": [
+    "dupatta",
+    "3a3336"
+   ]
+  },
+  {
+   "a": [
+    "kurta_trellis",
+    "4d6a86"
+   ],
+   "b": [
+    "knit",
+    "f0ebdf"
+   ],
+   "c": [
+    "dupatta",
+    "cfd4cf"
+   ]
+  },
+  {
+   "a": [
+    "handloom",
+    "8a7c56"
+   ],
+   "b": [
+    "knit",
+    "4a2f2a"
+   ],
+   "c": [
+    "dupatta_dyed",
+    "6a3b32"
+   ]
+  },
+  {
+   "a": [
+    "kurta_flowers",
+    "9a5f62"
+   ],
+   "b": [
+    "knit",
+    "efe7d8"
+   ],
+   "c": [
+    "dupatta",
+    "dbc8b4"
+   ]
+  },
+  {
+   "a": [
+    "kurta_block",
+    "55704f"
+   ],
+   "b": [
+    "knit",
+    "e8dfc8"
+   ],
+   "c": [
+    "dupatta",
+    "d8cda6"
+   ]
+  },
+  {
+   "a": [
+    "kurta_dots",
+    "3e4766"
+   ],
+   "b": [
+    "knit",
+    "d9d3c6"
+   ],
+   "c": [
+    "dupatta_dyed",
+    "3e4766"
+   ]
+  },
+  {
+   "a": [
+    "kurta_flowers",
+    "c9b98f"
+   ],
+   "b": [
+    "knit",
+    "6d4238"
+   ],
+   "c": [
+    "dupatta",
+    "8d5a48"
+   ]
+  },
+  {
+   "a": [
+    "kurta_trellis",
+    "6d5a78"
+   ],
+   "b": [
+    "knit",
+    "e6dfd3"
+   ],
+   "c": [
+    "dupatta_dyed",
+    "7d6a88"
+   ]
+  }
+ ],
+ "sit": false,
+ "sex": "w",
+ "tris": [
+  14934,
+  5079,
+  1908,
+  406
+ ],
+ "min": [
+  -0.3072,
+  0.0005,
+  -0.1869
+ ],
+ "max": [
+  0.3015,
+  1.3082,
+  0.1121
+ ]
+}

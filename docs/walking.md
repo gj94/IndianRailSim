@@ -364,3 +364,8 @@ same head-out shortcut again returns inside. Both views use the exact row and
 carriage, follow its motion, and account for reversed coaches. D-pad up/down
 continues through coaches standing, and holding Left/Right returns to pilot. Save/load preserves
 the selected seat and side, including its AI control lock.
+
+**The surface is worked out on a thread of its own** (`station_walk.gd`): nothing there may make a label and free it again. The main thread
+lays a new label's words out from its message queue, and a label freed meanwhile stops the game ("Index p_index = 0 is out of bounds",
+found 31 December 2026, in the game since R137). A recorder draws with no root, and then no lettering is made. Sections built on threads
+keep their labels and are freed on the main thread: those are safe.

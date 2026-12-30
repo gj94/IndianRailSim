@@ -95,6 +95,8 @@ along the trains at the main platform.
   became a uniform with the old value as its default, so everybody else is drawn exactly as
   before; the master's holds the flag out, a porter's and a snack seller's reaches up to the
   load on the head. `hand()` works out where that puts a fist, as the shader turns the arm.
+  **Since 29 December 2026** all of them are the new people (`docs/people.md`, "People who work"); the above is what is
+  drawn with `TRAIN_GAME_OLD_PEOPLE=1`, and for a role whose clothes are not made yet.
 - `game/platform_life_props.gd` + `game/shaders/platform_life_prop.gdshader` — flag, lamp, tea
   can, bucket of bottles, basket, head load, glass, dog asleep, dog on its feet, crow, parcel trolley, refreshment trolley, water tap, sleeper, moths, clock hand, fan rotor: made in code
   (36-1014 triangles, vertex colours, no textures), one material. The shader flutters the

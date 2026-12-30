@@ -136,9 +136,15 @@ static func warm() -> void:
 ## manager's queue of batches) and arrives in `sets` a frame or two later.
 static func guard(parent: Node3D, who: Dictionary, jobs: Array) -> Dictionary:
 	var kind_name: String = Figures.kind(who.kind, false)
-	var sets := []
-	jobs.append([parent, kind_name, [{pose = who.pose, seed = who.seed, rank = 0.0, holds = 0}], REACH, true, sets, 3])
-	var hold: Dictionary = Figures.hold_point(kind_name, float(who.seed))
+	var sets := []; var hold := {}; var person_seed := float(who.seed)
+	var uniform: Dictionary = Figures.People.crew("guard", int(person_seed * 9973.0), false)
+	if uniform.is_empty():
+		jobs.append([parent, kind_name, [{pose = who.pose, seed = who.seed, rank = 0.0, holds = 0}], REACH, true, sets, 3])
+		hold = Figures.hold_point(kind_name, person_seed)
+	else:
+		person_seed = uniform.seed
+		for name: String in uniform.pieces: jobs.append([parent, name, [{pose = who.pose, seed = person_seed, rank = 0.0, holds = 0}], REACH, true, sets, 3])
+		hold = Figures.People.Motion.hold_point(Figures.People.info(uniform.pieces[0]), false, person_seed)
 	var hand: Transform3D = (who.pose as Transform3D) * Transform3D(Basis.IDENTITY, hold.hand)
 	var flag := MeshInstance3D.new()
 	flag.name = "GuardFlag"
@@ -158,7 +164,7 @@ static func guard(parent: Node3D, who: Dictionary, jobs: Array) -> Dictionary:
 	lamp.visible = false
 	lamp.extra_cull_margin = 1.0
 	parent.add_child(lamp)
-	return {sets = sets, applied = 0, seed = float(who.seed), flag = flag, lamp = lamp, showing = 0}
+	return {sets = sets, applied = 0, seed = person_seed, flag = flag, lamp = lamp, showing = 0}
 
 ## 0 nothing in the hand, 1 the flag, 2 the lamp. `through`: the train is running through a
 ## station, where the guard and the station staff exchange all-right signals at any speed.

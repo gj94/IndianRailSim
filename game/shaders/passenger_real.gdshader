@@ -23,7 +23,7 @@ shader_type spatial;
 //      comes (they lean away, chin down), whole while it runs past and its air pulls at cloth and
 //      hair (platform_crowd_moves.gd),
 //      plus 65536 for someone under a station roof (roof_bounce.gdshaderinc)
-// Everything is keyed to simulation_time, so pause freezes people.
+// Everything is keyed to passenger_clock (one value for everybody, passenger_figures.gd set_time()), so pause freezes people.
 // Light (light() below): wrapped diffuse, so cloth and skin take light softly round to their
 // sides, and a share of every light comes back from the ground and the things around, so the
 // face of someone whose lamp is behind them can still be read. Nothing glows.
@@ -36,7 +36,7 @@ render_mode cull_disabled;
 #include "res://game/shaders/weather_ground.gdshaderinc"
 #include "res://game/shaders/roof_bounce.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform float simulation_time = 0.0;
+global uniform float passenger_clock;
 uniform bool seated = false;
 uniform vec2 hip = vec2(0.91, 0.0);          // y, z of the hip joints
 uniform float knee_y = 0.5;
@@ -138,7 +138,7 @@ void vertex() {
 	float attends = step(1.5, flags);
 	fade = flags - 2.0 * attends;
 	float talks = talk_a + talk_b;
-	float t = simulation_time;
+	float t = passenger_clock;
 	vec3 v = VERTEX;
 	vec3 n = NORMAL;
 	float code = COLOR.g * 5.0;

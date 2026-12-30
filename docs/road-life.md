@@ -33,7 +33,7 @@ no script, no material per vehicle or person. `TRAIN_GAME_NO_ROAD_LIFE=1` (read 
 | **Cyclists** (a new vehicle kind, `cycle`): at the tarmac's edge at 12-17 km/h, unlit at night | Roads 5 m wide or more | Unseen by motor traffic, which passes them (they ride clear of a car's path on those roads) |
 | **Bus stops**: 2-6 people wait on the verge (by the hour), turned to the road and the way the bus comes. KSRTC and private buses pull to the edge and call (about three in ten run by), stand 4-14 s while those waiting walk to the front door one after another, and go; traffic waits behind | A stop each way on the longer pieces of bus roads (district road and up, 5 m or wider), the two a little apart, clear of crossings | `road_traffic_lanes.gd` `_bus_stops()` (the same piece always has the same stops), `road_life_sim.gd` `_halt()`, `_bus_stops()` |
 | **Before the shops**: motorcycles aslant in a row, by ones to threes (a riderless kind, `parked_bike`); two people talking, someone at a counter; a rank of three or four autos at the kerb; here and there a **goods lorry at the road's edge with two men at its tailboard**, which traffic goes round on its own side of the road and people on foot between it and the traffic | Where `kerala_towns.gd` builds its shop rows without gaps (town cores), roads on the ground | `road_traffic_lanes.gd` `_parked()`, `road_life_sim.gd` `_park()`, `_write_parked()` |
-| **Riders** of motorcycles, scooters and bicycles rounded (trunk, limbs), no longer boxes | Everywhere | `road_life.gd` `torso()`, `limb()` |
+| **Riders** of motorcycles, scooters and bicycles, and the drivers of auto-rickshaws, are the new passengers (29 December 2026), as near as the near machine is drawn (70-80 m): hands on the grips, the left foot down when they wait, helmets open in front; half the scooters are ridden by women. They are drawn with the machine's own instance data. Farther off, and with `TRAIN_GAME_OLD_PEOPLE=1`, the rounded shapes of before | Everywhere | `road_life.gd` `RIDERS`, `riders()`, `helmet_mesh()`; `shaders/bike_people.gdshaderinc`; clips `sit_moto`, `sit_scoot`, `sit_ride` of `tools/blender/people/poses.py` |
 
 People beside the road and parked things stand on the ground there, not at the road's
 height (`road_traffic_lanes.gd` `_verges()`: the rendered ground 0.6 m beyond the tarmac at
@@ -63,6 +63,7 @@ a step and uploaded every non-empty MultiMesh buffer. Now (with road life) it is
 walker on along its own heading by its speed times the traffic seconds since the step
 (`run_age`; the speed rides in the instance data's spare bits: `road_vehicle.gdshader`,
 `road_vehicle_glow.gdshader`; for the people a copy of `passenger_real.gdshader`'s text
+(old figures; the new people have `passenger_road.gdshader`)
 with two additions, made at start by `road_life.gd` `people_material()`, so that shader
 stays read-only). A frame that starts no step sets five shader values and returns. The
 worker's own load falls by the same factor (it was 2-13 ms of a core every frame in
@@ -181,3 +182,6 @@ same views.) Within the night's budget (+120 draws, +0.8 M primitives).
   too dark to judge the queue); the look of the queue from a passenger seat (the
   `passenger:middle` view looks down the coach); roads on the Kozhikode, Kottayam and
   Palakkad lines beyond lc#138 (Kottayam line), though nothing is particular to a line.
+
+**The new people on the roads, 4K, High, one run each (30 December 2026), GPU median new / old:** lc#138 from the road 10.56 / 10.05 ms,
+from the cab 11.38 / 11.31; lc#20 from the road 12.31 / 11.73, from the cab 12.75 / 12.38; open line between KYJ and OCR 14.04 / 14.28.

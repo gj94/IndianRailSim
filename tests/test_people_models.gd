@@ -79,6 +79,8 @@ func test_level_of_detail_follows_distance_with_slack():
 	Figures.detail=.5
 	var half:=Figures.lod_for(Figures.LOD_NEAR*.6)
 	Figures.detail=1.0
+	# The new people have levels of their own.
+	if Figures.lod_for(Figures.LOD_NEAR_NEW-.5,-1,true)!=0 or Figures.lod_for(Figures.LOD_NEAR_NEW+1,-1,true)!=1 or Figures.lod_for(Figures.LOD_MID_NEW+1,-1,true)!=2 or Figures.lod_for(Figures.LOD_FAR_NEW+1,-1,true)!=Figures.FAR or Figures.lod_for(Figures.LOD_FAR_NEW+1,2,true)!=2 or Figures.lod_for(Figures.LOD_FAR_NEW-.5,Figures.FAR,true)!=2 or Figures.lod_for(Figures.LOD_END+1,Figures.FAR,true)!=Figures.FAR or Figures.lod_for(Figures.LOD_END+1,-1,true)!=3:return "levels of the new people"
 	return true if half==1 else "detail option does not scale the distances"
 
 func test_gait_phase_follows_distance_not_time():
@@ -143,8 +145,8 @@ func test_waiting_crowd_view_sorts_people_into_levels():
 	for c in counts:total+=c
 	view.free()
 	if total!=40:return "people lost"
-	# 8 m apart: full to LOD_NEAR (16 m since the night of 10 December: 0-16 m), mid to 64 m, low to 240 m, the rest not drawn.
-	return true if counts==[3,6,22,9] else "census %s" % [counts]
+	# 8 m apart: full to 16 m, mid to 64 m, low to 240 m, the rest not drawn (a view not built yet counts by the old people's levels).
+	return true if counts==[3,6,22,9,0] else "census %s" % [counts]
 
 # ---- second pass, 10 December 2026: planted feet setting off, corners, pairs, umbrellas, what some wear
 func test_feet_stay_planted_setting_off_and_stopping():

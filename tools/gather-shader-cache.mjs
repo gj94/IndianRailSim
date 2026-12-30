@@ -62,6 +62,10 @@ const STARTS = [
   ['orange-rain', ['--dev-service=V010', '--dev-time=10:20', '--dev-view=cab', '--dev-weather=heavy'], 60],
   ['wag9-dawn', ['--dev-service=L024', '--dev-time=06:22', '--dev-view=cab', '--dev-weather=light'], 45],
   ['wag12-night', ['--dev-service=L009', '--dev-time=01:35', '--dev-view=cab', '--dev-weather=stormy'], 45],
+  // The people of a full platform, seen on foot and from a train that comes in, by day and under lamps with umbrellas.
+  ['platform-day', ['--dev-time=08:40', '--dev-view=platform:ERS:1', '--dev-weather=clear'], 60],
+  ['platform-night-rain', ['--dev-time=20:40', '--dev-view=platform:ERS:1', '--dev-weather=heavy'], 60],
+  ['arrival-looking-back', ['--dev-service=K1', '--dev-time=09:05', '--dev-view=headout:back', '--dev-weather=clear'], 60],
   // Chaos mode draws all of its things once behind the loading screen (game/chaos_view.gd prepare()).
   ['chaos-day', ['--dev-service=K1', '--dev-time=07:40', '--dev-view=outside', '--dev-weather=clear', '--dev-chaos-now=flood@2000'], 90],
   ['chaos-night-rain', ['--dev-service=S141', '--dev-time=22:27', '--dev-view=cab', '--dev-weather=heavy', '--dev-chaos-now=works@2500'], 90],

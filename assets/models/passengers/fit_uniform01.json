@@ -1,0 +1,108 @@
+{
+ "skirted": false,
+ "neck": "collar",
+ "garment": "uniform",
+ "ages": [
+  "young"
+ ],
+ "sets": [
+  {
+   "a": [
+    "uniform_check",
+    "b9c6d8"
+   ],
+   "b": [
+    "twill",
+    "2c3650"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "e6e6e2"
+   ],
+   "b": [
+    "twill",
+    "33405c"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "dfe5ea"
+   ],
+   "b": [
+    "twill",
+    "4a4e54"
+   ]
+  },
+  {
+   "a": [
+    "uniform_check",
+    "cdbfae"
+   ],
+   "b": [
+    "twill",
+    "5b3530"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "ece3cc"
+   ],
+   "b": [
+    "twill",
+    "6a4a32"
+   ]
+  },
+  {
+   "a": [
+    "uniform_check",
+    "aebfae"
+   ],
+   "b": [
+    "twill",
+    "2e4438"
+   ]
+  },
+  {
+   "a": [
+    "shirt_plain",
+    "c4d3e2"
+   ],
+   "b": [
+    "twill",
+    "2a2f3e"
+   ]
+  },
+  {
+   "a": [
+    "uniform_check",
+    "c9b3b3"
+   ],
+   "b": [
+    "twill",
+    "4c2c34"
+   ]
+  }
+ ],
+ "sit": false,
+ "sex": "c",
+ "tris": [
+  14498,
+  5187,
+  1942,
+  436
+ ],
+ "min": [
+  -0.3017,
+  0.0005,
+  -0.1802
+ ],
+ "max": [
+  0.3017,
+  1.2927,
+  0.216
+ ]
+}

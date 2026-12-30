@@ -28,7 +28,7 @@ func remember(key: String, seed_value: int, berth: Dictionary, completed: float,
 	# People do not all walk at one speed, or along one line.
 	var person_seed:=Figures.seed_of(seed_value)
 	departures[key]={id=seed_value,nav=berth.nav,point=berth.queue,born=completed,updated=now,leaves=maxf(completed+SEEN,now-FADING*.5),going=false,turn=0.0,turns_until=0.0,stopped=0.0,tries=0,walk=0.0,travelled=0.0,cycles=0.0,
-		speed=.95+.5*fposmod(person_seed*5.3,1.0),lane=fposmod(person_seed*9.7,1.0),skirt=Figures.wears_skirt(Figures.rider(seed_value))}
+		speed=.95+.5*fposmod(person_seed*5.3,1.0),lane=fposmod(person_seed*9.7,1.0),skirt=Figures.skirted(Figures.rider(seed_value),seed_value)}
 
 ## Everybody walking away, as they stand now. Each one's way is worked out a tenth of a second ahead, at their own
 ## moments, and between two such places they go straight: worked out in every frame it was 3 ms for a full platform.

@@ -81,7 +81,12 @@ func setup(v) -> void:
 	pool_material=ShaderMaterial.new();pool_material.shader=glow_material.shader;pool_material.set_shader_parameter("pool",true)
 	for kind: String in Vehicles.ORDER:
 		var meshes: Dictionary=Vehicles.meshes(kind)
-		near_nodes.append(_multimesh("Traffic_"+kind,meshes.near,body_material,true))
+		var riders: Array=RoadLife.riders(kind) if RoadLife.enabled else []
+		near_nodes.append(_multimesh("Traffic_"+kind,meshes.near if riders.is_empty() else meshes.bare,body_material,true))
+		var on_it:=[]
+		for one: Dictionary in riders:
+			on_it.append(_multimesh("Riders_"+one.name,one.mesh,one.material,true));_rider_materials.append([one.material,near_nodes.size()-1])
+		_riders.append(on_it)
 		far_nodes.append(_multimesh("TrafficFar_"+kind,meshes.far,body_material,false))
 	glow_node=_multimesh("TrafficGlow",_flare_mesh(),glow_material,false)
 	pool_node=_multimesh("TrafficHeadlightPools",_pool_mesh(),pool_material,false)
@@ -90,15 +95,28 @@ func setup(v) -> void:
 	var spray_material:=ShaderMaterial.new();spray_material.shader=load("res://game/shaders/road_vehicle_spray.gdshader")
 	spray_node=_multimesh("TrafficSpray",_flare_mesh(),spray_material,false)
 	if RoadLife.enabled:
+		var looks:=RoadLife.looks()
 		for k in RoadLife.FIGURES.size():
+			if not looks[k].is_empty():
+				# A new person: the outfit where the old figure was, the head beside it with the same data.
+				for name: String in [looks[k][1],looks[k][0]]:
+					var piece: Dictionary=RoadLife.road_piece(name,k)
+					sim.figure_poses[k]=piece.pose
+					_people_materials.append([piece.material,k])
+					var into:=people_nodes if name==looks[k][1] else _heads
+					into.append(_multimesh("RoadPeople_"+name,piece.meshes[1],piece.material,false))
+					into.append(_multimesh("RoadPeopleFar_"+name,piece.meshes[2],piece.material,false))
+				if k==RoadLife.GATEMAN:sim.gate_hand=RoadLife.People.Motion.hold_point(RoadLife.People.info(looks[k][0]),false,RoadLife.GATEMAN_SEED).hand
+				continue
+			_heads.append(null);_heads.append(null)
 			var figure: Dictionary=Figures.figure(Figures.kind(RoadLife.FIGURES[k],false))
 			sim.figure_poses[k]=figure.pose
 			var material: ShaderMaterial=RoadLife.people_material(figure.material,figure.pose)
-			_people_materials.append(material)
+			if material!=null:_people_materials.append([material,k])
 			people_nodes.append(_multimesh("RoadPeople_"+RoadLife.FIGURES[k],figure.meshes[1],material,false))
 			people_nodes.append(_multimesh("RoadPeopleFar_"+RoadLife.FIGURES[k],figure.meshes[2],material,false))
 		_people_shown.resize(RoadLife.FIGURES.size())
-		sim.gate_hand=Figures.hold_point(Figures.kind(RoadLife.FIGURES[RoadLife.GATEMAN],false),RoadLife.GATEMAN_SEED).hand
+		if looks[RoadLife.GATEMAN].is_empty():sim.gate_hand=Figures.hold_point(Figures.kind(RoadLife.FIGURES[RoadLife.GATEMAN],false),RoadLife.GATEMAN_SEED).hand
 		var flag_material:=ShaderMaterial.new();flag_material.shader=load("res://game/shaders/road_life_flag.gdshader")
 		flag_node=_multimesh("RoadLifeFlags",RoadLife.flag_mesh(),flag_material,false)
 	v.root.add_child(self)
@@ -150,8 +168,11 @@ var _shown_clock:=0.0       # the clock of the picture in the MultiMeshes
 var _step_started:=-100000
 var _reset:=false
 var _age:=-1.0
-var _people_materials:=[]   # per figure: the roads' copy of its material (or null: its own)
+var _people_materials:=[]   # [material of the roads' own, which of RoadLife.FIGURES]
+var _heads:=[]              # of the new people, beside people_nodes (null: an old figure is whole)
 var _people_shown:=PackedInt32Array()
+var _riders:=[]             # of each kind, the nodes drawn with its near buffer: who rides it
+var _rider_materials:=[]    # [material, which kind]
 
 func _process(_delta: float) -> void:
 	if closing or world==null:return
@@ -303,8 +324,10 @@ func _run_on(age: float) -> void:
 		if _shown[base]>0:glow_material.set_shader_parameter("run_age",age)
 		if _shown[base+1]>0:pool_material.set_shader_parameter("run_age",age)
 		if _shown[base+3]>0:streak_material.set_shader_parameter("run_age",age)
-	for k in _people_shown.size():
-		if _people_shown[k]>0 and _people_materials[k]!=null:(_people_materials[k] as ShaderMaterial).set_shader_parameter("road_age",age)
+	for one: Array in _rider_materials:
+		if _shown.size()>0 and _shown[one[1]*2]>0:(one[0] as ShaderMaterial).set_shader_parameter("run_age",age)
+	for one: Array in _people_materials:
+		if _people_shown[one[1]]>0:(one[0] as ShaderMaterial).set_shader_parameter("road_age",age)
 
 ## One buffer each for the MultiMeshes; capacities only grow (the sim keeps to them).
 ## Straight to the renderer, and the shown count only when it changes: about one call a
@@ -339,18 +362,28 @@ func _upload() -> void:
 			if count>0:Figures.tick()   # the people's clock where no game keeps it (tools/look.gd)
 		else:data=sim.flags;count=sim.flag_count;unchanged=sim.same[4]
 		var node: MultiMeshInstance3D=_order[i]
+		var j:=i-near_nodes.size()*2-4
+		var head: MultiMeshInstance3D=_heads[j] if j>=0 and j<_heads.size() else null
 		if count==0:
-			if _shown[i]!=0:node.visible=false;_shown[i]=0
+			if _shown[i]!=0:
+				node.visible=false;_shown[i]=0
+				if head!=null:head.visible=false
+				if i<near_nodes.size()*2 and i%2==0:
+					for rider: MultiMeshInstance3D in _riders[i/2]:rider.visible=false
 			continue
 		if unchanged and _shown[i]==count:continue
-		var mm: MultiMesh=node.multimesh
 		var capacity:=data.size()/Sim.STRIDE
-		if mm.instance_count!=capacity:mm.instance_count=capacity;_shown[i]=-1
-		RenderingServer.multimesh_set_buffer(mm.get_rid(),data)
-		if _shown[i]!=count:
-			RenderingServer.multimesh_set_visible_instances(mm.get_rid(),count)
-			if _shown[i]<=0:node.visible=true
-			_shown[i]=count
+		if node.multimesh.instance_count!=capacity:_shown[i]=-1
+		var with: Array=[node] if head==null else [node,head]
+		if i<near_nodes.size()*2 and i%2==0:with=with+_riders[i/2]
+		for one: MultiMeshInstance3D in with:
+			var mm: MultiMesh=one.multimesh
+			if mm.instance_count!=capacity:mm.instance_count=capacity
+			RenderingServer.multimesh_set_buffer(mm.get_rid(),data)
+			if _shown[i]!=count:
+				RenderingServer.multimesh_set_visible_instances(mm.get_rid(),count)
+				if _shown[i]<=0:one.visible=true
+		_shown[i]=count
 var _order:=[]
 var _shown:=PackedInt32Array()
 ## The crossings near the camera: their state as the gates have it, and how far down

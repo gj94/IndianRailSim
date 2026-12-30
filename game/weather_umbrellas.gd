@@ -393,7 +393,8 @@ func _hold(id: int, at: Vector3, angle: float, rain_here: float, is_covered: boo
 	var grip_key := figure * 2 + (1 if seated else 0) + person * 64
 	if not _grips.has(grip_key):
 		if _grips.size() > 4000: _grips.clear()
-		_grips[grip_key] = Figures.hold_point(Figures.kind(Figures.PEOPLE[figure], seated and figure < Figures.RIDERS), Figures.seed_of(person))
+		var sits := seated and figure < Figures.RIDERS; var drawn: Array = Figures.parts(Figures.PEOPLE[figure], person, sits)
+		_grips[grip_key] = Figures.hold_point(drawn[0], Figures.seed_of(person)) if drawn.size() == 1 else Figures.People.Motion.hold_point(Figures.People.info(str(drawn[0]).trim_suffix("_sit")), sits, Figures.seed_of(person))
 	var grip: Dictionary = _grips[grip_key]
 	if carries == 0 and nu < MAX_UMBRELLAS:
 		# In the raised hand, leaning back over the holder's own head and a hand's breadth

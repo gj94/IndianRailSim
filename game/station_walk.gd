@@ -95,11 +95,11 @@ func _front(world, geo) -> void:
 		if not Building.replaces(plan.id):
 			record.box("", p + Vector3.UP * 3.0, Vector3(plan.footprint.x - 2.0, 6.0, plan.footprint.y - 2.0), Color.WHITE, plan.basis)
 			continue
-		var holder := Node3D.new()   # for the boards' lettering, which is not wanted here
 		var road: String = station.platform_tracks[0]
 		var floor_y: float = world.graph.position(road, preload("res://sim/berth_clearance.gd").heart(world.graph.edges[road])).y + 1.26
-		Building.draw_building(Building.Drawer.new(record, Transform3D(plan.basis, p)), holder, station, Building.style(station, plan.id), plan.footprint, clampf(floor_y - plan.building.y, .45, 2.2), hash(plan.id))
-		holder.free()
+		# No root, so no lettering. Never make labels here and free them: this runs on a thread, and the main thread lays a new
+		# label's words out from its message queue. Freed meanwhile, the game stops (docs/walking.md, 31 December 2026).
+		Building.draw_building(Building.Drawer.new(record, Transform3D(plan.basis, p)), null, station, Building.style(station, plan.id), plan.footprint, clampf(floor_y - plan.building.y, .45, 2.2), hash(plan.id))
 	add(record, "building")
 	record = Recorder.new(); record.sound = "stone"
 	var View := preload("res://game/station_precinct_view.gd")

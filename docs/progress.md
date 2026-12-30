@@ -1,9 +1,24 @@
+## 31 December 2026 - R138: new passengers
+
+- **Asked** (the user): "Our pax are looking worse than Roblox"; then build, commit and push.
+- **R138** is out locally and in the work repo: `docs/r138-release-notes.md`, `docs/builds.md`. Same day and simulation as R137; saves from R134 on load.
+- **Done:** 19 heads, 8 outfits, movements from recordings, seats measured in all 33 coaches, elbows kept inside them, crews, guard, station staff, riders on the roads (`docs/people.md`).
+  A crash on foot that R137 has too (`docs/walking.md`, last paragraph).
+- **The user should playtest:** the people from near, by day and at night: Ernakulam platform 1 at 18:30 (Humsafar) and 08:40 in rain; a ride among passengers in a second-class ICF coach (K1 09:05) and in a MEMU; heads out of the doors looking back along K1; the frame rate there.
+- **First to mend next:** short hair from right behind (a smooth cap with a hard edge); specks of skin through the back of a shirt; the ragged corner of the pink shirt; the oldest woman's hair nearly white at noon;
+  small gaps at churidar, sari and lungi in a stride; the children's grown-up faces; the chaos gang (`game/chaos/kit.gd`) still old.
+- **Open:** one crash from source on 30 December is not explained (`docs/builds.md`). While sections are built on threads, labels are set there and laid out on the main thread at the same time; no crash was seen from it in
+  120,000 labels, but a wrong-image error message comes only that way. Handing the settings to the main thread (a tried patch) would end it.
+- **Public repo** `gj94/IndianRailSim`: R138 too (the user, 31 December: "Push the public repo as well"), with three new pictures in `showcase/`.
+- **Still waiting from before:** thinning the platforms by the hour, the renderer's 1 to 3 ms while trains move, a stricter `gather-shader-cache.mjs --check`, freight trains.
+
 ## 29 December 2026 - R137: the day of 733 trains, a service of your own, stations on foot
 
 - **Asked** (the user): R137 waits until everything is in and comes on the evening of 29 December; "Play a custom service" on the journey page with a quick check only; the slowness at Shoranur; no stop overnight.
 - **R137** is out locally and in the work repo: `docs/r137-release-notes.md`, `docs/builds.md`. Saves from R134 to R136 load with their own day.
 - **The user should playtest:** a custom service from the journey page; a walk through Ernakulam, Shoranur or Thrissur over the footbridge and out to the front; a sleeper and an AC coach in rain, by day and at night; the orange Vande Bharat; a Humsafar beside the platform at 18:30.
-- **Public repo** `gj94/IndianRailSim`: still R135; newer only on the user's word.
+- **Public repo** `gj94/IndianRailSim`: R137 since the afternoon of 29 December (the user's word). Tried first as a fresh copy: import, 80 tests, one ride. Two tests of the announcements fail there, because the spoken clips are left out.
+- **Under way for R138** (the user: "Our pax are looking worse than Roblox"): the passengers are rebuilt from the start by several agents, heads and outfits apart, with cloth, skin and hair in maps, real bones and poses. Three people first, judged in the game's own light; then the whole set.
 - **For the next build:** thinning the platforms by the hour (02:30 is too busy), the renderer's 1 to 3 ms while trains move, the search of `gather-shader-cache.mjs --check` made stricter, `docs/walking.md` "Known".
 - **Newer than R136:** the timetable PC's day of 733 trains (merge 18f961fad of 68681b789, with both patches), announcements for it (5,285 clips), stations on foot and their furniture, sky and light, rain at the windows, custom service (`docs/custom-service.md`).
 - **The new day's checks** (`docs/whole-map/main-pc-733.md`), done: full suite (3,284 passed; the one failure was the missing voices, since spoken), seal, states in place; ten stretches that once stopped every second, step by step (`docs/performance.md`);

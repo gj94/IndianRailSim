@@ -66,11 +66,12 @@ func setup(w: RailWorld, coordinate_origin: Vector3, geo = null) -> void:
 		for f in [.12, .88]:
 			var spot := _cess(clearance, group.edges, s0 + length * f, 3.4, geo)
 			if spot.is_empty():continue
-			var lookout := _worker("pax_man_trousers", false, rng)
+			var lookout := _worker("pax_man_trousers", false, rng, true)
+			_place(node, lookout, anchor, spot.point, spot.inward)
+			if lookout.has_meta("alive"): continue
 			var flag := _flag()
 			flag.position = Vector3(.32, 1.0, 0)
 			lookout.add_child(flag)
-			_place(node, lookout, anchor, spot.point, spot.inward)
 			site.flags.append(flag)
 		sites.append(site)
 
@@ -122,7 +123,13 @@ func _person(kind: String) -> Mesh:
 		_people[kind] = mesh
 	return _people[kind]
 
-func _worker(kind: String, crouch: bool, rng: RandomNumberGenerator) -> Node3D:
+const LineLife := preload("res://game/line_life.gd")
+func _worker(kind: String, crouch: bool, rng: RandomNumberGenerator, lookout := false) -> Node3D:
+	# The new people do it themselves (docs/line-life.md): work with the bar, stand clear as the train comes, show the flag.
+	var alive := LineLife.somebody(kind.trim_prefix("pax_"), LineLife.LOOKOUT if lookout else LineLife.GANG, LineLife.HIVIS + LineLife.NIGHT + LineLife.RAIN, ["helmet", "red_flag", "umbrella"] if lookout else ["helmet", "bar", "umbrella"], rng.randf(), VIEW)
+	if alive != null:
+		alive.rotation.y = rng.randf_range(-.3, .3); alive.set_meta("alive", true)
+		return alive
 	var root := Node3D.new()
 	var body := MeshInstance3D.new(); body.mesh = _person(kind)
 	body.visibility_range_end = VIEW

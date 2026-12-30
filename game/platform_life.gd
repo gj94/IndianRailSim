@@ -20,6 +20,8 @@ const Plan := preload("res://game/platform_life_plan.gd")
 const Props := preload("res://game/platform_life_props.gd")
 const Figures := preload("res://game/passenger_figures.gd")
 const Staff := preload("res://game/platform_life_figures.gd")
+const People := preload("res://game/passenger_people.gd")
+const Motion := preload("res://game/passenger_motion.gd")
 const HIDDEN := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 ## Read once, when the script loads (on the main thread: the station chunk's script preloads it).
 static var off := OS.get_environment("TRAIN_GAME_NO_PLATFORM_LIFE") == "1"
@@ -40,7 +42,7 @@ var code := ""
 var built := false
 var night := false
 var actors: Array[Actor] = []
-var _groups := {}        # "figure#variant" -> {mms: [full, mid, low, shadow], pose, count}
+var _groups := {}        # "figure#variant", or "piece#variant" of the new people -> {mms: [full, mid, low, shadow], pose, members}
 var _prop_batches := {}  # kind -> {mm, count}
 var _crows: Array = []   # [index, at, gap, until]
 var _crow_mm: MultiMesh
@@ -96,9 +98,9 @@ class Actor:
 	var timer := 0.0
 	var served := ""
 	var memo := {}
-	var group: Dictionary
-	var index := -1           # where he is in the batch of his level of detail, and in the shadow batch
-	var shadow := -1
+	var parts: Array = []     # Part: what he is drawn with, one old figure or the pieces of a new person
+	var fresh := false        # one of the new people (game/passenger_people.gd)
+	var sex := "m"
 	var level := 3
 	var dirty := true
 	var busy := true          # something about this person still changes: step() looks at them
@@ -125,6 +127,11 @@ class Actor:
 	var aside_k := 0.0
 	var aside_to := 0.0
 	var aside_until := -1.0
+
+class Part:
+	var group: Dictionary
+	var index := -1           # where he is in the batch of his level of detail, and in the shadow batch
+	var shadow := -1
 
 class Prop:
 	var kind := ""
@@ -159,7 +166,7 @@ func _enter_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		for key in _groups: (_groups[key].members as Array).clear()
-		for a in actors: a.props.clear()
+		for a in actors: a.props.clear(); a.parts.clear()
 		actors.clear()
 
 func _exit_tree() -> void:
@@ -181,8 +188,7 @@ func build_some(now: float) -> bool:
 		var counts := {}
 		for spec: Dictionary in plan.actors:
 			if spec.figure == "": continue   # (the stray dog: no figure, only its own model)
-			var key: String = spec.figure + "#" + spec.variant
-			counts[key] = counts.get(key, 0) + 1
+			for key: String in _looks(spec): counts[key] = counts.get(key, 0) + 1
 		for key: String in counts: _to_make.append(["figure", key, counts[key]])
 		# What is carried, and the animals: how many of each kind.
 		var wanted := {}
@@ -240,28 +246,39 @@ func build_some(now: float) -> bool:
 	built = _placed >= plan.extras.size()
 	return built
 
+## The names of the batches somebody of the plan is drawn in: the pieces of a new person, or one old figure.
+static func _looks(spec: Dictionary) -> Array:
+	# (Who sees somebody off waves with the arm alone, and what a snack seller's right arm does is its own.)
+	var variant: String = "waver" if spec.role == "waver" else (Staff.BASKET if spec.role == "snack" else spec.variant)
+	var names: Array = Staff.pieces(spec.figure, variant, spec.id)
+	return [spec.figure + "#" + spec.variant] if names.is_empty() else names.map(func(name: String) -> String: return name + "#" + variant)
+
 func _make_figures(key: String, count: int) -> void:
-	var figure: Dictionary = Staff.figure(key.get_slice("#", 0), key.get_slice("#", 1))
+	var name := key.get_slice("#", 0); var variant := key.get_slice("#", 1)
+	var fresh := name.begins_with("head_") or name.begins_with("fit_")
+	var figure: Dictionary = Staff.piece(name, variant) if fresh else Staff.figure(name, variant)
 	var mms := []
 	var nodes := []
 	for level in 4:
+		# (Loose hair is seen from near by only, and casts nothing.)
+		if figure.has("last") and level > int(figure.last): mms.append(null); nodes.append(null); continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
-		mm.mesh = figure.meshes[2 if level == 3 else level]
+		mm.mesh = figure.meshes[figure.meshes.size() - 1 if level == 3 else level]
 		mm.instance_count = count
 		mm.visible_instance_count = 0
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.visible = false
 		node.name = "%s_%d" % [key.replace("#", "_"), level]
-		node.material_override = figure.material
+		node.material_override = figure.get("shadow", figure.material) if level == 3 else figure.material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.custom_aabb = AABB(plan.centre - Vector3.ONE * (plan.radius + 3.0), Vector3.ONE * (plan.radius + 3.0) * 2.0)
 		add_child(node)
 		mms.append(mm)
 		nodes.append(node)
-	_groups[key] = {mms = mms, nodes = nodes, pose = figure.pose, count = 0, figure = figure, variant = key.get_slice("#", 1), members = [], stale = false}
+	_groups[key] = {name = key, mms = mms, nodes = nodes, pose = figure.pose, figure = figure, members = [], stale = false}
 
 func _make_things(kind: String, count: int) -> void:
 	var mm := MultiMesh.new()
@@ -333,19 +350,23 @@ func _make(spec: Dictionary, now: float) -> Actor:
 		_prop(a, "stray", Transform3D.IDENTITY, Color(a.person_seed, 0, 0, 7))
 		_place_on_beat(a, now)
 		return a
-	a.group = _groups[spec.figure + "#" + spec.variant]
-	a.group.count += 1
-	a.group.members.append(a)
+	for key: String in _looks(spec):
+		var part := Part.new(); part.group = _groups[key]; part.group.members.append([a, part]); a.parts.append(part)
+	a.fresh = a.parts.size() > 1
+	if a.fresh: a.sex = a.parts[1].group.figure.info.get("sex", "m"); a.skirt = a.parts[1].group.figure.info.get("skirted", false)
 	a.fwd = spec.face
 	a.face = spec.face
 	a.wet = 128.0 if spec.get("open", false) and not preload("res://game/platform_crowd_view.gd").dry_people else 65536.0   # (under a roof)
 	a.pos = a.path[0]
-	var figure: Dictionary = a.group.figure
+	var figure: Dictionary = a.parts[0].group.figure
 	var hold: Vector4 = Staff.hold_of(spec.variant)
+	# Where what they carry is held: in the hand hanging at the left, on the head.
+	var low_hand: Vector3 = Motion.arm_point(a.sex, "arm_carry", "L", a.person_seed) if a.fresh else Staff.hand(figure, a.person_seed, Vector4.ZERO, false) + Vector3(-.03, -.01, 0)
+	var crown: Vector3 = Motion.hold_point(figure.info, false, a.person_seed).crown if a.fresh else Staff.crown(figure, a.person_seed)
 	match a.role:
 		"master", "pointsman":
 			a.speed = 1.05
-			var fist := Staff.hand(figure, a.person_seed, hold, true)
+			var fist: Vector3 = Motion.arm_point(a.sex, "arm_flag", "R", a.person_seed) if a.fresh else Staff.hand(figure, a.person_seed, hold, true)
 			# The stick leans forward and up out of the fist; the cloth hangs below it, outwards.
 			var stick := Basis(Vector3.RIGHT, -.95) * Basis(Vector3.UP, PI * .5)
 			_prop(a, "flag", Transform3D(stick, fist), Color(a.person_seed, 0, 0, 0), "day")
@@ -353,36 +374,40 @@ func _make(spec: Dictionary, now: float) -> Actor:
 			a.shown = 0.0; a.shown_target = 0.0
 		"tea":
 			a.speed = .95 + .25 * fposmod(a.person_seed * 5.3, 1.0)
-			_prop(a, "can", Transform3D(Basis(Vector3.UP, .3), Staff.hand(figure, a.person_seed, Vector4.ZERO, false) + Vector3(-.03, -.01, 0)), Color(a.person_seed, 0, 0, 0))
+			_prop(a, "can", Transform3D(Basis(Vector3.UP, .3), low_hand), Color(a.person_seed, 0, 0, 0))
 			_place_on_beat(a, now)
 		"drinks":
 			a.speed = .95 + .25 * fposmod(a.person_seed * 5.3, 1.0)
-			_prop(a, "bucket", Transform3D(Basis(Vector3.UP, a.person_seed * 5.0), Staff.hand(figure, a.person_seed, Vector4.ZERO, false) + Vector3(-.03, -.01, 0)), Color(a.person_seed, 0, 0, 0))
+			_prop(a, "bucket", Transform3D(Basis(Vector3.UP, a.person_seed * 5.0), low_hand), Color(a.person_seed, 0, 0, 0))
 			_place_on_beat(a, now)
 		"snack":
 			a.speed = .9 + .25 * fposmod(a.person_seed * 5.3, 1.0)
 			a.hold = 7.0; a.hold_target = 7
-			_prop(a, "basket", Transform3D(Basis(Vector3.UP, a.person_seed * 6.0), Staff.crown(figure, a.person_seed)), Color(a.person_seed, 0, 0, 0))
+			_prop(a, "basket", Transform3D(Basis(Vector3.UP, a.person_seed * 6.0), crown), Color(a.person_seed, 0, 0, 0))
 			_place_on_beat(a, now)
 		"sweeper":
 			a.speed = .38 + .12 * fposmod(a.person_seed * 5.3, 1.0)
-			_prop(a, "broom", Transform3D(Basis.IDENTITY, Staff.hand(figure, a.person_seed, Vector4.ZERO, false)), Color(a.person_seed, 0, 0, 0))
+			# (The pole goes .1 m beside the broom's own middle. A new person has both hands on it, the upper one near its end.)
+			var pole := Motion.arm_point(a.sex, "arm_sweep", "R", a.person_seed) + Vector3(-.10, -.26, -.23) if a.fresh else Staff.hand(figure, a.person_seed, Vector4.ZERO, false)
+			_prop(a, "broom", Transform3D(Basis.IDENTITY, pole), Color(a.person_seed, 0, 0, 0))
 			_place_on_beat(a, now)
 		"stroller":
 			a.speed = .9 + .3 * fposmod(a.person_seed * 5.3, 1.0)
 			_place_on_beat(a, now)
 		"porter":
 			a.speed = 1.4
-			var load := _prop(a, "load", Transform3D(Basis(Vector3.UP, .12), Staff.crown(figure, a.person_seed)), Color(a.person_seed, 0, 0, 0))
+			var load := _prop(a, "load", Transform3D(Basis(Vector3.UP, .12), crown), Color(a.person_seed, 0, 0, 0))
 			# Set down beside him, on the side away from the track.
 			var along := (a.path[mini(1, a.path.size() - 1)] - a.path[0])
 			along = Vector3(along.x, 0, along.z).normalized() if along.length_squared() > .0001 else Vector3.FORWARD
 			load.floor_at = Transform3D(Basis.looking_at(along), a.path[0] + a.out * .55 - along * .1)
 		"customer":
 			if spec.get("sips", false):
-				a.hold = 5.0; a.hold_target = 5
+				a.hold_target = 7 if a.fresh else 5
+				a.hold = a.hold_target
 				var loose := Vector4(.02, .03, .2, .2)
-				_prop(a, "glass", Transform3D(Basis.IDENTITY, Staff.hand(figure, a.person_seed, loose.lerp(Staff.DEFAULT_HOLD, .8), true)), Color(a.person_seed, 0, 0, 0))
+				var fist: Vector3 = Motion.hold_point(figure.info, false, a.person_seed).hand if a.fresh else Staff.hand(figure, a.person_seed, loose.lerp(Staff.DEFAULT_HOLD, .8), true)
+				_prop(a, "glass", Transform3D(Basis.IDENTITY, fist), Color(a.person_seed, 0, 0, 0))
 	return a
 
 func _prop(a: Actor, kind: String, offset: Transform3D, custom: Color, only: String = "") -> Prop:
@@ -465,11 +490,13 @@ func think(now: float, trains: Array, eye: Vector3, is_night: bool, look: Vector
 		a.every = 5 if distance > 60.0 else (3 if distance > 25.0 else (2 if distance > 10.0 else 1))
 		# Behind the camera nobody sees a step: every sixth frame keeps them in place.
 		if look != Vector3.ZERO and (a.pos - eye).dot(look) < -2.0: a.every = 6
-		var level := Figures.lod_for(distance, a.level if a.level < 3 else -1)
+		var level := Figures.lod_for(distance, a.level if a.level < 3 else -1, a.fresh)
+		if level == Figures.FAR: level = 2   # (a dozen people, each dressed for their work)
 		if level != a.level:
 			a.level = level
 			if a.bare: a.dirty = true; a.busy = true
-			else: a.group.stale = true
+			else:
+				for part: Part in a.parts: part.group.stale = true
 	for key in _groups:
 		var group: Dictionary = _groups[key]
 		if group.stale: _regroup(group)
@@ -496,13 +523,15 @@ func think(now: float, trains: Array, eye: Vector3, is_night: bool, look: Vector
 func _regroup(group: Dictionary) -> void:
 	group.stale = false
 	var counts := [0, 0, 0, 0]
-	for a: Actor in group.members:
-		a.index = -1; a.shadow = -1
+	for member: Array in group.members:
+		var a: Actor = member[0]; var part: Part = member[1]
+		part.index = -1; part.shadow = -1
 		if a.level < 3:
-			a.index = counts[a.level]; counts[a.level] += 1
-			if a.level <= 1: a.shadow = counts[3]; counts[3] += 1
+			if group.mms[a.level] != null: part.index = counts[a.level]; counts[a.level] += 1
+			if a.level <= 1 and group.mms[3] != null: part.shadow = counts[3]; counts[3] += 1
 		a.dirty = true; a.busy = true
 	for level in 4:
+		if group.mms[level] == null: continue
 		(group.mms[level] as MultiMesh).visible_instance_count = counts[level]
 		(group.nodes[level] as MultiMeshInstance3D).visible = counts[level] > 0
 
@@ -726,7 +755,7 @@ func _think_waver(a: Actor, trains: Array, now: float) -> void:
 		else:
 			# The hand goes up, and to and fro.
 			a.hold_target = 7 if a.hold <= 4.0 else (4 if a.hold >= 7.0 else a.hold_target)
-			if a.hold_target == 0: a.hold_target = 7
+			if a.hold_target == 0 or a.fresh: a.hold_target = 7     # (a new person's hand waves of itself: arm_wave)
 		a.busy = true
 	var attends := 2.0 if watching and a.state == 0 else 0.0
 	if attends != a.flags:
@@ -834,20 +863,20 @@ func step(frame_dt: float) -> void:
 
 func _write(a: Actor) -> void:
 	var body := Transform3D(Basis.looking_at(a.fwd), a.pos)
-	if not a.bare and a.level < 3 and a.index >= 0:
-		var mms: Array = a.group.mms
-		var pose: Transform3D = a.group.pose
-		var xf := body * pose
+	if a.level < 3 and not a.parts.is_empty():
 		var data := Color(a.person_seed, a.step * a.walk, fposmod(a.cycles + a.person_seed, 1.0), 1.0 + 4.0 * float(int(a.hold)) + a.flags + a.wet + 256.0 * roundi(a.hunch * 15.0) + 4096.0 * roundi(a.brace * 15.0))
-		var mm: MultiMesh = mms[a.level]
-		mm.set_instance_transform(a.index, xf)
-		mm.set_instance_custom_data(a.index, data)
-		if a.shadow >= 0:
-			# (The shadow keeps step at half the rate: its legs are a few pixels.)
-			mm = mms[3]
-			mm.set_instance_transform(a.shadow, xf)
-			a.flip = not a.flip
-			if a.flip or a.walk <= 0.0: mm.set_instance_custom_data(a.shadow, data)
+		# (The shadow keeps step at half the rate: its legs are a few pixels.)
+		a.flip = not a.flip
+		for part: Part in a.parts:
+			var xf: Transform3D = body * part.group.pose
+			if part.index >= 0:
+				var mm: MultiMesh = part.group.mms[a.level]
+				mm.set_instance_transform(part.index, xf)
+				mm.set_instance_custom_data(part.index, data)
+			if part.shadow >= 0:
+				var mm: MultiMesh = part.group.mms[3]
+				mm.set_instance_transform(part.shadow, xf)
+				if a.flip or a.walk <= 0.0: mm.set_instance_custom_data(part.shadow, data)
 	for p: Prop in a.props:
 		var amount := a.shown
 		if p.only == "day" and night: amount = 0.0

@@ -182,6 +182,10 @@ passing_state={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+passenger_clock={
+"type": "float",
+"value": 0.0
+}
 passing_0={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

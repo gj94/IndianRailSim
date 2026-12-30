@@ -115,7 +115,11 @@ func _init(model: Node3D, key: String, spec: Dictionary, connected: Array=[]) ->
 	for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		if str(mesh.name).begins_with("Shadow_") or leaf_meshes.has(mesh):continue
 		meshes.append(mesh)
-		mesh.set_instance_shader_parameter("passage_connected",Vector2(1 if -1 in connected else 0,1 if 1 in connected else 0))
+		var joined:=Vector2(1 if -1 in connected else 0,1 if 1 in connected else 0)
+		mesh.set_instance_shader_parameter("passage_connected",joined)
+		# Kept here too, for who copies a mesh (turned_panes.gd, train_shadow_shapes.gd): asking the renderer for it back,
+		# get_instance_shader_parameter(), stops the game until the render thread has caught up.
+		mesh.set_meta("passage_connected",joined)
 		var place:=_relative(model,mesh)
 		var cut:=baked.any(func(box):return (place*mesh.get_aabb()).intersects(box))
 		for i in mesh.mesh.get_surface_count():

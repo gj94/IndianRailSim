@@ -442,3 +442,27 @@ func test_nobody_walks_into_the_closed_rooms():
 				if absf(local.x) > plan.footprint.x * .5 or absf(local.z) > plan.footprint.y * .5: return "%s: through a wall to %s" % [code, local]
 		if walls == 0: return code + ": no room to try"
 	return true
+
+## The surface is worked out on a thread of its own. A label made there and freed again stops the game: the main thread lays its
+## words out meanwhile, from its message queue (31 December 2026; R137 has it).
+func test_no_labels_are_made_and_freed_on_the_thread():
+	for file: String in ["station_walk.gd", "station_walk_recorder.gd"]:
+		for line: String in FileAccess.get_file_as_string("res://game/" + file).split("\n"):
+			var code: String = line.get_slice("#", 0)
+			for word: String in ["Node3D.new", "Label3D.new", ".free("]:
+				if word in code: return "%s makes or frees nodes: %s" % [file, line.strip_edges()]
+	# And what is drawn without a root is what is drawn with one, but for the lettering.
+	var Building = preload("res://game/kerala_station_building.gd"); var Recorder = preload("res://game/station_walk_recorder.gd"); var lettered := 0
+	for station in world().stations:
+		net(station.code)
+		for plan: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world(), station):
+			if not Building.replaces(plan.id): continue
+			var seen := []; var root := Node3D.new()
+			for to in [root, null]:
+				var record = Recorder.new()
+				Building.draw_building(Building.Drawer.new(record, Transform3D(plan.basis, Vector3.ZERO)), to, station, Building.style(station, plan.id), plan.footprint, 1.0, hash(plan.id))
+				seen.append([record.floors, record.walls])
+			lettered += root.get_child_count(); root.free()
+			if seen[0] != seen[1]: return "%s: the walker's building is another without its lettering" % plan.id
+		if lettered > 40: break
+	return true if lettered > 40 else "no building had a name on it"

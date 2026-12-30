@@ -138,6 +138,7 @@ func _ready() -> void:
 	if _ahead.start(func():load("res://game/prepared_scenery.gd").begin())!=OK:_ahead=null
 	ReadAhead.begin()
 	preload("res://game/pipelines_ahead.gd").begin(get_tree())
+	preload("res://game/passenger_people.gd").begin() # (the people of every crowd, .6 s and more; passenger_crowd.gd waits for them)
 	if get_tree().has_meta("benchmark_result"):
 		var measured: Dictionary=get_tree().get_meta("benchmark_result");get_tree().remove_meta("benchmark_result")
 		home.show_benchmark(measured)

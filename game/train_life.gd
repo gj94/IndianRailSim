@@ -39,6 +39,10 @@ const FREE_RANGE := 300.0
 const FULL_END := 6.0
 const MID_END := 30.0
 const DOOR_MID_END := 45.0
+## The same of the new people, whose four levels are 24,000, 7,900, 3,000 and 600 triangles a person.
+const FRESH_MID := 12.0
+const FRESH_FACES := 26.0
+const FRESH_LOW := 40.0
 const TICK := .1
 ## The crew are not drawn for a camera this near the middle of their cab (it is inside it).
 const CAB_NEAR := 2.3
@@ -46,6 +50,9 @@ const CAB_NEAR := 2.3
 ## Floor at the doors, carriage metres above the rail (data/interiors/passenger_paths.json).
 const FLOOR := {"icf": 1.294, "lhb": 1.303, "vb": 1.32, "ab2": 1.32, "ir": 1.32}
 const UNIT_FLOOR := 1.25
+## The upright rails outside a coach's doorway, by shell: how far along from the middle of the doorway, how far out from
+## the door's plane (measured on the models). The units have none.
+const RAILS := {"icf": Vector2(.48, .135), "lhb": Vector2(.60, .09), "ab2": Vector2(.48, .09), "ir": Vector2(.48, .09)}
 const UNITS := ["ir_memu_dmc", "ir_demu_dpc", "ir_emu_dmc"]
 ## How high a seated figure's seat is over its marker (the floor under a bench).
 const STEP_SEAT := .44
@@ -148,6 +155,14 @@ static func window_seats(train_id: String, index: int, seats: Array) -> Array:
 static func running_side(train_id: String, index: int) -> int:
 	return 1 if rnd(train_key(train_id), index, 11) < .5 else -1
 
+## Where somebody of a door's pose set (passenger_motion.gd: "door_rail_L" ...) is, for their hand to be round the rail at
+## `rail` (carriage space, on the floor), looking along `look`, tilted out by `lean`.
+static func at_rail(way: String, kind: String, person_seed: float, rail: Vector3, look: Vector3, side: int, lean: float = 0.0) -> Transform3D:
+	var basis := Basis.looking_at(look, Vector3.UP)
+	if lean != 0.0: basis = Basis(Vector3(0, 0, 1), -side * lean) * basis
+	var hand: Vector3 = basis * Figures.People.Motion.rail_point("w" if kind.begins_with("woman") else ("c" if kind.begins_with("school") else "m"), way, person_seed)
+	return Transform3D(basis, Vector3(rail.x - hand.x, rail.y, rail.z - hand.z))
+
 ## The people at the doors of one side of one vehicle, in carriage space, from the train's
 ## id and the vehicle's place: {cls, side (0: no door of it open), doors: [z...] open on that
 ## side, standers: [{pose, kind, seed, rank, holds, and talks, phase for two in talk}], steps: the same for people sitting in
@@ -234,8 +249,23 @@ static func plan_car(train_id: String, index: int, model: String, seats: Array, 
 			var look := Vector3(side, 0, 0).rotated(Vector3.UP, -side * ahead * yaw)   # positive yaw turns the way the train goes
 			var basis := Basis.looking_at(look, Vector3.UP)
 			if lean != 0.0: basis = Basis(Vector3(0, 0, 1), -side * lean) * basis
+			var way := ""
+			var rails: Vector2 = RAILS.get(model.get_slice("_", 0), Vector2.ZERO)
+			if n == 0 and cls != "unit" and rails != Vector2.ZERO and not on_step:
+				# The new people have a hand round the rail itself: leaning out to look ahead by the rear one, or at ease by the one clear of the leaf.
+				var post := func(end: float) -> Vector3: return Vector3(side * (absf(d.x) + rails.y), floor_y, d.z + end * rails.x)
+				var hand := func(end: float) -> String: return "R" if end * side > 0.0 else "L"     # (facing out of the side +1 the right hand is towards +z)
+				var put := Transform3D()
+				if r3 < .4:
+					way = "door_lean_" + hand.call(-ahead)
+					put = at_rail(way, person, r1, post.call(-ahead), Vector3(side, 0, 0).rotated(Vector3.UP, -side * ahead * .10 * r2), side, .13 + .06 * r1)
+					if (put.origin.z - d.z) * leaf > .03: way = ""     # (there the leaf stands)
+				if way == "":
+					way = "door_rail_" + hand.call(clear)
+					put = at_rail(way, person, r1, post.call(clear), Vector3(side, 0, 0).rotated(Vector3.UP, (r3 - .5) * .5), side)
+				basis = put.basis; at = put.origin
 			var rank := rnd(key, index * 211 + slot, 71 + n + salt) * (.55 if n == 0 else 1.0)
-			out.standers.append({pose = Transform3D(basis, at), kind = person, seed = r1, rank = rank, holds = holds})
+			out.standers.append({pose = Transform3D(basis, at), kind = person, seed = r1, rank = rank, holds = holds, way = way})
 			# Waiting to get down, with what they are carrying at their feet (the platform's own
 			# luggage, game/platform_luggage.gd: the piece is chosen from these numbers).
 			if arriving and n > 0 and cls != "unit" and r3 < .5:
@@ -257,13 +287,18 @@ static func plan_car(train_id: String, index: int, model: String, seats: Array, 
 				var phase := rnd(key, index * 101 + slot, 81 + salt)
 				a.talks = 1; a.phase = phase
 				b.talks = 2; b.phase = phase
+				if a.way != "": a.way = ""; a.holds = 0
 		if on_step:
 			var r := rnd(key, index * 101 + slot, 83 + salt)
 			# The seated figure's seat is STEP_SEAT over its marker: that on the floor's edge, the
 			# knees out over the sill, the feet on the footboard below.
 			var seat := Vector3(side * (absf(d.x) - .2), floor_y - STEP_SEAT, d.z + clear * .2)
 			var out_look := Vector3(side, 0, 0).rotated(Vector3.UP, (r - .5) * .5)
-			out.steps.append({pose = Transform3D(Basis.looking_at(out_look, Vector3.UP), seat), kind = ["man_mundu", "man_trousers", "man_phone", "man_trousers"][int(r * 3.99)], seed = r, rank = rnd(key, index * 211 + slot, 89 + salt), holds = 0})
+			var who: String = ["man_mundu", "man_trousers", "man_phone", "man_trousers"][int(r * 3.99)]
+			var post: Vector2 = RAILS.get(model.get_slice("_", 0), Vector2.ZERO); var way := "door_step_" + ("R" if clear * side > 0.0 else "L")
+			var place := Transform3D(Basis.looking_at(out_look, Vector3.UP), seat)
+			if post != Vector2.ZERO: place = at_rail(way, who, r, Vector3(side * (absf(d.x) + post.y), floor_y - STEP_SEAT, d.z + clear * post.x), out_look, side)
+			out.steps.append({pose = place, kind = who, seed = r, rank = rnd(key, index * 211 + slot, 89 + salt), holds = 0, way = way})
 	if not out.doors.is_empty(): out.side = side
 	# ---- and at the shut doors of the other side, somebody looking out through the door's window
 	var behind: float = {"open": .3, "ac": .12}.get(cls, 0.0)
@@ -288,10 +323,12 @@ static func _door_person(cls: String, r: float, anybody: bool = false) -> String
 	var roll := fposmod(r * 7.13, 1.0)
 	if cls == "unit" or anybody:
 		return ["man_mundu", "man_trousers", "man_phone", "woman_churidar", "man_office", "woman_sari", "elder_mundu", "school_boy", "woman_bag"][int(roll * 8.99)]
-	if roll < .34: return "man_mundu"
+	# (As soon as there are new people in trousers: mostly younger men in them, few in mundus.)
+	var new_ones: bool = Figures.parts("man_trousers", 0, false).size() > 1
+	if roll < (.10 if new_ones else .34): return "man_mundu"
 	if roll < .62: return "man_trousers"
-	if roll < .80: return "man_phone"
-	if roll < .90: return "elder_mundu"
+	if roll < (.90 if new_ones else .80): return "man_phone"
+	if roll < (.93 if new_ones else .90): return "elder_mundu"
 	return "man_office"
 
 ## A person's seed (game/passenger_figures.gd: everything that differs between people hangs
@@ -406,6 +443,36 @@ static func door_meshes(portal, side: int, car: Node3D) -> PackedInt32Array:
 	return out
 
 
+## What people are drawn with: {figure or piece: [people]}. A new person is a head and an outfit (passenger_people.gd), two
+## batches with the same instance data; so that a coach needs few of them, at most so many outfits and heads: whoever would
+## bring one more is dressed as somebody of their own sex already there (their seed, so colours and build, stays theirs).
+## `people` [{pose, kind, seed, rank, id (else by the seed), way: the pose set they keep to, else as it comes}].
+## `whole`: from far off they are one mesh each (passenger_people.gd whole()): those are filled in here, and their pieces are for near by.
+static func by_piece(people: Array, seated: bool, most_fits: int, most_heads: int, whole = null) -> Dictionary:
+	var out := {}; var pairs := []; var fits := {}; var heads := {}
+	for p: Dictionary in people:
+		var id: int = p.get("id", int(float(p.seed) * 1000003.0))
+		var parts: Array = p.pieces if p.has("pieces") else Figures.parts(p.kind, id, seated)
+		if parts.size() > 1:
+			# (Loose hair, the third, goes with whichever head it is in the end.)
+			if (not fits.has(parts[1]) and fits.size() >= most_fits) or (not heads.has(parts[0]) and heads.size() >= most_heads):
+				var sex: String = Figures.People.info(parts[1]).get("sex", "m")
+				var same := pairs.filter(func(q): return q[2] == sex)
+				if not same.is_empty(): parts = same[id % same.size()].slice(0, 2)
+			if not fits.has(parts[1]) or not heads.has(parts[0]): pairs.append([parts[0], parts[1], Figures.People.info(parts[1]).get("sex", "m")])
+			fits[parts[1]] = true; heads[parts[0]] = true
+			if str(p.get("way", "")) != "": p.g = Figures.People.Motion.told(p.way)
+			elif seated and not p.has("g"): p.g = Figures.People.Motion.told("sit_quiet")
+			parts = Figures.People.with_cut(parts.slice(0, 2))
+			if whole != null:
+				var one: String = Figures.People.whole_window(parts)
+				if not whole.has(one): whole[one] = []
+				(whole[one] as Array).append(p)
+		for name: String in parts:
+			if not out.has(name): out[name] = []
+			(out[name] as Array).append(p)
+	return out
+
 ## At most `most` of the figures a coach's window faces are drawn with: the commonest keep
 ## their own, the rest join the commonest of their own sex among those (else the commonest);
 ## their seed, so their colours and build, stay. `by_kind` {figure: [people]} is changed in
@@ -428,7 +495,7 @@ static func fewest_kinds(by_kind: Dictionary, most: int) -> Array:
 ## its levels of detail, filled as one buffer. `people` [{pose: Transform3D (feet, facing -Z),
 ## seed, rank, holds}] are sorted here by rank, so the first n are the ones a share shows.
 ## `style`: 0 people at doors (the mid figure to DOOR_MID_END, the low one beyond), 1 faces at
-## windows (the low figure only), 2 crew (mid to MID_END, low beyond). The finer level of
+## windows (the low figure only), 2 crew (mid to MID_END, low beyond), 3 the pieces of faces at windows, near by only. The finer level of
 ## doors and windows (the full figure, the mid one) is added by finer() when the camera
 ## comes near: most coaches never need it, and every MultiMesh made is a dozen calls to the
 ## renderer.
@@ -438,7 +505,7 @@ static func fewest_kinds(by_kind: Dictionary, most: int) -> Array:
 ## waits 5 to 50 ms).
 static func batch(parent: Node3D, kind_name: String, people: Array, range_end: float, style: int, range_begin: float = 0.0) -> Dictionary:
 	var asked := Time.get_ticks_usec()
-	var figure: Dictionary = Figures.figure(kind_name)
+	var figure: Dictionary = Figures.figure(kind_name); var fresh := not kind_name.begins_with("pax_")
 	if Time.get_ticks_usec() - asked > 3000: first_loads += 1    # it was read from disk just now
 	people.sort_custom(func(a, b): return a.rank < b.rank)
 	var buffer := PackedFloat32Array()
@@ -447,7 +514,9 @@ static func batch(parent: Node3D, kind_name: String, people: Array, range_end: f
 	for n in people.size():
 		var p: Dictionary = people[n]
 		var t: Transform3D = (p.pose as Transform3D) * asset
-		var c := Figures.custom(float(p.seed), 0.0, 0.0, float(p.get("phase", 0.0)), 1.0, false, int(p.get("holds", 0)), int(p.get("talks", 0)))
+		# (The old figures raise an arm to the rail, the new ones stand with it there: their pose set is in g.)
+		var c := Figures.custom(float(p.seed), 0.0, 0.0, float(p.get("phase", 0.0)), 1.0, false, int(p.get("holds", 0)) if not fresh else 0, int(p.get("talks", 0)))
+		if fresh: c.g = float(p.get("g", 0.0))
 		var o := n * 16
 		buffer[o] = t.basis.x.x; buffer[o + 1] = t.basis.y.x; buffer[o + 2] = t.basis.z.x; buffer[o + 3] = t.origin.x
 		buffer[o + 4] = t.basis.x.y; buffer[o + 5] = t.basis.y.y; buffer[o + 6] = t.basis.z.y; buffer[o + 7] = t.origin.y
@@ -459,6 +528,19 @@ static func batch(parent: Node3D, kind_name: String, people: Array, range_end: f
 	bounds.size.y += 1.0
 	var set_ := {mms = [], nodes = [], ranks = people.map(func(q): return q.rank), buffer = buffer, bounds = bounds, kind = kind_name,
 		parent = parent, style = style, begin = range_begin, finer = false, shown = -1}
+	if fresh and _near_only(kind_name, figure): _level(set_, 1, range_begin, FRESH_MID); return set_
+	if fresh:
+		match style:
+			0:
+				_level(set_, 2, range_begin, FRESH_LOW)
+				_level(set_, 3, FRESH_LOW, range_end)
+			1: _level(set_, 3, range_begin, range_end)
+			3: pass   # (from far off they are drawn in one piece, a set of its own)
+			_:
+				_level(set_, 1, range_begin, FRESH_MID)
+				_level(set_, 2, FRESH_MID, FRESH_LOW)
+				_level(set_, 3, FRESH_LOW, range_end)
+		return set_
 	match style:
 		0:
 			_level(set_, 1, range_begin, DOOR_MID_END)
@@ -469,18 +551,23 @@ static func batch(parent: Node3D, kind_name: String, people: Array, range_end: f
 			_level(set_, 2, MID_END, range_end)
 	return set_
 
+## Loose hair and what somebody holds are for whoever is close: one level, no farther.
+static func _near_only(kind_name: String, figure: Dictionary) -> bool: return figure.has("last") or kind_name.begins_with("thing_")
+
 ## One level of detail of a set, drawn from `begin` to `end` metres.
 static func _level(set_: Dictionary, lod: int, begin: float, end: float) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Figures.figure(set_.kind).meshes[lod]
+	var figure: Dictionary = Figures.figure(set_.kind); var meshes: Array = figure.meshes
+	mm.mesh = meshes[mini(lod, meshes.size() - 1)]
 	mm.instance_count = (set_.ranks as Array).size()
 	mm.buffer = set_.buffer
 	mm.custom_aabb = set_.bounds
 	if int(set_.shown) >= 0: mm.visible_instance_count = int(set_.shown)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
+	if not str(set_.kind).begins_with("pax_"): node.material_override = figure.material     # (their meshes have none)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.layers |= 2    # the coach's ceiling lamps light them too
 	node.visibility_range_begin = begin
@@ -489,8 +576,9 @@ static func _level(set_: Dictionary, lod: int, begin: float, end: float) -> void
 	# The levels overlap by up to 1 m (scenery_lod.gd JOINT): with a gap there, somebody first seen from
 	# just that far had no level drawn.
 	if begin > float(set_.begin): _begins_at(node, begin)
-	if lod < 2: node.visibility_range_end = end + JOINT
-	node.visibility_range_end_margin = JOINT if lod < 2 else 6.0
+	var last := 3 if not str(set_.kind).begins_with("pax_") else 2
+	if lod < last: node.visibility_range_end = end + JOINT
+	node.visibility_range_end_margin = JOINT if lod < last else 6.0
 	(set_.parent as Node3D).add_child(node)
 	(set_.mms as Array).append(mm)
 	(set_.nodes as Array).append(node)
@@ -498,8 +586,22 @@ static func _level(set_: Dictionary, lod: int, begin: float, end: float) -> void
 ## The finer level of a set of door people (the full figure, to FULL_END) or of window faces
 ## (the mid figure, to MID_END), once: for a coach the camera has come near.
 static func finer(set_: Dictionary) -> void:
-	if set_.finer or int(set_.style) > 1 or not is_instance_valid(set_.parent): return
+	if set_.finer or int(set_.style) == 2 or not is_instance_valid(set_.parent): return
 	set_.finer = true
+	if not str(set_.kind).begins_with("pax_"):
+		if _near_only(set_.kind, Figures.figure(set_.kind)): return
+		# (Four levels, as the riding crowd has them: LOD_NEAR_NEW, LOD_MID_NEW.)
+		var first: MultiMeshInstance3D = set_.nodes[0] if int(set_.style) != 3 else null
+		if str(set_.kind).begins_with("whole_"): _begins_at(first, FRESH_FACES); return
+		var meshes: Array = Figures.figure(set_.kind).meshes; var near := float(set_.begin)
+		if int(set_.style) == 0:
+			# (An outfit's first two levels are one mesh: no batch of its own for the first.)
+			if meshes[0] != meshes[1]: _level(set_, 0, near, Figures.LOD_NEAR_NEW); near = Figures.LOD_NEAR_NEW
+			_level(set_, 1, near, FRESH_MID); _begins_at(first, FRESH_MID)
+		else:
+			_level(set_, 1, float(set_.begin), FRESH_MID); _level(set_, 2, FRESH_MID, FRESH_FACES)
+			if first != null: _begins_at(first, FRESH_FACES)
+		return
 	var limit := FULL_END if int(set_.style) == 0 else MID_END
 	_level(set_, 0 if int(set_.style) == 0 else 1, float(set_.begin), limit)
 	# The level that was the nearest starts where the new one ends.
@@ -532,6 +634,8 @@ class Manager extends Node:
 	const BATCH_USEC := 350
 	## A coach shows the faces of at most this many different figures at its windows.
 	const WINDOW_KINDS := 3
+	## And those at the doors of one side at most this many outfits and heads.
+	const DOOR_KINDS := 4
 	## The faces at a coach's windows are made when it is within this (squared) distance.
 	const WINDOWS_WITHIN := (Life.WINDOW_RANGE + 20.0) * (Life.WINDOW_RANGE + 20.0)
 	## The finer figures are made for a coach within these (squared) distances: a coach is 24 m
@@ -947,6 +1051,7 @@ class Manager extends Node:
 		var ids: Array = p.cars[c].ids if not taken.is_empty() else []
 		var key: int = Life.train_key(id)
 		var by_kind := {}
+		var new_ones := []; var held := {}; var model: String = view.formation[c].model
 		var signature := 17
 		for s: Dictionary in Life.window_seats(id, c, seats):
 			var seat: int = s.seat
@@ -958,12 +1063,27 @@ class Manager extends Node:
 				# No passengers in the simulation (a tool, a train not in service): two seats in three.
 				if Life.rnd(key, c * 59 + 3, seat) > .66: continue
 				who = key % 100000 + c * 131 + seat
-			signature = (signature * 31 + seat * 7919 + who) & 0x3FFFFFFFFFFF
 			var kind: String = Life.Figures.rider(who)
 			var marker: Dictionary = seats[seat]
 			var pose := Transform3D(Basis.looking_at(Vector3(marker.forward[0], 0, marker.forward[2]).normalized()), Vector3(marker.position[0], marker.position[1], marker.position[2]))
+			# (On the cushion itself, and nobody where the coach has no seat; the old ones only where the marks are not at the benches.)
+			var parts: Array = Life.Figures.parts(kind, who, true); var sits := {}
+			if parts.size() > 1: sits = Life.Figures.People.sitting(who, parts, model, seat)
+			else:
+				var fit: Dictionary = Life.Figures.People.Motion.seat(model, seat)
+				sits = {none = fit.has("none"), place = fit.place if fit.get("moved", false) else Transform3D.IDENTITY}
+			if sits.none: continue
+			signature = (signature * 31 + seat * 7919 + who) & 0x3FFFFFFFFFFF
+			var person := {pose = pose * (sits.place as Transform3D), seed = Life.Figures.seed_of(who), rank = s.rank, id = who, kind = kind}
+			if parts.size() > 1:
+				person.g = sits.g; new_ones.append(person)
+				# (Their hands are where a phone or a paper is.)
+				if sits.thing != "":
+					if not held.has(sits.thing): held[sits.thing] = []
+					held[sits.thing].append(person)
+				continue
 			if not by_kind.has(kind): by_kind[kind] = []
-			by_kind[kind].append({pose = pose, seed = Life.Figures.seed_of(who), rank = s.rank})
+			by_kind[kind].append(person)
 		if signature == int(rig.window_people): return
 		var asked_before: bool = int(rig.window_people) != -1
 		rig.window_people = signature
@@ -979,6 +1099,13 @@ class Manager extends Node:
 		rig.window_finer = false
 		for kind: String in Life.fewest_kinds(by_kind, WINDOW_KINDS):
 			jobs.append([rig.window_node, Life.Figures.kind(kind, true), by_kind[kind], Life.WINDOW_RANGE, false, rig.windows, 1])
+		new_ones.sort_custom(func(a, b): return a.rank < b.rank)
+		var whole := {}
+		var pieces: Dictionary = Life.by_piece(new_ones, true, WINDOW_KINDS, WINDOW_KINDS + 1, whole)
+		var alone: bool = whole.has("")   # (somebody there is no such mesh for: the pieces do for all of them)
+		if not alone: for name: String in whole: jobs.append([rig.window_node, name, whole[name], Life.WINDOW_RANGE, false, rig.windows, 1])
+		for name: String in pieces: jobs.append([rig.window_node, name, pieces[name], Life.WINDOW_RANGE, false, rig.windows, 1 if alone else 3])
+		for name: String in held: jobs.append([rig.window_node, name, held[name], Life.WINDOW_RANGE, false, rig.windows, 1])
 
 	## Seated figures in a cab. Hidden from inside the cab (the driver's and the assistant's
 	## seats, the view from behind them, a head out of either window): the visibility range is
@@ -993,6 +1120,12 @@ class Manager extends Node:
 		for m: Dictionary in crew:
 			people.append({pose = Transform3D((m.pose as Transform3D).basis, (m.pose as Transform3D).origin - crew_node.position), seed = m.seed, rank = 0.0})
 		node.add_child(crew_node)
+		var uniforms := people.map(func(p): return Life.Figures.People.crew("pilot", int(float(p.seed) * 9973.0), true))
+		if not uniforms[0].is_empty():
+			for i in people.size(): people[i].pieces = uniforms[i].pieces; people[i].seed = uniforms[i].seed; people[i].kind = "pilot"
+			var pieces: Dictionary = Life.by_piece(people, true, 2, 2)
+			for name: String in pieces: jobs.append([crew_node, name, pieces[name], Life.CREW_RANGE, false, [], 2, Life.CAB_NEAR])
+			return
 		jobs.append([crew_node, "pax_seated_man_trousers", people, Life.CREW_RANGE, false, [], 2, Life.CAB_NEAR])
 
 	## The people at the doors of one side: asked for the first time that side is wanted.
@@ -1052,12 +1185,8 @@ class Manager extends Node:
 		return group
 
 	func _queue_by_kind(parent: Node3D, people: Array, seated: bool, sets: Array) -> void:
-		var by_kind := {}
-		for s: Dictionary in people:
-			if not by_kind.has(s.kind): by_kind[s.kind] = []
-			by_kind[s.kind].append(s)
-		for kind: String in by_kind:
-			jobs.append([parent, Life.Figures.kind(kind, seated), by_kind[kind], Life.DOOR_RANGE, true, sets, 0])
+		var pieces: Dictionary = Life.by_piece(people, seated, DOOR_KINDS, DOOR_KINDS)
+		for name: String in pieces: jobs.append([parent, name, pieces[name], Life.DOOR_RANGE, true, sets, 0])
 
 	## Brings one vehicle's people up to date.
 	func _update_rig(entry: Dictionary, c: int, rig: Dictionary, d: float, station: int, speed: float, doors_busy: bool, through: bool, crowd_draws: bool, night: float, lit: int, may_make: bool, revision: int, empty: bool, alone: bool) -> void:

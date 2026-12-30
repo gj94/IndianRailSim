@@ -539,3 +539,110 @@ the station master).
 `platform_crowd_view.gd` with `still`: no step per person, a buffer only when somebody's level of detail changes. Cost at
 20:00 in heavy rain, 4K High: 28 to 30 draw calls, .1 ms at Shoranur (144 people), .15 ms at Ernakulam (118), measured twice. The
 sweeper is a role of `platform_life.gd` with a prop of its own, the long broom.
+
+## How the new people sit, stand and move (29 December 2026, agent motion)
+For heads and outfits of `assets/models/passengers/` (the old `pax_*` figures keep the eight joints described above).
+
+- **Skeleton:** 94 bones, one for everybody (`tools/blender/people/skeleton.py`: men `M`, women `W`, schoolchildren `C`), with fingers, eyes,
+  lids and jaw, 24 bones for skirts, and places for things held. No skeleton nodes: the poses are one picture
+  (`poses.res`, a row a moment, two half-float texels a bone) that `game/shaders/passenger_motion.gdshaderinc` reads. Each
+  vertex works out only the bones it hangs on, from at most four rows.
+- **Movements:** `tools/blender/people/poses.py` makes them all. Trunks and idle movement come from 21 recorded movements (Rocketbox,
+  MIT, `recorded.py`), hands are put where they belong again on our bodies; the rest is made in code. Sets (`SETS`) say what
+  goes together: a person keeps one set and changes within it every quarter to a full minute, at their own moments
+  and their own pace (seed and simulation time: a pause stops them).
+- **Sitting:** most lean back, the shoulder blades within a centimetre of the backrest. Who holds a phone, paper or bag holds it all
+  the time (`game/passenger_things.gd`). `passenger_motion.gd sits_as()` chooses by person and seat: elbow on the sill or
+  asleep against it only beside a window, no leaning back on a bench without a back. The phone before the chest is the commonest.
+- **Seats:** `tools/measure_seats.gd -- --write` measures cushion, backrest, window and floor at every seat mark of every coach with rays and writes
+  `seats.json`; people are *drawn* up to a few centimetres off their mark accordingly, the crowd's plan does not
+  change. Shins are drawn up to 10 cm longer or shorter so that feet are on the floor. **Run it again after a change to a coach model or its seats.**
+  In EMU, MEMU and DEMU cars the marks run along the walls facing the aisle, the model's benches stand across in bays: `seat()`
+  gives each person a free place on a real bench near by, turned with it (`place`): side by side and opposite each other, as a bay fills.
+  Who has somebody's knees before theirs keeps the feet back (`tight`). A car's floor is measured once for the whole car. In the double-decker people are moved up to
+  22 cm sideways onto their seats. Known: three marks of the Vistadome have no seat in the model (`none`), nobody is drawn there.
+  **Elbows:** arms reach up to .41 m from the middle of the seat, the wall is .30 to .35 m away. `tools/measure_elbows.gd -- --write` measures
+  the arms of every way of sitting and the room beside every seat (`seat_walls.json`); `inwards()` moves one by a few centimetres, and where
+  that is not enough `sits_as()` picks a narrower way. **Run it after a change to a coach, to the seats or to the sitting poses.**
+  To look: `tools/look_seats.gd` (`--z=most` for the fullest part) shows any coach from the side with the near wall cut away.
+- **Walking:** 24 moments, seven step lengths, for legs seen and for legs in a skirt. The foot rolls from heel to toe and does not move while it
+  is on the ground. A mundu or sari goes round both legs and hangs straight from whatever pushes it out. Its cloth is
+  straight between knee and hem, so **outfits have no leg inside a closed skirt above the lower calf**.
+  A sari hangs outside the ring of the skirt joints, a mundu inside it: for women and children the joints lie on the legs (`skirts(over)`),
+  except at the back, where the cloth has 3.5 to 5.5 cm of room, and it passes a calf leaning back half way down too (`far_out()`). Left: at strides over
+  1.2 m a calf can stand out up to 4 cm for a moment. After a change to a sari's cut measure again: how far its back lies inside the ring.
+- **At a coach door** (`train_life.gd at_rail()`): the hand is round the rail that is on the coach (`RAILS`, where they are by shell), upright or leaning out by the
+  rear one; on the step it holds the rail too. The person is put where their own hand (`rail_point()`) is at the rail; a test compares them.
+  A coach shows few outfits and heads (`by_piece()`), each is a batch.
+- **On the floor and on benches** of a platform (`platform_settled.gd`): two ways of sitting on the floor (`floor_crossed`, `floor_knees`); on chairs and benches as
+  that kind of seat wants it (`BENCHES`). Roles with no seated outfit yet are still the old figures, there and in the trains.
+- **People who work** (stations, `platform_life_figures.gd WORKERS`): the passengers' own pieces under materials of their own
+  (`passenger_people.gd variant()`: whites, khaki, porters' red) whose arms do something (`passenger_motion.gd busy()`): `arm_flag`, `arm_load`,
+  `arm_wave`, `arm_sweep`, `arm_carry` are laid over whatever the body does; `arm_point()` says where the hand is, and the thing is put there.
+- **Along the roads** (`road_life.gd looks()`, `road_piece()`): one head and outfit for each of the eight figures of the traffic, on
+  `passenger_road.gdshader` (`ROAD`), which carries walkers on between the traffic's ten steps a second.
+- **Beside the line** (`line_life.gd`, `line_people.gdshaderinc`, `LINE`): the shader itself chooses what they do from the distance of the traveller's eye.
+  Their clips (`work_*`, `sit_ride`) are not in any set: `Motion.line()` puts them in place of clips nobody there needs. What they
+  carry hangs on the bone of the hand (`_hung_prop()`), taken there from the first moment of its clip. The gangs of `work_sites.gd` are the same people.
+- **Limits:** a pose set can name only the first 64 clips, so clips that are only laid over an arm or used beside the line come last in `poses.py`.
+- **Umbrella:** `hold_point()` gives the hand; it is worked out from the two rows the shader mixes, a test compares them.
+
+Tools: `tools/look_poses.gd` (every pose on a plain stage, `--piece=` for an outfit and a head, `--walk=`), `tools/look_people.gd`
+(`--views=floor0,seat3`: who sits on a platform; `--rain=1 --new=0`: one of the new people under an umbrella), `tools/look_train_life.gd`, `tools/blender/people/posecheck.py`
+(distances of back, soles and hands in numbers), `tests/test_passenger_motion.gd`. After a change: Blender's python on `poses.py --out=<folder>`,
+then `tools/bake_passenger_poses.gd`.
+
+## How the new people are drawn (29 December 2026, agent look)
+`TRAIN_GAME_OLD_PEOPLE=1` shows the old figures (`pax_*`) instead.
+
+- **A person** is a head and an outfit (`assets/models/passengers/`), chosen by role, age and seed in `game/passenger_people.gd`
+  `cast()`: the same person every time. Loose hair and lenses (`head_x_cut`) are a piece of their own, held things another. Each piece is
+  a batch with the same instance data. Numbers, seats and the crowd's plan are what they were.
+- **Four meshes**: full to 2 m, `_lod1` to 14 m, `_lod2` to 26 m, `_lod3` casts the shadow (of whoever is
+  within 14 m; the old people had one to 70 m). Outfits are drawn with `_lod1` from the nearest on.
+- **Shaders**, one source (`passenger_figure.gdshaderinc`): `passenger_cloth` and `passenger_head` leave no pixel out and draw no backs;
+  `passenger_figure` cuts out, for loose hair and whoever is fading; `passenger_shadow` is the figure that casts, let in by 2.5 cm, for at the
+  skin's own place it threw steps on the shirt. Vertex colour says what a triangle is; cloth takes its pattern from one array of
+  fabrics by its place in metres, with sets of colours that go together.
+- **Reading** happens on a thread of its own from Home on (`begin()`), the crowd waits for what is missing (`finish()`). Nothing on that thread may
+  `load()` a shader: that waits for the main thread, which may be waiting there (`tests/test_new_people.gd` holds it).
+
+- **From far off**, 26 to 240 m, a person is one mesh of 600 triangles, head and outfit together (`whole_*`: 14 standing, 14 sitting), made by
+  `tools/pack_people.gd` from the `_lod3` of both, with one common set of maps: `whole.res`. `whole()` says which one somebody is. A
+  headscarf has colours of its own: such people stay two pieces (at a coach's window they get dark hair). The working people of a platform
+  stay two pieces too. At 4K the change is not to be seen at 26 m; at 20 m shoes and beards are missed. In one run of the arrival, in turns
+  with 3000 triangles in two pieces: 1.1 ms less on the card looking back, 0.3 head out, 0.4 less for the render thread looking back.
+  From 14 m on it saved no more; with shadows to 240 m it cost 0.4 looking back.
+- **From `_lod2` on** heads of the same sex, hair and grey share one (`far()`): 12 instead of 19, because every head in sight is a batch.
+
+**What costs the processor** (30 December 2026; a full station at arrival, old people for comparison): a value written into each material
+every frame (the clock: 171 materials, 1.7 ms; now one shader global, `passenger_clock`), everybody written anew whenever the camera had
+moved 1.5 m (now only those whose level is another), empty batches looked at every frame, and working out the same person once for each of
+their pieces. Whatever is written every frame: once for all, or only when it is another. Never ask the renderer for a value back.
+
+**What costs the card is pixels, not vertices.** A full coach, 4K, High, two heads filling the picture, cost 2.3 ms more than the old people at first and
+0.7 now: triangles smaller than a pixel (0.5 ms), pixels left out in the solid surfaces, work done anew for each lamp in `light()`, backs.
+Along the coach from a window seat it is 0.0, at night 0.2.
+
+**Measuring** (`tools/measure_people.gd`): a shader put in while the game runs never gets the card's fast form; compare with `--as=` from the
+start. The first run after a change of a shader counts for nothing. Nobody, old, new, new, old, nobody, in one run.
+The old figures get the slow form in such a run (1.7 ms dearer in the coach, .8 on the platform): their true cost is in a run with
+`TRAIN_GAME_OLD_PEOPLE=1`. So measured, 30 December 2026, last state, card at 4K High: coach new 14.6 ms, old 14.7, nobody 17.4 (heads hide
+what is dear); platform 12.0, 12.5, 12.1.
+
+**The arrival** (last state; new, old; median frame): cab 14.1, 13.9; head out 16.9, 16.0; looking back 18.0, 16.9 ms. Of the last 1.1 ms the
+card has .35, the render thread .7 and the main thread .8, side by side. Frames over 33 ms: 18 and 23 of 9650, old 8 and 11 of 9990.
+
+**One person a seat** (`tests/test_one_person_a_seat.gd`): the riding crowd and the faces at a coach's windows (`game/train_life.gd`) draw the
+same passengers; the game hides the faces of the coaches whose seats the crowd draws. A tool that shows a crowd has to give train_life its
+game (`tools/look_window.gd` `_people()`), or each window seat has two people in it. Only from 30.5 to 32 m from a car are both drawn, so
+that nobody is missing between; the faces wear fewer kinds of clothes, so somebody may have two shirts there.
+
+**For later** (seen, not mended, none of it new with these people):
+- Orange blots on light cloth under open sky: the global illumination. They go only when it is off.
+- Hard square steps of shadow on faces and shirts from near by: the sun's shadow map, 300 m wide. On a striped shirt the stripes run on
+  through such a patch; where they stop, there are two people.
+- The look tools crash when they quit (exit 139), before R138 too; the pictures are written by then. The game itself quits cleanly.
+
+After a new piece, or a changed one: import, `tools/pack_people.gd`, commit `manifest.json` and `whole.res`: what is not in it is not worn, and
+from far off people would wear the old one. To look: `tools/people_stand.gd`.

@@ -90,6 +90,10 @@ func _people() -> void:
 			seats.append(next % 100 - 45); ids.append(next)
 		service.cars.append({model = view.formation[i].model, seats = seats, ids = ids})
 	play.train.passengers = service
+	# The faces at the windows (game/train_life.gd) ask the game whether the crowd draws a coach's seats. Without one they stayed,
+	# people of their own making, in the same seats: two men in one at noon, one at dusk, when fewer faces show.
+	var life = preload("res://game/train_life.gd")._manager
+	if life != null and not args.has("faces-too"): life._game_checked = true; life._game = play
 
 func _process(delta: float) -> bool:
 	super._process(delta)

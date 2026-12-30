@@ -12,10 +12,12 @@ const STYLE:=Figures.STYLE
 const KINDS:=["pax_man_mundu","pax_man_trousers","pax_man_phone","pax_woman_sari","pax_woman_churidar","pax_elder_mundu","pax_seated_man_mundu","pax_seated_man_trousers","pax_seated_man_phone","pax_seated_woman_sari","pax_seated_woman_churidar","pax_seated_elder_mundu"]
 var game
 var batches:=[]
+var _faders:={}
+var _batch_of:={} # figure -> its place in batches
+var _drawn_as:={} # person -> Drawn: the figures they are drawn with (a head and an outfit, or one old figure), their level, where they were last
 var _paths:={}
 var _events:={}
 var _seat_poses:={}
-var _levels:={} # person -> level of detail last drawn (hysteresis)
 var _left_seen:={} # boarders left on the platform by closed manual doors, already sent walking
 var render_budget:=1.0
 var visible_count:=0
@@ -34,6 +36,8 @@ func aboard(model: Node3D) -> Array:
 	_aboard=[_sitting,model,here];return here
 func afoot() -> Array:return _afoot
 
+## The batches' levels anybody is in: the only ones looked at in a frame (the new people have near four hundred, most of them empty).
+var _in_use:=[]
 var _clock:=0.0
 var platforms:=preload("res://game/passenger_platform.gd").new()
 
@@ -42,9 +46,13 @@ func setup(owner) -> void:
 	_paths=JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/passenger_paths.json"))
 	# The platform-only figures too, so the first station does not load them mid-frame.
 	for person in Figures.PEOPLE:Figures.figure(Figures.kind(person,false))
-	for i in KINDS.size():
-		var figure: Dictionary=Figures.figure(KINDS[i])
-		var standing: bool=i<PEOPLE.size()
+	Figures.People.finish()
+	preload("res://game/platform_life_figures.gd").prepare()
+	var kinds:=KINDS+Figures.People.all_pieces()
+	for i in kinds.size():
+		var figure: Dictionary=Figures.figure(kinds[i])
+		var standing: bool=i<PEOPLE.size() or (i>=KINDS.size() and not kinds[i].ends_with("_sit") and not kinds[i].begins_with("thing_"))
+		_batch_of[kinds[i]]=i
 		var levels:=[]
 		# Full mesh, mid, low, and (standing people only) the low mesh once more as the
 		# shadow of everyone within the mid distance: a shadow needs no fingers. Those inside a car are a
@@ -53,13 +61,19 @@ func setup(owner) -> void:
 		for level in 5 if standing else 3:
 			var instance:=MultiMeshInstance3D.new()
 			var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true
-			mm.mesh=figure.meshes[mini(level,2)];mm.instance_count=MAX_SEATED+MAX_MOVING;mm.visible_instance_count=0
-			instance.multimesh=mm;instance.name=KINDS[i]+["","_mid","_low","_shadow","_shadow_inside"][level]
+			mm.mesh=figure.meshes[level if level<3 else figure.meshes.size()-1];mm.instance_count=MAX_SEATED+MAX_MOVING;mm.visible_instance_count=0
+			if not kinds[i].begins_with("pax_"):instance.material_override=figure.material if level<3 else figure.get("shadow",figure.material)
+			instance.multimesh=mm;instance.name=kinds[i]+["","_mid","_low","_shadow","_shadow_inside"][level]
 			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if level>=3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if level!=3:instance.layers |= 2 # Occupied-car ceiling lamps also illuminate its passengers.
 			add_child(instance)
-			levels.append({node=instance,mm=mm,count=0,seated=0,sent=[]})
-		batches.append({levels=levels,material=figure.material,asset_pose=figure.pose,skirt=Figures.wears_skirt(PEOPLE[i%PEOPLE.size()])})
+			levels.append({node=instance,mm=mm,count=0,seated=0,sent=[],fades=0,faded=0,used=false,material=figure.material,fading=figure.get("fading") if level<3 else null})
+		if figure.has("fading") and not _faders.has(kinds[i].get_slice("_",0)):
+			# The card's program for whoever fades out is made now, with the others, not when the first one walks off.
+			var ready:=MultiMeshInstance3D.new();ready.multimesh=MultiMesh.new();ready.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+			ready.multimesh.use_custom_data=true;ready.multimesh.mesh=figure.meshes[0];ready.multimesh.instance_count=1;ready.multimesh.visible_instance_count=0
+			ready.material_override=figure.fading;ready.name="Fading_"+kinds[i];add_child(ready);_faders[kinds[i].get_slice("_",0)]=ready
+		batches.append({levels=levels,material=figure.material,fading=figure.get("fading"),last=figure.get("last",9),asset_pose=figure.pose,skirt=Figures.wears_skirt(PEOPLE[i%PEOPLE.size()])})
 
 func update() -> void:
 	if game==null or game.cam==null:return
@@ -127,19 +141,23 @@ func update() -> void:
 	moving=_nearest(moving,mini(most,asked))
 	moving_count=moving.size()
 	_worth=INF if all_asked else (minf(RANGE,_worth+5.0) if asked<most+4 else sqrt(moving[-1].distance)+2.0)
-	for b in batches:
-		for level in b.levels:level.count=level.seated
+	for level in _in_use:level.count=level.seated;level.fades=0
 	for i in moving_count:_draw(moving[i])
 	_afoot=moving
 	# People walking in the open put umbrellas up in the rain (game/weather_umbrellas.gd; presentation only).
 	var walking:=[]
-	for i in moving_count:walking.append([moving[i].pose,moving[i].id,"-" if _inside(moving[i]) else moving[i].get("road",""),moving[i].get("point",Vector2.ZERO)])
+	for i in moving_count:walking.append([moving[i].pose,moving[i].id,"-" if moving[i].inside else moving[i].get("road",""),moving[i].get("point",Vector2.ZERO)])
 	preload("res://game/weather_umbrellas.gd").walkers=walking
 	visible_count=seated_count+moving_count
-	for b in batches:
-		for level in b.levels:
-			if level.mm.visible_instance_count!=level.count:level.mm.visible_instance_count=level.count
-	if _levels.size()>4000:_levels.clear()
+	var empty:=false
+	for level in _in_use:
+		if level.mm.visible_instance_count!=level.count:level.mm.visible_instance_count=level.count
+		# (The new people's clothes are painted without leaving pixels out, but while somebody among them fades.)
+		if level.fading!=null and (level.fades>0)!=(level.faded>0):level.node.material_override=level.fading if level.fades>0 else level.material
+		level.faded=level.fades
+		if level.count==0:level.used=false;level.sent.clear();empty=true
+	if empty:_in_use=_in_use.filter(func(level):return level.used)
+	if _drawn_as.size()>4000:_drawn_as.clear()
 
 ## Only the MAX_MOVING nearest people on their feet are drawn, but where all the others are was worked out as well: 10 ms a
 ## frame at Shoranur while an express empties (29 December 2026). Beyond `_worth` metres (the last one drawn, and two)
@@ -228,16 +246,12 @@ func _seat_people(near_cars: Array, eye: Vector3) -> void:
 				var hidden:=in_the_eye(places[seat],eye,SEATED_HIGH)
 				_beside.append([poses[seat].origin,i,hidden])
 				if hidden:continue
-			seated.append({pose=transform*poses[seat],id=c.ids[seat],distance=d,walk=0.0,seated=true,at=poses[seat],car=i})
+			seated.append({pose=transform*poses[seat],id=c.ids[seat],distance=d,walk=0.0,seated=true,at=poses[seat],car=i,model=c.model,seat=seat})
 	seated=_nearest(seated,mini(floori(MAX_SEATED*render_budget),seated.size()))
 	seated_count=seated.size();_sitting=seated
-	for b in batches:
-		for level in b.levels:level.count=0
-	for b in batches:
-		for level in b.levels:level.sent.clear() # (those on their feet come after the seated ones)
+	for level in _in_use:level.count=0;level.sent.clear() # (those on their feet come after the seated ones)
 	for person in seated:_draw(person)
-	for b in batches:
-		for level in b.levels:level.seated=level.count
+	for level in _in_use:level.seated=level.count
 
 var _seat_places:={} # model -> where its seats are, to be moved all at once
 func _seats(model: String, seats: Array) -> Array:
@@ -251,31 +265,89 @@ func _seats(model: String, seats: Array) -> Array:
 		_seat_places[model]=places
 	return _seat_poses[model]
 
+## Somebody drawn: what does not change from frame to frame, or is only written again when it has.
+class Drawn:
+	var parts: Array                 # the names of their pieces
+	var person_seed:=0.0
+	var lod:=-1
+	var whole:=""                    # what they are in one piece, from far off
+	var levels:=[null,null,null,null,null,null] # on foot, near and middle (outside, inside a car), low and far: the batches' levels they are in
+	var sent:=[Transform3D(),Color()] # where and how they were last written on foot; a new one whenever that is another
+
 func _draw(actor: Dictionary) -> void:
-	var style: int=STYLE[posmod(actor.id,STYLE.size())]
-	var kind: int=PEOPLE.size()+style if actor.seated else style
-	var b: Dictionary=batches[kind]
-	var key: int=actor.id*2+(1 if actor.seated else 0)
-	var lod:=Figures.lod_for(sqrt(actor.distance),_levels.get(key,-1))
-	_levels[key]=lod
-	if lod>2:return
-	var person_seed:=Figures.seed_of(actor.id)
-	var data:=Figures.custom(person_seed,actor.get("step",0.0),actor.walk,actor.get("cycles",0.0),actor.get("fade",1.0),actor.get("attends",false),0 if actor.seated else Figures.holding.get(actor.id*31+7,0))
-	var pose: Transform3D=actor.pose*b.asset_pose
-	for index in ([lod,4 if _inside(actor) else 3] if lod<=1 and not actor.seated else [lod]):
-		var level: Dictionary=b.levels[index]
-		if level.count>=level.mm.instance_count:continue
-		# Who stands still is not written again: every writing makes the lamps near draw their shadows anew.
-		if not actor.seated:
-			var place: int=level.count-level.seated
-			if place<level.sent.size():
-				if level.sent[place][0]==pose and level.sent[place][1]==data:level.count+=1;continue
-				level.sent[place]=[pose,data]
-			else:level.sent.append([pose,data])
-		level.mm.set_instance_transform(level.count,pose)
-		level.mm.set_instance_custom_data(level.count,data)
-		if actor.seated:_drawn_seated.append([level.mm,level.count,actor.at*b.asset_pose,actor.car])
-		level.count+=1
+	var seated: bool=actor.seated
+	var key: int=actor.id*2+(1 if seated else 0)
+	var one: Drawn=_drawn_as.get(key)
+	if one==null:
+		one=Drawn.new();one.parts=Figures.parts(PEOPLE[STYLE[posmod(actor.id,STYLE.size())]],actor.id,seated);one.whole=Figures.People.whole(one.parts);one.person_seed=Figures.seed_of(actor.id)
+		_drawn_as[key]=one
+	var parts:=one.parts
+	var lod:=Figures.lod_for(sqrt(actor.distance),one.lod,parts.size()>1)
+	one.lod=lod
+	if not seated:
+		actor.inside=_inside(actor)
+		if lod!=3:_draw_afoot(actor,one,lod)
+		return
+	if lod==3:return
+	var data:=Figures.custom(one.person_seed,actor.get("step",0.0),actor.walk,actor.get("cycles",0.0),actor.get("fade",1.0),actor.get("attends",false),0)
+	if parts.size()>1:
+		# The new people sit in many ways and on the cushion itself; the old ones are modelled sitting.
+		var way:=Figures.People.sitting(actor.id,parts,actor.model,actor.seat)
+		if way.none:return # (a mark where the coach has no seat: nobody sits in the air)
+		actor.g=way.g;data.g=way.g;actor.thing=way.thing
+		actor.pose=actor.pose*way.place;actor.at=actor.at*way.place
+		if way.thing!="" and lod<2:_draw_part(actor,batches[_batch_of[way.thing]],lod,data)
+	else:
+		# (Nor do the old ones sit in the air, where the marks of a coach are not at its benches.)
+		var seat:=Figures.People.Motion.seat(actor.model,actor.seat)
+		if seat.has("none"):return
+		if seat.get("moved",false):actor.pose=actor.pose*seat.place;actor.at=actor.at*seat.place
+	if lod==Figures.FAR:
+		lod=2
+		if one.whole!="":_draw_part(actor,batches[_batch_of[one.whole]],lod,data);return
+	for name: String in parts:_draw_part(actor,batches[_batch_of[name if lod<2 else Figures.People.far(name)]],lod,data)
+
+## Somebody on their feet, into every batch they are in: worked out once, not for each of their pieces (all the pieces of
+## one person have the same place in them). Who stands still is not written again: every writing makes the lamps near draw
+## their shadows anew.
+func _draw_afoot(actor: Dictionary,one: Drawn,lod: int) -> void:
+	var slot:=lod*2+int(actor.inside) if lod<2 else 5 if lod==Figures.FAR else 4
+	lod=mini(lod,2)
+	var into=one.levels[slot]
+	if into==null:
+		into=[]
+		for name: String in (one.parts if slot<5 or one.whole=="" else [one.whole]):
+			var b: Dictionary=batches[_batch_of[name if lod<2 else Figures.People.far(name)]]
+			for index in ([lod,4 if actor.inside else 3] if lod<=1 else [lod]):
+				if index<=b.last:into.append(b.levels[index])
+		one.levels[slot]=into
+	var fade: float=actor.get("fade",1.0)
+	var pose: Transform3D=actor.pose*batches[_batch_of[one.parts[0]]].asset_pose
+	var data:=Figures.custom(one.person_seed,actor.get("step",0.0),actor.walk,actor.get("cycles",0.0),fade,actor.get("attends",false),Figures.holding.get(actor.id*31+7,0))
+	var sent:=one.sent
+	if sent[0]!=pose or sent[1]!=data:sent=[pose,data];one.sent=sent
+	for level: Dictionary in into:
+		var at: int=level.count
+		if at>=MAX_SEATED+MAX_MOVING:continue
+		if not level.used:level.used=true;_in_use.append(level)
+		if fade<1.0:level.fades+=1
+		level.count=at+1
+		var there: Array=level.sent;var place: int=at-level.seated
+		if place>=there.size():there.append(sent)
+		elif is_same(there[place],sent) or there[place][0]==pose and there[place][1]==data:continue
+		else:there[place]=sent
+		var mm: MultiMesh=level.mm
+		mm.set_instance_transform(at,pose);mm.set_instance_custom_data(at,data)
+
+func _draw_part(actor: Dictionary,b: Dictionary,lod: int,data: Color) -> void:
+	if lod>b.last:return
+	var level: Dictionary=b.levels[lod]
+	if level.count>=level.mm.instance_count:return
+	if not level.used:level.used=true;_in_use.append(level)
+	level.mm.set_instance_transform(level.count,actor.pose*b.asset_pose)
+	level.mm.set_instance_custom_data(level.count,data)
+	_drawn_seated.append([level.mm,level.count,actor.at*b.asset_pose,actor.car])
+	level.count+=1
 
 ## Whether somebody on their feet is within the walls of the car they get on or off.
 static func _inside(actor: Dictionary) -> bool:
@@ -318,6 +390,10 @@ func _event_pose(t: Train, view, e: Dictionary) -> Dictionary:
 	var transform: Transform3D=view.cars[car].global_transform
 	var door: Dictionary=data.doors[door_index]
 	var seat: Array=view.specs[car].passengers[e.seat].position
+	# (The new people sit where the bench is; in a MEMU that is up to 3.4 m from the mark.)
+	if Figures.parts(PEOPLE[STYLE[posmod(e.id,STYLE.size())]],e.id,true).size()>1 or Figures.People.Motion.seat(model,e.seat).get("moved",false):
+		var to_bench: Vector3=(_seats(model,view.specs[car].passengers)[e.seat]*Figures.People.Motion.seat(model,e.seat).place).origin
+		seat=[to_bench.x,seat[1],to_bench.z]
 	var points: Array[Vector3]=[transform*Vector3(seat[0],seat[1],seat[2])]
 	for point in route:points.append(transform*Vector3(point[0],point[1],point[2]))
 	var inside_count:=points.size()
@@ -347,7 +423,7 @@ func _sample_event(t: Train, e: Dictionary, route: Dictionary) -> Dictionary:
 	var sample: Dictionary;var gait: Dictionary;var walk:=0.0
 	if Figures.legacy_gait:
 		sample=_walk_path(route.points,route.inside_count,ratio,e.kind=="board")
-		gait=walk_gait(route.points,route.inside_count,ratio,e.kind=="board",e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
+		gait=walk_gait(route.points,route.inside_count,ratio,e.kind=="board",e.end-e.begin,Figures.seed_of(e.id),Figures.skirted(PEOPLE[style],e.id))
 		# Eased in and out over a third of a second, so nobody snaps into or out of a stride.
 		walk=smoothstep(0.0,.35,p.elapsed-e.begin)*smoothstep(0.0,.35,e.end-p.elapsed) if e.state==1 else 0.0
 	else:
@@ -356,7 +432,7 @@ func _sample_event(t: Train, e: Dictionary, route: Dictionary) -> Dictionary:
 		# each corner of the path instead of snapping round.
 		var eased:=ease_ends(ratio,e.end-e.begin)
 		sample=_walk_way(route.way,eased.x)
-		gait=_way_gait(route.way,ratio,e.end-e.begin,Figures.seed_of(e.id),batches[style].skirt)
+		gait=_way_gait(route.way,ratio,e.end-e.begin,Figures.seed_of(e.id),Figures.skirted(PEOPLE[style],e.id))
 		walk=eased.y if e.state==1 else 0.0
 	direction=sample.direction
 	var pose:=Transform3D(Basis.looking_at(direction if direction.length_squared()>.001 else route.forward),sample.point+route.origin-here)

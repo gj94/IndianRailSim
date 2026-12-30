@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ##   <godot> --path . --resolution 1600x900 --script res://tools/look_train_life.gd -- [options]
 ##     --trains=icf,lhb      families (sim/stock/ported_stock.gd CHOICES); the second runs the other way
-##     --view=platform|close|far|cab|door|tail|head   where the camera stands (default platform)
+##     --view=platform|close|far|cab|door|tail|head|node   where the camera stands (default platform)
 ##     --speed=<m/s>         of both trains (default 12)
 ##     --shots=<n>           pictures (default 4), --every=<s> apart (default 1.0)
 ##     --time=HH:MM          the clock (default 12:00); --rain=<0..1>
@@ -250,6 +250,15 @@ func _place(kind: String, at: float) -> void:
 			var rc: Node3D = view.cars[clampi(int(args.get("car", "0")), 0, view.cars.size() - 1)]
 			camera.global_position = rc.to_global(Vector3(float(args.get("side", "1")) * float(args.get("off", "7")), float(args.get("y", "9")), float(args.get("dz", "0"))))
 			camera.look_at(rc.to_global(Vector3(0, 3.6, float(args.get("z", "0")))))
+		"node":
+			# --node=<name> (GuardFlag, Crew, RearCab): somebody near by, from --off metres ahead of them and --side metres farther out of the train.
+			var who: Node3D = view.root.find_child(str(args.get("node", "GuardFlag")), true, false) if view.get("root") is Node else root.find_child(str(args.get("node", "GuardFlag")), true, false)
+			var beside: Node3D = view.cars[-1 if str(args.get("node", "")) in ["GuardFlag", "RearCab"] else 0]
+			if who == null:       # (they are made once the camera is near)
+				camera.global_position = beside.global_position + Vector3(8, 3, -5); camera.look_at(beside.global_position + Vector3(0, 2.6, 0))
+			else:
+				var eye := who.global_position + Vector3(float(args.get("off", "2.5")), .15, float(args.get("side", "1.5")) * (-1.0 if who.global_position.z < beside.global_position.z else 1.0))
+				camera.global_position = eye; camera.look_at(who.global_position + Vector3(0, float(args.get("y", "0")), 0))
 		"door":
 			var car: Node3D = view.cars[mini(3, view.cars.size() - 1)]
 			camera.global_position = car.global_position + Vector3(4, 2.6, -5.5)
