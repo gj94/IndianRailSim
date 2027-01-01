@@ -6,6 +6,7 @@ extends RefCounted
 ## plate of the same paint and lettered at load. Presentation only.
 ## The board's paint: LHB stainless name panels (lettered INDIAN RAILWAYS), the ICF
 ## yellow route board. Only side pieces of board shape are taken (see boards()).
+const Words := preload("res://game/label_words.gd")
 const MATERIALS := ["Satin_stainless", "Warning yellow"]
 const MIN_LENGTH := 1.0
 static var _found := {}   # model key -> [{centre, size, side}]
@@ -103,11 +104,11 @@ static func dress(model: Node3D, key: String, train) -> void:
 		plate.visibility_range_end=140.0
 		model.add_child(plate)
 		var label := Label3D.new();label.name="RouteBoardText"
-		label.text=shown;label.font_size=64;label.outline_size=0
-		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		Words.put(label,&"text",shown);Words.put(label,&"font_size",64);Words.put(label,&"outline_size",0)
+		Words.put(label,&"horizontal_alignment",HORIZONTAL_ALIGNMENT_CENTER)
 		# Fit the line to the board's length and height.
-		label.pixel_size=minf(board.size.z*.92/(maxi(1,shown.length())*64*.56), board.size.y*.72/64.0)
-		label.modulate=Color("15140f");label.double_sided=false;label.shaded=true
+		Words.put(label,&"pixel_size",minf(board.size.z*.92/(maxi(1,shown.length())*64*.56), board.size.y*.72/64.0))
+		Words.put(label,&"modulate",Color("15140f"));Words.put(label,&"double_sided",false);Words.put(label,&"shaded",true)
 		label.position=Vector3(board.outer+board.side*.0215, board.centre.y, board.centre.z)
 		label.rotation.y=PI*.5*board.side
 		label.visibility_range_end=120.0

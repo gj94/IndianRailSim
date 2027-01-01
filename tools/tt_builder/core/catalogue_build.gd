@@ -35,7 +35,7 @@ const CLASSES := [
 ## Stock kinds by family, as the shipped day books them.
 const KINDS := {
 	"vb8": "vande_bharat", "vb16": "vande_bharat", "vb8o": "vande_bharat", "vb16o": "vande_bharat",
-	"memu3": "memu", "demu": "memu", "emu": "memu",
+	"memu3": "memu", "demu": "memu", "emu": "memu", "emu_chn": "memu",
 	"icf": "mail", "icf_wdm3a": "mail", "icf_wdm3d": "mail", "icf_wag9": "mail", "lhb_wag9": "mail",
 	"lhb_wap5": "superfast", "tejas": "superfast", "humsafar": "superfast", "garibrath": "superfast",
 }
@@ -43,7 +43,7 @@ const KIND_CLASS := {memu = "local", mail = "mail", express = "mail", superfast 
 
 ## The Kerala layout's switches that change which railway is built.
 const SWITCHES := ["branch_lines", "north_line", "palakkad_line", "nilambur_line", "guruvayur_line",
-	"shoranur_chord", "ernakulam_chord", "kayamkulam_junction", "dindigul_line", "pollachi_line", "mapped_loops", "test_lines"]
+	"shoranur_chord", "ernakulam_chord", "kayamkulam_junction", "dindigul_line", "pollachi_line", "chennai_line", "mapped_loops", "test_lines"]
 
 ## The shipped railway, built as the shipped day plays on it (boundary network).
 static func shipped_world() -> RailWorld:

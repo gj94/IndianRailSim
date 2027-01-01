@@ -1,0 +1,11 @@
+{
+ "what": "How dry the country is beside the railway into Chennai and how much coconut its farms have, by the kilometre along the line: [km, dry 0-1, coconut 0-1]. ASSUMED from the general geography (docs/chennai/scenery.md); read by game/scenery_regions.gd and tools/maps/chennai_trackside.py.",
+ "lines": {
+  "villupuram": [[0, 1.0, 0.15], [47, 1.0, 0.05], [74, 0.95, 0.1], [82, 0.7, 0.3], [88, 0.4, 0.6], [92, 0.25, 0.8], [98, 0.25, 0.8], [110, 0.3, 0.7], [117, 0.5, 0.4], [124, 0.8, 0.15], [137, 0.95, 0.05], [161, 0.95, 0.05], [171, 0.9, 0.1], [185, 0.8, 0.1], [198, 0.65, 0.15], [207, 0.65, 0.15], [214, 0.8, 0.1], [236, 0.8, 0.1], [246, 0.6, 0.2], [266, 0.6, 0.2]],
+  "chennai": [[0, 0.6, 0.2], [18, 0.7, 0.15], [36, 0.8, 0.1], [52, 0.75, 0.15], [66, 0.75, 0.15], [80, 0.6, 0.25], [88, 0.6, 0.25], [93, 0.5, 0.5], [99, 0.5, 0.4], [102, 0.7, 0.1], [116, 0.7, 0.15], [127, 0.7, 0.15], [133, 0.6, 0.25], [150, 0.5, 0.35], [164, 0.5, 0.35]]
+ },
+ "as": {"villupuram_leg24": [1.0, 0.1], "ponmalai_third": [0.55, 0.4], "pudukkottai": [0.9, 0.05], "trichy_karur": [0.5, 0.4], "thanjavur": [0.4, 0.5],
+  "vriddhachalam_salem": [0.85, 0.1], "vriddhachalam_cuddalore": [0.7, 0.15], "villupuram_cuddalore": [0.55, 0.25], "villupuram_katpadi": [0.7, 0.1],
+  "villupuram_puducherry": [0.6, 0.25], "chengalpattu_third": [0.7, 0.1], "singaperumal_third": [0.7, 0.15], "guduvancheri_third": [0.7, 0.15],
+  "chengalpattu_arakkonam": [0.65, 0.2], "beach_suburban": [0.5, 0.35]}
+}

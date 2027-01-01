@@ -3,7 +3,7 @@
 export const CLASSES = ['vb', 'sf', 'mail', 'local'];
 export const RANK = { vb: 3, sf: 2, mail: 1, local: 0 };
 export const LETTER = { vb: 'V', sf: 'S', mail: 'M', local: 'L' };
-export const PRIORITY = { vb: 95, sf: 75, mail: 55, local: 30 };
+export const PRIORITY = { vb: 95, sf: 75, mail: 55, local: 30, empty: 10 };
 export const CATEGORY = { vb: 'vb', sf: 'superfast', mail: 'mail', local: 'local' };
 export const CAP = { vb: 130, sf: 110, mail: 110, local: 110 };
 // Kinds of rake that may not run as fast as their class: the goods engines.
@@ -38,10 +38,13 @@ export const BOOK = {
   fewRoads: 2, approachShort: 420, scarceRoad: 4, branchShare: .6,
   // At a station without a depot a rake goes out again so long after it came in, at the soonest; and a start that would
   // need one more rake overnight than there is room for waits at most so long for the next one to come in.
+  // Between two trains of one rake that stays on its platform (`forms`), and the longest it is kept for the second while that has no path.
+  turnForms: 300, turnLongest: 43200,
   turnUnit: 600, turnLoco: 1200, turnWait: 5400,
   // A rake that has ended its journey keeps its platform so long, where stays.json has no measured time.
   ended: { unit: 480, loco: 1080 }, endedLeast: 480, endedSpare: 120,
-   dwell: 60, shortTrain: 400, locoDwell: 78, majorDwell: 120, bigDwell: 300, bigFaces: 5, turnSpare: 120, portalMps: 70 / 3.6,
+  // (dwellOf: seconds at a small station for one kind of train, where it is not the rule's)
+  dwell: 60, dwellOf: { emu_chn: 42 }, shortTrain: 400, locoDwell: 78, majorDwell: 120, bigDwell: 300, bigFaces: 5, turnSpare: 120, portalMps: 70 / 3.6,
   // The longest stand beyond the call's own time: with nothing passing or met, and with.
   plain: { halt: [0, 0, 0, 0], wayside: [0, 0, 0, 1], loop: [0, 1, 3, 5], major: [2, 5, 8, 10] },
   booked: { halt: [0, 0, 0, 0], wayside: [0, 0, 0, 1], loop: [5, 9, 12, 12.5], major: [6, 12, 16, 20] },
@@ -52,7 +55,11 @@ export const BOOK = {
   technical: 1, passed: [0, 19, 22, 16],
   // The most of a journey spent standing beyond the calls' own times (docs/timetable-realism.md), and minutes always allowed.
   standShare: [.06, .07, .13, .19], standFree: 8, passedMost: 3,
-  shift: .06, shiftFar: .25, mainStand: 1.5, otherRoad: .15, secondRoad: 4,
+  // (`shiftClose`: a train of a close service, `on_time` in its row, that goes at another minute takes the place of the next.)
+  // `realFar`: what each minute costs a train with published times that goes more than `realFree` minutes from them; above 0 none of them is sent into an
+  // empty hour either. (0 in the 733-train day; the owner's plan with the line to Chennai puts real times before overtakes: 1.)
+  realFar: 0, realFree: 10,
+  shift: .06, shiftClose: .5, shiftFar: .25, mainStand: 1.5, otherRoad: .15, secondRoad: 4,
   // A road on the other side of the running lines, where one on the train's own side would do: it cuts across the traffic the other way.
   acrossRoad: 3,
   // Worth of going where nothing goes the same way for `lonely` minutes before and after, by class.

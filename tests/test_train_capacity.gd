@@ -30,11 +30,11 @@ func test_the_limit_is_1024():
 func test_a_save_with_1024_services_loads():
 	var result:=Snapshot.restore(_checkpoint(1024))
 	if not result.ok:return result.reason
-	return result.world.trains.size()==1024 or "Loaded %d" % result.world.trains.size()
+	return true if result.world.trains.size()==1024 else "Loaded %d" % result.world.trains.size()
 
 func test_one_more_than_the_limit_is_refused():
 	var result:=Snapshot.restore(_checkpoint(1025))
-	return (not result.ok and "service list" in result.reason) or "1025 services: %s" % result.reason
+	return true if (not result.ok and "service list" in result.reason) else "1025 services: %s" % result.reason
 
 func test_a_service_file_beyond_the_limit_is_refused():
 	var pack:=Pack.defaults()
@@ -43,4 +43,4 @@ func test_a_service_file_beyond_the_limit_is_refused():
 	for i in Pack.MAX_SERVICES+1:
 		var copy: Dictionary=one.duplicate(true);copy.id="S%04d" % i;pack.services.append(copy)
 	var result:=Pack.build(pack)
-	return (not result.ok and str(Pack.MAX_SERVICES) in result.reason) or "Reason: %s" % result.reason
+	return true if (not result.ok and str(Pack.MAX_SERVICES) in result.reason) else "Reason: %s" % result.reason

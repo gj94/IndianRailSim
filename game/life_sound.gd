@@ -151,9 +151,7 @@ static func crossing_cells() -> Dictionary:
 	_crossings_loaded = true
 	var path := Gates.sites_path()
 	if not FileAccess.file_exists(path): return _crossing_cells
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not data is Dictionary: return _crossing_cells
-	for row: Dictionary in data.get("crossings", []):
+	for row: Dictionary in preload("res://game/scenery_tables.gd").gates(path):
 		var point := Vector3(row.point[0], row.point[1], row.point[2])
 		var cell := Vector2i(floori(point.x / 512.0), floori(point.z / 512.0))
 		if not _crossing_cells.has(cell): _crossing_cells[cell] = []

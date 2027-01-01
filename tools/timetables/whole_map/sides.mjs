@@ -15,7 +15,7 @@ export function sides(w, runs, day, trains, say = () => {}) {
   while (again) { // one that moves may leave room for another
     again = false; left = 0;
     for (const t of trains) for (let i = 0; i < (day.plans.get(t.index)?.stands.length ?? 0); i++) {
-      const p = day.plans.get(t.index), s = p.stands[i]; if (!day.across(t, s.k, s.road)) continue;
+      const p = day.plans.get(t.index), s = p.stands[i]; if (!day.across(t, s.k, s.road) || (i === 0 && t.prev) || (i === p.stands.length - 1 && t.next)) continue;
       const x = t.nodes[s.k], waits = s.k > 0 && s.dep - s.arr > x.dwell + 6;
       const price = day.roadPrices(t, s.k, true), cost = r => price(r) + (nearStart(day, t, r, s) ? BOOK.startSoon : 0) + (waits && w.roads[r].id === x.S.main[String(x.dirOut)] ? BOOK.mainStand : 0), now = cost(s.road);
       const roads = day.usable(t, s.k).filter(r => !day.across(t, s.k, r) && cost(r) < now).sort((a, b) => cost(a) - cost(b) || a - b);

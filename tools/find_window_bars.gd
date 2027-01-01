@@ -8,6 +8,10 @@ const CabGlass := preload("res://game/cab_glass.gd")
 const FOLDER := "res://assets/models/ported/"
 const OUT := "res://game/window_bars_data.gd"
 ## Left out: what is not on the side of the coach.
+const Stock := preload("res://sim/stock/ported_stock.gd")
+const SIDE := 1.72 ## nothing of the side is farther out than this, but on a wide body (Stock.WIDE_HALF)
+## No drops on these: R137 has none on its suburban EMU.
+const WITHOUT := ["ir_emu_dmc"]
 const NOT_HERE := ["BOGIE", "AXLE", "COUPL", "UNDERFLOOR", "DOOR", "SHADOW"]
 
 func _init() -> void:
@@ -17,9 +21,9 @@ func _init() -> void:
 	var found := {}
 	var keys := catalog.keys(); keys.sort()
 	for key: String in keys:
-		if (not only.is_empty() and key != only) or not ResourceLoader.exists(FOLDER + key + ".glb"): continue
+		if key in WITHOUT or (not only.is_empty() and key != only) or not ResourceLoader.exists(FOLDER + key + ".glb"): continue
 		var model: Node3D = (load(FOLDER + key + ".glb") as PackedScene).instantiate()
-		var windows := windows_of(model)
+		var windows := windows_of(model, side_of(key))
 		model.free()
 		# (A few windows only: the toilets of an AC coach, or the grilles of a locomotive.)
 		if windows.size() < 10: continue
@@ -83,15 +87,18 @@ static func _top_under(corners: PackedVector3Array, z: float, y: float) -> float
 			if at < y - .002 and at > y - .2: top = maxf(top, at)
 	return top
 
-static func windows_of(model: Node3D) -> Array:
+static func side_of(key: String) -> float: return maxf(SIDE, float(Stock.WIDE_HALF.get(key, 0.0)) + .01)
+
+static func windows_of(model: Node3D, side_at: float = SIDE) -> Array:
 	var parts := parts_of(model); var windows := []
+	var bars_from := 1.54 if side_at <= SIDE else side_at - .1 # (the luggage racks of a wide body lie within 12 cm of its side)
 	for side: int in [-1, 1]:
 		var bars := []; var panes := []; var frames := []
 		for p: Dictionary in parts:
 			var size: Vector3 = p.hi - p.lo; var near := minf(absf(p.lo.x), absf(p.hi.x)); var far := maxf(absf(p.lo.x), absf(p.hi.x))
-			if signf(p.lo.x) != side or signf(p.hi.x) != side or p.lo.y < 1.8 or p.hi.y > 3.3 or size.z < .3 or size.z > 2.2 or far > 1.72: continue
+			if signf(p.lo.x) != side or signf(p.hi.x) != side or p.lo.y < 1.8 or p.hi.y > 3.3 or size.z < .3 or size.z > 2.2 or far > side_at: continue
 			if p.glass: panes.append(p)
-			elif size.y < .04 and size.x < .04 and size.y > .006 and size.x > .006 and near > 1.54: bars.append(p)
+			elif size.y < .04 and size.x < .04 and size.y > .006 and size.x > .006 and near > bars_from: bars.append(p)
 			elif size.y > .3 and near > 1.45: frames.append(p)
 		bars.sort_custom(func(a, b): return a.lo.z < b.lo.z)
 		var from := 0

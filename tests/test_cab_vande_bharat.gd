@@ -46,7 +46,7 @@ func _near(a: float, b: float) -> bool: return absf(a - b) < .05
 func test_the_description_fits_the_model():
 	var made := _game("vb8")
 	made[1]._process(LONG)
-	return _done(made[1].desk != null and made[1].desk.key == "vb_dtc" and made[1].desk.problems().is_empty() or "%s" % [made[1].desk])
+	return _done(true if made[1].desk != null and made[1].desk.key == "vb_dtc" and made[1].desk.problems().is_empty() else "%s" % [made[1].desk])
 
 ## The dial is even, 1.2 degrees for a km/h; the handle has the maker's angles.
 func test_the_needle_and_the_handle():
@@ -64,7 +64,7 @@ func test_the_needle_and_the_handle():
 	var handle := works.desk.model.find_child("Handle_master", true, false) as Node3D
 	var top: float = (works.desk.global_transform.affine_inverse() * handle.global_transform * Vector3(0, 0, .11)).z
 	var foot: float = (works.desk.global_transform.affine_inverse() * handle.global_position).z
-	return _done(top > foot + .05 or "the emergency brake is not near the driver: %.3f from %.3f" % [top, foot])
+	return _done(true if top > foot + .05 else "the emergency brake is not near the driver: %.3f from %.3f" % [top, foot])
 
 func test_the_switches():
 	var made := _game("vb8")
@@ -87,7 +87,7 @@ func test_the_switches():
 	var out := horn.position
 	game.audio.engine.horn_player.playing = true
 	works._process(LONG)
-	return _done(absf(horn.position.distance_to(out) - .0035) < .0002 or "the horn's button")
+	return _done(true if absf(horn.position.distance_to(out) - .0035) < .0002 else "the horn's button")
 
 func test_the_lamps():
 	var made := _game("vb8")
@@ -104,7 +104,7 @@ func test_the_lamps():
 	game.train.emergency = false
 	works.values.doors_closed = 0.0
 	works.desk.follow(works.values, LONG)
-	return _done(lamps.call().slice(2, 4) == [true, false] or "with a door open: %s" % [lamps.call()])
+	return _done(true if lamps.call().slice(2, 4) == [true, false] else "with a door open: %s" % [lamps.call()])
 
 ## The page says what the train does, and a dash for what is not simulated.
 func test_the_train_screen():

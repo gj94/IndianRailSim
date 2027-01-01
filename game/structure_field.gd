@@ -94,10 +94,11 @@ func _stations(world) -> void:
 
 static func _crossings() -> Array:
 	var path: String = preload("res://game/level_crossing_view.gd").sites_path()
-	return JSON.parse_string(FileAccess.get_file_as_string(path)).crossings if FileAccess.file_exists(path) else []
+	return preload("res://game/scenery_tables.gd").gates(path)
 
 static func _overs() -> Array:
-	return JSON.parse_string(FileAccess.get_file_as_string(OVERBRIDGES)).bridges if FileAccess.file_exists(OVERBRIDGES) else []
+	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(OVERBRIDGES)).bridges if FileAccess.file_exists(OVERBRIDGES) else []
+	return rows + preload("res://game/scenery_tables.gd").more(OVERBRIDGES).get("bridges", [])
 
 static func _cells(crossings: Array, overs: Array) -> Dictionary:
 	var out := {}

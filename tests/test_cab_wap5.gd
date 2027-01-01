@@ -43,4 +43,4 @@ func test_the_room_closes_round_the_driver():
 			var p := eye + way * t; out += 1
 			if p.y < 2.60 or p.y > 3.48: open.append("%d/%d at %s" % [i * 5, j * 10, p.snapped(Vector3.ONE * .01)])
 	if not open.is_empty(): return "open at " + ", ".join(open.slice(0, 6))
-	return out > seen / 20 and out < seen / 3 or "%d of %d ways lead out" % [out, seen]
+	return true if out > seen / 20 and out < seen / 3 else "%d of %d ways lead out" % [out, seen]

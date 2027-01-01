@@ -63,7 +63,7 @@ static func plan(world, station: Dictionary) -> Array:
 	var graph = world.graph
 	var road: String = station.platform_tracks[0]
 	var floor_y: float = graph.position(road, preload("res://sim/berth_clearance.gd").heart(graph.edges[road])).y + 1.26
-	for site: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world, station):
+	for site: Dictionary in preload("res://game/station_building_places.gd").plans(world, station):
 		if not Building.replaces(site.id): continue
 		var kind: String = Building.style(station, site.id)
 		if kind == "cabin": continue

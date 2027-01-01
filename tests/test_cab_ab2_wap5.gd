@@ -10,6 +10,7 @@ const Navigation := preload("res://game/interior_navigation.gd")
 func _init() -> void:
 	stock = "ab2"; key = "ab2_wap5"; described = Ab2.DESK; limit = 130
 	pull_max = 258.0        # of this locomotive: half the train's
+	power = 4400.0          # the same
 
 func test_the_display_names_the_locomotive():
 	var made := _game(); var works: Works = made[1]

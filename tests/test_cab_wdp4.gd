@@ -12,6 +12,7 @@ const PortedFleet := preload("res://sim/layouts/ported_fleet.gd")
 const View := preload("res://game/ported_train_view.gd")
 const LONG := 100.0
 const TIP := Vector3(0, .05, 0)
+const SPEED_TIP := Vector3(-.045, -.046, 0)  # the WDP4's needle is built standing on 0
 
 var _top: Node3D
 
@@ -83,7 +84,7 @@ func test_which_way_things_go():
 	var made := _game("lhb_wdp4")
 	var train: Train = made[2]; var works: Works = made[1]
 	var wrong := PackedStringArray()
-	var hub := _at(works, "Needle_speed", Vector3.ZERO); var zero := _at(works, "Needle_speed", TIP)
+	var hub := _at(works, "Needle_speed", Vector3.ZERO); var zero := _at(works, "Needle_speed", SPEED_TIP)
 	if not (zero.x < hub.x - .02 and zero.y < hub.y - .015): wrong.append("speed 0 at the lower left")
 	var top := _at(works, "Needle_effort", TIP)
 	if absf(top.x - _at(works, "Needle_effort", Vector3.ZERO).x) > .002: wrong.append("effort 0 at the top")
@@ -91,7 +92,7 @@ func test_which_way_things_go():
 	if not _at(works, "Handle_reverser", Vector3(0, .1, 0)).z < _at(works, "Handle_reverser", Vector3.ZERO).z: wrong.append("reverser forward is away")
 	train.speed = 44.4; train.controller = 1.0
 	for i in 40: works._process(.1)
-	var full := _at(works, "Needle_speed", TIP)
+	var full := _at(works, "Needle_speed", SPEED_TIP)
 	if not (full.x > hub.x + .02 and full.y < hub.y - .015): wrong.append("speed 160 at the lower right")
 	if absf(_at(works, "Handle_throttle", Vector3(0, .1, 0)).z - idle.z) < .03: wrong.append("throttle does not travel")
 	train.speed = 5.0
@@ -100,7 +101,7 @@ func test_which_way_things_go():
 	train.controller = -1.0
 	works._process(LONG)
 	if not _at(works, "Handle_auto", Vector3(0, .1, 0)).z < run.z - .03: wrong.append("the brake is applied away from the driver")
-	return _end(wrong.is_empty() or ", ".join(wrong))
+	return _end(true if wrong.is_empty() else ", ".join(wrong))
 
 func test_the_wdp4b_shows_lit_figures():
 	var made := _game("lhb_wdp4b")
@@ -122,7 +123,7 @@ func test_lamp_and_switches():
 	if works.desk.lamps.size() != 2 or works.desk.lamps[0][4] or works.desk.lamps[1][4]: return _end("the alerter and PCS OPEN are dark while nothing is asked")
 	(made[2] as Train).emergency = true
 	works._process(LONG)
-	return _end(works.desk.lamps[1][4] and not works.desk.lamps[0][4] or "PCS OPEN is lit in an emergency, the alerter is not")
+	return _end(true if works.desk.lamps[1][4] and not works.desk.lamps[0][4] else "PCS OPEN is lit in an emergency, the alerter is not")
 
 ## The effort meter: 540 kN at the end of its scale, 22.5 degrees for each hundred.
 func test_the_effort_meter():
@@ -131,7 +132,7 @@ func test_the_effort_meter():
 	train.speed = 5.0; train.controller = 1.0
 	works._process(LONG)
 	var kn: float = works.values.pull_kn
-	return _end(kn > 50.0 and _near(_angle(works, "Needle_effort"), -minf(kn, 540.0) * .225, .1) or "%.0f kN at %.1f" % [kn, _angle(works, "Needle_effort")])
+	return _end(true if kn > 50.0 and _near(_angle(works, "Needle_effort"), -minf(kn, 540.0) * .225, .1) else "%.0f kN at %.1f" % [kn, _angle(works, "Needle_effort")])
 
 ## What stands still says so, and is not moved.
 func test_what_the_game_does_not_know_stands_still():
@@ -174,7 +175,7 @@ func test_the_wdp4d_in_both_cabs():
 	game.tv._flip = not game.tv._flip
 	works._process(LONG)
 	var at: Vector3 = (game.tv.cars[0] as Node3D).to_local(_part(works, "Screen_1").global_position)
-	return _end((works.values.cab == 2.0 and at.z > 9.5 and works.desk.screens[0]._now[0] == 90) or "rear cab: %s %s %s" % [works.values.cab, at, works.desk.screens[0]._now])
+	return _end(true if (works.values.cab == 2.0 and at.z > 9.5 and works.desk.screens[0]._now[0] == 90) else "rear cab: %s %s %s" % [works.values.cab, at, works.desk.screens[0]._now])
 
 ## Bars where the model has no net: two windscreens of the one cab, 14 upright bars each, before the glass.
 func test_the_bars_of_a_cab_without_a_net():

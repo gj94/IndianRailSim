@@ -355,6 +355,7 @@ func _structure_zones() -> void:
 	for path: String in preload("res://game/geographic_road_profiles.gd").files():
 		var data=JSON.parse_string(FileAccess.get_file_as_string(path))
 		if data is Dictionary:roads.append_array(data.get("segments",[]))
+	roads.append_array(preload("res://game/scenery_tables.gd").more(preload("res://game/scenery_tables.gd").SURFACES).get("segments",[]))
 	if roads.is_empty():return
 	var owners:=PackedInt32Array();var names:=[]
 	var count:=0

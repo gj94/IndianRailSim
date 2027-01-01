@@ -87,12 +87,14 @@ static func defaults(layout: String = "southern_corridor", busy: bool = false) -
 		if train.depot.get("phase","")=="positioning":
 			stops[0].block=train.depot.booked;stops[0].position_m=train.depot.booked_s
 			booked_priority=int(train.depot.priority)
-		services.append({id=train.id,name=train.service_name,scheduled_entry=busy or train.lifecycle=="scheduled",
+		var row:={id=train.id,name=train.service_name,scheduled_entry=busy or train.lifecycle=="scheduled",
 			stock=train.stock_kind.trim_prefix("ported:"),
 			rake=train.rake_profile,
 			speed_limit_kmh=train.max_speed*3.6,
 			priority=booked_priority,
-			departure=Clock.format_time(schedule.departure),day=Clock.day(schedule.departure),stops=stops})
+			departure=Clock.format_time(schedule.departure),day=Clock.day(schedule.departure),stops=stops}
+		if schedule.stops[-1].has("forms"):row.merge({forms=schedule.stops[-1].forms,turn_minutes=schedule.stops[-1].turn_minutes})
+		services.append(row)
 	return {format="train-game-services",version=1,layout=layout,
 		layout_signature=signature(world),name="My Kerala Coast services" if layout=="kerala_coast" else "My Southern services",
 		world_start=Clock.format_time(world.clock_start),day=Clock.day(world.clock_start),services=services}
@@ -208,6 +210,15 @@ static func build(data, expected_layout: String = "") -> Dictionary:
 		train.status = "Awaiting booked departure and route"
 		if not definition.get("scheduled_entry",false) is bool: return _error(id+": scheduled_entry must be true or false")
 		if definition.get("scheduled_entry",false): train.lifecycle="scheduled"
+	# Rakes that go out again as another service (sim/turnround.gd).
+	for definition in entries:
+		if not definition.has("forms"):continue
+		var next=world.trains.get(definition.forms) if definition.forms is String else null
+		var turn=definition.get("turn_minutes",-1.0)
+		if next==null:return _error(definition.id+": forms an unknown service")
+		if not _number(turn) or (definition.has("turn_minutes") and turn<0):return _error(definition.id+": turn_minutes must be a number of minutes, zero or more")
+		var unlinked: String=preload("res://sim/turnround.gd").link(world,world.trains[definition.id],next,float(turn))
+		if not unlinked.is_empty():return _error(definition.id+": "+unlinked)
 	if mode=="predictive":world.dispatcher().predictive.configure(true)
 	preload("res://sim/service_lifecycle.gd").update(world)
 	var normalized: Dictionary = data.duplicate(true)

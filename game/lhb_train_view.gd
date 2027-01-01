@@ -1,5 +1,6 @@
 extends "res://game/wap7_train_view.gd"
 ## Rendering only. Train owns the whole rake's movement and track occupancy.
+const Words := preload("res://game/label_words.gd")
 
 const Profile := preload("res://sim/stock/lhb_consist.gd")
 const THREE_TIER := preload("res://assets/models/lhb_3a.glb")
@@ -63,13 +64,13 @@ func build(t: Train, g: TrackGraph, parent: Node3D, world_view) -> void:
 		model.find_child("LastVehicleLetters", true, false).visible = i == Profile.FORMATION.size() - 1
 		for side in [-1, 1]:
 			var label := Label3D.new()
-			label.text = Profile.FORMATION[i]
+			Words.put(label,&"text",Profile.FORMATION[i])
 			label.position = Vector3(side * 1.66, 3.36, 3.5)
 			label.rotation.y = side * PI / 2
-			label.font_size = 72
-			label.pixel_size = .0035
-			label.modulate = Color("ffdc58")
-			label.outline_size = 6
+			Words.put(label,&"font_size",72)
+			Words.put(label,&"pixel_size",.0035)
+			Words.put(label,&"modulate",Color("ffdc58"))
+			Words.put(label,&"outline_size",6)
 			model.add_child(label)
 		# Warm coach lights, separate from world graphics settings.
 		for bay in range(0, 9, 2):

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Physical Indian-style permanent speed indicators. Numbers are track km/h.
 ## Static shared geometry/materials; bounded by the geographic streamer.
+const Words := preload("res://game/label_words.gd")
 const Plan := preload("res://sim/track_speed_boards.gd")
 const Clearance := preload("res://game/scenery_clearance.gd")
 const Batch := preload("res://game/geographic_mesh.gd")
@@ -330,9 +331,9 @@ func _plaque(batch,root: Node3D,text: String,y: float) -> void:
 
 func _text(root: Node3D,value: String,p: Vector3,pixel: float,size: int) -> void:
 	var label := Label3D.new()
-	label.text=value;label.position=p;label.font_size=size;label.pixel_size=pixel
-	label.modulate=Color("101512");label.outline_size=0;label.double_sided=false
-	label.no_depth_test=false;label.shaded=true
+	Words.put(label,&"text",value);label.position=p;Words.put(label,&"font_size",size);Words.put(label,&"pixel_size",pixel)
+	Words.put(label,&"modulate",Color("101512"));Words.put(label,&"outline_size",0);Words.put(label,&"double_sided",false)
+	Words.put(label,&"no_depth_test",false);Words.put(label,&"shaded",true)
 	# Read as far as the plate does; fade rather than pop (day and night).
 	label.visibility_range_end=1000
 	label.visibility_range_end_margin=150

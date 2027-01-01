@@ -55,7 +55,7 @@ func test_the_description_fits_the_model():
 	desk.setup(key, described)
 	var found := desk.problems()
 	desk.free()
-	return found.is_empty() or str(found)
+	return true if found.is_empty() else str(found)
 
 ## [km/h, handle, emergency] -> speedometer, throttle, A9.
 func test_zero_middle_and_full():
@@ -99,7 +99,7 @@ func test_which_way_things_go():
 	works._process(LONG)
 	if not _at(works, "Handle_a9", grip).x > rest[1].x + .05: wrong.append("A9 applied")
 	_end()
-	return wrong.is_empty() or ", ".join(wrong)
+	return true if wrong.is_empty() else ", ".join(wrong)
 
 func test_the_rear_cab_shows_the_same():
 	var made := _game()
@@ -132,7 +132,7 @@ func test_the_display_shows_what_the_game_knows():
 	for i in 60: works._process(.1)
 	ok = ok and screen.painted == painted and screen.limit == limit
 	_end()
-	return ok or "emergency: %s, drawn %d after %d" % [screen._now, screen.painted, painted]
+	return true if ok else "emergency: %s, drawn %d after %d" % [screen._now, screen.painted, painted]
 
 func test_switches_follow_lamps():
 	var made := _game()

@@ -13,6 +13,7 @@ extends RefCounted
 ## - piers stained dark at the water's level; a pair of cable pipes along one side.
 ## Deterministic (bridge chainage and OSM source); render only.
 ## TRAIN_GAME_NO_CROSSING_DRESSING=1 turns it off (as game/crossing_dressing.gd).
+const Words := preload("res://game/label_words.gd")
 const Deck := preload("res://game/geographic_bridge_deck.gd")
 const Dressing := preload("res://game/crossing_dressing.gd")
 const Mass := preload("res://game/rail_bridge_mass.gd")
@@ -241,8 +242,8 @@ static func attach_labels(batch, root: Node3D) -> void:
 	var font=preload("res://game/geographic_railway_chunk.gd").label_font()
 	for row: Dictionary in batch.get_meta("labels"):
 		var label:=Label3D.new()
-		label.font=font;label.text=row.text;label.font_size=row.size;label.pixel_size=float(row.get("pixel",.0036))
-		label.modulate=Color("111111");label.outline_size=0;label.shaded=true;label.double_sided=false
+		Words.put(label,&"font",font);Words.put(label,&"text",row.text);Words.put(label,&"font_size",row.size);Words.put(label,&"pixel_size",float(row.get("pixel",.0036)))
+		Words.put(label,&"modulate",Color("111111"));Words.put(label,&"outline_size",0);Words.put(label,&"shaded",true);Words.put(label,&"double_sided",false)
 		label.position=row.position;label.basis=row.basis
 		label.visibility_range_end=160
 		root.add_child(label)

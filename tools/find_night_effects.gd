@@ -72,7 +72,7 @@ func _initialize() -> void:
 static func _electric(choice: String) -> bool:
 	var formation := Stock.formation(choice)
 	for entry: Dictionary in formation:
-		if str(entry.model) in ["wap7", "wag9", "wag12b_a", "wag12b_b", "ir_wap4", "ir_wap5", "ab2_wap5", "vb_tc_cc", "vb_tc_ec", "ir_emu_dmc", "ir_memu_dmc"]: return true
+		if str(entry.model) in ["wap7", "wag9", "wag12b_a", "wag12b_b", "ir_wap4", "ir_wap5", "ab2_wap5", "vb_tc_cc", "vb_tc_ec", "ir_emu_dmc", "ir_chn_dmc", "ir_memu_dmc"]: return true
 	return false
 
 static func _sparks(choice: String) -> bool:

@@ -68,7 +68,7 @@ func test_markers_only_while_recording():
 	r.stop(true)
 	_clean(r)
 	if not refused: return "Marked without a recording"
-	return (marks.size() == 2 and marks[1].n == 2 and marks[1].at.train == "M013") or "Marks: %s" % [marks]
+	return true if (marks.size() == 2 and marks[1].n == 2 and marks[1].at.train == "M013") else "Marks: %s" % [marks]
 
 func test_stopping_writes_the_log_beside_the_sound():
 	var g := _game(); var r := _recorder(g)
@@ -84,4 +84,4 @@ func test_stopping_writes_the_log_beside_the_sound():
 	if not (data is Dictionary): return "No log at " + path
 	if not name.begins_with("rec-") or not name.ends_with("-M013"): return "Name " + name
 	if data.header.train.id != "M013" or data.markers.size() != 1 or data.samples.is_empty(): return "Log: %s" % [data.keys()]
-	return bus_clear or "The record effect was left on the master bus"
+	return true if bus_clear else "The record effect was left on the master bus"

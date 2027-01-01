@@ -50,7 +50,7 @@ static func pending(tt) -> bool:
 ## reversing call, otherwise the call itself).
 static func leaving(stop: Dictionary) -> Dictionary:
 	if is_reversal(stop):
-		return {block = stop.block, direction = int(stop.depart_direction), s = float(stop.depart_s)}
+		return {block = stop.block, direction = int(stop.get("depart_direction", stop.direction)), s = float(stop.get("depart_s", stop.s))}
 	return {block = stop.block, direction = int(stop.direction), s = float(stop.s)}
 
 ## The way `t` leaves station `st` when it comes in running `direction`: the

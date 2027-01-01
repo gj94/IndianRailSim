@@ -1,6 +1,8 @@
 extends RefCounted
 ## Goods locomotives in the timetable: a WAG-9 before passenger coaches, and an engine alone on its
 ## way between two yards, with nobody aboard (docs/light-engines.md).
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_station_only_an_engine_alone_calls_at_stays_quiet", "test_an_engine_alone_runs_from_yard_to_yard_with_nobody_aboard", "test_no_passenger_is_ill_or_pulls_the_alarm_on_an_engine_alone"]
 const Stock := preload("res://sim/stock/ported_stock.gd")
 const Pack := preload("res://sim/service_pack.gd")
 const Board := preload("res://game/station_board.gd")

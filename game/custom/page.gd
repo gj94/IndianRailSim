@@ -347,7 +347,7 @@ func navigate(direction: Vector2i) -> void:
 # --- Changing the plan ------------------------------------------------------------------------
 
 func pick_rake() -> void:
-	var rows := Consists.LIST.map(func(r):
+	var rows := Consists.offered().map(func(r):
 		var t := Consists.train(r)
 		return {text = r.name, note = "%d m, up to %d km/h" % [ceili(t.length), roundi(t.max_speed * 3.6)], value = r.id})
 	picker.open("Train", rows, plan.rake, func(id):

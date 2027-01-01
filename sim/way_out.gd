@@ -207,7 +207,7 @@ func _way_on(w, planner, part: Dictionary, x: Train, place: Dictionary) -> Array
 	# A train that turns round on the way is followed to the call after the turn; once round, all the way.
 	var turn := _turn(tt)
 	var last := str(tt.stops[-1].block)
-	var key := "%s|%d|%s|%s|%s|%s" % [x.id, tt.get_instance_id(), last, turn, place.get("road", place.get("section", "")), place.station]
+	var key := "%s|%d|%s|%s|%s|%s|%s" % [x.id, tt.get_instance_id(), last, turn, place.get("road", place.get("section", "")), place.station, _call_made(x)]
 	if _steps.has(key): return _steps[key]
 	if _steps.size() > 1024: _steps.clear()
 	# A rake coming out of a yard through its headshunt runs a working of its own that ends at
@@ -256,14 +256,21 @@ static func _service(x: Train) -> RefCounted:
 
 ## The single section x takes out of station `code`, the way it runs on it and the station at
 ## its far end; [] when it leaves the single line there. Where a train goes and which roads
-## can take it do not change on the way there: asked once for each train and station.
+## can take it do not change on the way there: asked once for each train and station between one
+## call and the next. (Not once for all: a train can come through a station twice, and a railway
+## loaded from a save must be told the same as the one that ran on.)
 var _legs := {}
+## How far x has come with its calls, and the road of the next, which the dispatcher may change: for what is kept of its way.
+static func _call_made(x: Train) -> String:
+	var tt = x.timetable
+	var next: int = mini(tt.index + (1 if tt.at_stop else 0), tt.stops.size() - 1)
+	return "%d|%s|%s" % [tt.index, tt.at_stop, tt.stops[next].block] + ("" if tt.at_stop or tt.index > 0 else "|%s|%d" % [x.path[0].edge, int(x.path[0].dir)])
 func _onward(w, planner, x: Train, code: String) -> Array:
-	var key := "%s|%d|%s" % [x.id, x.timetable.get_instance_id(), code]
+	var key := "%s|%d|%s|%s" % [x.id, x.timetable.get_instance_id(), code, _call_made(x)]
 	if _legs.has(key): return _legs[key]
 	if _legs.size() > 4096: _legs.clear()
 	var st := Frames.by_code(w, code)
-	var section: String = planner.onward_section(w, x, st)
+	var section: String = planner.onward_section(w, x, st, true)
 	var leg := []
 	if not section.is_empty():
 		for a: Dictionary in planner._adjacent_sections(w, st):
@@ -278,13 +285,18 @@ func _onward(w, planner, x: Train, code: String) -> Array:
 func forget() -> void:
 	_steps.clear(); _usable.clear()
 
+## Asked from the call it made last, not from where it happens to be when it is first asked.
 var _usable := {}
 func _roads(w, planner, x: Train, code: String) -> int:
-	var key := "%s|%d|%s|%s" % [x.id, x.timetable.get_instance_id(), code, x.timetable.stops[-1].block]
+	var tt = x.timetable
+	var last: int = tt.index if tt.at_stop else tt.index - 1
+	var from: Dictionary = {block = x.path[0].edge, direction = int(x.path[0].dir)}
+	if last >= 0: from = preload("res://sim/reversal.gd").leaving(tt.stops[last])
+	var key := "%s|%d|%s|%s|%s" % [x.id, tt.get_instance_id(), code, tt.stops[-1].block, _call_made(x)]
 	if _usable.has(key): return _usable[key]
 	if _usable.size() > 4096: _usable.clear()
 	var st := Frames.by_code(w, code)
-	var roads: Array = planner._receiving_roads(w, x, st, x.path[0].edge, x.path[0].dir, st.platform_tracks)
+	var roads: Array = planner._receiving_roads(w, x, st, from.block, int(from.direction), st.platform_tracks)
 	# None found is a question this cannot answer, not a station without a road for it.
 	if roads.is_empty(): roads = st.platform_tracks
 	if w.disruptions != null:

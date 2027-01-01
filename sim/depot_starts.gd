@@ -79,7 +79,9 @@ static func try_start(w, t: Train, seen = null) -> bool:
 	if st.is_empty() or st.get("through_halt", false): return false
 	# Out of a yard through its headshunt, when that move can be made now (sim/shunt.gd).
 	if w.scenery.has("shunt_yards") and preload("res://sim/shunt.gd").try_start(w, t, st, int(origin.direction), seen): return true
-	var roads := exits(w, st.code, int(origin.direction))
+	# Out of a mapped yard ahead of it, to change ends at the platform (sim/yard_turn.gd).
+	if w.scenery.has("turn_starts") and preload("res://sim/yard_turn.gd").try_start(w, t, st, int(origin.direction), seen): return true
+	var roads := exits(w, st.code, int(origin.direction)).filter(func(r): return preload("res://sim/yard_turn.gd").takes(w.depots[r], t))
 	if roads.is_empty(): return false
 	var lead := leads(w, roads)
 	if w.clock_seconds() < t.timetable.departure - float(lead[1]): return false
@@ -197,7 +199,8 @@ const START_COST := 500.0
 static func start_roads(w, st: Dictionary) -> Dictionary:
 	var result := {}
 	if not w.dispatcher().rules.get("start_road", false) or st.is_empty(): return result
-	# Looked for once in ten seconds, by the clock alone: a restored railway finds the same.
+	# Looked for once in ten seconds, by the clock alone, and again when a rake has come out for its
+	# service (shunt.gd): a restored railway finds the same.
 	var tick := int(w.clock_seconds() / 10.0)
 	var kept: Dictionary = w.dispatcher().starting_soon
 	if kept.get("tick", -1) != tick or kept.trains != w.trains.size():

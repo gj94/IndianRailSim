@@ -48,14 +48,14 @@ func test_streams_need_rain_and_beads_no_longer_fall_without_it():
 	water.step(1.0, 0.0, 22.0, 1.0)
 	if water.flow > 0.0 or water.gone.z != hits: return "still wet from nowhere"
 	var light := WindowRain.Flow.new(); light.step(1.0, .25, 22.0, 1.0)
-	return light.flow < .4 or "light rain streams as heavy rain does"
+	return true if light.flow < .4 else "light rain streams as heavy rain does"
 
 func test_each_window_turns_about_its_own_middle():
 	var pane := func(z: float, y: float) -> Array: return [Vector3(1.5, y, z), Vector3(1.5, y + .3, z), Vector3(1.5, y, z + .5)]
 	var verts := PackedVector3Array()
 	for at in [[-2.0, 2.1], [-2.0, 2.5], [0.0, 2.1]]: verts.append_array(pane.call(at[0], at[1]))
 	var middles := Panes._middles(verts)
-	return (middles[0].is_equal_approx(Vector2(-1.75, 2.45)) and middles[3] == middles[0] and middles[6].is_equal_approx(Vector2(.25, 2.25))) or str(middles)
+	return true if middles[0].is_equal_approx(Vector2(-1.75, 2.45)) and middles[3] == middles[0] and middles[6].is_equal_approx(Vector2(.25, 2.25)) else str(middles)
 
 func test_the_rain_is_on_the_outer_of_two_panes():
 	var pane := func(x: float, z: float) -> Array: return [Vector3(x, 2, z), Vector3(x, 3, z), Vector3(x, 2, z + 1), Vector3(x, 3, z), Vector3(x, 3, z + 1), Vector3(x, 2, z + 1)]

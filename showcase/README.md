@@ -243,3 +243,23 @@ Every picture was taken in the game itself, in build R135 (28 December 2026), at
 **Making a service of your own**
 
 ![Making a service of your own](54-service-designer.jpg)
+
+**Chennai Egmore**
+
+![Chennai Egmore](58-chennai-egmore.jpg)
+
+**Tambaram at dusk**
+
+![Tambaram at dusk](59-tambaram-dusk.jpg)
+
+**In a Chennai suburban train**
+
+![In a Chennai suburban train](60-suburban-coach.jpg)
+
+**Over the Adyar into the city**
+
+![Over the Adyar into the city](61-adyar.jpg)
+
+**The long bridge at Trichy**
+
+![The long bridge at Trichy](62-kollidam.jpg)

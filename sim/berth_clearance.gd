@@ -5,6 +5,9 @@ const Frames := preload("res://sim/line_frames.gd")
 const POINT_MARGIN := 5.0
 const SIGNAL_MARGIN := 6.0
 const PLATFORM_MARGIN := 5.0
+## How far before a buffer stop the driver stops (rail_world.gd), and how near its mark a train counts as stopped there.
+const BUFFER_MARGIN := 7.0
+const AT_MARK := 1.1
 
 static func platform_span(w, road: String) -> Vector2:
 	# A road on a station's mapped plan carries its platform where it is mapped
@@ -46,6 +49,12 @@ static func _limits(w, road: String, passenger: bool) -> Vector2:
 	var bounds:=Vector2(0,edge.length)
 	if w.graph.switches.has(edge.a):bounds.x=short_of(w.graph.switches[edge.a],road)+POINT_MARGIN
 	if w.graph.switches.has(edge.b):bounds.y=edge.length-short_of(w.graph.switches[edge.b],road)-POINT_MARGIN
+	# A yard road with `buffer_stop` ends where the driver stops: a rake that would need the last metres is not sent
+	# there, and its mark is never nearer. (Without it, as on the older yards, a rake that leaves less than 11.8 m free
+	# has its mark where no driver goes, and never counts as put away.)
+	if edge.get("buffer_stop",false):
+		if w.graph.nodes[edge.a].edges.size()==1:bounds.x=BUFFER_MARGIN
+		if w.graph.nodes[edge.b].edges.size()==1:bounds.y=edge.length-BUFFER_MARGIN
 	for direction in [-1,1]:
 		for id in w._signals_on.get(w._key(road,direction),[]):
 			var sig: Dictionary=w.signals[id]
@@ -93,9 +102,12 @@ static func room_toward(w, road: String, direction: int) -> float:
 ## its own approach, which nobody else can use while it stands there. Ollur's Up loop is
 ## 655 m between its turnouts, so its main had no room for a 548 m express and the express
 ## was sent round over the Down main at 30 km/h.
+## A main with a platform is left out unless its station's file says `stands_back` of the road (Singaperumal Koil:
+## an EMU platform on a main that has 439 m between its loop's points; trains that call are held to capacity() as ever).
 static func passes(w, st: Dictionary, road: String, direction: int, length: float) -> bool:
 	if not w.dispatcher().rules.get("short_main",false):return false
-	if float(st.get("platform_details",{}).get(road,{}).get("platform_width",1.0))>0.0:return false # only a line without a platform
+	var here: Dictionary=st.get("platform_details",{}).get(road,{})
+	if float(here.get("platform_width",1.0))>0.0 and not here.get("stands_back",false):return false # only a line without a platform
 	var own:="D" if direction==1 else "U"
 	var number: int=int(st.get("platform_details",{}).get(road,{}).get("road",99))
 	if str(st.get("platform_details",{}).get(road,{}).get("lane",""))!=own:return false
@@ -143,6 +155,15 @@ static func fits(w, t: Train, road: String, head: float, direction: int, passeng
 	var bounds:=limits(w,road,passenger)
 	var tail:=head-direction*t.length
 	return minf(head,tail)>=bounds.x-.001 and maxf(head,tail)<=bounds.y+.001
+
+## Whether a rake put away on a yard road stands clear of its points. On a road with `buffer_stop` it may have stopped as
+## far short of its mark as counts as arrived, which leaves most of the margin to the points.
+static func stands_clear(w, t: Train, road: String, head: float, direction: int) -> bool:
+	if fits(w,t,road,head,direction,false):return true
+	if not w.graph.edges[road].get("buffer_stop",false):return false
+	var bounds:=limits(w,road,false)
+	var behind: float=(bounds.x-(head-t.length)) if direction==1 else (head+t.length-bounds.y)
+	return behind<=AT_MARK and head>=bounds.x-.001 and head<=bounds.y+.001
 
 static func reason(w, t: Train, road: String, head: float, direction: int, passenger: bool=true) -> String:
 	if fits(w,t,road,head,direction,passenger):return ""

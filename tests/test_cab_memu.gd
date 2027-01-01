@@ -46,7 +46,7 @@ func _near(a: float, b: float) -> bool: return absf(a - b) < .05
 func test_the_description_fits_the_model():
 	var made := _game("memu3")
 	made[1]._process(LONG)
-	return _done(made[1].desk != null and made[1].desk.key == "ir_memu_dmc" and made[1].desk.problems().is_empty() or "%s" % [made[1].desk.problems() if made[1].desk != null else "no desk"])
+	return _done(true if made[1].desk != null and made[1].desk.key == "ir_memu_dmc" and made[1].desk.problems().is_empty() else "%s" % [made[1].desk.problems() if made[1].desk != null else "no desk"])
 
 ## The dial is even, 1.5 degrees for a km/h. The T-handle: far for power, near for the brake, last the emergency.
 func test_the_needle_and_the_handle():
@@ -62,7 +62,7 @@ func test_the_needle_and_the_handle():
 	if not _near(_turned(works, "Handle_master"), 45.0): return _done("EB of the handle")
 	var handle := works.desk.model.find_child("Handle_master", true, false) as Node3D
 	var in_desk: Transform3D = works.desk.global_transform.affine_inverse() * handle.global_transform
-	return _done((in_desk * Vector3(0, 0, .18)).z > in_desk.origin.z + .08 or "EB is not near the driver")
+	return _done(true if (in_desk * Vector3(0, 0, .18)).z > in_desk.origin.z + .08 else "EB is not near the driver")
 
 ## The dead man's device: the grip is turned 25 degrees clockwise, seen from above, while the train runs.
 func test_the_grip():
@@ -76,7 +76,7 @@ func test_the_grip():
 	game.train.speed = 10.0
 	works._process(LONG); works._process(LONG)
 	if not _near(_turned(works, "Handle_grip"), -25.0): return _done("running: %s" % _turned(works, "Handle_grip"))
-	return _done(absf(rad_to_deg(before.signed_angle_to(grip.global_basis.x, works.desk.global_basis.y)) + 25.0) < 1.5 or "the wrong way round")
+	return _done(true if absf(rad_to_deg(before.signed_angle_to(grip.global_basis.x, works.desk.global_basis.y)) + 25.0) < 1.5 else "the wrong way round")
 
 func test_the_switches():
 	var made := _game("memu3")
@@ -101,7 +101,7 @@ func test_the_switches():
 	var out := horn.position
 	game.audio.engine.horn_player.playing = true
 	works._process(LONG)
-	return _done(absf(out.y - horn.position.y - .004) < .0002 or "the horn's button goes down: %s" % [out - horn.position])
+	return _done(true if absf(out.y - horn.position.y - .004) < .0002 else "the horn's button goes down: %s" % [out - horn.position])
 
 func test_the_lamps():
 	var made := _game("memu3")
@@ -115,7 +115,7 @@ func test_the_lamps():
 	game.train.controller = -.4
 	if lamps.call() != [false, true, false]: return _done("braking: %s" % [lamps.call()])
 	game.train.controller = 0.0; game.train.emergency = true
-	return _done(lamps.call() == [true, true, false] or "in an emergency: %s" % [lamps.call()])
+	return _done(true if lamps.call() == [true, true, false] else "in an emergency: %s" % [lamps.call()])
 
 func test_the_display():
 	var made := _game("memu3")

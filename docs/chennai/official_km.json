@@ -1,0 +1,607 @@
+{
+ "what": "Kilometres from Chennai Beach: official (docs/chennai/lines.md A1 of branch next/chn-lines, 3ff50614) and along the mapped track; Tamil names",
+ "stations": {
+  "MSB": {
+   "official_km": 0.0,
+   "exact": true,
+   "mapped_km": 0.0,
+   "name_ta": "சென்னை கடற்கரை",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "MSF": {
+   "official_km": 2.0,
+   "exact": true,
+   "mapped_km": 1.66,
+   "name_ta": "சென்னை கோட்டை",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "MPK": {
+   "official_km": 3.07,
+   "exact": true,
+   "mapped_km": 2.98,
+   "name_ta": "சென்னை பூங்கா",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "MS": {
+   "official_km": 4.32,
+   "exact": true,
+   "mapped_km": 4.3,
+   "name_ta": "சென்னை எழும்பூர்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "MSC": {
+   "official_km": 6.56,
+   "exact": true,
+   "mapped_km": 6.38,
+   "name_ta": "சேத்துப்பட்டு",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "NBK": {
+   "official_km": 8.15,
+   "exact": true,
+   "mapped_km": 7.94,
+   "name_ta": "நுங்கம்பாக்கம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "MKK": {
+   "official_km": 9.68,
+   "exact": true,
+   "mapped_km": 9.53,
+   "name_ta": "கோடம்பாக்கம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "MBM": {
+   "official_km": 11.29,
+   "exact": true,
+   "mapped_km": 11.07,
+   "name_ta": "மாம்பலம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "SP": {
+   "official_km": 12.9,
+   "exact": true,
+   "mapped_km": 12.76,
+   "name_ta": "சைதாப்பேட்டை",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "GDY": {
+   "official_km": 15.0,
+   "exact": false,
+   "mapped_km": 14.85,
+   "name_ta": "கிண்டி",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "STM": {
+   "official_km": 17.0,
+   "exact": false,
+   "mapped_km": 17.03,
+   "name_ta": "பரங்கிமலை",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PZA": {
+   "official_km": 18.75,
+   "exact": true,
+   "mapped_km": 18.35,
+   "name_ta": "பழவந்தாங்கல்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "MN": {
+   "official_km": 20.04,
+   "exact": true,
+   "mapped_km": 19.89,
+   "name_ta": "மீனம்பாக்கம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "TLM": {
+   "official_km": 21.22,
+   "exact": true,
+   "mapped_km": 21.01,
+   "name_ta": "திருசூலம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PV": {
+   "official_km": 23.15,
+   "exact": true,
+   "mapped_km": 23.07,
+   "name_ta": "பல்லாவரம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "CMP": {
+   "official_km": 25.34,
+   "exact": true,
+   "mapped_km": 25.14,
+   "name_ta": "குரோம்பேட்டை",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "TBMS": {
+   "official_km": 27.36,
+   "exact": true,
+   "mapped_km": 27.17,
+   "name_ta": "தாம்பரம் தாம்பரம் சானடோரியம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "TBM": {
+   "official_km": 29.14,
+   "exact": true,
+   "mapped_km": 29.05,
+   "name_ta": "தாம்பரம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PRGL": {
+   "official_km": 32.64,
+   "exact": true,
+   "mapped_km": 32.43,
+   "name_ta": "பெருங்களத்தூர்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "VDR": {
+   "official_km": 34.44,
+   "exact": true,
+   "mapped_km": 34.29,
+   "name_ta": "வண்டலூர்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "UPM": {
+   "official_km": 37.5,
+   "exact": true,
+   "mapped_km": 37.33,
+   "name_ta": "ஊரப்பாக்கம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "GI": {
+   "official_km": 40.41,
+   "exact": true,
+   "mapped_km": 40.23,
+   "name_ta": "கூடுவாஞ்சேரி",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "POTI": {
+   "official_km": 43.94,
+   "exact": true,
+   "mapped_km": 43.77,
+   "name_ta": "பொத்தேரி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "CTM": {
+   "official_km": 46.0,
+   "exact": false,
+   "mapped_km": 45.78,
+   "name_ta": "காட்டாங்குளத்தூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "MMNK": {
+   "official_km": 47.0,
+   "exact": false,
+   "mapped_km": 47.01,
+   "name_ta": "மறைமலைநகர்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "SKL": {
+   "official_km": 51.0,
+   "exact": false,
+   "mapped_km": 51.39,
+   "name_ta": "சிங்கப்பெருமாள் கோயில்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PWU": {
+   "official_km": 55.59,
+   "exact": true,
+   "mapped_km": 55.47,
+   "name_ta": "பரனூர்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "CGL": {
+   "official_km": 59.84,
+   "exact": true,
+   "mapped_km": 59.75,
+   "name_ta": "செங்கல்பட்டு சந்திப்பு",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "TRX": {
+   "official_km": 63.0,
+   "exact": false,
+   "mapped_km": 62.97,
+   "name_ta": "திருமணி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "OV": {
+   "official_km": 68.37,
+   "exact": true,
+   "mapped_km": 68.3,
+   "name_ta": "ஒத்திவாக்கம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "PTM": {
+   "official_km": 73.0,
+   "exact": false,
+   "mapped_km": 72.94,
+   "name_ta": "படாளம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "KGZ": {
+   "official_km": 80.83,
+   "exact": true,
+   "mapped_km": 80.73,
+   "name_ta": "கருங்குழி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "MMK": {
+   "official_km": 84.48,
+   "exact": true,
+   "mapped_km": 84.39,
+   "name_ta": "மதுராந்தகம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PQM": {
+   "official_km": 91.0,
+   "exact": false,
+   "mapped_km": 90.96,
+   "name_ta": "பாக்கம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "MLMR": {
+   "official_km": 95.0,
+   "exact": false,
+   "mapped_km": 95.43,
+   "name_ta": "மேல்மருவத்தூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "ACK": {
+   "official_km": 98.21,
+   "exact": true,
+   "mapped_km": 98.1,
+   "name_ta": "அச்சிறுபாக்கம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "TZD": {
+   "official_km": 104.27,
+   "exact": true,
+   "mapped_km": 103.99,
+   "name_ta": "தொழுப்பேடு",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "KSGL": {
+   "official_km": 109.0,
+   "exact": false,
+   "mapped_km": 109.3,
+   "name_ta": "கரசங்கால்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "OLA": {
+   "official_km": 113.86,
+   "exact": true,
+   "mapped_km": 113.92,
+   "name_ta": "ஒலக்கூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "PCLM": {
+   "official_km": 118.59,
+   "exact": true,
+   "mapped_km": 118.52,
+   "name_ta": "பாஞ்சாலம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "TMV": {
+   "official_km": 125.48,
+   "exact": true,
+   "mapped_km": 125.37,
+   "name_ta": "திண்டிவனம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "MTL": {
+   "official_km": 134.84,
+   "exact": true,
+   "mapped_km": 134.8,
+   "name_ta": "மயிலம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "NMO": {
+   "official_km": 140.0,
+   "exact": false,
+   "mapped_km": 140.06,
+   "name_ta": "நெடிமொழியனூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "PEI": {
+   "official_km": 143.44,
+   "exact": true,
+   "mapped_km": 143.49,
+   "name_ta": "பேரணி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "VVN": {
+   "official_km": 149.92,
+   "exact": true,
+   "mapped_km": 149.94,
+   "name_ta": "விக்கிரவாண்டி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "MYP": {
+   "official_km": 156.44,
+   "exact": true,
+   "mapped_km": 156.52,
+   "name_ta": "முண்டியம்பாக்கம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "VM": {
+   "official_km": 162.76,
+   "exact": true,
+   "mapped_km": 162.63,
+   "name_ta": "விழுப்புரம் சந்திப்பு",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "KDMD": {
+   "official_km": 170.49,
+   "exact": true,
+   "mapped_km": 170.49,
+   "name_ta": "கண்டம்பாக்கம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "TVNL": {
+   "official_km": 178.76,
+   "exact": true,
+   "mapped_km": 178.76,
+   "name_ta": "திருவெண்ணெய்நல்லூர் ரோடு",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "PRKL": {
+   "official_km": 187.53,
+   "exact": true,
+   "mapped_km": 187.51,
+   "name_ta": "பரிக்கல்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "ULU": {
+   "official_km": 198.0,
+   "exact": true,
+   "mapped_km": 198.03,
+   "name_ta": "உளுந்தூர்பேட்டை",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PVN": {
+   "official_km": 209.8,
+   "exact": true,
+   "mapped_km": 209.75,
+   "name_ta": "பூவனூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "VRI": {
+   "official_km": 217.0,
+   "exact": false,
+   "mapped_km": 217.26,
+   "name_ta": "விருதாச்சலம் சந்திப்பு",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "VRT": {
+   "official_km": 218.87,
+   "exact": true,
+   "mapped_km": 218.83,
+   "name_ta": "விருத்தாசலம் டவுன்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "TLNR": {
+   "official_km": 225.96,
+   "exact": true,
+   "mapped_km": 226.08,
+   "name_ta": "தாழநல்லூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "PNDM": {
+   "official_km": 235.71,
+   "exact": true,
+   "mapped_km": 235.9,
+   "name_ta": "பெண்ணாடம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "ICG": {
+   "official_km": 239.0,
+   "exact": false,
+   "mapped_km": 239.13,
+   "name_ta": "ஈச்சங்காடு",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "ICHG": {
+   "official_km": 241.0,
+   "exact": true,
+   "mapped_km": 241.01,
+   "name_ta": "",
+   "name_ta_from": ""
+  },
+  "MTUR": {
+   "official_km": 245.21,
+   "exact": true,
+   "mapped_km": 245.22,
+   "name_ta": "மாத்தூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "SNDI": {
+   "official_km": 253.42,
+   "exact": true,
+   "mapped_km": 253.61,
+   "name_ta": "செந்துறை",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "VER": {
+   "official_km": 257.0,
+   "exact": false,
+   "mapped_km": 257.31,
+   "name_ta": "வெள்ளூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "OTK": {
+   "official_km": 261.99,
+   "exact": true,
+   "mapped_km": 262.09,
+   "name_ta": "ஒட்டக்கோவில்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "ALU": {
+   "official_km": 270.54,
+   "exact": true,
+   "mapped_km": 270.62,
+   "name_ta": "அரியலூர் புகைவண்டி நிலையம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "SLTH": {
+   "official_km": 277.3,
+   "exact": true,
+   "mapped_km": 277.52,
+   "name_ta": "சில்லக்குடி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "KLGM": {
+   "official_km": 286.26,
+   "exact": true,
+   "mapped_km": 286.4,
+   "name_ta": "கல்லகம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "KKPM": {
+   "official_km": 295.19,
+   "exact": true,
+   "mapped_km": 295.29,
+   "name_ta": "கல்லக்குடி பழங்காநத்தம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PMB": {
+   "official_km": 299.8,
+   "exact": true,
+   "mapped_km": 299.93,
+   "name_ta": "புள்ளம்பாடி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "KTTR": {
+   "official_km": 308.3,
+   "exact": true,
+   "mapped_km": 308.38,
+   "name_ta": "காட்டூர்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "LLI": {
+   "official_km": 313.47,
+   "exact": true,
+   "mapped_km": 313.54,
+   "name_ta": "லால்குடி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "VLDE": {
+   "official_km": 319.74,
+   "exact": true,
+   "mapped_km": 319.83,
+   "name_ta": "வாளாடி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "BXS": {
+   "official_km": 324.0,
+   "exact": false,
+   "mapped_km": 324.2,
+   "name_ta": "பிச்சாண்டார்கோவில்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "UKV": {
+   "official_km": 326.02,
+   "exact": true,
+   "mapped_km": 326.25,
+   "name_ta": "உத்தமர்கோவில்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "SRGM": {
+   "official_km": 328.48,
+   "exact": true,
+   "mapped_km": 328.58,
+   "name_ta": "ஸ்ரீரங்கம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "TPTN": {
+   "official_km": 332.07,
+   "exact": true,
+   "mapped_km": 332.01,
+   "name_ta": "திருச்சிராப்பள்ளி டவுன்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "GOC": {
+   "official_km": 337.0,
+   "exact": false,
+   "mapped_km": 337.56,
+   "name_ta": "பொன்மலை",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "TPJ": {
+   "official_km": 340.29,
+   "exact": true,
+   "mapped_km": 340.46,
+   "name_ta": "திருச்சிராப்பள்ளி சந்திப்பு",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "PUG": {
+   "official_km": 349.0,
+   "exact": false,
+   "mapped_km": 349.4,
+   "name_ta": "பூங்குடி",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "KLS": {
+   "official_km": 358.77,
+   "exact": true,
+   "mapped_km": 358.89,
+   "name_ta": "குளத்தூர்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "SMDM": {
+   "official_km": 366.75,
+   "exact": true,
+   "mapped_km": 366.86,
+   "name_ta": "சமுத்திரம்",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "MPA": {
+   "official_km": 376.53,
+   "exact": true,
+   "mapped_km": 376.72,
+   "name_ta": "மணப்பாறை",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "CII": {
+   "official_km": 384.0,
+   "exact": false,
+   "mapped_km": 383.98,
+   "name_ta": "செட்டியப்பட்டி",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "VPJ": {
+   "official_km": 390.51,
+   "exact": true,
+   "mapped_km": 390.78,
+   "name_ta": "வையம்பட்டி",
+   "name_ta_from": "draft (agent lines, docs/chennai/lines.md: the town's usual name, not checked)"
+  },
+  "KFC": {
+   "official_km": 399.0,
+   "exact": false,
+   "mapped_km": 399.03,
+   "name_ta": "கல்பட்டிசத்திரம்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "AYR": {
+   "official_km": 408.32,
+   "exact": true,
+   "mapped_km": 408.48,
+   "name_ta": "அய்யலூர்",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "VDM": {
+   "official_km": 416.66,
+   "exact": true,
+   "mapped_km": 416.81,
+   "name_ta": "வடமதுரை",
+   "name_ta_from": "OpenStreetMap"
+  },
+  "TMP": {
+   "official_km": 424.44,
+   "exact": true,
+   "mapped_km": 424.57,
+   "name_ta": "தாமரைப்பாடி",
+   "name_ta_from": "OpenStreetMap"
+  }
+ }
+}

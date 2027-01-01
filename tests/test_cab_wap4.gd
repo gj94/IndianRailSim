@@ -11,6 +11,7 @@ const View := preload("res://game/ported_train_view.gd")
 const LONG := 100.0
 const TIP := Vector3(0, .07, 0)
 const GRIP := Vector3(0, -.08, 0)
+const A9_GRIP := Vector3(-.061, -.068, .059)  # the end of its handle, as the model has it
 
 var _top: Node3D
 
@@ -51,7 +52,7 @@ func test_the_description_fits_the_model():
 	desk.setup("ir_wap4", Wap4.DESK)
 	var found := desk.problems()
 	desk.free()
-	return found.is_empty() or str(found)
+	return true if found.is_empty() else str(found)
 
 ## [km/h, handle, emergency] -> speedometer, A9.
 func test_zero_middle_and_full():
@@ -84,7 +85,7 @@ func test_the_tap_changer_runs():
 	if number._now != [16]: return _end("half: %s" % [number._now])
 	train.controller = 0.0; train.emergency = true
 	for i in 15: works._process(.1)
-	return _end(number._now == [0] and _near(_angle(works, "Handle_notch"), 0.0, 1.0) or "emergency: %s" % [number._now])
+	return _end(true if number._now == [0] and _near(_angle(works, "Handle_notch"), 0.0, 1.0) else "emergency: %s" % [number._now])
 
 ## Not only the angles: which way things go, as the driver sees them.
 func test_which_way_things_go():
@@ -96,7 +97,7 @@ func test_which_way_things_go():
 	# The red pointer: towards the driver at 0, to the driver's left for +, N and -.
 	var middle := _at(works, "Handle_notch", Vector3.ZERO)
 	if not _at(works, "Handle_notch", GRIP).z > middle.z + .06: wrong.append("wheel at 0")
-	var run := _at(works, "Handle_a9", GRIP)
+	var run := _at(works, "Handle_a9", A9_GRIP)
 	train.speed = 50.0; train.controller = 1.0
 	works._process(LONG)
 	var full := _at(works, "Needle_speed", TIP)
@@ -105,8 +106,8 @@ func test_which_way_things_go():
 	if not _at(works, "Handle_reverser", Vector3(.06, 0, 0)).z < _at(works, "Handle_reverser", Vector3.ZERO).z - .02: wrong.append("reverser forward")
 	train.controller = -1.0
 	works._process(LONG)
-	if not _at(works, "Handle_a9", GRIP).x > run.x + .08: wrong.append("A9 applied goes to the right")
-	return _end(wrong.is_empty() or ", ".join(wrong))
+	if not _at(works, "Handle_a9", A9_GRIP).x > run.x + .08: wrong.append("A9 applied goes to the right")
+	return _end(true if wrong.is_empty() else ", ".join(wrong))
 
 func test_the_rear_cab_shows_the_same():
 	var made := _game()
@@ -143,5 +144,6 @@ func test_the_room_fits():
 	var box := room.get_aabb()
 	desk.free()
 	var eye: Vector3 = Classes.eye("ir_wap4", [], false)
-	return (box.position.x > -1.50 and box.end.x < 1.50 and box.position.z > -8.74 and box.end.z < -6.90 and box.position.y > 1.71 and box.end.y < 3.98 and box.has_point(eye)
-		and Classes.eye("ir_wap4", [], true).is_equal_approx(Vector3(-eye.x, eye.y, -eye.z))) or str(box)
+	# The glass of the side windows is 1.507 m from the middle (measured on ir_wap4); bars and window rubber reach 1.506.
+	return true if (box.position.x > -1.507 and box.end.x < 1.507 and box.position.z > -8.74 and box.end.z < -6.90 and box.position.y > 1.71 and box.end.y < 3.98 and box.has_point(eye)
+		and Classes.eye("ir_wap4", [], true).is_equal_approx(Vector3(-eye.x, eye.y, -eye.z))) else str(box)

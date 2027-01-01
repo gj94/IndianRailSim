@@ -39,6 +39,7 @@ func test_nothing_stands_past_the_floor_of_an_island() -> Variant:
 			for s: float in Civil.shed_columns(w.graph, station, face): things.append(["column", Rect2(s - .1, middle - .1, .2, .2)])
 		var mid: float = Furniture.middle_of(w.graph.edges[face.edge])
 		for s: float in Lighting.post_positions(Vector2(nav.start, nav.end), mid, 48.0 if station.get("through_halt", false) else 180.0):
+			if Civil.no_floor(w.graph, face, s): continue
 			things.append(["lamp", Rect2(s - .06, Civil.post_lateral(w.graph, face, s) - .06, .12, .12)])
 		if not crowds.has(station.code): crowds[station.code] = Crowd.plan(w.graph, station)
 		if is_equal_approx(float(face.platform_side), float(station.platform_details[face.edge].platform_side)):
@@ -64,6 +65,14 @@ func test_the_walkers_map_ends_with_the_floor() -> Variant:
 				if nav.allowed(Vector2(s, y)): most = y
 				y += .05
 			if most + nav.RADIUS > Civil.reach(nav.graph, row[1], s, s) + .06: return "%s: one may stand at %.2f m, %.0f m along, where the floor ends at %.2f" % [nav.edge, most, s - nav.start, Civil.reach(nav.graph, row[1], s, s)]
+			# (An outer platform that another line's track cuts off may run out to a strip too narrow to stand on.)
+			var runs_out: bool = row[1].has("cut")
+			if most == 0.0 and row[1].get("island", false): # (or an island's half that goes on where the other has ended)
+				var there: float = Bands.closest_s(nav.graph, row[1].partner, nav.graph.position(nav.edge, s)); var span: Vector2 = Civil._span(nav.graph, row[1].partner)
+				runs_out = there <= span.x + 1.0 or there >= span.y - 1.0
+				# (or it comes up from a place without any floor: Villupuram P8's first metres)
+				for end: float in [nav.start, nav.end]: runs_out = runs_out or absf(s - end) < 25.0 and Civil.no_floor(nav.graph, row[1], end)
+			if most == 0.0 and runs_out and minf(Civil.reach(nav.graph, row[1], s, s), nav.floor_end(s - .01, s + .01)) < Civil.EDGE + .3 + nav.RADIUS: s += 1.0; continue
 			if most == 0.0: return "%s: no way past at %.0f m" % [nav.edge, s - nav.start]
 			s += 1.0
 	return true
@@ -89,7 +98,7 @@ func test_station_people_keep_to_the_floor() -> Variant:
 func test_the_halves_meet() -> Variant:
 	var w: RailWorld = _kit()._w(); var looked := 0
 	var geo = preload("res://game/geographic_data.gd").new(w.scenery.route); geo.install_railway(w)
-	geo.station_sites = preload("res://game/station_precinct_plan.gd").build(w, geo)
+	geo.station_sites = preload("res://game/station_building_places.gd").build(w, geo)
 	for st: Dictionary in w.stations:
 		if not st.code in ["MEJ", "MDU", "KYJ"]: continue
 		var net = preload("res://game/station_walk.gd").build(w, st, geo)
@@ -112,9 +121,10 @@ func test_the_halves_meet() -> Variant:
 
 ## The legs of the yellow nameboards are on the walker's map where they are drawn (geographic_railway_chunk.gd nameboards()):
 ## 1,623 of 1,643 were not, one walked through them everywhere and into others at the platform's back edge. (Left: a strip at
-## Vanchi Maniyachchi with no room beside them, and DAVM P1.)
+## Vanchi Maniyachchi with no room beside them: where no way past is left one walks by all the same, platform_navigation.gd
+## _board_legs(), so those are not counted; and DAVM P1, without the railway into Chennai.)
 func test_the_nameboards_legs_are_where_they_are_drawn() -> Variant:
-	var w: RailWorld = _kit()._w(); var legs := 0; var missing := []; var boards := {}
+	var w: RailWorld = _kit()._w(); var legs := 0; var past := 0; var missing := []; var boards := {}
 	for row: Array in _all():
 		var station: Dictionary = row[0]; var nav = row[2]
 		if not boards.has(station.code): boards[station.code] = preload("res://game/geographic_railway_chunk.gd").nameboards(w, station)
@@ -125,8 +135,9 @@ func test_the_nameboards_legs_are_where_they_are_drawn() -> Variant:
 				var y: float = (p - w.graph.position(nav.edge, s)).dot(right)
 				if s < nav.start or s > nav.end or y < 2.3 or y > 1.8 + nav.width: continue
 				legs += 1
+				if minf(y - 2.02, nav.floor_end(s, s) - y) - .07 - nav.RADIUS * 2.0 < nav.BOARD_PAST + .02: past += 1; continue
 				if nav.allowed(Vector2(s, y)): missing.append("%s at %.0f m" % [nav.edge, s - nav.start])
-	return true if legs > 1500 and missing.size() <= 8 else "%d of %d: %s" % [missing.size(), legs, missing.slice(0, 12)]
+	return true if legs > 1500 and past < legs * .02 and missing.size() <= (0 if Bands.chennai() else 4) else "%d of %d, %d without a way past: %s" % [missing.size(), legs, past, missing.slice(0, 12)]
 
 ## The roof of an island follows its floor: nothing of a shed as it is drawn, sheet, frame, gutter or pipe, reaches further over
 ## the other road than the usual half metre (it was 5.8 m past the coping at Madurai P7/P8), and the near eave stays where it was.

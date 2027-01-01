@@ -11,6 +11,7 @@ const LocalGraph := preload("res://game/local_track_graph.gd")
 const Library := preload("res://game/scenery_library.gd")
 const JointLayout := preload("res://game/rail_joint_layout.gd")
 const StreamWorker := preload("res://game/stream_worker.gd")
+const FirstAlone := preload("res://game/first_alone.gd")
 const AuthoredStation := preload("res://game/authored_station.gd")
 var performance := {}
 var _asset_worker
@@ -643,7 +644,11 @@ func _remove(id: String) -> void:
 ## A section, and the graphics programs of whatever in it fades with distance asked for.
 const FadePrograms := preload("res://game/fade_programs.gd")
 func _worker(job: Dictionary,index: int) -> Dictionary:
+	# (The first of each kind alone: first_alone.gd. The ground takes up to a second; the others are quick, so two of each.)
+	var kind: String=job.kind;var lane: String="ground" if kind in ["tile","landscape","far"] else "railway"
+	var alone: bool=FirstAlone.enter(kind,lane,1 if lane=="ground" else 2)
 	var built:=_build_section(job,index)
+	if alone:FirstAlone.leave(kind,lane)
 	FadePrograms.ask(built.get("node"))
 	return built
 

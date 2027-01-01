@@ -16,7 +16,7 @@ func test_horizon_data_covers_the_western_ghats():
 		for v in raw: if v != Horizon.SEA: highest = maxi(highest, v)
 	h.free()
 	# Agasthyamalai rises to about 1,868 m; minimum filtering lowers peaks a little.
-	return highest > 15000 or "Highest horizon point only %.0f m" % (highest * .1)
+	return true if highest > 15000 else "Highest horizon point only %.0f m" % (highest * .1)
 
 func test_mesh_lods_sink_below_detail_and_flag_sea():
 	var n := 65
@@ -34,7 +34,7 @@ func test_mesh_lods_sink_below_detail_and_flag_sea():
 	if Horizon.canopy_lift(12.0, 6.0) < 10.0: return "Groves above the paddy floor should be lifted"
 	var sea: Color = fa[Mesh.ARRAY_COLOR][n * 30]
 	var land: Color = fa[Mesh.ARRAY_COLOR][n * 30 + 40]
-	return (sea.a == 1.0 and land.a == 0.0) or "Sea flag missing"
+	return true if (sea.a == 1.0 and land.a == 0.0) else "Sea flag missing"
 
 func test_haze_keeps_hills_visible_but_classic_haze_unchanged():
 	var classic := Budget.haze(2200.0, false)
@@ -44,7 +44,7 @@ func test_haze_keeps_hills_visible_but_classic_haze_unchanged():
 	var at := func(d: float) -> float: return pow(clampf((d - hills.begin) / (hills.end - hills.begin), 0, 1), hills.curve) * hills.density
 	# Edge of the detailed world stays clear; ridges at 20 km show through haze.
 	if at.call(2200.0) > .3: return "Too much haze at 2.2 km"
-	return at.call(20000.0) < .75 or "Ridges at 20 km would vanish"
+	return true if at.call(20000.0) < .75 else "Ridges at 20 km would vanish"
 
 func test_in_play_a_tile_is_made_off_the_main_thread_and_attached_when_ready():
 	if not Horizon.available(): return "data/terrain/horizon/index.json missing"
@@ -68,4 +68,4 @@ func test_in_play_a_tile_is_made_off_the_main_thread_and_attached_when_ready():
 	h.update(focus, 6)
 	ok = ok and h.built.size() > before and h._job < 0
 	h.free()
-	return ok or "Tiles not attached (first call %.1f ms)" % call_ms
+	return true if ok else "Tiles not attached (first call %.1f ms)" % call_ms

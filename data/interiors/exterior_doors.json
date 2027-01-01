@@ -1466,5 +1466,163 @@
     ],
     "source_sha256": "77b472011f20e4b493932997b11350e9d6f7e77feef2edcf5d377368670aa411",
     "revision": "6d8c599a78d03c9dbd9960ef4798c3fcb06257cd"
+  },
+  "ir_chn_dmc": {
+    "doors": [
+      {
+        "point": [
+          1.83,
+          6.213
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          -2.987
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          6.213
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          -2.987
+        ],
+        "source_object": "side doorway"
+      }
+    ],
+    "source_sha256": "2c0b097ad266563ab4de8502781207b86b42ff3c3a2c97777f693db0b789e9f4",
+    "revision": "f50acc306ea0594e99767ab3c6e6d814a5457f28"
+  },
+  "ir_chn_tc": {
+    "doors": [
+      {
+        "point": [
+          1.83,
+          6.213
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          1.613
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          -2.987
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          -7.587
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          6.213
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          1.613
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          -2.987
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          -7.587
+        ],
+        "source_object": "side doorway"
+      }
+    ],
+    "source_sha256": "9ab213885b52f24a54e30d0cd3b0995cd51d38ef3d6822489ab8f81796649c5d",
+    "revision": "f50acc306ea0594e99767ab3c6e6d814a5457f28"
+  },
+  "ir_chn_tl": {
+    "doors": [
+      {
+        "point": [
+          1.83,
+          6.213
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          1.613
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          -2.987
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          1.83,
+          -7.587
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          6.213
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          1.613
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          -2.987
+        ],
+        "source_object": "side doorway"
+      },
+      {
+        "point": [
+          -1.83,
+          -7.587
+        ],
+        "source_object": "side doorway"
+      }
+    ],
+    "source_sha256": "5f5ae5778ad6bda2027cdfe727ce187f528436f5be257ec092be0d3e493e8f82",
+    "revision": "f50acc306ea0594e99767ab3c6e6d814a5457f28"
   }
 }

@@ -130,7 +130,7 @@ func test_both_sides_of_a_coach_have_glass():
 	# The models' sheets all face the same way: from the left there was none (game/turned_panes.gd).
 	var View := preload("res://game/ported_train_view.gd")
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/ported/manifest.json"))
-	for key in ["ir_humsafar_3a", "ir_tejas_cc", "ir_garibrath_3a", "ir_vistadome", "ir_ddeck", "ir_antyodaya_gs", "ab2_sl", "ir_memu_dmc"]:
+	for key in ["ir_humsafar_3a", "ir_tejas_cc", "ir_garibrath_3a", "ir_vistadome", "ir_ddeck", "ir_antyodaya_gs", "ab2_sl", "ir_memu_dmc", "ir_chn_dmc", "ir_chn_tc", "ir_chn_tl"]:
 		var model: Node3D = (load("res://assets/models/ported/%s.glb" % key) as PackedScene).instantiate()
 		View.apply_materials(model, key, catalog[key])
 		preload("res://game/passenger_portals.gd").new(model, key, catalog[key], [])

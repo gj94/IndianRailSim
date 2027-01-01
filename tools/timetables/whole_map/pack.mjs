@@ -5,11 +5,11 @@ import { clock } from './trains.mjs';
 const tenth = s => Math.round(s / 6) / 10;
 
 export function packOf(w, plans, passes) {
-  const held = new Map();
+  const held = new Map(), idOf = new Map(plans.map(x => [x.tr, x.id]));
   for (const o of passes) if (plans[o.by].tr.rank > plans[o.held].tr.rank) { const key = o.held + '|' + o.k; if (!held.has(key)) held.set(key, []); held.get(key).push(plans[o.by].id); }
   return { format: 'train-game-services', version: 1, name: 'Kerala Whole Map', layout: 'kerala_coast', layout_signature: w.signature, dispatcher: 'predictive', boundary_network: true, world_start: '00:00', day: 1,
     provenance: { kind: 'authored representative operating day', notice: `Not a published Indian Railways timetable. An operating day of ${plans.length} services planned together over every line of the map from public train names, routes and approximate times; portal times are the times trains come onto or leave the map.` },
-    services: plans.map(({ tr, p, id }, i) => serviceOf(w, tr, p, id, k => held.get(i + '|' + k))) };
+    services: plans.map(({ tr, p, id }, i) => ({ ...serviceOf(w, tr, p, id, k => held.get(i + '|' + k)), ...(tr.next && idOf.has(tr.next) ? { forms: idOf.get(tr.next) } : {}) })) };
 }
 
 // Trains that run as another kind of the same length and performance, in other colours: { "<catalogue key>": "<kind>" }. Only the name of the
@@ -52,7 +52,7 @@ function serviceOf(w, tr, p, id, passers) {
     stops.push(stop);
   });
   if (tr.exit) stops.push(portal(tr.exit, p.stands.at(-1).dep + tr.exit.secs, 'Continues beyond', 'exit'));
-  return { id, name: `${row.from}–${row.to} ${row.name}`.slice(0, 100), day: 1, departure: clock(first), stock: tr.shownAs ?? t.stock, rake: t.rake, priority: PRIORITY[tr.cls], speed_limit_kmh: Math.min(CAP[tr.cls], Math.round(t.max_speed * 3.6)), scheduled_entry: true,
+  return { id, name: `${row.from}–${row.to} ${row.name}`.slice(0, 100), day: 1, departure: clock(first), stock: tr.shownAs ?? t.stock, rake: t.rake, priority: row.empty ? PRIORITY.empty : PRIORITY[tr.cls], speed_limit_kmh: Math.min(CAP[tr.cls], Math.round(t.max_speed * 3.6)), scheduled_entry: true,
     journey: { origin: String(row.from), destination: String(row.to), category: CATEGORY[tr.cls], representative: true }, stops };
 }
 

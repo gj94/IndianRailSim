@@ -17,7 +17,12 @@ import { mend, counted, add, fine } from './mend.mjs'; import { packOf, faults, 
 
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)=?(.*)$/); return [m[1], m[2] || true]; }));
 const t0 = performance.now(), secs = () => ((performance.now() - t0) / 1000).toFixed(1);
-const w = new Railway(arg.model), catalogue = JSON.parse(fs.readFileSync(arg.catalogue, 'utf8'));
+// --set=name:number,...: other values than those of settings.mjs, to try them.
+for (const x of String(arg.set ?? '').split(',').filter(Boolean)) { const [k, v] = x.split(':'); if (typeof BOOK[k] !== 'number') throw new Error(`no setting ${k}`); BOOK[k] = +v; }
+const w = new Railway(arg.model);
+// --shed=CODE,...: stations whose yard is not on the exported railway yet, to be planned as if it were (their rakes come out of it and go into it).
+for (const c of String(arg.shed ?? '').split(',').filter(Boolean)) w.stations[w.codeOf.get(c)].depot = true;
+const catalogue = JSON.parse(fs.readFileSync(arg.catalogue, 'utf8'));
 // The ids that stay (the players' and the trials' trains): id -> key.
 const keep = new Map(Object.entries(catalogue.sources?.keep_ids ?? Object.fromEntries(KEPT.map(k => [k, k]))).map(([id, key]) => [key, id]));
 let rows = catalogue.services; if (arg.only) rows = rows.filter(r => arg.only.split(',').includes(r.class));
@@ -25,20 +30,33 @@ const runs = new Runs(w, new Physics(w), BOOK), day = new Day(w, runs);
 const trains = rows.map((r, i) => trainOf(w, r, i));
 // A journey over a piece the map has no track for (a way in and out of one road is missing) is said so, and not looked for again and again.
 for (const t of trains) if (!t.error) { const k = t.nodes.findIndex((n, k) => (n.reverse || k === 0 || k === t.nodes.length - 1) && !day.usable(t, k).length); if (k >= 0) t.error = `the map has no road at ${t.nodes[k].S.code} that joins ${[t.nodes[k - 1], t.nodes[k + 1]].filter(Boolean).map(n => n.S.code).join(' and ')}`; }
+// Two trains of one rake that stays on its platform between them.
+{
+  const by = new Map(trains.map(t => [t.key, t]));
+  for (const t of trains) if (t.row.forms && !t.error) {
+    const n = by.get(t.row.forms), why = !n ? 'no such train' : n.error ? 'it does not fit the railway' : n.t !== t.t ? 'another rake' : n.nodes[0].st !== t.nodes.at(-1).st || t.exit || n.entry ? 'it starts elsewhere' : n.prev ? 'it has a rake' : '';
+    if (why) console.log(`  ${t.key} forms ${t.row.forms}: ${why}`); else { t.next = n; n.prev = t; }
+  }
+}
 const good = trains.filter(t => !t.error), out = trains.filter(t => t.error).map(t => ({ key: t.key, why: t.error, never: true }));
 console.log(`${rows.length} trains, ${out.length} that do not fit the railway, ${secs()} s`);
 for (const o of out) console.log(`  ${o.key}: ${o.why}`);
 const grade = grades(good);
 console.log(`first ${[0, 1, 2].map(g => good.filter(t => grade.get(t) === g).length).join(', then ')}`);
 const order = [...good].sort((a, b) => b.rank - a.rank || grade.get(a) - grade.get(b) || (a.must === 'must' ? 0 : a.must === 'want' ? 1 : 2) - (b.must === 'must' ? 0 : b.must === 'want' ? 1 : 2) || (a.row.worth ?? 0) - (b.row.worth ?? 0) || (keep.has(b.key) ? 1 : 0) - (keep.has(a.key) ? 1 : 0) || length(b) - length(a) || (a.key < b.key ? -1 : 1));
+// The trains of rakes that stay on their platforms are laid down in the order in which the rakes run, those of less than no `worth` before all.
+{ const tied = order.filter(t => t.prev || t.next), at = tied.map(t => order.indexOf(t)); tied.sort((a, b) => Math.min(0, a.row.worth ?? 0) - Math.min(0, b.row.worth ?? 0) || day.own(a) - day.own(b) || a.index - b.index).forEach((t, i) => { order[at[i]] = t; }); }
 function length(t) { return Math.round((day.shape(t).base?.at(-1) ?? 0) / 1800); }
 
 // Trains kept from an earlier plan.
 if (arg.from) { arg.keep = arg.from; arg.tries = arg.rounds = arg.fills = arg.last = 0; }
 if (arg.keep) {
   const old = JSON.parse(fs.readFileSync(arg.keep, 'utf8')), redo = new Set(String(arg.redo ?? '').split(','));
-  let n = 0;
-  for (const t of order) { const o = old.trains[t.key]; if (!o || redo.has(t.key) || o.row !== hash(t.row)) continue; const p = day.shape(t).error ? null : revive(w, runs, day, t, o); if (p && !day.against(t, p).size) { day.lay(t, p); n++; } }
+  let n = 0; // (those of a close service first: each has one place and no other)
+  for (const t of [...order.filter(t => t.row.on_time), ...order.filter(t => !t.row.on_time)]) { const o = old.trains[t.key]; if (!o || redo.has(t.key) || o.row !== hash(t.row)) continue; const p = day.shape(t).error ? null : revive(w, runs, day, t, o); if (p) { day.lay(t, p); n++; } }
+  // How long a rake stands hangs on the trains before and after it, so all are noted once more before anybody is found in another's way.
+  for (const t of order) if (day.plans.has(t.index)) day.lay(t, day.lift(t));
+  for (const t of [...order].reverse()) if (day.plans.has(t.index) && day.against(t, day.plans.get(t.index)).size) { day.lift(t); n--; }
   console.log(`${n} trains kept as they were, ${secs()} s`);
 }
 function hash(row) { return createHash('sha1').update(JSON.stringify(row)).digest('hex').slice(0, 16); }
@@ -75,12 +93,15 @@ const worth = (t, p) => p ? p.cost - bare(t) + 4 * (p.step ?? 0) : missing(t);
 function untie(t, beside) {
   const old = day.lift(t), soft = new Float64Array(rows.length);
   for (const o of order) if (o !== t && (o.cls !== 'vb' || t.cls === 'vb') && !(vital(o) && fixed[o.index] >= 3 && !old)) soft[o.index] = 1 + o.rank + sore[o.index];
+  // The other trains of its rake bind it by road and time: they are taken up with it.
+  const rake = [t.prev, t.next].filter(o => o && day.plans.has(o.index)).map(o => [o, day.lift(o)]), back = () => { for (const [o, q] of rake) day.lay(o, q); if (old) day.lay(t, old); return false; };
   const p = day.solve(t, { ...LADDER[old ? 1 : 3], soft });
-  if (!p.stands) { if (old) day.lay(t, old); return false; }
-  const ways = day.against(t, p), more = day.beside(t, p, 1500).filter(i => !ways.has(i) && soft[i]).filter(() => rnd() < .6).slice(0, beside);
+  if (!p.stands) return back();
+  const ways = new Set([...day.against(t, p)].filter(i => i !== t.prev?.index && i !== t.next?.index)), more = day.beside(t, p, 1500).filter(i => !ways.has(i) && soft[i]).filter(() => rnd() < .6).slice(0, beside);
   const moved = [...ways, ...more].map(i => byIndex.get(i));
-  if (moved.length > 40) { if (old) day.lay(t, old); return false; }
+  if (moved.length > 40) return back();
   let before = worth(t, old), after; const saved = moved.map(o => { const q = day.lift(o); before += worth(o, q); return [o, q]; });
+  for (const [o, q] of rake) { moved.push(o); saved.push([o, q]); before += worth(o, q); }
   p.step = old ? 1 : 3; day.lay(t, p); after = 4 * p.step;
   const laid = [t], lost = []; let owed = 0; // what the vital ones among the lost cost, as long as they may still find a place
   for (const [o] of moved.map(o => [o, order.indexOf(o) + rnd() * 200 - (o.failed ? 100 : 0)]).sort((x, y) => x[1] - y[1])) { const q = place(o); if (q) { laid.push(o); after += worth(o, q); } else { lost.push(o); after += missing(o); if (vital(o)) owed += missing(o); } if (after - owed - 30 > before) break; }
@@ -169,7 +190,7 @@ function fill() {
   for (let turn = 0; turn < +(arg.fills ?? 400); turn++) {
     const now = day.empty(), gap = now.list.find(g => !given.has(g.key + '|' + Math.round(g.from / 1800))); if (!gap) break;
     const middle = (gap.from + gap.to) / 2, all = day.leg.get(gap.key).map(o => ({ o, t: byIndex.get(o.id), off: Math.round((middle - o.a) / 60) * 60 })).map(x => (x.off < -43200 ? { ...x, off: x.off + 86400 } : x.off > 43200 ? { ...x, off: x.off - 86400 } : x))
-      .filter(x => x.t.must !== 'must' && Math.abs(x.off + (x.t.sent ?? 0)) <= Math.min(BOOK.sendMost[x.t.row.evidence] * 60, x.t.most)).sort((a, b) => Math.abs(a.off) - Math.abs(b.off) || a.t.index - b.t.index).slice(0, 24);
+      .filter(x => x.t.must !== 'must' && !(BOOK.realFar > 0 && x.t.row.evidence === 'published') && Math.abs(x.off + (x.t.sent ?? 0)) <= Math.min(BOOK.sendMost[x.t.row.evidence] * 60, x.t.most)).sort((a, b) => Math.abs(a.off) - Math.abs(b.off) || a.t.index - b.t.index).slice(0, 24);
     let done = false;
     for (const { t, off } of all) {
       tried++; const old = day.lift(t), was = t.sentTo, start = old.stands[0].arr + off; if (start < 0 || start > 86000) { day.lay(t, old); continue; }
@@ -281,7 +302,7 @@ for (const [kind, on, all] of scarceKinds(w, good, t => day.plans.has(t.index)))
 for (const o of out) console.log(`NOT PLANNED ${o.key}${o.must ? ` (${['first', 'some days', 'filler'][o.grade]}) ${o.name}` : ''}: ${o.why}${o.wanted ? `, wanted ${o.wanted}` : ''}${o.nearest ? `, nearest possible ${o.nearest}` : ''}`);
 if (arg.check) { const same = fs.readFileSync(arg.check, 'utf8').trim() === text; console.log(same ? 'REPRODUCED' : 'DIFFERENT'); process.exitCode = same ? 0 : 1; }
 if (arg.out) fs.writeFileSync(arg.out, text + '\n');
-if (arg.plan) fs.writeFileSync(arg.plan, JSON.stringify({ trains: Object.fromEntries(plans.map(({ tr, p, id }) => [tr.key, { id, row: hash(tr.row), cost: p.cost, step: p.step ?? 0, stands: p.stands.map(s => [s.k, w.roads[s.road].id, s.arr, s.dep, s.lead]) }])) }));
+if (arg.plan) fs.writeFileSync(arg.plan, JSON.stringify({ trains: Object.fromEntries(plans.map(({ tr, p, id }) => [tr.key, { id, row: hash(tr.row), cost: p.cost, ...(BOOK.realFar ? { far: BOOK.realFar } : {}), step: p.step ?? 0, stands: p.stands.map(s => [s.k, w.roads[s.road].id, s.arr, s.dep, s.lead]) }])) }));
 // When each train is at each station, passed or called at: in and out, seconds (for checks that would else have to guess the passing times).
 if (arg.passing) fs.writeFileSync(arg.passing, JSON.stringify(Object.fromEntries(plans.map(({ tr, p, id }) => {
   const list = p.stands.map(s => [s.k, tr.nodes[s.k].S.code, Math.round(s.arr), Math.round(s.dep)]);

@@ -4,7 +4,8 @@ extends RefCounted
 ## down to the paving before the entrance: a slope of 1 in 8, or a flight of steps first where the
 ## drop is too great for that. Drawn by draw(), walked by the walker (station_walk.gd) through the
 ## same function.
-const Plans := preload("res://game/station_precinct_plan.gd")
+const Words := preload("res://game/label_words.gd")
+const Plans := preload("res://game/station_building_places.gd")
 const Bands := preload("res://game/station_platform_bands.gd")
 const HALF := .9
 const BESIDE := 1.15         # the way's middle this far past the building's end
@@ -59,6 +60,8 @@ static func _ways(world, station: Dictionary) -> Array:
 				if Civil.near_bridge(graph, station, face.edge, held, -3.0, 16.0): cost += 40.0
 				for rect: Rect2 in furniture:
 					if rect.grow(.3).intersects(Rect2(held - 1.2, 2.02 + float(face.platform_width) - 1.2, 2.4, 1.2)): cost += 25.0
+				# (Two platforms back to back, or the building beyond another line: nobody is led over the tracks.)
+				if cost < least and gap > 4.0 and _track_between(graph, rear, corner): continue
 				if cost < least:
 					least = cost
 					var local: Vector3 = plan.basis.inverse() * (rear - plan.building)
@@ -66,6 +69,15 @@ static func _ways(world, station: Dictionary) -> Array:
 					if plan.get("standin", false): best.front = -plan.footprint.y * .5 - 1.6
 		if not best.is_empty(): out.append(best)
 	return out
+
+static func _track_between(graph: TrackGraph, a: Vector3, b: Vector3) -> bool:
+	var from := Vector2(a.x, a.z); var to := Vector2(b.x, b.z)
+	for e: Dictionary in graph.edges.values():
+		var points: PackedVector3Array = e.points
+		if Vector2(points[0].x, points[0].z).distance_to(from) > float(e.length) + 100.0: continue
+		for i in range(1, points.size()):
+			if Geometry2D.segment_intersects_segment(from, to, Vector2(points[i - 1].x, points[i - 1].z), Vector2(points[i].x, points[i].z)) != null: return true
+	return false
 
 ## Whether the platform's fence is open at s on this face for a gate.
 static func open_at(world, station: Dictionary, road: String, side: float, s: float) -> bool:
@@ -223,15 +235,15 @@ static func _sign(batch, root: Node3D, way: Dictionary, place: Callable, station
 	if root == null: return
 	for face in [1.0, -1.0]:
 		var label := Label3D.new()
-		label.font = Dressing._font()
+		Words.put(label,&"font",Dressing._font())
 		var tamil: bool = Dressing._tamil(station)
-		label.text = (("வெளியே செல்லும் வழி" if tamil else "പുറത്തേക്കുള്ള വഴി") + "\nWAY OUT") if face > 0 else (("நடைமேடைக்கு" if tamil else "പ്ലാറ്റ്ഫോമിലേക്ക്") + "\nTO THE TRAINS")
-		label.font_size = 40; label.pixel_size = .0037; label.line_spacing = -4
-		label.modulate = Color(.05, .05, .05); label.outline_size = 0;
+		Words.put(label,&"text",(("வெளியே செல்லும் வழி" if tamil else "പുറത്തേക്കുള്ള വഴി") + "\nWAY OUT") if face > 0 else (("நடைமேடைக்கு" if tamil else "പ്ലാറ്റ്ഫോമിലേക്ക്") + "\nTO THE TRAINS"))
+		Words.put(label,&"font_size",40); Words.put(label,&"pixel_size",.0037); Words.put(label,&"line_spacing",-4)
+		Words.put(label,&"modulate",Color(.05, .05, .05)); Words.put(label,&"outline_size",0);
 		label.position = at + Vector3.UP * 2.6 + basis.z * face * .035
 		label.basis = basis if face > 0 else basis * Basis(Vector3.UP, PI)
 		label.visibility_range_end = 90; label.visibility_range_end_margin = 10
-		label.shaded = true
+		Words.put(label,&"shaded",true)
 		root.add_child(label)
 
 ## Where the building stands close behind the platform: the floor between them, a strip of a hand

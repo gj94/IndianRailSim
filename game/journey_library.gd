@@ -67,7 +67,7 @@ static func in_group(group: String, family: String) -> bool:
 		"icf","lhb":return Stock.base(family)==group
 		"vb8","vb16":return Stock.ORANGE.get(family,family)==group # in either colour
 		"named":return Stock.IR_RAKES.has(family)
-		"unit":return Stock.IR_UNITS.has(family)
+		"unit":return Stock.IR_UNITS.has(family) or family=="emu_chn"
 		"diesel","goods":
 			var loco: String=Stock.LOCO_VARIANTS[family][1] if Stock.LOCO_VARIANTS.has(family) else (Stock.IR_RAKES[family][0] if Stock.IR_RAKES.has(family) else "")
 			if group=="goods":return loco.begins_with("wag") or Stock.light_engine(family)

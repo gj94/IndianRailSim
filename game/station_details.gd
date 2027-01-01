@@ -1,5 +1,6 @@
 extends RefCounted
 ## Station identity on the photo-referenced architectural kits.
+const Words := preload("res://game/label_words.gd")
 var view
 var rng := RandomNumberGenerator.new()
 var _font := SystemFont.new()
@@ -25,12 +26,12 @@ func _box(size: Vector3, pos: Vector3, color: Color) -> void:
 
 func _text(content: String, pos: Vector3, size: float, color: Color, rotation_y: float = 0) -> void:
 	var label := Label3D.new()
-	label.text = content
-	label.font = _font
-	label.font_size = 96
-	label.pixel_size = size / 96.0
-	label.modulate = color
-	label.outline_size = 0
+	Words.put(label,&"text",content)
+	Words.put(label,&"font",_font)
+	Words.put(label,&"font_size",96)
+	Words.put(label,&"pixel_size",size / 96.0)
+	Words.put(label,&"modulate",color)
+	Words.put(label,&"outline_size",0)
 	label.position = pos
 	label.rotation.y = rotation_y
 	view.root.add_child(label)

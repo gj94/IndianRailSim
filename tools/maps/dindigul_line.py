@@ -515,6 +515,7 @@ def report(r):
 # ---------------------------------------------------------------- the plan: line A's line file
 
 COAST = ROOT/'data/routes/kerala_coast'
+LINES_DIR = COAST/'lines'      # (where stubs are written; chennai_line.py may try things in another folder)
 LINE = COAST/'lines/dindigul.json'
 BYPASS = COAST/'lines/nagercoil_bypass.json'
 LINE_ID, SWITCH, SLOT = 'dindigul', 'dindigul_line', 11
@@ -1263,6 +1264,8 @@ STATION_PLANS = {'MDU': (1000.0, 1000.0, [('R', 'L', 'MES')]), 'TEN': (1000.0, 1
                  'DG': (1000.0, 1400.0, [('K', 'R', 'KUTR'), ('B', 'R', 'API')])}
 PLAN_KNOT = 30.0
 PLAN_CLEARANCE = 70.0
+BEFORE_POINTS = 20.0
+APART = 4.9     # (centre lines nearer than 4.7 m are measured for fouling, sim/track_fouling.gd WIDE)
 ADDED_XO = 80.0
 ADDED_XO_GAP = 30.0
 PLATFORM_REACH = 9.0
@@ -1274,16 +1277,29 @@ GAP_JOIN = 35.0
 MERGE_TRIM = 120.0
 
 
-def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spacing, running=None, paths=None):
+PAST_MEETING = 15.0
+
+
+def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spacing, running=None, paths=None, exits=None, limits=None, ends=None, add_pairs=False, links=(), as_apart=False, bays=()):
     """A station laid whole from the mapped track, in the `plan` form Kerala._plan_station
     reads (s line-local; the builder adds the line's base): each road the mapped track it
     stands on between the turnouts either side of the platforms; from each road's ends the
     shortest ways over the mapped track (never doubling back through a turnout) out to the two
     running lines at each end and to each branch; the union split into tracks (the straightest
     way on through each turnout) and crossovers (short diagonals between two tracks).
-    `paths`: {tag: node path} where a branch's own path is not the shortest one.
+    `paths`: {tag: node path} where a branch's own path is not the shortest one;
+    `exits`: {tag: node} where it ends at a node of that path given (a track that stays beside
+    the running lines), not where it is clear of them; `limits`: {OSM way: (from, to)} metres
+    from the station point a road runs at least, where its mapped platform reaches past its turnouts;
+    `ends`: {LD, LU, RD, RU: node}, the running lines at the plan's ends where three run side by side
+    (then crossovers are added to the mapped ones only with `add_pairs`);
+    `links`: crossovers the map lacks but trains are known to need, [(id, end a, metres from the
+    station point, end b, metres)], each on the tracks that run to those ends of the plan (`RU`, `BRN`);
+    `as_apart`: where a road's platform reaches nearer its turnout than PLAN_CLEARANCE, that turnout
+    is clear from where the two tracks are APART from each other, not from the flat distance;
+    `bays`: OSM ways of roads that end at buffers at one end. `add_pairs` may name one end ('R').
     Returns (plan, {tag: (branch end node, the branch's path beyond it)}, the roads kept)."""
-    paths = paths or {}
+    paths = paths or {}; exits = exits or {}; limits = limits or {}
     import palakkad_line as pl
     P = C.points
     frame = {}
@@ -1321,6 +1337,7 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
         return d_, u_
     # The plan reaches beyond where each branch leaves the running lines.
     for tag, end, first in branches:
+        if tag in exits: continue
         path = paths.get(tag) or C.path(C.stations[code]['point'], C.stations[first]['point'])
         near_path = [n for n in path if n in P and abs(fr(n)[0]-at_s) < 4000]
         last_on = max((k for k, n in enumerate(near_path) if -spacing-ON_LINE <= fr(n)[1] <= ON_LINE and abs(fr(n)[0]-at_s) >= 300), default=0)
@@ -1363,7 +1380,9 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
     def pair_or_single(s_at, end):
         try: return pair(s_at)
         except AssertionError: return single(s_at, end)
-    if running is not None:
+    if ends is not None:
+        outer = dict(ends); allowed |= set(outer.values())
+    elif running is not None:
         # A single line (`running`: its own mapped path): one running track at each end.
         on_line = [n for n in running if n in P]
         outer = {'LM': min(on_line, key=lambda n: abs(fr(n)[0]-(at_s-l_out))), 'RM': min(on_line, key=lambda n: abs(fr(n)[0]-(at_s+r_out)))}
@@ -1441,8 +1460,23 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
         # them (within ON_LINE of the pair), from its first node BRANCH_CLEAR to the side.
         near_path = [n for n in path if n in P and abs(fr(n)[0]-at_s) < 4000]
         last_on = max((k for k, n in enumerate(near_path) if -spacing-ON_LINE <= fr(n)[1] <= ON_LINE and abs(fr(n)[0]-at_s) >= 300), default=0)
-        out_ = next(n for n in near_path[last_on:] if abs(fr(n)[1]) >= BRANCH_CLEAR and (fr(n)[0]-at_s)*(-1 if end == 'L' else 1) > 0)
+        out_ = exits[tag] if tag in exits else next(n for n in near_path[last_on:] if abs(fr(n)[1]) >= BRANCH_CLEAR and (fr(n)[0]-at_s)*(-1 if end == 'L' else 1) > 0)
+        if ends is not None and len(tag) == 1 and len(C.graph[out_]) >= 3:
+            # (a single branch whose two legs meet just there: the plan ends PAST_MEETING m on, the points within it)
+            i_ = path.index(out_); nxt = path[i_+1]; d_ = math.dist(P[out_], P[nxt])
+            if d_ > PAST_MEETING+5:
+                new = min(C.graph)-1 if min(C.graph) < -200000 else -200001
+                P[new] = tuple(np.add(P[out_], np.subtract(P[nxt], P[out_])*PAST_MEETING/d_)); seg = C.segments.pop((min(out_, nxt), max(out_, nxt)))
+                for n, m in ((out_, nxt), (nxt, out_)):
+                    C.graph[n] = [(new, c_*(PAST_MEETING if n == out_ else d_-PAST_MEETING)/d_) if x == m else (x, c_) for x, c_ in C.graph[n]]
+                    C.segments[min(n, new), max(n, new)] = seg
+                C.graph[new] = [(out_, math.dist(P[new], P[out_])), (nxt, math.dist(P[new], P[nxt]))]
+                path = path[:i_+1]+[new]+path[i_+1:]; allowed.add(out_); out_ = new
+            else: allowed.add(out_); out_ = nxt
         allowed.add(out_)
+        if tag in exits and out_ in near_path:
+            # (an exit given further aside than the plan looks: the branch's own track up to it)
+            allowed |= {n for n in near_path[:near_path.index(out_)] if (fr(n)[0]-at_s)*(-1 if end == 'L' else 1) > 0 and abs(fr(n)[1]) >= BRANCH_CLEAR}
         branch_out[tag] = (end, out_, path[path.index(out_):])
     walks = {}; spans = {}; taken = set(); dropped_why = {}; trimmed = []
     for r in sorted(roads, key=lambda r: abs(float(r['offset']))):
@@ -1457,6 +1491,7 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
         found = [(min(x[0] for x in pf), max(x[0] for x in pf)) for pf in plat_frames
                  if sum(1 for x in pf if ref[0][0]-20 <= x[0] <= ref[-1][0]+20 and abs(x[1]-lat_at(x[0])) < PLATFORM_REACH) >= 2]
         lo_p = min(x for x, _ in found) if found else at_s-ROAD_HALF; hi_p = max(y for _, y in found) if found else at_s+ROAD_HALF
+        if r['osm_way'] in limits: lo_p, hi_p = (at_s+x for x in limits[r['osm_way']])
         parts = []; ok = True
         for sense, limit in ((-1, lo_p), (1, hi_p)):
             prev_, cur, seq_ = None, mid, [mid]
@@ -1512,9 +1547,13 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
         if not hit: break
         k = next((k for k in hit if k[1].startswith('BR')), hit[-1])
         diamonds.append([k[0], k[1], [str(n) for n in bad & set(outs[k])]]); del outs[k]; missing.append(k)
-    # A road kept must reach a running line (or a branch) at both ends.
+    # A road kept must reach a running line (or a branch) at both ends, but for one that ends at buffers.
+    way_of = {int(r['road']): r.get('osm_way') for r in roads}
+    blind = {(road, end) for road, seq in walks.items() for end, n in (('L', seq[0]), ('R', seq[-1])) if way_of[road] in bays and len(C.graph[n]) == 1}
+    missing = [m for m in missing if (m[0], branch_out[m[1][2:]][0] if m[1].startswith('BR') else m[1][0]) not in blind]
     for road in list(walks):
         for end in 'LR':
+            if (road, end) in blind: continue
             if not any(k[0] == road and k[1][0] in (end, 'B') and (k[1][0] == end or branch_out[k[1][2:]][0] == end) for k in outs):
                 dropped_why[road] = f'reaches nothing at its {end} end'
         if road in dropped_why: del walks[road]
@@ -1636,7 +1675,7 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
         track = dict(id=f'M{t_id}', knots=knots)
         for tag, v in branch_out.items():
             if names.get(v[1]) in (knots[0][2] if len(knots[0]) > 2 else None, knots[-1][2] if len(knots[-1]) > 2 else None):
-                track['line_end'] = {names[v[1]]: [PLAN_BRANCH_LINES.get((code, tag)) or next(x[0] for x in STUB_LINES if x[2] == code and x[5] == tag), 'M']}
+                track.setdefault('line_end', {})[names[v[1]]] = [PLAN_BRANCH_LINES.get((code, tag)) or next(x[0] for x in STUB_LINES if x[2] == code and x[5] == tag), 'M']
         track_list.append(track)
         for road, (rseq, a, b, _, _) in pieces.items():
             w_ = walks[road]
@@ -1648,7 +1687,7 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
     # reconstructed station are.
     added = []
     for end in 'LR':
-        if running is not None or not any(m[1] in (end+'D', end+'U') for m in missing): continue
+        if running is not None or (ends is not None and not (add_pairs is True or add_pairs and end in add_pairs)) or not any(m[1] in (end+'D', end+'U') for m in missing): continue
         tracks_at = {}
         for t in track_list:
             for idx in (0, -1):
@@ -1663,7 +1702,7 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
         inner_s = min(inner, key=lambda x: abs(x-outer_s))
         room = abs(inner_s-outer_s)
         need = 2*ADDED_XO+ADDED_XO_GAP+2*PLAN_CLEARANCE
-        assert room >= need, (code, end, f'{room:.0f} m between the plan end and the first turnout; the added crossovers need {need:.0f} m')
+        assert room >= need, (code, end, {l: [(round(k[0]-at_s), round(k[1], 1), k[2]) for k in t['knots'] if len(k) > 2] for l, (t, _) in tracks_at.items()}, f'{room:.0f} m between the plan end and the first turnout; the added crossovers need {need:.0f} m', 'for', [m for m in missing if m[1] in (end+'D', end+'U')])
         def put(t, s_, nm):
             ks = t['knots']
             for q in range(len(ks)-1):
@@ -1678,20 +1717,49 @@ def station_plan(C, axis, chain, code, at_s, roads, l_out, r_out, branches, spac
             put(tracks_at[frm][0], near_s, a_nm); put(tracks_at[to][0], far_s, b_nm)
             crossovers.append(dict(id=f'X{end}{q}', a=a_nm, b=b_nm, added=True))
             added.append(f'X{end}{q}')
+    for lid, end_a, s_a, end_b, s_b in links:
+        assert lid[:2] in ('XL', 'XR') and lid not in added, (code, lid)
+        for e, x, side in ((end_a, s_a, 'a'), (end_b, s_b, 'b')):
+            ks = next(t['knots'] for t in track_list if any(len(k) > 2 and k[2] == e for k in t['knots'])); x += at_s
+            q = next((q for q in range(len(ks)-1) if ks[q][0] <= x <= ks[q+1][0]), None); assert q is not None, (code, lid, e, 'no such place')
+            f = (x-ks[q][0])/max(ks[q+1][0]-ks[q][0], 1e-9); ks.insert(q+1, [round(x, 3), round(ks[q][1]+(ks[q+1][1]-ks[q][1])*f, 2), lid+side])
+        crossovers.append(dict(id=lid, a=lid+'a', b=lid+'b', added=True)); added.append(lid)
     # Platforms: the mapped ones beside each road, else 600 m about the station point.
-    plan_roads = {}; kept = []
+    plan_roads = {}; kept = []; closer = {}
+    def apart(node, s_, sign):
+        # Metres beyond the turnout `node` at which its two tracks are far enough from each other.
+        for x in crossovers:
+            # (a crossover that leads away from the road: a train standing before its points is in nobody's way)
+            if node in (x['a'], x['b']):
+                far = next(k[0] for t in track_list for k in t['knots'] if len(k) > 2 and k[2] == (x['b'] if node == x['a'] else x['a']))
+                return BEFORE_POINTS if (far-s_)*sign < 0 else PLAN_CLEARANCE
+        two = [np.array([[k[0], k[1]] for k in t['knots']]) for t in track_list if any(len(k) > 2 and k[2] == node for k in t['knots'])]
+        if len(two) != 2 or any(len(k) > 2 and k[2][:2] in ('XL', 'XR') and k[2] == node for t in track_list for k in t['knots']): return PLAN_CLEARANCE
+        for x in np.arange(BEFORE_POINTS+1, PLAN_CLEARANCE, 1.0):
+            q = s_+sign*x
+            if all(t[0, 0] <= q <= t[-1, 0] for t in two) and abs(np.interp(q, two[0][:, 0], two[0][:, 1])-np.interp(q, two[1][:, 0], two[1][:, 1])) >= APART: return float(x)
+        return PLAN_CLEARANCE
     for r in roads:
         n = int(r['road'])
         if n not in road_of: continue
         tid, a, b = road_of[n]
         sa = fr(pieces[n][1])[0]; sb = fr(pieces[n][2])[0]
         lo_p, hi_p, _ = spans[n]
-        p0, p1 = max(sa+PLAN_CLEARANCE+10, lo_p), min(sb-PLAN_CLEARANCE-10, hi_p)
+        # (a road that ran unbroken to the plan's end stops at the crossovers added there)
+        for k in next(t['knots'] for t in track_list if t['id'] == tid):
+            if len(k) > 2 and k[2][:2] in ('XL', 'XR') and sa < k[0] < sb:
+                if k[0] > hi_p and k[0] < sb: sb, b = k[0], k[2]
+                elif k[0] < lo_p: sa, a = k[0], k[2]
+        ca, cb = (5.0 if (n, 'L') in blind else PLAN_CLEARANCE), (5.0 if (n, 'R') in blind else PLAN_CLEARANCE)
+        if as_apart and lo_p < sa+ca+10 and (n, 'L') not in blind: ca = closer[a] = apart(a, sa, 1)
+        if as_apart and hi_p > sb-cb-10 and (n, 'R') not in blind: cb = closer[b] = apart(b, sb, -1)
+        p0, p1 = max(sa+ca+10, lo_p), min(sb-cb-10, hi_p)
         if p1-p0 < 200: p0, p1 = sa+PLAN_CLEARANCE+10, sb-PLAN_CLEARANCE-10
-        plan_roads[str(n)] = dict(track=tid, a=a, b=b, platform=[round(p0, 3), round(p1, 3)], signals=[PLAN_CLEARANCE+10, PLAN_CLEARANCE+10])
+        plan_roads[str(n)] = dict(track=tid, a=a, b=b, platform=[round(p0, 3), round(p1, 3)], signals=[ca+10, cb+10])
         kept.append(r)
-    clearance = {name(n): PLAN_CLEARANCE for n in key if n in adj and len(adj[n]) == 3}
-    plan = dict(tracks=track_list, crossovers=crossovers, roads=plan_roads, clearance=clearance,
+    clearance = {name(n): PLAN_CLEARANCE for n in key if n in adj and len(adj[n]) == 3}; clearance.update({n: v for n, v in closer.items() if n in clearance and v > BEFORE_POINTS})
+    before = {n: v for n, v in closer.items() if v == BEFORE_POINTS}
+    plan = dict(tracks=track_list, crossovers=crossovers, roads=plan_roads, clearance=clearance, **(dict(standing=before) if before else {}),
         outer={k: k for k in outer}, crossover_kmh=30,
         source=f'OSM 2026-10-01: {code} laid whole from the mapped track, {l_out:.0f} m before to {r_out:.0f} m beyond the station point (tools/maps/dindigul_line.py station_plan)',
         missing_ways=[list(x) for x in missing], added_crossovers=added, diamonds_avoided=diamonds, diamonds_split=split_diamonds, gaps_joined=gaps, running_lines_reconstructed=rebuilt, roads_trimmed=trimmed, roads_left_out={str(k): v for k, v in sorted(dropped_why.items())})
@@ -1729,6 +1797,8 @@ STUB_AVOIDS = {'tuticorin': {157767221}}
 # A reconstructed stub start may lie this far off the mapped branch (a stub only has to be a
 # believable way off the map; line A itself is held to the map).
 STUB_BLEND_OFF = 250.0
+# Stubs of two tracks (the others are single).
+DOUBLE_STUBS = {'tuticorin'}
 
 
 def _stub_station_roads(T, code, s, double, b_ways=frozenset()):
@@ -1737,6 +1807,7 @@ def _stub_station_roads(T, code, s, double, b_ways=frozenset()):
     as road 2 (the Up road), platforms on both (a crossing station: a portal needs two roads)."""
     import palakkad_line as pl
     if double:
+        if code in pl.RUNNING: return pl.station_roads(T, code, s, 2, set(b_ways))     # (both tracks named by their ways)
         mains = [t for t in T(s, 40.0)[0] if t['service'] == 'main' and t['parallel'] > .94]
         u_t = min(mains, key=lambda t: abs(t['offset']))
         d_t = sorted([t for t in mains if -PAIR_WIDE < t['offset']-u_t['offset'] < -3.0], key=lambda t: abs(t['offset']-u_t['offset']+pl.SPACING))
@@ -1853,7 +1924,7 @@ def stubs(line_a, C, RA):
           s_first = sl.project(Point(C.stations[first]['point']))
           end = min(cum[-1], s_first+BEYOND)
           pts = pts[:int(np.searchsorted(cum, end))+1]
-          double = sid == 'tuticorin'
+          double = sid in DOUBLE_STUBS
           lchain = pl.chain_of(pts)
           if double:
               zones = [(s_first-700, s_first+700), (0, 300)]
@@ -1906,7 +1977,7 @@ def stubs(line_a, C, RA):
                   LEAVE_AT, 'shifted onto its right-hand running line where double' if double else 'its single running track', BEYOND, first)),
               alignment=[[round(float(p[0]), 3), round(float(y), 3), round(float(p[1]), 3)] for p, y in zip(pts, rail)],
               chainage=[round(float(x), 3) for x in sc], attribution=line_a['attribution'])
-          kr.write_json(COAST/f'lines/{sid}.json', result)
+          kr.write_json(LINES_DIR/f'{sid}.json', result)
           written.append(sid)
           print(f"stub {sid:12} slot {slot}: {jcode} {throat}{lane} {anchor if anchor else 'stem %.0f' % stem}{' blend %s' % blend if blend else ''}, leaves {d:.0f} m out; "
                 f"{first} at {s_st:.0f} m, length {sc[-1]:.0f} m; roads " +

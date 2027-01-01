@@ -3,7 +3,7 @@
 import { BOOK } from './settings.mjs';
 
 // By the minute from midnight on; a train after midnight counts there, as the day is run once.
-const span = (day, t) => { const p = day.plans.get(t.index), s = p.stands[0], z = p.stands.at(-1), x = t.nodes[0]; return [t.entry ? s.arr : s.dep - (x.S.lead[String(x.dirOut)] || BOOK.noDepot), t.exit ? z.dep : z.arr + day.after(t)].map(v => Math.max(0, Math.floor(v / 60))); };
+const span = (day, t) => { const p = day.plans.get(t.index), s = p.stands[0], z = p.stands.at(-1), x = t.nodes[0]; return [t.entry ? s.arr : day.before1(t) ? day.before1(t).stands.at(-1).arr + 60 : s.dep - (x.S.lead[String(x.dirOut)] || BOOK.noDepot), t.exit ? z.dep : z.arr + (day.after1(t) ? 0 : day.after(t))].map(v => Math.max(0, Math.floor(v / 60))); };
 export function crowd(day, trains) {
   const at = new Int32Array(3000); for (const t of trains) if (day.plans.has(t.index)) { const [a, b] = span(day, t); for (let m = a; m <= b && m < at.length; m++) at[m]++; }
   let most = 0, when = 0; at.forEach((v, m) => { if (v > most) { most = v; when = m; } });

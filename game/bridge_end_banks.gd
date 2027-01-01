@@ -25,8 +25,9 @@ static func bins() -> Dictionary:
 	if not _loaded:
 		if OS.get_environment("TRAIN_GAME_BRIDGE_ENDS") != "0" and FileAccess.file_exists(FILE):
 			var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-			_bins = index(file.ends)
-			for h: Array in file.get("hills", []): _hills.append([Vector2(h[0], h[1]), float(h[2]), Vector2(h[3], h[4])])
+			var more: Dictionary = preload("res://game/scenery_tables.gd").more(FILE)
+			_bins = index(file.ends + more.get("ends", []))
+			for h: Array in file.get("hills", []) + more.get("hills", []): _hills.append([Vector2(h[0], h[1]), float(h[2]), Vector2(h[3], h[4])])
 		_loaded = true
 	_lock.unlock()
 	return _bins

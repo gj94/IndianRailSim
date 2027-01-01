@@ -6,6 +6,8 @@ extends RefCounted
 ## How deep, every 3 m of every platform, is worked out beforehand by tools/bake_platform_backs.gd (from the
 ## surveyed outlines, or a guess, and from everything that stands behind) into platform_back_table.gd.
 const Table := preload("res://game/platform_back_table.gd")
+## The rows of the railway into Chennai (docs/chennai/stations.md), whose stations are there with its switch alone.
+const Chennai := preload("res://game/platform_back_table_chennai.gd")
 ## false: every platform ends at its old back edge.
 const ON := true
 ## The strips' name in the scenery's clearance: a house keeps its place (and its garden) unless the strip really
@@ -29,7 +31,8 @@ static func on() -> bool: return ON and not _off
 ## track] of masts that stand in it]}, or {}.
 static func strip(station: Dictionary, road: String, side: float) -> Dictionary:
 	if not on(): return {}
-	return Table.STRIPS.get(String(station.get("code", "")), {}).get("%s%s" % [road, "+" if side > 0 else "-"], {})
+	var code := String(station.get("code", ""))
+	return Table.STRIPS.get(code, Chennai.STRIPS.get(code, {})).get("%s%s" % [road, "+" if side > 0 else "-"], {})
 
 ## Metres of floor behind the back edge at s, straight between the values.
 static func deep(row: Dictionary, s: float) -> float:

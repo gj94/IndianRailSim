@@ -702,7 +702,7 @@ static var _gutters := {}
 static func guttered(model: String, loco: bool) -> bool:
 	if not _gutters.has(model):
 		var shape: Dictionary = preload("res://game/train_body_profiles.gd").of(model) if model != "" else {}
-		_gutters[model] = shape.has("gutter") if not shape.is_empty() else (model.begins_with("icf_") or model.begins_with("ab2_") or (model.begins_with("ir_") and not loco and not model.begins_with("ir_emu") and not model.begins_with("ir_memu") and not model.begins_with("ir_demu")))
+		_gutters[model] = shape.has("gutter") if not shape.is_empty() else (model.begins_with("icf_") or model.begins_with("ab2_") or (model.begins_with("ir_") and not loco and not model.begins_with("ir_emu") and not model.begins_with("ir_chn") and not model.begins_with("ir_memu") and not model.begins_with("ir_demu")))
 	return _gutters[model]
 
 ## Where the water leaves each model's roof: the half-width of its side and the height where the
@@ -713,7 +713,7 @@ static func guttered(model: String, loco: bool) -> bool:
 const GUTTERS := {"wap7": [1.61, 3.70], "vb_dtc": [1.64, 3.40], "wag12b_a": [1.54, 3.80], "wag12b_b": [1.54, 3.80], "wag9": [1.52, 3.80],
 	"icf_1a": [1.643, 3.385], "lhb_2s": [1.60, 3.70], "ab2_sl": [1.59, 3.70], "ab2_wap5": [1.60, 3.80], "ir_wap4": [1.48, 4.00], "ir_wap5": [1.60, 3.70],
 	"ir_wdm3d": [1.58, 3.40], "ir_wdm3a": [1.58, 3.40], "ir_wdp4": [1.54, 4.10], "ir_tejas_cc": [1.59, 3.70], "ir_ddeck": [1.54, 3.40],
-	"ir_emu_dmc": [1.78, 3.50], "ir_memu_dmc": [1.58, 3.50], "ir_demu_dpc": [1.58, 3.50]}
+	"ir_emu_dmc": [1.78, 3.50], "ir_chn_dmc": [1.78, 3.50], "ir_chn_tc": [1.78, 3.50], "ir_chn_tl": [1.78, 3.50], "ir_memu_dmc": [1.58, 3.50], "ir_demu_dpc": [1.58, 3.50]}
 ## A model's own entry, else its family's (vb_mc as vb_dtc, lhb_3a as lhb_2s, ir_pantry as ir_tejas_cc).
 const GUTTER_FAMILIES := {"vb_": "vb_dtc", "icf_": "icf_1a", "lhb_": "lhb_2s", "ab2_": "ab2_sl", "ir_wdp4": "ir_wdp4", "ir_": "ir_tejas_cc"}
 static func roof_edge(model: String, loco: bool) -> Array:

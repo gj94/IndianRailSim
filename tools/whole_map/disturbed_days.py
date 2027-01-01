@@ -4,6 +4,7 @@
   py -I tools/whole_map/disturbed_days.py write <pack.json> <folder> [day ..] <folder>/<day>.json for day_run.gd --plan=
   py -I tools/whole_map/disturbed_days.py run <pack.json> <out> [day ..] [--jobs=3] [--ring-guard] [--pieces=0] [--extra=..]
       whole days, --jobs at once: <out>/<day>/audit.json, log <out>/<day>/log.txt. Then trial_board.py.
+      --script=watch_wide.gd: the days with the counter for wide trains looking on; the same days, some minutes more.
       --pieces=6: each day in pieces (day_pieces.py); quicker, and a delay does not reach the next piece.
   py -I tools/whole_map/disturbed_days.py accept <pack.json> <out> [--jobs=4] [--passing=<file>] [--first=evening,knot] [--leave=calm]
       the whole acceptance in one command: the six days and knot, then <out>/report.md. Given again after a break it runs
@@ -225,7 +226,7 @@ def run(pack, out, names, opts):
             if again:
                 args.append("--resume")
             log = open(os.path.join(folder, "log.txt"), "a" if again else "w", encoding="utf-8")
-            running[name] = (subprocess.Popen([day_pieces.GODOT, "--headless", "--path", ROOT, "--script", "res://tools/whole_map/day_run.gd", "--"] + [a.replace(os.sep, "/") for a in args], stdout=log, stderr=log, env=env, cwd=ROOT), time.time())
+            running[name] = (subprocess.Popen([day_pieces.GODOT, "--headless", "--path", ROOT, "--script", "res://tools/whole_map/" + opts.get("script", "day_run.gd"), "--"] + [a.replace(os.sep, "/") for a in args], stdout=log, stderr=log, env=env, cwd=ROOT), time.time())
             open(os.path.join(folder, "pid"), "w").write(str(running[name][0].pid))
             print(f"{name} " + ("goes on from its last saved state" if again else "started"), flush=True)
         time.sleep(3)

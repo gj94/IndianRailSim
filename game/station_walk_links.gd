@@ -35,10 +35,16 @@ const BUILDINGS_IN_THE_WAY := [
 	"a2370505498", "a2370505582",   # Kottayam
 	"a761236836",                   # Walayar
 	"a1514648848", "a1514648838",   # Madurai Junction
+	"a428324564",                   # Mambalam
+	"a422870980",                   # Chennai Park (a roof over the platforms)
 ]
 
 ## "bridge" or "crossing". (A station with one platform is asked too; it then has no bridge for
 ## want of a second stair, and no crossing for want of a second platform.)
 static func kind(station: Dictionary) -> String:
 	if not station.get("through_halt", false): return "bridge"
-	return HALTS.get(String(station.get("code", "")), ["crossing", "guess"])[0]
+	return halts().get(String(station.get("code", "")), ["crossing", "guess"])[0]
+
+## These and those of the railway into Chennai (docs/chennai/stations.md), whose halts are there with its switch alone.
+static var _all: Dictionary = HALTS.merged(preload("res://game/station_walk_links_chennai.gd").HALTS)
+static func halts() -> Dictionary: return _all

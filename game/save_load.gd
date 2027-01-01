@@ -112,7 +112,7 @@ func action(command: String) -> void:
 		"load","backup":
 			var read:=store.read_slot(parts[2],parts[1]=="backup")
 			if not read.ok:game.hud.toast(read.reason,true);return
-			var result:=Snapshot.restore(read.data.checkpoint)
+			var result: Dictionary=preload("res://persistence/switched_off.gd").explained(Snapshot.restore(read.data.checkpoint),read.data.checkpoint)
 			if not result.ok:game.hud.toast(result.reason,true);return
 			var issue:=validate_session(result)
 			if not issue.is_empty():game.hud.toast(issue,true);return

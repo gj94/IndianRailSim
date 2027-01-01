@@ -13,6 +13,7 @@ extends RefCounted
 ## running line on this map (the depots' roads are hidden supply roads).
 ## Positions use the same rail clearance search as the speed boards, so nothing
 ## stands in the kinematic envelope, on a platform or on a bridge deck.
+const Words := preload("res://game/label_words.gd")
 const Clearance := preload("res://game/scenery_clearance.gd")
 const Batch := preload("res://game/geographic_mesh.gd")
 const StationSites := preload("res://game/coastal_station_sites.gd")
@@ -491,8 +492,8 @@ func build(job: Dictionary, geo=null) -> Dictionary:
 		batch.box("black",Vector3(0,.12,0),Vector3(.19,.08,.19))
 		for face in [1,-1]:
 			var label := Label3D.new()
-			label.text=str(job.km);label.font_size=64;label.pixel_size=.0046
-			label.modulate=Color("101312");label.outline_size=0;label.double_sided=false;label.shaded=true
+			Words.put(label,&"text",str(job.km));Words.put(label,&"font_size",64);Words.put(label,&"pixel_size",.0046)
+			Words.put(label,&"modulate",Color("101312"));Words.put(label,&"outline_size",0);Words.put(label,&"double_sided",false);Words.put(label,&"shaded",true)
 			label.position=Vector3(0,1.05,.052*face);label.rotation.y=0.0 if face>0 else PI
 			_fade(label,260.0,30.0)
 			assembly.add_child(label)
@@ -532,8 +533,8 @@ func _gradient_post(assembly: Node3D, batch, job: Dictionary) -> void:
 		batch.box("white",mid,Vector3(.05,.13,a.distance_to(b)),Color.WHITE,basis)
 		batch.box("black",mid+Vector3.UP*.07,Vector3(.055,.015,a.distance_to(b)),Color.WHITE,basis)
 		var label:=Label3D.new()
-		label.text=grade_text(arm[1]);label.font_size=40;label.pixel_size=.0032
-		label.modulate=Color("121414");label.outline_size=0;label.double_sided=false;label.shaded=true
+		Words.put(label,&"text",grade_text(arm[1]));Words.put(label,&"font_size",40);Words.put(label,&"pixel_size",.0032)
+		Words.put(label,&"modulate",Color("121414"));Words.put(label,&"outline_size",0);Words.put(label,&"double_sided",false);Words.put(label,&"shaded",true)
 		label.position=Vector3(side*.04,.86,arm[0]*.3)
 		label.rotation.y=PI*.5 if side>0 else -PI*.5
 		_fade(label,70.0,15.0)

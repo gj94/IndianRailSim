@@ -23,11 +23,11 @@ func test_every_sign_in_a_coach_can_be_read():
 		for s in found.away: wrong.append("%s %s faces the wall" % [key, s])
 		for s in found.hanging: wrong.append("%s %s is seen from behind" % [key, s])
 	if read < 300: return "only %d signs were found at all: this test no longer sees them" % read
-	return wrong.is_empty() or "%d signs: %s" % [wrong.size(), ", ".join(wrong.slice(0, 8))]
+	return true if wrong.is_empty() else "%d signs: %s" % [wrong.size(), ", ".join(wrong.slice(0, 8))]
 
 func test_a_backwards_sign_is_seen():
 	var found := _signs("lhb_gs", Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO))
-	return found.wrong.size() >= 30 and found.right.size() <= 2 or "the coach turned over like a glove: %d signs right, %d wrong" % [found.right.size(), found.wrong.size()]
+	return true if found.wrong.size() >= 30 and found.right.size() <= 2 else "the coach turned over like a glove: %d signs right, %d wrong" % [found.right.size(), found.wrong.size()]
 
 ## A font without a letter draws an empty box for it: the noses of the EMU, MEMU and DEMU carried nine of them in a row for "भारतीय रेल" (tools/blender/hindi_lettering.py).
 func test_no_letter_is_an_empty_box():
@@ -44,7 +44,7 @@ func test_no_letter_is_an_empty_box():
 				if boxes > 0: wrong.append("%s %s: %d" % [file.get_basename(), ink, boxes])
 		model.free()
 	if seen < 200: return "only %d surfaces were looked at" % seen
-	return wrong.is_empty() or "empty boxes for letters: " + ", ".join(wrong)
+	return true if wrong.is_empty() else "empty boxes for letters: " + ", ".join(wrong)
 
 func test_a_row_of_empty_boxes_is_seen():
 	var rows := [[], []]   # [corners, triangles]
@@ -53,7 +53,7 @@ func test_a_row_of_empty_boxes_is_seen():
 		for p in [Vector2(0, 0), Vector2(.04, 0), Vector2(.04, .07), Vector2(0, .07), Vector2(.005, .005), Vector2(.035, .005), Vector2(.035, .065), Vector2(.005, .065)]: rows[0].append(Vector3(p.x + i * .05, p.y, 0))
 		for k in 4: rows[1].append_array([from + k, from + (k + 1) % 4, from + 4 + k, from + (k + 1) % 4, from + 4 + (k + 1) % 4, from + 4 + k])
 	var arrays := []; arrays.resize(Mesh.ARRAY_MAX); arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(rows[0]); arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(rows[1])
-	return _boxes(arrays) == 4 or "%d of 4 boxes seen" % _boxes(arrays)
+	return true if _boxes(arrays) == 4 else "%d of 4 boxes seen" % _boxes(arrays)
 
 ## Upright hollow frames of eight corners and eight triangles, three or more of one size on one height.
 func _boxes(arrays: Array) -> int:

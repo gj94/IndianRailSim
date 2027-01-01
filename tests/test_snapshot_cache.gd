@@ -1,5 +1,7 @@
 extends RefCounted
 ## The autosave's cached capture (sim/world_snapshot.gd `cache`) must equal a full capture.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_train_that_changes_while_waiting_is_copied_again", "test_cached_capture_equals_a_full_capture_as_the_day_runs", "test_cached_capture_restores_to_the_same_railway"]
 const Times := preload("res://persistence/railway_times.gd")
 const Snapshot := preload("res://sim/world_snapshot.gd")
 

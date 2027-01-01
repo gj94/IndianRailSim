@@ -171,6 +171,11 @@ back there: 2,644 m at 146 places by the railway's bridges.
 - **One lake has one level** (`tools/maps/water_levels.py`, `game/water_levels.gd`). The map draws a lake in pieces, and each had its own level.
   Pieces that touch get the lowest level where they have one name or differ by 2 m at most: 251 of 8,501. The bridges over them follow.
   The heights of the roads are made after the levels: export the scenery context again first.
+- **The rivers of the line into Chennai lie level beside the railway** (`tools/maps/river_levels.py`, `river_levels-chennai.json`). A river
+  mapped as one area has a level in each 512 m tile, the lowest ground there, and beside the Kaveri's bridge two tiles differed by 3 m: a
+  wall of earth across the water. Within two tiles of a track a tile now lies at most 9 cm over the next one, only ever lowered, on 11 rivers.
+  The piers of 14 bridge rows go down with it (`rail_bridge_works.gd`). The older lines' rivers are as they were: the Bharathappuzha has
+  steps of up to 7 m, 140 to 450 m from the track.
 - **No wall between two pieces of one lake.** 102 places had one. 37 are left: ponds more than 2 m apart in height.
 
 **Traffic on roads by water** drives on the drawn ground (`road_traffic_lanes.gd`). It followed the terrain data, which knows no banks: in a

@@ -266,7 +266,7 @@ static func plan(world, station: Dictionary, origin: Vector3) -> Dictionary:
 
 ## Where the station building stands (absolute): the first planned building, else beside the first road.
 static func _building(world, station: Dictionary) -> Vector3:
-	for site: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world, station):
+	for site: Dictionary in preload("res://game/station_building_places.gd").plans(world, station):
 		if site.has("building"): return site.building
 	var road: String = station.platform_tracks[0]
 	var mid: float = world.graph.edges[road].length * .5
@@ -315,6 +315,8 @@ class Floor:
 	func is_free(spot: Vector2) -> bool:
 		if spot.x < nav.start + Nav.RADIUS or spot.x > nav.end - Nav.RADIUS: return false
 		if spot.y < EDGE + Nav.RADIUS or spot.y > EDGE + nav.width - Nav.RADIUS: return false
+		# (Where another track takes the back of the floor. Asked with the line into Chennai only: elsewhere everybody stays where he was.)
+		if Bands.chennai() and not nav._floor.is_empty() and spot.y > nav.floor_end(spot.x, spot.x) - Nav.RADIUS: return false
 		for r: Rect2 in cells.get(floori(spot.x / CELL), []):
 			if r.has_point(spot): return false
 		return true

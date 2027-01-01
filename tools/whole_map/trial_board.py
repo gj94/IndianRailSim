@@ -12,6 +12,7 @@ train waits for, and is shown on its own too: it looks worse to the player than 
 import collections
 import json
 import os
+import re
 import statistics
 import sys
 
@@ -57,6 +58,10 @@ class Run:
                 self.signals.append(row)
         for rows in (self.major, self.small, self.signals):
             rows.sort(key=lambda x: -x[0])
+        # Trains that ended, but whose rakes stand on a road since no yard took them: [(id, road, arrival in minutes)]. The game does not call
+        # such a day finished (ok=false), so it can be neither recorded nor installed; a train without an end is `missing`, not here.
+        self.standing = [] if a.get("ok", True) else [(i, road, self.services[i]["actual_arrivals"][-1] / 60) for i, road in re.findall(r"(\S+) at ([A-Z]\w+)", a.get("report", ""))
+            if i in self.services and i not in self.missing and not self.services[i].get("stabled", True)]
         self.stood_still = "" if a.get("ok", True) or not self.missing else a.get("report", "stopped")
 
     def place(self, w):
@@ -135,6 +140,8 @@ class Run:
         out = []
         if self.missing:
             out.append(f"{len(self.missing)} trains did not finish")
+        if self.standing:
+            out.append(f"ok=false: {len(self.standing)} rakes still stand on a road")
         if self.audit.get("events"):
             out.append(f"{len(self.audit['events'])} safety events")
         if self.stood_still:
@@ -264,6 +271,8 @@ def main():
     line("Most trains running at once", lambda n, d, g, c, q: c.audit["peak_active"])
     line("Disturbed days tried", lambda n, d, g, c, q: f"{len(rough(g, c))}: " + ", ".join(x.name for x in rough(g, c)) if rough(g, c) else "none")
     line("Every train finished, on every day", lambda n, d, g, c, q: "yes" if not any(x.missing for x in g) else "no: " + ", ".join(f"{x.name} {len(x.missing)}" for x in g if x.missing))
+    line("Rakes left on a road at the end, for which the game says ok=false (road, since)", lambda n, d, g, c, q: "; ".join(f"{x.name}, ok=false: " + ", ".join(f"{i} on {road} since {int(t) // 60 % 24:02d}:{int(t) % 60:02d}" for i, road, t in x.standing)
+        for x in g if x.standing) or "none")
     line("Stand-stills, safety events", lambda n, d, g, c, q: f"{sum(bool(x.stood_still) for x in g)}, {sum(len(x.audit.get('events', [])) for x in g)}")
     for cls in CLASSES:
         line(f"{CLASS_NAME[cls]} within {LIMIT[cls]} min: calm / disturbed days, mean (worst day)", lambda n, d, g, c, q, k=cls: f"{share(c.within(k))}" + (f" / {share(statistics.mean(x.within(k) for x in rough(g, c)))} ({share(min(x.within(k) for x in rough(g, c)))})" if rough(g, c) else ""))

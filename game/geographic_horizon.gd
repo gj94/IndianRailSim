@@ -107,10 +107,11 @@ func update(focus: Vector3, budget: int = 2) -> void:
 			var thread := Thread.new(); hands.append(thread)
 			thread.start(func() -> void:
 				for i in range(hand, keys.size(), HANDS):
-					var raw := _heights(keys[i])
-					if raw.is_empty(): continue
-					var corner := _corner(keys[i])
-					meshes[i] = [mesh(raw, samples, step, 1, corner), mesh(raw, samples, step, 4, corner)])
+					preload("res://game/first_alone.gd").run("hills", func() -> void:
+						var raw := _heights(keys[i])
+						if raw.is_empty(): return
+						var corner := _corner(keys[i])
+						meshes[i] = [mesh(raw, samples, step, 1, corner), mesh(raw, samples, step, 4, corner)]))
 		for thread: Thread in hands:
 			while thread.is_alive() and preload("res://game/start_screen.gd").up(): preload("res://game/start_screen.gd").beat(); OS.delay_msec(2)
 			thread.wait_to_finish()

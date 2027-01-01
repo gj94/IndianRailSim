@@ -99,7 +99,7 @@ func test_the_map_repeats_without_a_seam():
 
 func test_fast_forward_makes_the_pictures_sooner():
 	if Clouds.pace(8.0+40.0)!=Clouds.EVERY:return "a fast train at normal speed costs more"
-	return (Clouds.pace(32.0*8.0)<1.5 and Clouds.pace(1e6)>=.4) or "in fast-forward the clouds shear"
+	return true if Clouds.pace(32.0*8.0)<1.5 and Clouds.pace(1e6)>=.4 else "in fast-forward the clouds shear"
 
 func test_another_view_gets_its_own_picture():
-	return (Clouds.leapt(0.0,300.0) and Clouds.leapt(900.0,0.0) and not Clouds.leapt(50.0,3.0)) or "a cut to another view is not seen as one"
+	return true if Clouds.leapt(0.0,300.0) and Clouds.leapt(900.0,0.0) and not Clouds.leapt(50.0,3.0) else "a cut to another view is not seen as one"

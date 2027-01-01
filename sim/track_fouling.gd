@@ -16,11 +16,18 @@ extends RefCounted
 ## Stored with the map (`data/routes/kerala_coast/fouling/<key>.json`, tools/build_track_fouling.gd) under
 ## a key of the tracks' own geometry: with another map or other switches the key is another, and the list is
 ## worked out here instead. It can be missing, never of another railway.
+##
+##   wide(graph) -> the same rows, each with `wide` = true: where a body wider than HALF (ported_stock.gd
+## WIDE_HALF, the suburban EMUs) could touch another and `of` does not say so already. Such a place counts only
+## if one of the two trains is that wide (sim/fouling.gd). `both(graph)`: the one list after the other. Stored
+## beside the first as `<key>-wide.json`. No train and no station is named: tests/test_wide_trains.gd holds
+## WIDE_BODY to the stock.
 const DIR := "res://data/routes/kerala_coast/fouling/"
 const HALF := 1.645        # half the widest body in service, an LHB-type coach (tests/test_track_fouling.gd holds it)
 const MARGIN := .15        # and what each needs beside it: gutters, handles, its sway on the springs
 const LONG := 23.54        # an LHB coach's body and between its bogies: the longest of the stock
 const PIVOTS := 14.9
+const WIDE_BODY := [1.829, 20.726, 14.63]   # the widest stock there is: half its width, body, between its bogies (RDSO 0096)
 const OVER := 3.0          # one track this far above the other: a flyover
 const COARSE := 10.0
 const FINE := 2.5
@@ -31,14 +38,21 @@ const PAD := 5.0
 static var _known := {}    # key -> rows
 static var _lock := Mutex.new()
 
-static func of(graph) -> Array:
+static func of(graph) -> Array: return _of(graph, key(graph), false)
+
+static func wide(graph) -> Array: return _of(graph, key(graph) + "-wide", true)
+
+static func both(graph) -> Array:
 	var name := key(graph)
+	return _of(graph, name, false) + _of(graph, name + "-wide", true)
+
+static func _of(graph, name: String, for_wide: bool) -> Array:
 	_lock.lock()
 	var found = _known.get(name)
 	_lock.unlock()
 	if found != null: return found
 	var rows = _stored(name)
-	if rows == null: rows = measure(graph)
+	if rows == null: rows = measure_wide(graph) if for_wide else measure(graph)
 	_lock.lock(); _known[name] = rows; _lock.unlock()
 	return rows
 
@@ -46,6 +60,9 @@ static func _stored(name: String) -> Variant:
 	if not FileAccess.file_exists(DIR + name + ".json"): return null
 	var data = JSON.parse_string(FileAccess.get_file_as_string(DIR + name + ".json"))
 	if not data is Dictionary or str(data.get("key", "")) != name: return null
+	if name.ends_with("-wide"):
+		if data.get("body") != WIDE_BODY: return null
+		return data.rows.map(func(r): return {a = r[0], a0 = r[1], a1 = r[2], b = r[3], b0 = r[4], b1 = r[5], apart = r[6], wide = true})
 	return data.rows.map(func(r): return {a = r[0], a0 = r[1], a1 = r[2], b = r[3], b0 = r[4], b1 = r[5], apart = r[6]})
 
 ## The tracks in short: every edge's name, ends, length and nine points of it, every points' fouling distance.
@@ -63,7 +80,17 @@ static func key(graph) -> String:
 	parts.sort()
 	return "\n".join(parts).sha256_text().left(24)
 
-static func measure(graph) -> Array:
+## What two bodies of WIDE_BODY need and today's list does not hold from end to end. Two such bodies need more than
+## any other two, on every curve of the game (of 170 m and more): one list does for every pair with a wide train in it.
+static func measure_wide(graph) -> Array:
+	var had := {}
+	for r: Dictionary in measure(graph): had.get_or_add(r.a + "|" + r.b, []).append(r)
+	var out := measure(graph, WIDE_BODY).filter(func(r): return not had.get(r.a + "|" + r.b, []).any(func(q): return q.a0 <= r.a0 and r.a1 <= q.a1 and q.b0 <= r.b0 and r.b1 <= q.b1))
+	for r: Dictionary in out: r.wide = true
+	return out
+
+## `body`: half the width, the length and the distance between the bogies of both bodies.
+static func measure(graph, body: Array = [HALF, LONG, PIVOTS]) -> Array:
 	var names: Array[String] = []
 	var x := PackedFloat32Array(); var z := PackedFloat32Array(); var y := PackedFloat32Array()
 	var wx := PackedFloat32Array(); var wz := PackedFloat32Array(); var bent := PackedFloat32Array()
@@ -116,18 +143,18 @@ static func measure(graph) -> Array:
 	var out := []
 	for pair: int in close:
 		var a: int = pair / 1048576; var b: int = pair % 1048576
-		_rows(out, graph, names[a], names[b], close[pair], start[a], start[b], gap[a], gap[b], bent)
+		_rows(out, graph, names[a], names[b], close[pair], start[a], start[b], gap[a], gap[b], bent, body)
 	out.sort_custom(func(p, q): return p.a < q.a if p.a != q.a else (p.b < q.b if p.b != q.b else p.a0 < q.a0))
 	return out
 
 ## What a coach throws out about sample `i` of an edge's `first`..`last`: its ends outward or its middle inward,
 ## the greater, by the sharpest curve under it. (Sharper than 170 m is a kink in the drawing, no curve.)
-static func _swing(bent: PackedFloat32Array, i: int, first: int, last: int) -> float:
+static func _swing(bent: PackedFloat32Array, i: int, first: int, last: int, body: Array) -> float:
 	var most := 0.0
 	for k in range(maxi(first, i - 1), mini(last, i + 2) + 1): most = maxf(most, bent[k])
-	return (LONG * LONG - PIVOTS * PIVOTS) / 8.0 * minf(most, 1.0 / 170.0)
+	return (body[1] * body[1] - body[2] * body[2]) / 8.0 * minf(most, 1.0 / 170.0)
 
-static func _rows(out: Array, graph, a: String, b: String, hits: Array, a0: int, b0: int, ga: float, gb: float, bent: PackedFloat32Array) -> void:
+static func _rows(out: Array, graph, a: String, b: String, hits: Array, a0: int, b0: int, ga: float, gb: float, bent: PackedFloat32Array, body: Array) -> void:
 	var ea: Dictionary = graph.edges[a]; var eb: Dictionary = graph.edges[b]
 	var na := roundi(ea.length / ga); var nb := roundi(eb.length / gb)
 	# Steps of FINE along a that lie by a hit, each with where b is.
@@ -143,7 +170,7 @@ static func _rows(out: Array, graph, a: String, b: String, hits: Array, a0: int,
 		var s := minf(i * FINE, ea.length)   # (the last step is the edge's end)
 		var p: Vector3 = graph.position(a, s); var way: Vector3 = graph.tangent(a, s, 1)
 		var flat := Vector2(way.x, way.z).normalized()
-		var need := 2.0 * (HALF + MARGIN) + _swing(bent, a0 + clampi(roundi(s / ga), 0, na), a0, a0 + na)
+		var need: float = 2.0 * (body[0] + MARGIN) + _swing(bent, a0 + clampi(roundi(s / ga), 0, na), a0, a0 + na, body)
 		var lo := INF; var hi := -INF; var least := INF
 		for j in range(floori((asked[i].x - COARSE * 1.5) / FINE), ceili((asked[i].y + COARSE * 1.5) / FINE) + 1):
 			if j < 0 or j > ceili(eb.length / FINE): continue
@@ -153,7 +180,7 @@ static func _rows(out: Array, graph, a: String, b: String, hits: Array, a0: int,
 			var gx: float = q.x - p.x; var gz: float = q.z - p.z
 			if absf(gx * flat.x + gz * flat.y) > FINE * .55 or absf(q.y - p.y) > OVER: continue
 			var apart := absf(gx * flat.y - gz * flat.x)
-			if apart > need + _swing(bent, b0 + clampi(roundi(t / gb), 0, nb), b0, b0 + nb): continue
+			if apart > need + _swing(bent, b0 + clampi(roundi(t / gb), 0, nb), b0, b0 + nb, body): continue
 			if _held(graph, ea, s, eb, t): continue
 			lo = minf(lo, t); hi = maxf(hi, t); least = minf(least, apart)
 		if is_finite(lo): found.append([s, s, lo, hi, least])

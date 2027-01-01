@@ -36,4 +36,4 @@ func test_silent_once_ends_are_changed_or_when_it_does_not_apply():
 
 func test_changing_ends_at_a_booked_reversal_keeps_the_destination():
 	var source := FileAccess.get_file_as_string("res://game/main.gd")
-	return source.contains("if train.timetable == null: train.destination = \"Kadalur\"") or "KEY_R still overwrites a timetabled train's destination"
+	return true if source.contains("if train.timetable == null: train.destination = \"Kadalur\"") else "KEY_R still overwrites a timetabled train's destination"

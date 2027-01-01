@@ -6,10 +6,10 @@ const WindowRain := preload("res://game/coach_window_rain.gd")
 
 func test_the_bars_are_where_the_model_has_them():
 	var tool = load("res://tools/find_window_bars.gd")
-	for key: String in ["lhb_sl", "icf_sl"]:
+	for key: String in ["lhb_sl", "icf_sl", "ir_chn_tc"]:
 		var rows: Array = Data.WINDOWS[key]
 		var model: Node3D = (load("res://assets/models/ported/%s.glb" % key) as PackedScene).instantiate()
-		var found: Array = tool.windows_of(model); model.free()
+		var found: Array = tool.windows_of(model, tool.side_of(key)); model.free()
 		if found.size() != rows.size(): return "%s: %d windows in the model, %d in the data: run tools/find_window_bars.gd" % [key, found.size(), rows.size()]
 	return true
 
@@ -20,6 +20,11 @@ func test_every_window_has_a_sill_under_its_bars():
 				if e[1] <= w[3] or e[1] - w[3] > 1.2: return "%s: a bar at %.2f over a sill at %.2f" % [key, e[1], w[3]]
 				if signf(e[0]) != float(w[0]): return "%s: a bar on the wrong side" % key
 			if w[2] - w[1] < .3 or w[2] - w[1] > 1.6: return "%s: a window %.2f long" % [key, w[2] - w[1]]
+	var without: Array = load("res://tools/find_window_bars.gd").WITHOUT
+	for key: String in preload("res://sim/stock/ported_stock.gd").WIDE_HALF:
+		if key in without:
+			if Bars.has(key): return "%s is to have none" % key
+		elif not Bars.has(key): return "%s has none: run tools/find_window_bars.gd" % key
 	for key: String in ["wap7", "lhb_3a", "icf_3a"]:
 		if Bars.has(key): return "%s has no open windows" % key
 	return true
@@ -53,4 +58,4 @@ func test_drops_are_only_there_while_it_is_wet():
 		was = bars._drips
 	var shown: int = bars._drops.multimesh.visible_instance_count
 	bars.drop(); root.free()
-	return shown > 20 or "only %d edges drip" % shown
+	return true if shown > 20 else "only %d edges drip" % shown

@@ -7,9 +7,10 @@ const TOP := .5     # rail top over the track's own height
 
 ## Every track beside its line's middle (loops, throats), every 4 m: the ground is no higher than the ballast.
 func test_no_ridge_lies_across_a_track():
-	var w = preload("res://tests/test_mapped_loops.gd").world(true)
+	# (With the line into Chennai, whose tables stand beside the shared ones: tests/test_chennai_scenery.gd.)
+	var w = preload("res://tests/test_mapped_loops.gd").without_chennai()
 	var Kerala := preload("res://sim/layouts/kerala_coast.gd")
-	Kerala.todays_railway(false)   # (the land reads the same switches)
+	Kerala.todays_railway(false); Kerala.chennai_line = false   # (the land reads the same switches)
 	var geo = preload("res://game/geographic_data.gd").new(w.scenery.route)
 	geo.install_railway(w)
 	var bad := _ridge(w, geo)

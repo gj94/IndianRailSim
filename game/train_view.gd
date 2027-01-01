@@ -3,6 +3,7 @@ extends RefCounted
 ## tools/blender/build_memu.py) following a sim Train along the track.
 ## Car 0 is always the car at the train's head; both end cars are cab cars, so
 ## changing ends just re-assigns which physical end is "car 0".
+const Words := preload("res://game/label_words.gd")
 
 const MODEL := "res://assets/models/memu.glb"
 const CabView := preload("res://game/cab_view.gd")
@@ -93,22 +94,22 @@ func _update_running_gear() -> void:
 func _add_identity(body: Node3D, index: int, count: int) -> void:
 	for side in [-1, 1]:
 		var number := Label3D.new()
-		number.text = "SR  %s%02d   •   MEMU" % ["6600" if train.id == "T1" else "6601", index + 1]
-		number.font_size = 64
-		number.pixel_size = 0.0045
-		number.modulate = Color("eddbb4")
-		number.outline_size = 0
+		Words.put(number,&"text","SR  %s%02d   •   MEMU" % ["6600" if train.id == "T1" else "6601", index + 1])
+		Words.put(number,&"font_size",64)
+		Words.put(number,&"pixel_size",0.0045)
+		Words.put(number,&"modulate",Color("eddbb4"))
+		Words.put(number,&"outline_size",0)
 		number.position = Vector3(side * 1.845, 1.85, 0)
 		number.rotation.y = side * PI / 2
 		body.add_child(number)
 	if index != 0 and index != count - 1:
 		return
 	var destination := Label3D.new()
-	destination.text = train.destination.to_upper() if train.destination != "" else "MEMU LOCAL"
-	destination.font_size = 64
-	destination.pixel_size = 0.0028
-	destination.modulate = Color("ffcf74")
-	destination.outline_size = 0
+	Words.put(destination,&"text",train.destination.to_upper() if train.destination != "" else "MEMU LOCAL")
+	Words.put(destination,&"font_size",64)
+	Words.put(destination,&"pixel_size",0.0028)
+	Words.put(destination,&"modulate",Color("ffcf74"))
+	Words.put(destination,&"outline_size",0)
 	destination.position = Vector3(0, 3.50, -10.327)
 	destination.rotation.y = PI
 	body.add_child(destination)

@@ -197,7 +197,7 @@ func test_instance_data_is_what_the_shader_reads():
 			var data: Color = item.custom
 			if data.r < 0 or data.r > 1: return "Seed %f" % data.r
 			if data.g != item.path or data.g < 0 or data.g > 80: return "Path %f" % data.g
-			if not item.has("animal") and (data.b != roundf(data.b) or data.b < 0 or data.b > 9): return "Pose %f" % data.b
+			if not item.has("animal") and (data.b != roundf(data.b) or data.b < 0 or data.b > 11): return "Pose %f" % data.b   # (10, 11: with something in the hand, LineLife._with_props)
 			var flags := int(data.a) - 1
 			if data.a != roundf(data.a) or flags < 0 or flags > 255: return "Flags %f" % data.a
 			if item.scale < .5 or item.scale > 1.3: return "Scale %f" % item.scale

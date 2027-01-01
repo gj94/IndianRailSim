@@ -425,7 +425,7 @@ func _mist(h: History, view, i: int, car, eye: Vector3) -> void:
 ## longest prefix.
 const ROOFS := {"vb_": [1.62, 3.36, 3.73], "icf_": [1.62, 3.385, 4.05], "lhb_": [1.60, 3.18, 3.61], "ab2_": [1.59, 3.60, 3.98],
 	"ir_": [1.59, 3.45, 3.88], "ir_antyodaya_gs": [1.59, 3.60, 3.98], "ir_vistadome": [1.59, 3.60, 4.00], "ir_ddeck": [1.54, 3.30, 3.69],
-	"ir_memu": [1.58, 3.40, 3.78], "ir_emu": [1.78, 3.35, 3.75], "ir_demu": [1.58, 3.40, 3.80], "ir_w": [1.54, 3.75, 4.05],
+	"ir_memu": [1.58, 3.40, 3.78], "ir_emu": [1.78, 3.35, 3.75], "ir_chn": [1.78, 3.35, 3.75], "ir_demu": [1.58, 3.40, 3.80], "ir_w": [1.54, 3.75, 4.05],
 	"wap7": [1.58, 3.60, 3.90], "wag9": [1.52, 3.70, 3.98], "wag12": [1.54, 3.65, 3.93], "ab2_wap5": [1.56, 3.75, 4.05]}
 
 ## A vehicle's roof: half width and height of its edge, its rise, half its length.

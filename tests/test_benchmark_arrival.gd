@@ -8,6 +8,8 @@ extends RefCounted
 ## with tools/find_benchmark_arrival.gd and follow the candidates in
 ## (tools/follow_benchmark_arrival.gd).
 ## Longest the run in may take, and the longest stand on the way (a signal check, not a hold).
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_the_arrival_train_is_a_few_kilometres_from_its_station_with_trains_there"]
 const RUN_IN_SECONDS := 420.0
 const STAND_ON_THE_WAY := 15.0
 const Bench := preload("res://game/performance_benchmark.gd")

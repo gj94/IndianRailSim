@@ -1,8 +1,11 @@
 extends RefCounted
 ## Where two trains on neighbouring tracks would touch (sim/track_fouling.gd): the one list the
 ## interlocking, the planner and the map's check read.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_suburban_emu_runs_only_where_the_list_for_wide_trains_is"]
 const Fouling := preload("res://sim/track_fouling.gd")
 const Spacing := preload("res://tools/track_spacing.gd")
+const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Maps := preload("res://tests/test_mapped_loops.gd")
 
 class Said:
@@ -69,28 +72,63 @@ func test_the_list_misses_nothing_on_the_railway():
 	for p: Dictionary in Spacing.measure(g, 0.0).pairs:
 		var s: float = p.s if p.a < p.b else p.t; var u: float = p.t if p.a < p.b else p.s
 		var found: Array = by.get(p.a + "|" + p.b if p.a < p.b else p.b + "|" + p.a, [])
-		t.check(found.any(func(r): return s >= r.a0 - .01 and s <= r.a1 + .01 and u >= r.b0 - .01 and u <= r.b1 + .01), "%s %.0f / %s %.0f is not in the list" % [p.a, p.s, p.b, p.t])
+		t.check(found.any(func(r): return s >= r.a0 - .01 and s <= r.a1 + .01 and u >= r.b0 - .01 and u <= r.b1 + .01) or _by_the_next(g, by, p), "%s %.0f / %s %.0f is not in the list" % [p.a, p.s, p.b, p.t])
 	# What is stored beside the map is of this railway: run tools/build_track_fouling.gd again after a change of the tracks.
 	var stored = Fouling._stored(Fouling.key(g))
 	t.check(stored != null, "the stored list is of another railway: run tools/build_track_fouling.gd")
 	if stored != null: t.check(JSON.stringify(stored) == JSON.stringify(JSON.parse_string(JSON.stringify(rows))), "the stored list differs from the railway's")
 	return t.said()
 
+## The slow search takes two places up to 2.75 m past each other along the track as side by side, the list 1.4 m. Where a track ends
+## just short of the other (Villupuram's VM_TM4_2, 2.8 m before roads 1 and 5 begin) they are not beside each other: the next track
+## is, whichever way the points lie, and has to be in the list with the other or to share points with it. A train at the end of the
+## one is on the next as well, or has its route over it (tests/test_chennai_line.gd tries it with trains).
+static func _by_the_next(g, by: Dictionary, p: Dictionary) -> bool:
+	for q in [[p.a, p.s, p.b, p.t], [p.b, p.t, p.a, p.s]]:
+		var e: Dictionary = g.edges[q[0]]
+		if q[1] > .01 and e.length - q[1] > .01: continue
+		var node: String = e.a if q[1] <= .01 else e.b
+		var next: Array = g.nodes[node].edges.filter(func(id): return id != q[0])
+		# (Over points a leg leads to the trunk alone, not to the other leg.)
+		if g.switches.has(node) and q[0] != g.switches[node].trunk: next = [g.switches[node].trunk]
+		if not next.is_empty() and next.all(func(id):
+			var s: float = 0.0 if g.edges[id].a == node else g.edges[id].length
+			if Fouling._held(g, g.edges[id], s, g.edges[q[2]], q[3]): return true
+			return by.get(id + "|" + q[2] if id < q[2] else q[2] + "|" + id, []).any(func(r):
+				var first: bool = r.a == id
+				return s >= (r.a0 if first else r.b0) - .01 and s <= (r.a1 if first else r.b1) + .01 and q[3] >= (r.b0 if first else r.a0) - .01 and q[3] <= (r.b1 if first else r.a1) + .01)): return true
+	return false
+
 ## Two roads of a station that foul each other along a train's length: the interlocking's net would close
 ## one of them for good. These are laid so today and have to be moved apart; the list may only grow shorter.
 const TOO_CLOSE := []
+## The same on the line to Chennai, with its switch on (docs/chennai/map.md). Three pairs run together before their common points
+## for more than 100 m, and no train stands there: the signals of both roads lie before that place (tests/test_chennai_line.gd,
+## test_trains_stand_and_wait_clear_of_every_other_track). The fourth is so on the map: Tiruchchirappalli's road 1, without a
+## platform, joins road 7 beside platform 1; the two take one train between them, and the dispatcher counts them as one road.
+const TOO_CLOSE_TO_CHENNAI := ["MS_P2/MS_P3", "OLA_P2/OLA_P4", "PUG_P1/PUG_P4", "TPJ_P1/TPJ_P7"]
 func test_no_more_station_roads_lie_too_close():
 	var t := Said.new()
-	var found := {}
-	for r: Dictionary in Fouling.roads_too_close(Fouling.measure(Maps.world(true).graph)): found[r.a + "/" + r.b] = r.apart
-	for pair: String in found: t.check(pair in TOO_CLOSE, "%s are %.2f m apart" % [pair, found[pair]])
-	for pair: String in TOO_CLOSE: t.check(found.has(pair), "%s are mended: take them off this list" % pair)
+	var found := {}; var g = Maps.world(true).graph
+	var known: Array = TOO_CLOSE + (TOO_CLOSE_TO_CHENNAI if g.edges.has("MS_P2") else [])
+	for r: Dictionary in Fouling.roads_too_close(Fouling.measure(g)): found[r.a + "/" + r.b] = r.apart
+	for pair: String in found: t.check(pair in known, "%s are %.2f m apart" % [pair, found[pair]])
+	for pair: String in known: t.check(found.has(pair), "%s are mended: take them off this list" % pair)
 	return t.said()
 
-## The widths leave out the suburban EMU (3.67 m), so no service may be one.
-func test_no_service_is_a_suburban_emu():
+## A suburban EMU (3.66 m) may be in a timetable only where the railway has the second list of close tracks, the one for wide
+## trains. It comes with the line into Chennai.
+static func _emu_without_its_list(text: String, w: RailWorld) -> bool:
+	return RegEx.create_from_string("\"stock\"\\s*:\\s*\"emu(_chn)?\"").search(text) != null and not w._fouls.has("wide")
+
+func test_a_suburban_emu_runs_only_where_the_list_for_wide_trains_is():
 	var t := Said.new()
+	var bare: RailWorld = Kerala.build(true)
+	Kerala.todays_railway(false)
+	var shipped: RailWorld = Kerala.build(true)
+	Kerala.todays_railway()
 	for path in ["res://art/timetables/kerala-round-the-clock.json"]:
 		var text := FileAccess.get_file_as_string(path)
-		t.check(text.contains("\"stock\"") and not RegEx.create_from_string("\"stock\"\\s*:\\s*\"emu\"").search(text), path)
+		t.check(text.contains("\"stock\"") and not _emu_without_its_list(text, shipped), path)
+	for stock in ["emu", "emu_chn"]: t.check(_emu_without_its_list("{\"stock\": \"%s\"}" % stock, bare) != bare._fouls.has("wide"), stock)
 	return t.said()

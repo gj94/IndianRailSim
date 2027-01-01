@@ -79,6 +79,41 @@ COL = {"ml": 0, "hi": 1, "ta": 2}
 # Word by word, for the places and train names the tables above do not hold whole (the
 # long-haul day, 12 Dec 2026: trains to and from the rest of India).
 WORDS = {
+    # The day of 917 trains into Chennai, 31 December 2026 (written without anyone who speaks them; not heard yet).
+    "Aluva": ("ആലുവ", "आलुवा", "ஆலுவா"),
+    "Arakkonam": ("ആരക്കോണം", "अरक्कोणम", "அரக்கோணம்"),  # not sure: Malayalam
+    "Ariyalur": ("അരിയലൂർ", "अरियलूर", "அரியலூர்"),  # not sure: Malayalam
+    "Beach": ("ബീച്ച്", "बीच", "கடற்கரை"),
+    "Boat": ("ബോട്ട്", "बोट", "போட்"),  # not sure: Tamil
+    "Chalakudi": ("ചാലക്കുടി", "चालकुडी", "சாலக்குடி"),  # not sure: Hindi
+    "Chengalpattu": ("ചെങ്കൽപട്ട്", "चेंगलपट्टु", "செங்கல்பட்டு"),  # not sure: Malayalam
+    "Chengannur": ("ചെങ്ങന്നൂർ", "चेंगन्नूर", "செங்கன்னூர்"),  # not sure: Tamil
+    "Cholan": ("ചോളൻ", "चोलन", "சோழன்"),  # not sure: Malayalam, Hindi
+    "EMU": ("ഇ എം യു", "ई एम यू", "இ எம் யூ"),  # not sure: Malayalam, Hindi, Tamil
+    "Empty": ("ഒഴിഞ്ഞ", "खाली", "காலி"),  # not sure: Malayalam, Hindi, Tamil
+    "Ernakulam": ("എറണാകുളം", "एर्णाकुलम", "எர்ணாகுளம்"),
+    "Guduvancheri": ("ഗുഡുവാഞ്ചേരി", "गुडुवांचेरी", "கூடுவாஞ்சேரி"),  # not sure: Malayalam, Hindi
+    "Idappally": ("ഇടപ്പള്ളി", "इडप्पल्ली", "இடப்பள்ளி"),  # not sure: Tamil
+    "Kanchipuram": ("കാഞ്ചീപുരം", "कांचीपुरम", "காஞ்சிபுரம்"),
+    "Karaikkudi": ("കാരൈക്കുടി", "कारैक्कुडी", "காரைக்குடி"),  # not sure: Malayalam
+    "Kovilpatti": ("കോവിൽപ്പട്ടി", "कोविलपट्टी", "கோவில்பட்டி"),
+    "Kuttippuram": ("കുറ്റിപ്പുറം", "कुट्टिप्पुरम", "குற்றிப்புரம்"),  # not sure: Tamil
+    "Local": ("ലോക്കൽ", "लोकल", "லோக்கல்"),  # not sure: Tamil
+    "Mannai": ("മന്നൈ", "मन्नै", "மன்னை"),  # not sure: Malayalam, Hindi
+    "Mannargudi": ("മന്നാർഗുഡി", "मन्नारगुडी", "மன்னார்குடி"),  # not sure: Malayalam
+    "Melmaruvattur": ("മേൽമരുവത്തൂർ", "मेलमरुवत्तूर", "மேல்மருவத்தூர்"),
+    "Pallavan": ("പല്ലവൻ", "पल्लवन", "பல்லவன்"),
+    "Rockfort": ("റോക്ക്ഫോർട്ട്", "रॉकफोर्ट", "மலைக்கோட்டை"),  # not sure: Malayalam
+    "Salem": ("സേലം", "सेलम", "சேலம்"),
+    "Sethu": ("സേതു", "सेतु", "சேது"),
+    "Thanjavur": ("തഞ്ചാവൂർ", "तंजावुर", "தஞ்சாவூர்"),
+    "Tindivanam": ("തിണ്ടിവനം", "तिंडिवनम", "திண்டிவனம்"),  # not sure: Malayalam
+    "Tirumalpur": ("തിരുമാൽപൂർ", "तिरुमालपुर", "திருமால்பூர்"),  # not sure: Malayalam
+    "Tiruppadiripuliyur": ("തിരുപ്പാതിരിപ്പുലിയൂർ", "तिरुप्पादिरिपुलियूर", "திருப்பாதிரிப்புலியூர்"),  # not sure: Malayalam, Hindi
+    "Uzhavan": ("ഉഴവൻ", "उळवन", "உழவன்"),  # not sure: Malayalam, Hindi
+    "Villupuram": ("വില്ലുപുരം", "विल्लुपुरम", "விழுப்புரம்"),  # not sure: Hindi
+    "Virudhunagar": ("വിരുദുനഗർ", "विरुदुनगर", "விருதுநகர்"),  # not sure: Malayalam
+    "Vriddhachalam": ("വൃദ്ധാചലം", "वृद्धाचलम", "விருத்தாசலம்"),
     # The day of 733 trains, 28 December 2026 (not heard yet by anyone who speaks them).
     "Anuvrat": ("അണുവ്രത്", "अणुव्रत", "அனுவ்ரத்"),
     "Bharat": ("ഭാരത്", "भारत", "பாரத்"),

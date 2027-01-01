@@ -17,7 +17,7 @@ static func pieces(world, station: Dictionary) -> Array:
 	var out := []
 	if station.get("platform_tracks", []).is_empty(): return out
 	var graph = world.graph
-	for plan: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world, station):
+	for plan: Dictionary in preload("res://game/station_building_places.gd").plans(world, station):
 		if plan.get("cabin", false): continue
 		var best := {}; var least := INF
 		for face: Dictionary in Bands.faces(station):

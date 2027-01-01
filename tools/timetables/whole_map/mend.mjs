@@ -12,7 +12,7 @@ import { overtakes } from './figures.mjs';
 // days of the fourth edition, 02:00 to 33:00: with these three the plan's count is the run's within 2 trains (mean square), a peak up to 3 lower.
 export function there(day, t) {
   const p = day.plans.get(t.index), s = p.stands[0], z = p.stands.at(-1), x = t.nodes[0], yard = S => Object.values(S.lead).some(v => v > 0);
-  return [t.entry ? s.arr - BOOK.shownBefore : s.dep - (x.S.lead[String(x.dirOut)] ? BOOK.rakeOut : BOOK.noDepot), t.exit ? z.dep : z.arr + (yard(t.nodes.at(-1).S) ? BOOK.rakeHome : day.after(t))].map(v => Math.max(0, Math.floor(v / 60)));
+  return [t.entry ? s.arr - BOOK.shownBefore : day.before1(t) ? day.before1(t).stands.at(-1).arr + 60 : s.dep - (x.S.lead[String(x.dirOut)] ? BOOK.rakeOut : BOOK.noDepot), t.exit ? z.dep : z.arr + (day.after1(t) ? 0 : yard(t.nodes.at(-1).S) ? BOOK.rakeHome : day.after(t))].map(v => Math.max(0, Math.floor(v / 60)));
 }
 export function counted(day, trains) {
   const at = new Int32Array(3000); for (const t of trains) if (day.plans.has(t.index)) { const [a, b] = there(day, t); for (let m = a; m <= b && m < at.length; m++) at[m]++; }

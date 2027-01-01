@@ -13,6 +13,7 @@ extends RefCounted
 ##
 ## prepare() on the main thread before the station builders start; the builders only read.
 ## TRAIN_GAME_NO_STATION_KIT=1 leaves it all out (for comparisons).
+const Words := preload("res://game/label_words.gd")
 const Bands := preload("res://game/station_platform_bands.gd")
 const PACK := "res://assets/models/stations/station_kit.res"
 const PICTURE := "res://assets/textures/station_kit.png"
@@ -697,9 +698,9 @@ static func _stand(root: Node3D, item: Dictionary, at: Transform3D, station: Dic
 			var label := Label3D.new(); label.name = "KitName%d_%d" % [number, i]
 			var high: float = [.062, .070, .046][i]; var wide: float = [.27, .56, .30][i]
 			# The nameboard's own font and size: its letters for every station are drawn before play (font_warmup.gd).
-			label.font = preload("res://game/station_nameboard.gd").font(); label.font_size = 96
-			label.pixel_size = minf(high / 68.0, wide / maxf(1.0, preload("res://game/station_nameboard.gd").measure(words, 96).x))
-			label.modulate = Color(.95, .95, .93) if i == 1 else Color(.10, .13, .33); label.outline_size = 0; label.shaded = true
+			Words.put(label,&"font",preload("res://game/station_nameboard.gd").font()); Words.put(label,&"font_size",96)
+			Words.put(label,&"pixel_size",minf(high / 68.0, wide / maxf(1.0, preload("res://game/station_nameboard.gd").measure(words, 96).x)))
+			Words.put(label,&"modulate",Color(.95, .95, .93) if i == 1 else Color(.10, .13, .33)); Words.put(label,&"outline_size",0); Words.put(label,&"shaded",true)
 			label.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, [.215, 0.0, -.205][i], -.026))
 			label.visibility_range_end = 22.0
 			root.add_child(label)

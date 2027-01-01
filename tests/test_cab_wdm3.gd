@@ -75,7 +75,8 @@ func test_which_way_things_go():
 		var made := _game(key)
 		var game: Shared.Game = made[0]; var train: Train = game.train; var works: Works = made[1]
 		works._process(LONG)
-		var tip := Vector3(0, .05, 0); var grip := Vector3(0, .28, 0); var lever := Vector3(.07, .04, 0); var top := Vector3(0, .15, .06)
+		var tip := Vector3(0, .05, 0); var lever := Vector3(.07, .04, 0)
+		var grip := Vector3(0, 0, .39); var top := Vector3(0, -.07, .15)      # the ends of the two levers: they stand up along their own z
 		var throttle := _at(works, "Handle_throttle", grip); var a9 := _at(works, "Handle_a9", top)
 		var hub := _at(works, "Needle_speed", Vector3.ZERO); var zero := _at(works, "Needle_speed", tip)
 		for part: String in ["Needle_speed", "Needle_load"]:      # built upright: the description turns them from there
@@ -95,7 +96,7 @@ func test_which_way_things_go():
 		game.tv.headlight_mode = 2; works._process(LONG); var full := _angle(works.desk, "Switch_headlamp")
 		if not (_near(dim, -90.0) and _near(full, -180.0)): wrong.append("%s: head lamp switch %s %s" % [key, dim, full])
 		_end()
-	return wrong.is_empty() or ", ".join(wrong)
+	return true if wrong.is_empty() else ", ".join(wrong)
 
 func test_the_window_of_the_speedometer_shows_the_speed():
 	for key: String in KEYS:

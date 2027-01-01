@@ -84,4 +84,4 @@ func test_mast_numbers_count_outwards_north_of_zero():
 	for plan in layout.plans("N",0,1500,Vector3.ZERO):
 		if plan.chainage<0.0 and plan.chainage>-1000.0 and plan.chainage>nearest_chain:
 			nearest_chain=plan.chainage;nearest=layout.mast_number(plan,plan.posts[0])
-	return nearest=="0/1" or "Mast nearest zero numbered "+nearest
+	return true if nearest=="0/1" else "Mast nearest zero numbered "+nearest

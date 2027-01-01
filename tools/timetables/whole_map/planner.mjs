@@ -16,13 +16,31 @@ export class Day {
     this.w = w; this.runs = runs; this.plans = new Map(); this.count = 0;
     const lists = n => Array.from({ length: n }, () => []);
     this.road = lists(w.roads.length); this.sec = lists(w.sectionNames.length); this.sig = lists(w.signalNames.length); this.throat = lists(w.stations.length * 2);
-    this.foul = lists(w.foulNames.length * 2);
+    this.foul = lists(w.foulNames.length * 2); this.wide = []; // (the second: which trains, by their number, are wide)
     this.change = lists(w.stations.length); // rakes that stand before their journey or after it, where no road is spare
     this.leg = new Map();  // "from*4096+to" -> [{en, ex, vb, rank, id}]
     this.through = new Map(); // same key -> [{arr, dep, rank, id}] at `from`, before the leg
     this.stats = { solves: 0, seconds: 0 };
   }
   key(a, b) { return a * 4096 + b; }
+  // Two trains worked by one rake that stays on its platform between them (`forms` in the catalogue, sim/turnround.gd): tr.next goes out from
+  // where tr came in, no sooner than its turn. The plans of the two, or undefined where the other is not laid down.
+  before1(tr) { return tr.prev && this.plans.get(tr.prev.index); }
+  after1(tr) { return tr.next && this.plans.get(tr.next.index); }
+  // The trains whose stands are no hindrance to tr: those of its own rake.
+  own1(tr, id) { return (tr.prev !== undefined && tr.prev.index === id) || (tr.next !== undefined && tr.next.index === id); }
+  // How long an ending train's rake stays: until the next one of the rake goes, if there is one.
+  stays(tr, arr) {
+    if (!tr.next) return this.after(tr);
+    const q = this.after1(tr); if (q) return Math.max(BOOK.turnForms, q.stands[0].dep - arr);
+    return Math.max(BOOK.turnForms, Math.min(BOOK.turnLongest, this.wanted(tr.next, this.shape(tr.next).base) - arr)) + 60;
+  }
+  // Until when a rake that comes onto a road at a time can stay there, for the trains laid down now.
+  freeUntil(tr, r, since, soft) {
+    let t = Infinity;
+    for (const o of this.road[r]) if (o.id !== tr.index && !this.own1(tr, o.id) && !(soft && soft[o.id]) && o.b + BOOK.roadGap > since) t = Math.min(t, o.a - BOOK.roadGap);
+    return t;
+  }
   list(map, key) { let l = map.get(key); if (!l) map.set(key, l = []); return l; }
 
   // --- laying a plan down and taking it up ---
@@ -33,14 +51,15 @@ export class Day {
     p.stands.forEach((s, x) => {
       const r = p.runs[x], before = p.runs[x - 1];
       arr[s.k] = s.arr; dep[s.k] = s.dep;
-      const from = before ? Math.min(before.at + before.run.roadIn, s.arr - this.approach(tr, s.k)) : tr.entry ? s.arr - 90 : s.dep - s.lead;
+      const rake = x === 0 && this.before1(tr);
+      const from = rake ? rake.stands.at(-1).arr : before ? Math.min(before.at + before.run.roadIn, s.arr - this.approach(tr, s.k)) : tr.entry ? s.arr - 90 : s.dep - s.lead;
       // Standing, it shuts the places its length covers; the other side of each must be empty all the while.
-      const until = r ? r.at + r.run.clear : tr.exit ? s.dep + 60 : s.arr + this.after(tr);
-      for (const f of this.standsOn(tr, s.k, s.road)) add(this.foul[f], { a: from, b: until, against: this.foul[f ^ 1] });
-      if (r) for (const q of r.run.foul) add(this.foul[q.at], { a: r.at + q.in, b: r.at + q.out, against: this.foul[q.at ^ 1] });
+      const until = r ? r.at + r.run.clear : tr.exit ? s.dep + 60 : s.arr + this.stays(tr, s.arr);
+      for (const f of this.standsOn(tr, s.k, s.road)) add(this.foul[f], { a: from, b: until, at: f, against: this.foul[f ^ 1] });
+      if (r) for (const q of r.run.foul) add(this.foul[q.at], { a: r.at + q.in, b: r.at + q.out, at: q.at, against: this.foul[q.at ^ 1] });
       const e = add(this.road[s.road], { a: from, b: until, stand: true });
-      if (x === 0 && !tr.entry) { e.early = s.dep - this.before(N[0], true, tr.light); e.goes = s.dep; } else e.tight = this.tight(tr, s.k);
-      if (this.oneChange(N[s.k].st)) { if (x === 0 && !tr.entry) add(this.change[N[s.k].st], { a: from, b: s.dep, change: true }); if (!r && !tr.exit) add(this.change[N[s.k].st], { a: s.arr, b: s.arr + this.after(tr), change: true }); }
+      if (x === 0 && !tr.entry) { e.early = rake ? from : s.dep - this.before(N[0], true, tr.light); e.goes = s.dep; } else e.tight = this.tight(tr, s.k);
+      if (this.oneChange(N[s.k].st, tr, s.k)) { if (x === 0 && !tr.entry) add(this.change[N[s.k].st], { a: from, b: s.dep, change: true }); if (!r && !tr.exit) add(this.change[N[s.k].st], { a: s.arr, b: s.arr + this.stays(tr, s.arr), change: true }); }
       if (!r) return;
       const { run, at } = r;
       for (const q of run.pass) add(this.road[q.road], { a: at + q.in, b: at + q.out });
@@ -62,14 +81,22 @@ export class Day {
     const out = 4000 + leg.station, st = leg.station;
     add(this.list(this.leg, leg.into ? this.key(out, st) : this.key(st, out)), { a: en, b: ex, vb, rank });
   }
+  // A place where two trains touch only if one of them is wide.
+  apart(at, tr, id) { return this.w.foulWide[at >> 1] && !tr.t?.wide && !this.wide[id]; }
   lay(tr, p) {
+    this.wide[tr.index] = !!tr.t.wide;
+    this.note(tr, p); this.plans.set(tr.index, p); this.count++;
+    // How long a rake stands hangs on the trains before and after it: what is noted for those is made anew.
+    for (const o of [tr.prev, tr.next]) { const q = o && this.plans.get(o.index); if (q) { this.erase(q); this.note(o, q); } }
+  }
+  note(tr, p) {
     p.entries = this.entries(tr, p);
     for (const [list, e] of p.entries) { let i = list.length; while (i > 0 && list[i - 1].a > e.a) i--; list.splice(i, 0, e); }
-    this.plans.set(tr.index, p); this.count++;
   }
+  erase(p) { for (const [list, e] of p.entries) list.splice(list.indexOf(e), 1); }
   lift(tr) {
     const p = this.plans.get(tr.index); if (!p) return null;
-    for (const [list, e] of p.entries) list.splice(list.indexOf(e), 1);
+    this.erase(p);
     this.plans.delete(tr.index); this.count--;
     return p;
   }
@@ -77,8 +104,8 @@ export class Day {
   against(tr, p) {
     const out = new Set(), vb = tr.cls === 'vb';
     for (const [list, e] of this.entries(tr, p)) {
-      for (const o of list) if (o.id !== tr.index && this.clash(list, e, o, vb)) out.add(o.id);
-      if (e.against) for (const o of e.against) if (o.id !== tr.index && e.a < o.b + BOOK.foulMargin && o.a < e.b + BOOK.foulMargin) out.add(o.id);
+      for (const o of list) if (o.id !== tr.index && !this.own1(tr, o.id) && this.clash(list, e, o, vb)) out.add(o.id);
+      if (e.against) for (const o of e.against) if (o.id !== tr.index && !this.own1(tr, o.id) && !this.apart(e.at, tr, o.id) && e.a < o.b + BOOK.foulMargin && o.a < e.b + BOOK.foulMargin) out.add(o.id);
       if (e.other) for (const o of e.other) if (o.id !== tr.index && e.a < o.b + BOOK.crossing - .01 && o.a < e.b + BOOK.crossing - .01) out.add(o.id);
     }
     return out;
@@ -141,7 +168,7 @@ export class Day {
       if (g < 0) continue;
       if (soft && soft[o.id]) pay(o.a - g - q.exit, o.b + g - q.enter, soft[o.id]); else bar(o.a - g - q.exit, o.b + g - q.enter);
     }
-    for (const q of run.foul) for (list = this.foul[q.at ^ 1], y = first(list, t0 + q.in); y < list.length; y++) { o = list[y]; if (o.a > t1 + q.out + 9e3) break; if (soft && soft[o.id]) continue; bar(o.a - BOOK.foulMargin - q.out, o.b + BOOK.foulMargin - q.in); }
+    for (const q of run.foul) for (list = this.foul[q.at ^ 1], y = first(list, t0 + q.in); y < list.length; y++) { o = list[y]; if (o.a > t1 + q.out + 9e3) break; if ((soft && soft[o.id]) || this.apart(q.at, tr, o.id)) continue; bar(o.a - BOOK.foulMargin - q.out, o.b + BOOK.foulMargin - q.in); }
     for (const q of run.throat) for (list = this.throat[q.side], y = first(list, t0 + q.enter); y < list.length; y++) { o = list[y]; if (o.a > t1 + q.leave + 600) break; if (soft && soft[o.id]) continue; if (L.meet(q.path, o.path)) bar(o.a - BOOK.throatMargin - q.leave, o.b + BOOK.throatMargin - q.enter); }
     for (let k = from; k < from + run.span; k++) {
       list = this.leg.get(this.key(N[k].st, N[k + 1].st)); if (!list) continue;
@@ -217,16 +244,16 @@ export class Day {
   }
 
   // Which unbroken free spell of a road each slot is in (-1: taken).
-  spells(road, lo, hi, cache, soft = null, foul = [], tight = false) {
+  spells(road, lo, hi, cache, soft = null, foul = [], tight = false, tr = {}) {
     const key = tight ? ~road : road; let kept = cache.get(key);
     if (kept && kept.lo <= lo && kept.hi >= hi) return kept;
     const n = hi - lo + 1, s = new Int32Array(n); let x = 0;
     // Trains on the road, and those on a track that a train standing here would touch.
     const there = this.road[road].map(o => [o, BOOK.roadGap, tight && o.early !== undefined ? o.early : o.a]);
-    if (foul.length) there.push(...foul.flatMap(f => this.foul[f ^ 1].map(o => [o, BOOK.foulMargin, o.a])));
+    if (foul.length) there.push(...foul.flatMap(f => this.foul[f ^ 1].filter(o => !this.apart(f, tr, o.id)).map(o => [o, BOOK.foulMargin, o.a])));
     if (foul.length || tight) there.sort((p, q) => p[2] - p[1] - q[2] + q[1]);
     for (const [o, gap, a] of there) {
-      if (soft && soft[o.id]) continue;
+      if ((soft && soft[o.id]) || this.own1(tr, o.id)) continue;
       const i = Math.max(0, Math.floor((a - gap) / Q + 1e-6) + 1 - lo), j = Math.min(n - 1, Math.ceil((o.b + gap) / Q - 1e-6) - 1 - lo);
       x++;
       if (j < i) continue;
@@ -261,13 +288,15 @@ export class Day {
   }
   // Where the rakes from the depot have too few roads for one to be spare, only one rake at a time stands before its
   // journey or after it.
-  oneChange(st) {
+  // (A train whose row names the roads it stands on there, none of them one of those few, has no part in it.)
+  oneChange(st, tr = null, k = 0) {
     this._one ??= new Map(); let v = this._one.get(st);
-    if (v === undefined) { const S = this.w.stations[st]; v = S.kind === 'major' && ['1', '-1'].some(d => S.lead[d] > 0 && S.ends[d].length < BOOK.spareFrom); this._one.set(st, v); }
-    return v;
+    if (v === undefined) { const S = this.w.stations[st], few = ['1', '-1'].filter(d => S.kind === 'major' && S.lead[d] > 0 && S.ends[d].length < BOOK.spareFrom); v = few.length ? new Set(few.flatMap(d => S.ends[d])) : null; this._one.set(st, v); }
+    const named = v && tr?.row.platforms?.[this.w.stations[st].code]?.[k === 0 ? 0 : 1];
+    return !!v && !(named && !named.some(p => v.has(`${this.w.stations[st].code}_${p}`)));
   }
   // Whether another rake stands so at the station between two moments.
-  changing(st, a, b, me, soft) { return this.oneChange(st) && this.change[st].some(o => o.id !== me && !(soft && soft[o.id]) && o.a < b && a < o.b); }
+  changing(st, a, b, me, soft, k = 0) { return this.oneChange(st, me, k) && this.change[st].some(o => o.id !== me.index && !this.own1(me, o.id) && !(soft && soft[o.id]) && o.a < b && a < o.b); }
   // The places a train shuts while it stands on a road at node k, the way it comes in and the way it goes on.
   standsOn(tr, k, r) {
     if (!this.w.foulOn.size) return [];
@@ -281,6 +310,8 @@ export class Day {
     if (!v) tr.can.set(k, v = this.roadsAt(tr, k).filter(r => (k === 0 || w.stations[N[k - 1].st].roadIds.some(a => (w.roads[a].out[N[k - 1].dirOut > 0 ? 1 : 0] ?? []).some(l => l.to === r))) && (k === N.length - 1 || (w.roads[r].out[x.dirOut > 0 ? 1 : 0] ?? []).some(l => w.roads[l.to].at === N[k + 1].st))));
     return v;
   }
+  // The least time a rake needs between two trains.
+  turn(tr) { return Math.max(BOOK.turnForms, tr.t.turn_minutes * 60); }
   // Seconds before it comes in from which a train's road at node k must be free: on single line it is let into the
   // last section only while a road for it is free at the far end, and there is no turning aside on the way. Where the
   // train has more roads to choose from, another may take the place of its own: then only over a short last section.
@@ -416,6 +447,9 @@ export class Day {
       if (N[b].call && b < n - 1 && N[b].S.kind === 'major') { const r = Math.min(BOOK.recoverMost, since * share, best.end * BOOK.recoverShare); if (r >= BOOK.recoverLeast) { recover[b] = Math.round(r / Q) * Q; since = 0; } }
       if (b === n - 1 && !tr.exit) recover[b] = Math.round(Math.min(BOOK.endMost, since * share + total * BOOK.endRecover[tr.cls], best.end * BOOK.recoverShare) / Q) * Q;
       base[b] += recover[b]; early[b] += recover[b]; late[b] += recover[b];
+      // `on_time` of a row: the train leaves this station at its given time and not before, and stands so many minutes for it at the most.
+      const most = tr.row.on_time?.[N[b].S.code], due = most && b < n - 1 && N[b].call && tr.anchors.find(x => x.k === b);
+      if (due) { N[b].least ??= N[b].dwell; N[b].dwell = Math.max(N[b].least, Math.min(most * 60, Math.round((due.s - tr.anchors[0].s - (base[b] - (tr.anchors[0].k < 0 ? -tr.entry.secs : base[tr.anchors[0].k]))) / Q) * Q)); }
     }
     return { can, base, recover, early, late, timed, places: N.map((x, k) => k).filter(k => can[k] || k === 0 || k === n - 1) };
   }
@@ -426,16 +460,19 @@ export class Day {
   wanted(tr, base, itself = false) {
     if (tr.sentTo !== undefined && !itself) return tr.sentTo;
     const at = a => a.k < 0 ? -tr.entry.secs : a.k >= base.length ? base[base.length - 1] + tr.exit.secs : base[a.k], a = tr.anchors, z = a[a.length - 1];
-    const middle = ((a[0].s - at(a[0])) + (z.s - at(z))) / 2, extra = tr.entry ? tr.entry.secs % 60 : 0;
+    // (One with `on_time` starts at its own time, but for one marked `middle`: what its table has in reserve before its end only brings it in early.)
+    const middle = tr.row.on_time && !tr.row.on_time.middle ? a[0].s - at(a[0]) : ((a[0].s - at(a[0])) + (z.s - at(z))) / 2, extra = tr.entry ? tr.entry.secs % 60 : 0;
     const s = Math.round(middle / 60) * 60;
     return Math.max(tr.entry?.secs ?? 0, (s >= 86400 ? s - 86400 : s) + extra);
   }
+  // Minutes beyond `realFree` that a train with published times starts from its own, and whether that is asked of it at all.
+  far(tr, start) { return tr.row.evidence === 'published' && !tr.row.on_time ? Math.max(0, Math.abs(start - this.own(tr)) / 60 - BOOK.realFree) : 0; }
   stops(tr, k) { const n = tr.nodes[k]; return n.call || (k > 0 && k < tr.nodes.length - 1); }
   roadsAt(tr, k) {
     const x = tr.nodes[k];
     if (x.use) return x.use;
     if (x.call || (k > 0 && k < tr.nodes.length - 1)) return x.use = x.roads;
-    return x.use = x.S.roadIds.filter(r => this.w.allows(r, x.dirIn) && !this.w.roads[r].storage);
+    return x.use = x.S.roadIds.filter(r => this.w.allows(r, x.dirIn) && !this.w.roads[r].storage && (!x.door || x.door.includes(this.w.roads[r].id)));
   }
 
   search(tr, opts) {
@@ -469,38 +506,45 @@ export class Day {
       for (const r of this.roadsAt(tr, k)) {
         const lo = loOf(k), hi = hiOf(k), len = hi - lo + 1;
         const dep = new Float32Array(len).fill(INF), from = new Int32Array(len);
-        const spare = this.spells(r, lo - 250, hi + 250, spellCache, soft, this.standsOn(tr, k, r), k > 0 && this.tight(tr, k)), S = spare.s, off = lo - spare.lo;
+        const spare = this.spells(r, lo - 250, hi + 250, spellCache, soft, this.standsOn(tr, k, r), k > 0 && this.tight(tr, k), tr), S = spare.s, off = lo - spare.lo;
         const clearOf = Math.ceil(60 / Q), standCost = roadPrice(r), mainHold = w.roads[r].id === mainRoad ? BOOK.mainStand : 0;
         // Slots in which another train stands here before a start, or (at its own start) has just stood here.
         const soon = new Uint8Array(len);
         if (BOOK.startClear > 0) for (const o of this.road[r]) {
-          if (!o.stand || o.id === tr.index || (soft && soft[o.id]) || (k > 0 && o.goes === undefined)) continue;
+          if (!o.stand || o.id === tr.index || this.own1(tr, o.id) || (soft && soft[o.id]) || (k > 0 && o.goes === undefined)) continue;
           const i = Math.max(0, Math.ceil((k > 0 ? o.goes - BOOK.startClear : o.b) / Q) - lo), j = Math.min(len - 1, Math.floor((k > 0 ? o.goes : o.b + BOOK.startClear) / Q) - lo); for (let q = i; q <= j; q++) soon[q] = 1;
         }
         let any = false;
         if (k === 0) {
-          const lead = tr.entry ? 15 : Math.ceil(this.before(x, false, tr.light) / Q);
+          const rake = this.before1(tr), came = rake ? rake.stands.at(-1).arr / Q : 0; if (rake && rake.stands.at(-1).road !== r) continue;
+          const plain = tr.entry ? 15 : Math.ceil(this.before(x, false, tr.light) / Q), until = rake ? this.freeUntil(tr, r, came * Q, soft) : Infinity;
           const step = 60 / Q, phase = tr.entry ? (tr.entry.secs / Q) % step : 0;
           for (let q = Math.max(0, Math.ceil(s0 / Q) - lo); q < len && (lo + q) * Q <= s1; q++) {
             // The journey starts on a whole minute.
             const T = lo + q; if (((T - phase) % step + step) % step) continue;
             if (entryBad && entryBad[q]) continue;
+            // The rake of the train before stays from when it came in.
+            const lead = rake ? Math.ceil(T - came) : plain; if (rake && (lead * Q < this.turn(tr) || T * Q > until)) continue;
             const D = q + (tr.entry && x.call ? x.dwell0 ?? 10 : 0);
             if (D >= len) break;
             if ((S[off + q - Math.min(lead, off + q)] !== S[off + D + clearOf] || S[off + q] !== S[off + D + clearOf] || S[off + q] < 0)) continue;
-            if (!tr.entry && this.road[r].some(o => o.tight && o.id !== tr.index && !(soft && soft[o.id]) && T * Q - this.before(x, true, tr.light) < o.b + BOOK.roadGap && o.a < (T - lead) * Q + BOOK.roadGap)) continue;
-            if (!tr.entry && this.changing(x.st, (T - lead) * Q, (lo + D) * Q, tr.index, soft)) continue;
-            const far = Math.abs(T * Q - start) / 60, c = standCost + (!tr.entry && soon[D] ? BOOK.startSoon : 0) + BOOK.shift * far + BOOK.shiftFar * Math.max(0, far - tr.move / 60) - alone[Math.floor((T * Q - s0) / 60)];
+            if (!tr.entry && this.road[r].some(o => o.tight && o.id !== tr.index && !this.own1(tr, o.id) && !(soft && soft[o.id]) && T * Q - this.before(x, true, tr.light) < o.b + BOOK.roadGap && o.a < (T - lead) * Q + BOOK.roadGap)) continue;
+            if (!tr.entry && this.changing(x.st, (T - lead) * Q, (lo + D) * Q, tr, soft)) continue;
+            const far = Math.abs(T * Q - start) / 60, c = standCost + (!tr.entry && soon[D] ? BOOK.startSoon : 0) + (tr.row.on_time ? BOOK.shiftClose : BOOK.shift) * far + BOOK.shiftFar * Math.max(0, far - tr.move / 60) + (BOOK.realFar && BOOK.realFar * this.far(tr, T * Q)) - alone[Math.floor((T * Q - s0) / 60)];
             if (c < dep[D]) { dep[D] = c; from[D] = q; any = true; }
           }
         } else {
           const t = at.get(k * 4096 + r); if (!t || !t.any) continue;
           if (isLast) {
-            const stay = tr.exit ? 10 : this.after(tr) / Q, exitBad = tr.exit ? this.shutPortal(tr, tr.exit, lo, hi) : null, hold = tr.exit && x.call ? 60 / Q : 0;
+            const goes = this.after1(tr); if (tr.next && (goes ? goes.stands[0].road !== r : !this.usable(tr.next, 0).includes(r))) continue;
+            const exitBad = tr.exit ? this.shutPortal(tr, tr.exit, lo, hi) : null, hold = tr.exit && x.call ? 60 / Q : 0;
             for (let q = 0; q < len; q++) {
               if (t.cost[q] >= INF) continue;
-              if ((off + q + stay >= S.length || S[off + q] < 0 || S[off + q] !== S[off + q + stay])) continue;
-              if (!tr.exit && this.changing(x.st, (lo + q) * Q, (lo + q + stay) * Q, tr.index, soft)) continue;
+              if (goes && (lo + q) * Q + this.turn(tr) > goes.stands[0].dep) break;
+              const stay = tr.exit ? 10 : Math.ceil((goes ? goes.stands[0].dep - (lo + q) * Q : this.stays(tr, (lo + q) * Q)) / Q);
+              // A rake can wait for its next train longer than the hours looked at here: the rest of its wait is asked of the road itself.
+              if (S[off + q] < 0 || (off + q + stay >= S.length ? !tr.next || S[off + q] !== S[S.length - 1] || (lo + q + stay) * Q > this.freeUntil(tr, r, (lo + q) * Q, soft) : S[off + q] !== S[off + q + stay])) continue;
+              if (!tr.exit && this.changing(x.st, (lo + q) * Q, (lo + q + stay) * Q, tr, soft, k)) continue;
               const maxWait = tr.exit && x.call ? 50 : 0;
               for (let h = 0; h <= maxWait; h += 1) { const D = q + hold + h; if (D >= len) break; if (exitBad && exitBad[D]) continue; if (S[off + q] !== S[off + D + 10]) break; const c = t.cost[q] + standCost + h * .3 + (soon[Math.min(len - 1, D + (tr.exit ? 0 : stay))] ? BOOK.startSoon : 0); if (!best || c < best.cost - 1e-6) best = { cost: c, t, q, D }; break; }
             }
@@ -543,7 +587,7 @@ export class Day {
           const j = places[pj];
           for (const rb of this.roadsAt(tr, j)) {
             const vs = L.get(tr.t, tr.cls, N, k, r, stand, j, rb, this.stops(tr, j)); if (!vs) continue;
-            const near = this.approach(tr, j), target = table(j, rb), st2 = this.spells(rb, target.lo - Math.max(250, Math.ceil(near / Q) + 60), target.lo + target.len + 249, spellCache, soft, this.standsOn(tr, j, rb), this.tight(tr, j)), o2 = target.lo - st2.lo;
+            const near = this.approach(tr, j), target = table(j, rb), st2 = this.spells(rb, target.lo - Math.max(250, Math.ceil(near / Q) + 60), target.lo + target.len + 249, spellCache, soft, this.standsOn(tr, j, rb), this.tight(tr, j), tr), o2 = target.lo - st2.lo;
             // With a limit by the clock on the way, the run depends on when it starts.
             const first = dlo, pick = vs.under && this.w.changesIn((lo + dlo) * Q, (lo + dhi) * Q + Math.max(...vs.map(v => v?.end ?? 0)) + recover[j]) ? [] : null, ways = new Map();
             if (pick) for (let D = dlo; D <= dhi; D++) { if (dep[D] >= INF) continue; const v = L.at(vs, (lo + D) * Q, recover[j]); if (!v) continue; pick[D - dlo] = v; const w = ways.get(v); if (w) w[1] = D; else ways.set(v, [D, D]); }
@@ -575,7 +619,7 @@ export class Day {
       const u = runsUsed[t.prev[q]], D = t.slot[q], T = tables[u.table];
       legs.unshift({ run: u.run, at: (T.lo + D) * Q });
       const a = T.from[D];
-      stands.unshift({ k: T.k, road: T.r, arr: (T.lo + a) * Q, dep: (T.lo + D) * Q, lead: T.k === 0 && !tr.entry ? this.before(N[0], false, tr.light) : 0 });
+      stands.unshift({ k: T.k, road: T.r, arr: (T.lo + a) * Q, dep: (T.lo + D) * Q, lead: T.k !== 0 || tr.entry ? 0 : this.before1(tr) ? (T.lo + D) * Q - this.before1(tr).stands.at(-1).arr : this.before(N[0], false, tr.light) });
       if (T.k === 0) break;
       t = at.get(T.k * 4096 + T.r); q = a;
     }

@@ -22,4 +22,4 @@ func test_people_in_the_aisle_do_not_walk_through_your_eye():
 	var eye := Vector3(0, 2.4, 0)
 	if not Crowd.in_the_eye(Vector3(.2, 1.27, .1), eye, Crowd.STANDING_HIGH): return "somebody walks through the eye"
 	if Crowd.in_the_eye(Vector3(.8, 1.27, 0), eye, Crowd.STANDING_HIGH): return "the aisle is empty"
-	return not Crowd.in_the_eye(Vector3(0, 1.27, 0), Vector3(0, 6.0, 0), Crowd.STANDING_HIGH) or "a camera high over the train clears the platform"
+	return true if not Crowd.in_the_eye(Vector3(0, 1.27, 0), Vector3(0, 6.0, 0), Crowd.STANDING_HIGH) else "a camera high over the train clears the platform"

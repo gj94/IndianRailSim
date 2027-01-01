@@ -29,7 +29,7 @@ func test_left_is_the_drivers_left():
 	var basis := Basis.looking_at(-fwd,Vector3.UP)
 	var lamp: Vector3=basis*FeatherView.lamp_positions("left",2)[4]
 	var mid: Vector3=basis*FeatherView.ORIGIN
-	return lamp.z<mid.z-.3 or "Left arm points to %s" % lamp
+	return true if lamp.z<mid.z-.3 else "Left arm points to %s" % lamp
 
 func test_the_arm_of_the_set_route_lights_and_the_rest_stay_dark():
 	var w: RailWorld=Fixture.new().fixture()
@@ -66,4 +66,4 @@ func test_the_card_shows_the_lit_feather_of_the_next_signal():
 	var row: Dictionary={}
 	for i: Dictionary in items:if i.kind=="feather":row=i
 	if row.is_empty():return "No feather row"
-	return (row.side=="right" and row.position==1 and row.far=="420 m") or "Row %s" % row
+	return true if (row.side=="right" and row.position==1 and row.far=="420 m") else "Row %s" % row

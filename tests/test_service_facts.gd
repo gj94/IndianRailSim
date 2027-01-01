@@ -1,6 +1,8 @@
 extends RefCounted
 ## Service browser: the traffic-count sorts and starting in the depot
 ## (persistence/service_facts.gd, game/depot_start.gd, game/launch.gd).
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_first_of_the_day_at_alappuzha_starts_on_its_depot_road", "test_k1_depot_start_brings_the_rake_out_behind_a_red_signal", "test_new_lines_depot_starts", "test_single_line_depot_start"]
 const Facts:=preload("res://persistence/service_facts.gd")
 const Briefing:=preload("res://persistence/service_briefing.gd")
 const Starts:=preload("res://persistence/service_starts.gd")

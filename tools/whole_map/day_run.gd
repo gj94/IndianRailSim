@@ -7,6 +7,10 @@ extends "res://tools/prepare_timetable_variant.gd"
 ##   --plan=<file.json>           what goes wrong (tools/whole_map/disturbed_days.py writes it):
 ##       {"holds": [{"train": "K1", "call": 0, "minutes": 10}],      kept that long past its time at that call
 ##        "slow": [{"between": ["OLR", "PUK"], "kmh": 45, "from": 420, "to": 660}]}  neighbouring stations, minutes of the day
+##   --cleared=<seconds>          for a railway whose yards are not laid yet: a rake that ends where there is no yard and goes on as
+##                                no other train is taken away that long after it came in (never for a day that is to be kept)
+##   --cut=<service>,<service>    for a piece of a day: these are taken away a minute after they came in, because the piece has cut off
+##                                the rest of their journey or the next train of their rake
 ##   --ring-guard                 the rule of tools/ring_guard.gd, on code whose dispatcher has none of its own
 ## and --save-at=, --disable-rule=, --enable-rule=, --stall-floor= as there. Never --snapshots: it makes no day.
 ## An empty file "save-now" put into the output folder saves the running day within half a simulated minute.
@@ -14,11 +18,14 @@ extends "res://tools/prepare_timetable_variant.gd"
 ## tools/whole_map/day_pieces.py runs a day in pieces with it.
 const Prepared := preload("res://persistence/prepared_state.gd")
 const Clock := preload("res://sim/world_clock.gd")
+const Turnround := preload("res://sim/turnround.gd")
 var until := INF
 var from_state := ""
 var plan := {}
 var guard := false
 var resume := false
+var cleared := INF
+var cut := {} # services whose rake is away once they have arrived: a piece of the day has cut off what it did next
 
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -28,6 +35,9 @@ func run() -> void:
 		elif arg.begins_with("--from-state="): from_state = arg.trim_prefix("--from-state=")
 		elif arg == "--resume": resume = true
 		elif arg.begins_with("--plan="): plan = JSON.parse_string(FileAccess.get_file_as_string(arg.trim_prefix("--plan=")))
+		elif arg.begins_with("--cut="):
+			for id in arg.trim_prefix("--cut=").split(",", false): cut[id] = true
+		elif arg.begins_with("--cleared="): cleared = float(arg.trim_prefix("--cleared="))
 		elif arg == "--ring-guard": guard = true
 		elif arg.begins_with("--stall-floor="): stall_floor = maxf(2700.0, float(arg.trim_prefix("--stall-floor=")))
 		elif arg.begins_with("--disable-rule="): disabled_rules.append_array(arg.trim_prefix("--disable-rule=").split(","))
@@ -108,6 +118,7 @@ func run() -> void:
 				h.let = w.clock_seconds(); t.automatic = true
 		var before := Time.get_ticks_usec()
 		trial.step()
+		if cleared < INF or not cut.is_empty(): take_away(w)
 		slowest = maxi(slowest, Time.get_ticks_usec() - before)
 		steps += 1
 		observe_waits(w, held)
@@ -158,6 +169,7 @@ func run() -> void:
 		var m: Dictionary = metrics[t.id]
 		m.actual_arrivals = tt.actual_arrivals; m.actual_departures = tt.actual_departures
 		m.stabled = Depot.finished(w, t)
+		m.yard = str(t.depot.get("road", "")) if t.depot.get("phase", "") in ["stabled", "working"] else "" # the yard road it went to, so that a rake put away far off is seen
 		m.lifecycle = t.lifecycle
 		m.arrival_delay = maxf(0, tt.actual_arrivals[-1] - tt.planned_arrival(tt.stops.size() - 1)) if t.service_complete else -1
 	var finished: int = w.trains.values().filter(func(t): return Depot.finished(w, t)).size()
@@ -178,6 +190,20 @@ func whole_state(w: RailWorld) -> Dictionary:
 	state.service_entry = w._next_service_entry
 	if not w.dispatcher()._vb_yield.is_empty(): state.vb_yield = w.dispatcher()._vb_yield.duplicate(true)
 	return state
+
+func take_away(w: RailWorld) -> void:
+	for t: Train in w.active_trains():
+		if not t.service_complete or t.speed > .01 or t.depot.get("phase", "") not in ["", "unloading"] or Turnround.forms(w, t) != null: continue
+		var limit := 60.0 if cut.has(t.id) else cleared
+		if limit == INF or (not cut.has(t.id) and has_yard(w, t.path[0].edge)): continue
+		var tt = t.completed_timetable if t.completed_timetable != null else t.timetable
+		if w.clock_seconds() - tt.actual_arrivals[-1] > limit: t.lifecycle = "stored"; t.depot.phase = "stabled"; t.depot.stabled_at = w.clock_seconds()
+		elif not t.depot.is_empty(): t.depot.release = w.clock_seconds() + 60.0 # it would set out for a yard far away
+
+func has_yard(w: RailWorld, road: String) -> bool:
+	for st: Dictionary in w.stations:
+		if road in st.platform_tracks: return w.depots.values().any(func(d): return str(d.get("station", "")) == str(st.code))
+	return false
 
 ## What the run has noted so far, beside the saved railway: with both, --resume goes on as if there had been no break.
 ## Written last and renamed when whole: a state without one was cut off and is not used.

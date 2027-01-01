@@ -83,7 +83,9 @@ static func check(w: RailWorld, idx: Dictionary, places: Dictionary) -> Dictiona
 			if place.structure.kind == "gantry": gantries[sid] = place.structure
 			for x: float in place.structure.uprights:
 				var u: Vector3 = fr.p + fr.l * (place.head.x + x) + fr.f * place.head.y
-				var gap := Place.nearest(idx, u)
+				# (Where it stands: behind the signal's own line, from BEAM_FRONT to BEAM_BACK, as the rules place it.)
+				var gap := INF
+				for a: float in Place.UPRIGHT_ALONG: gap = minf(gap, Place.nearest(idx, u + fr.f * a))
 				if gap < Place.UPRIGHT_CLEAR - Place.TOLERANCE - .005: violations.append("%s: upright %.2f m from a track" % [sid, gap])
 				points.append({sid = sid, p = u, what = "upright"})
 	# Members of a gantry must have its lead's structure.

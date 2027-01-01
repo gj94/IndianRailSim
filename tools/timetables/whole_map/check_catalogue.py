@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.join(railway.ROOT, "art", "timetables")
 FIELDS = {"key", "pair", "name", "real", "class", "stock", "from", "to", "route", "calls", "times", "move", "must", "days", "evidence", "why", "engine", "runs", "worth"}
 CLASSES = ["vb", "sf", "mail", "local"]
-STOCK = {"lhb", "icf", "vb8", "vb16", "ab2", "tejas", "humsafar", "garibrath", "antyodaya", "ddeck", "memu3", "demu", "emu", "lhb_wap4", "lhb_wap5",
+STOCK = {"lhb", "icf", "vb8", "vb16", "ab2", "tejas", "humsafar", "garibrath", "antyodaya", "ddeck", "memu3", "demu", "emu", "emu_chn", "lhb_wap4", "lhb_wap5",
          "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d", "icf_wag9", "wag9", "wag12", "vb8o", "vb16o"}
 COLOURS = {"vb8o": "vb8", "vb16o": "vb16"}      # the orange Vande Bharat: another dress of the same kind
 LIGHT = {"wag9", "wag12"}        # engines alone: no passengers, from yard to yard, so none of the rules for trains
@@ -43,7 +43,8 @@ BEYOND = {("@N", "Mangaluru Central"): 221, ("@N", "Kannur"): 89, ("@C", "KSR Be
           ("@C", "Hazrat Nizamuddin"): 2610, ("@KUTR", "SMVT Bengaluru"): 375, ("@MES", "Rameswaram"): 161, ("@PCO", "Tiruchendur"): 61, ("@PYM", "Tuticorin"): 29}
 BEYOND_KMH = 72
 FEWEST = 4      # trains a day that every kind of engine or unit should have
-UNFIT = {"emu"}  # too wide for these lines, and a test forbids it
+UNFIT = {"emu"}         # the first suburban EMU: emu_chn runs instead of it
+CITY = {"emu_chn"}      # too wide for lines without the second list of close tracks (docs/chennai/emu.md), which comes with the line to Chennai Beach
 GAPS = [("Kozhikode - Shoranur", "CLT", "KUL"), ("Shoranur - Thrissur", "WKI", "MGK"), ("Thrissur - Ernakulam", "AWY", "KLMR"),
         ("Ernakulam - Kottayam", "ETM", "KFQ"), ("Kottayam - Kayamkulam", "CGV", "CGY"), ("Ernakulam - Alappuzha *", "TNU", "KUMM"),
         ("Alappuzha - Ambalappuzha *", "PUPR", "AMPA"), ("Kayamkulam - Kollam", "OCR", "KPY"), ("Kollam - Thiruvananthapuram", "IRP", "MYY"),
@@ -220,8 +221,9 @@ def main():
             legs_out.append((have - need, have / max(need, 1), k, a, b, have, need))
     faults += believable(r, rows, runs)
     kinds = collections.Counter(COLOURS.get(x["stock"], x["stock"]) for x in rows)
-    faults += ["only %d trains of the kind %s" % (kinds[s], s) for s in sorted(STOCK - UNFIT - LIGHT - set(COLOURS)) if kinds[s] < FEWEST]
-    faults += ["%d trains of the kind %s, which does not fit" % (kinds[s], s) for s in UNFIT if kinds[s]]
+    unfit = UNFIT if "MSB" in r.station else UNFIT | CITY
+    faults += ["only %d trains of the kind %s" % (kinds[s], s) for s in sorted(STOCK - unfit - LIGHT - set(COLOURS)) if kinds[s] < FEWEST]
+    faults += ["%d trains of the kind %s, which does not fit" % (kinds[s], s) for s in sorted(unfit) if kinds[s]]
     same = collections.defaultdict(list)
     for x in rows:
         if x["class"] != "local" and x["must"] != "spare":

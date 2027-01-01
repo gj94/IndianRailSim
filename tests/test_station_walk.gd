@@ -19,7 +19,7 @@ static func net(code: String):
 		if _geo == null:
 			_geo = preload("res://game/geographic_data.gd").new(w.scenery.route)
 			_geo.install_railway(w)
-			_geo.station_sites = preload("res://game/station_precinct_plan.gd").build(w, _geo)
+			_geo.station_sites = preload("res://game/station_building_places.gd").build(w, _geo)
 		preload("res://game/station_calls.gd").know(w)
 		_nets[code] = Walk.build(w, w.stations.filter(func(s): return s.code == code)[0], _geo)
 	return _nets[code]
@@ -137,8 +137,8 @@ func test_what_a_halt_has_agrees_with_what_is_drawn():
 		if not station.get("through_halt", false) or station.platform_tracks.size() < 2: continue
 		if Links.kind(station) == "bridge" and Civil.bridge_plan(world().graph, station).is_empty(): return "%s: no room for its bridge" % station.code
 		if Links.kind(station) != "bridge" and not Civil.bridge_plan(world().graph, station).is_empty(): return "%s: a bridge nobody drew" % station.code
-	for code in Links.HALTS:
-		if Links.HALTS[code][0] not in ["bridge", "crossing"] or Links.HALTS[code][1] not in ["map", "guess"]: return code
+	for code in Links.halts():
+		if Links.halts()[code][0] not in ["bridge", "crossing"] or Links.halts()[code][1] not in ["map", "guess"]: return code
 	return true
 
 ## A halt without a footbridge: over the tracks on foot and back, and never under a train.
@@ -240,7 +240,7 @@ static func whole_map():
 		_whole = K.build(true)
 		_whole_geo = preload("res://game/geographic_data.gd").new(_whole.scenery.route)
 		_whole_geo.install_railway(_whole)
-		_whole_geo.station_sites = preload("res://game/station_precinct_plan.gd").build(_whole, _whole_geo)
+		_whole_geo.station_sites = preload("res://game/station_building_places.gd").build(_whole, _whole_geo)
 		K.todays_railway()
 	preload("res://game/station_calls.gd").know(_whole)
 	return _whole
@@ -297,7 +297,7 @@ func test_every_board_of_the_ways_can_be_read():
 			if wrong != "": return "%s: %s" % [station.code, wrong]
 			if part == 0: crossings += count
 			else: gates += count
-			if part == 0 and Links.HALTS.get(station.code, [""])[0] == "crossing" and count < 2: return "%s: %d boards at its crossing" % [station.code, count]
+			if part == 0 and Links.halts().get(station.code, [""])[0] == "crossing" and count < 2: return "%s: %d boards at its crossing" % [station.code, count]
 	for code in ["TCR", "MDU"]:   # the boards at the footbridge's stairs
 		var station: Dictionary = w.stations.filter(func(s): return s.code == code)[0]
 		var boards := Boards.new(); var root := Node3D.new()
@@ -388,7 +388,7 @@ func test_no_new_bridge_hides_a_signal_near_it():
 	var w = whole_map(); var sight = preload("res://game/station_walk_sight.gd").new(w); var count := 0
 	for station in w.stations:
 		var code := String(station.get("code", ""))
-		if not (Links.HALTS.has(code) or code in ["KDU", "MQU", "VAK", "PTB", "SRR", "WRA", "SDN", "PGTN", "CNV"]) or not Civil.has_bridge(station): continue
+		if not (Links.halts().has(code) or code in ["KDU", "MQU", "VAK", "PTB", "SRR", "WRA", "SDN", "PGTN", "CNV"]) or not Civil.has_bridge(station): continue
 		var origin := Vector3(station.origin.x, 0, station.origin.z)
 		var plan: Dictionary = Civil.bridge_plan(w.graph, station)
 		if plan.is_empty(): continue

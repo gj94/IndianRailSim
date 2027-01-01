@@ -278,6 +278,23 @@ def test_a_wait_at_a_signal_counts_by_the_station_ahead():
     return f"{len(run.signals)} waits at signals, the longest {run.signals[0][0]:.1f} min"
 
 
+def test_rakes_left_on_a_road_are_named_and_no_pass():
+    day = Day(of_the_old_day(*OLD_PACK), RAILWAY)
+    with tempfile.TemporaryDirectory() as top:
+        def told(stabled, arrived, ok=False):
+            d = json.load(open(of_the_old_day(*OLD_AUDITS, "audit.json"), encoding="utf-8"))
+            d["audit"].update(ok=ok, report="Traffic did not finish within two hours of the last booked arrival: M124 at VM_P8. Check occupied platforms.")
+            d["services"]["M124"].update(stabled=stabled, **({} if arrived else {"actual_arrivals": [-1.0] * len(d["services"]["M124"]["actual_arrivals"])}))
+            json.dump(d, open(os.path.join(top, "audit.json"), "w", encoding="utf-8"))
+            return trial_board.Run(day, os.path.join(top, "audit.json"))
+        run = told(False, True)
+        assert [x[:2] for x in run.standing] == [("M124", "VM_P8")] and not run.missing and any("ok=false" in x for x in run.faults())
+        run = told(False, False)
+        assert not run.standing and run.missing == ["M124"] and any("did not finish" in x for x in run.faults())   # a train without an end is no standing rake
+        assert not told(True, True, True).standing
+    return "one rake named, one train without an end"
+
+
 def test_runs_of_different_makes_are_not_put_in_one_column():
     import contextlib
     import io

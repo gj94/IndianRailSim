@@ -76,17 +76,15 @@ static func read_maps() -> Dictionary:
 	var out := {crossings = [], tunnels = []}
 	var sites: String = preload("res://game/level_crossing_view.gd").sites_path()
 	if FileAccess.file_exists(sites):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(sites))
-		if data is Dictionary:
-			var number := 0
-			for row: Dictionary in data.get("crossings", []):
-				number += 1
-				var p: Array = row.point
-				var boards: Array = []
-				for board: Dictionary in row.get("boards", []):
-					boards.append(Vector2(float(board.point[0]) - float(p[0]), float(board.point[2]) - float(p[2])))
-				out.crossings.append({c = float(row.km) * 1000.0, id = str(row.id), number = int(row.get("number", number)),
-					point = Vector2(float(p[0]), float(p[2])), boards = boards})
+		var number := 0
+		for row: Dictionary in preload("res://game/scenery_tables.gd").gates(sites):
+			number += 1
+			var p: Array = row.point
+			var boards: Array = []
+			for board: Dictionary in row.get("boards", []):
+				boards.append(Vector2(float(board.point[0]) - float(p[0]), float(board.point[2]) - float(p[2])))
+			out.crossings.append({c = float(row.km) * 1000.0, id = str(row.id), number = int(row.get("number", number)),
+				point = Vector2(float(p[0]), float(p[2])), boards = boards})
 	if FileAccess.file_exists(TUNNELS_PATH):
 		var data = JSON.parse_string(FileAccess.get_file_as_string(TUNNELS_PATH))
 		if data is Dictionary:

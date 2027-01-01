@@ -17,6 +17,7 @@ extends RefCounted
 ## (game/geographic_road_traffic.gd) stops for them from the warning (crossing_state()).
 ## Render only: nothing here changes how trains run.
 ## (data/terrain/level_crossings.json with the roads as they are drawn: build_level_crossings.gd --course)
+const Words := preload("res://game/label_words.gd")
 const PATH := "res://assets/models/scenery/level-crossings.json"
 const WITHOUT_LOOPS := "res://data/terrain/level_crossings_without_loops.json"
 const Batch := preload("res://game/geographic_mesh.gd")
@@ -71,14 +72,12 @@ static func jobs(world = null) -> Array:
 	var out:=[]
 	var path:=sites_path()
 	if not FileAccess.file_exists(path):return out
-	var data=JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not data is Dictionary:return out
 	var number:=0
 	# Not the gates of a further line switched off (the file is written with every line on).
 	var built:=[]
 	if world!=null:built=world.scenery.get("lines",[]).map(func(l):return str(l.id))
 	var off: Dictionary=preload("res://sim/layouts/kerala_coast.gd").slots_switched_off(built)
-	for row: Dictionary in data.get("crossings",[]):
+	for row: Dictionary in preload("res://game/scenery_tables.gd").gates(path):
 		number+=1
 		var s: float=float(row.km)*1000.0
 		if s>=380000.0 and off.has(floori((s+20000.0)/400000.0)):continue
@@ -105,8 +104,8 @@ static func build_whistle_board(assembly: Node3D, batch) -> void:
 	batch.box("black",Vector3(0,2.45,.045),Vector3(.66,.66,.02))
 	batch.box("lc_yellow",Vector3(0,2.45,.06),Vector3(.62,.62,.03))
 	var label:=Label3D.new()
-	label.text="W/L";label.font_size=72;label.pixel_size=.0052
-	label.modulate=Color("121212");label.outline_size=0;label.double_sided=false;label.shaded=true
+	Words.put(label,&"text","W/L");Words.put(label,&"font_size",72);Words.put(label,&"pixel_size",.0052)
+	Words.put(label,&"modulate",Color("121212"));Words.put(label,&"outline_size",0);Words.put(label,&"double_sided",false);Words.put(label,&"shaded",true)
 	label.position=Vector3(0,2.45,.08)
 	label.visibility_range_end=320
 	assembly.add_child(label)
@@ -622,8 +621,8 @@ static func _approach(assembly: Node3D,batch,deck: Deck,gate: float,side: float)
 	item=deck.frame(s,start+STOP_LINE+2.4)
 	if not item.is_empty():
 		var word:=Label3D.new()
-		word.text="STOP";word.font_size=64;word.pixel_size=clampf(r*.0042,.006,.012)
-		word.modulate=Color(.9,.89,.82);word.outline_size=0;word.shaded=true;word.double_sided=false
+		Words.put(word,&"text","STOP");Words.put(word,&"font_size",64);Words.put(word,&"pixel_size",clampf(r*.0042,.006,.012))
+		Words.put(word,&"modulate",Color(.9,.89,.82));Words.put(word,&"outline_size",0);Words.put(word,&"shaded",true);Words.put(word,&"double_sided",false)
 		var mid_lane:=(lane.x+lane.y)*.5
 		var at: Vector2=_at(item,mid_lane,0.0)
 		word.position=Vector3(at.x,_height(_level(deck,item,r),r,mid_lane)+.03,at.y)
@@ -745,8 +744,8 @@ static func _lodge(assembly: Node3D,batch,deck: Deck,job: Dictionary) -> void:
 	batch.box("lc_wood",Vector3(at.x,y+1.65,at.y-along*(length*.5+.03)),Vector3(.08,.85,.04))
 	batch.box("lc_yellow",Vector3(front-across*.03,y+2.48,at.y),Vector3(.04,.36,1.3))
 	var board:=Label3D.new()
-	board.text="L.C. No. %d" % int(job.get("number",0));board.font_size=48;board.pixel_size=.0042
-	board.modulate=Color("141414");board.outline_size=0;board.shaded=true;board.double_sided=false
+	Words.put(board,&"text","L.C. No. %d" % int(job.get("number",0)));Words.put(board,&"font_size",48);Words.put(board,&"pixel_size",.0042)
+	Words.put(board,&"modulate",Color("141414"));Words.put(board,&"outline_size",0);Words.put(board,&"shaded",true);Words.put(board,&"double_sided",false)
 	board.position=Vector3(front-across*.06,y+2.48,at.y);board.rotation.y=-across*PI*.5
 	board.visibility_range_end=90
 	assembly.add_child(board)

@@ -40,12 +40,17 @@ static var GAP_OFF := OS.get_environment("TRAIN_GAME_GAP_OFF") == "1"
 const LINES := {
 	"palakkad": "palakkad_line", "nilambur": "nilambur_line",
 	"guruvayur": "guruvayur_line", "shoranur_chord": "shoranur_chord",
-	"dindigul": "dindigul_line", "pollachi": "pollachi_line"}
+	"dindigul": "dindigul_line", "pollachi": "pollachi_line", "villupuram": "chennai_line"}
 ## Tamil Nadu as OSM maps it (tools/maps/dindigul_line.py border), used with line A or B built
 ## (docs/extension-plan.md 9e): the state's real border in place of the straight line at
 ## Walayar, so Kanniyakumari district (Nagercoil, on the coast too) and everything along line
 ## A take the Tamil Nadu look. With line A off it is not read and nothing changes.
 const TAMIL_NADU := "res://data/terrain/tamil_nadu.json"
+## The same to the state's northern end and Puducherry, read in its place with the railway into Chennai
+## built (tools/maps/chennai_scenery.py border), and how dry the country is along that railway.
+const TAMIL_NADU_CHENNAI := "res://data/terrain/tamil_nadu_chennai.json"
+const CHENNAI_COUNTRY := "res://data/terrain/chennai_country.json"
+static var _country := {} # line -> [km, dry, coconut rows]; empty without that railway
 const TN_CELL := 250.0 # the border's value is sampled at these corners and blended between
 
 static var _lock := Mutex.new()
@@ -119,7 +124,7 @@ static func on_new_lines(x: float, z: float) -> bool:
 static func on_extension(x: float, z: float) -> bool:
 	var best := INF; var on := false
 	for hit: Dictionary in _nearest(x, z):
-		if float(hit.d) < best: best = float(hit.d); on = hit.line in EXTENSION
+		if float(hit.d) < best: best = float(hit.d); on = hit.line in EXTENSION or _country.has(hit.line)
 	return on
 
 # --- extras for this agent's own modules ------------------------------------
@@ -165,7 +170,10 @@ static func sample(x: float, z: float) -> Dictionary:
 		out.forest = float(forest.weight); out.kind = str(forest.kind); out.clearance = float(forest.clearance)
 	for hit: Dictionary in near:
 		if float(hit.d) <= NEAR: out.near = true
-		if hit.line == "nilambur":
+		if _country.has(hit.line):
+			out.dry = maxf(float(out.dry), _lateral(hit.d, 3000, 4000) * _on_country(hit.line, float(hit.s), 1))
+			if float(hit.d) < extension_d: extension_d = float(hit.d); extension = hit
+		elif hit.line == "nilambur":
 			out.teak = maxf(float(out.teak), _lateral(hit.d, 2000, 3200) * smoothstep(37000.0, 46000.0, float(hit.s)))
 		elif hit.line == "palakkad":
 			out.dry = maxf(float(out.dry), _lateral(hit.d, 3000, 4000) * 0.6 * smoothstep(30000.0, 44000.0, float(hit.main_s)))
@@ -185,7 +193,8 @@ static func sample(x: float, z: float) -> Dictionary:
 	var arid := float(out.tn)
 	if extension_d < nearest_d:
 		out.coconut = _coconut(extension.line, float(extension.s))
-		if extension.line in ["dindigul", "nagercoil_bypass"]: arid *= _past_the_gap(extension.line, float(extension.s))
+		if _country.has(extension.line): arid *= _on_country(extension.line, float(extension.s), 1)
+		elif extension.line in ["dindigul", "nagercoil_bypass"]: arid *= _past_the_gap(extension.line, float(extension.s))
 		elif extension.line == "pollachi" and not GAP_OFF:
 			out.east = maxf(float(out.east), _lateral(extension_d, 3000, 4000) * .8 * smoothstep(12000.0, 34000.0, float(extension.s)))
 	out.east = maxf(float(out.east), arid)
@@ -194,6 +203,22 @@ static func sample(x: float, z: float) -> Dictionary:
 
 ## The Dindigul and Pollachi lines and what is built with them.
 const EXTENSION := ["dindigul", "nagercoil_bypass", "karur", "manamadurai", "tuticorin", "tiruchendur", "tenkasi", "pollachi", "podanur"]
+
+## Whether this is one of them, or a line of the railway into Chennai.
+static func of_extension(line: String) -> bool:
+	if line in EXTENSION: return true
+	if line == "": return false
+	_ensure()
+	return _country.has(line)
+
+## Beside the railway into Chennai: how dry (1) or how full of coconut farms (2) it is there, by chennai_country.json.
+static func _on_country(line: String, s: float, column: int) -> float:
+	var rows: Array = _country[line]
+	var km := s * .001
+	for i in range(1, rows.size()):
+		if km <= float(rows[i][0]):
+			return lerpf(float(rows[i - 1][column]), float(rows[i][column]), clampf(inverse_lerp(float(rows[i - 1][0]), float(rows[i][0]), km), 0.0, 1.0))
+	return float(rows[-1][column])
 
 ## 0 at Nagercoil (paddy, coconut and banana on both sides, the Ghats still to the
 ## north) .. 1 past Aralvaimozhi, where the line comes through the gap in the Ghats
@@ -212,6 +237,7 @@ static func _extension_dry(line: String, s: float) -> float:
 ## valley at Sholavandan; hardly any on the Tirunelveli and Virudhunagar plain, which is
 ## palmyra, thorn and open black-cotton land.
 static func _coconut(line: String, s: float) -> float:
+	if _country.has(line): return _on_country(line, s, 2)
 	match line:
 		"pollachi": return lerpf(1.0, .12, smoothstep(72000.0, 100000.0, s))
 		"podanur": return 1.0
@@ -355,7 +381,7 @@ static func _ensure() -> void:
 		_loaded = false
 		_axes = []; _px = []; _pz = []; _ps = []; _bins = {}; _stretches = []
 		_polygons = {}; _kinds = {}; _bbox = Rect2()
-		_tn_rings = []; _tn_holes = []; _tn_cells = {}; _far_cells = {}
+		_tn_rings = []; _tn_holes = []; _tn_cells = {}; _far_cells = {}; _country = {}
 		_load()
 		_built = want
 		_loaded = true
@@ -381,12 +407,22 @@ static func _load() -> void:
 			by_slot[int(split.slot)] = _add_axis(id, int(split.slot), split.alignment, split.chainage,
 				float(split.length_m), float(split.diverge_s), float(split.converge_s))
 		# Lines built with it (line A's bypass and stubs): their own axes.
-		for companion in line.get("companions", []):
+		# (The list grows as it is gone through: a companion's own come after it.)
+		var companions: Array = (line.get("companions", []) as Array).duplicate()
+		for companion in companions:
 			var c = Kerala.line_file(LINE_ROOT + str(companion) + ".json")
-			if c is Dictionary: _add_axis(str(companion), int(c.slot), c.alignment, c.chainage, float(c.length_m), 0.0, 0.0)
+			if not c is Dictionary: continue
+			_add_axis(str(companion), int(c.slot), c.alignment, c.chainage, float(c.length_m), 0.0, 0.0)
+			for more in c.get("companions", []):
+				if not more in companions: companions.append(more)
+		if id == "villupuram":
+			var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHENNAI_COUNTRY))
+			_country = table.lines
+			for other: String in table.as: _country[other] = [[0.0] + (table.as[other] as Array)]
 		# (the mapped border with either line of the extension built; read once)
 		if id in ["dindigul", "pollachi"] and _tn_rings.is_empty() and FileAccess.file_exists(TAMIL_NADU):
-			var tn: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAMIL_NADU))
+			var whole: bool = Kerala.switch_on("chennai_line") and FileAccess.file_exists(TAMIL_NADU_CHENNAI)
+			var tn: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAMIL_NADU_CHENNAI if whole else TAMIL_NADU))
 			for ring: Array in tn.get("rings", []): _tn_rings.append(PackedVector2Array(ring.map(func(q): return Vector2(float(q[0]), float(q[1])))))
 			for ring: Array in tn.get("holes", []): _tn_holes.append(PackedVector2Array(ring.map(func(q): return Vector2(float(q[0]), float(q[1])))))
 	if FileAccess.file_exists(GHAT) and by_slot.has(2):

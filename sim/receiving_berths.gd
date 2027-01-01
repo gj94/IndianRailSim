@@ -41,7 +41,7 @@ static func roads(w,t: Train,st: Dictionary,edge: String,direction: int,free: Ar
 		if not w.graph.allows(road,on_road):continue
 		if not call.is_empty() and st.get("platform_details",{}).get(road,{}).get("platform_width",1)<=0:continue
 		if final_call and road!=call.block and not (w.scenery.get("geographic",false) and st.get("platform_details",{}).get(call.block,{}).get("platform_width",0)>0):continue
-		if final_call and not preload("res://sim/depot_workings.gd").terminal_road_compatible(w,st,road,on_road,[{edge=edge}] if st.has("fan_leads") else []):continue
+		if final_call and not preload("res://sim/turnround.gd").ends_on(w,t,st,road,on_road,[{edge=edge}] if st.has("fan_leads") else []):continue
 		if preload("res://sim/berth_clearance.gd").capacity(w,road,not call.is_empty())<t.length:
 			# A cabin's running road (no call there): the room towards its own signal.
 			if not (call.is_empty() and st.get("cabin",false) and preload("res://sim/berth_clearance.gd").room_toward(w,road,on_road)>=t.length):

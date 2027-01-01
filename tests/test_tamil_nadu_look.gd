@@ -20,7 +20,7 @@ func test_every_sign_word_has_its_english_and_a_cell_in_the_atlas():
 		if r.position.x<0 or r.position.y<0 or r.end.x>1.0001 or r.end.y>1.0001:return "cell %d outside the atlas" % i
 	for i in Words.ADVERTS+[Words.MILL,Words.BORDER_TAMIL,Words.BORDER_TAMIL+1,Words.BORDER_TN_ENGLISH,Words.BORDER_KERALA,Words.BORDER_KERALA_ENGLISH]:
 		if i<0 or i>=texts.size():return "word index %d outside the list" % i
-	return ResourceLoader.exists("res://assets/textures/tamil_signs.png") or "the sign atlas is missing: run tools/make_tamil_sign_atlas.gd"
+	return true if ResourceLoader.exists("res://assets/textures/tamil_signs.png") else "the sign atlas is missing: run tools/make_tamil_sign_atlas.gd"
 
 func test_tamil_words_are_in_tamil_script():
 	for i in Words.SHOPS:
@@ -34,7 +34,7 @@ func test_tamil_words_are_in_tamil_script():
 
 func test_a_tamil_nadu_station_board_reads_tamil_hindi_english():
 	var rows:=Board.lines({code="ETMD",name="Ettimadai",board_name="Ettimadai",board_local_name="எட்டிமடை",board_hindi="एट्टिमडै"})
-	return rows==["எட்டிமடை","एट्टिमडै","ETTIMADAI"] or "rows %s" % [rows]
+	return true if rows==["எட்டிமடை","एट्टिमडै","ETTIMADAI"] else "rows %s" % [rows]
 
 func test_guruvayur_hindi_is_devanagari_not_mojibake():
 	for code in ["GUV","AMLR"]:
@@ -50,7 +50,7 @@ func test_the_board_font_has_tamil_and_malayalam_glyphs():
 		if not font.has_char(ch):return "the nameboard font (%s) has no U+%04X" % [font.font_names,ch]
 	# The warm-up draws the Tamil rows a Tamil Nadu station's board shows.
 	var texts:=Glyphs.station_texts([{name="Coimbatore Junction",board_name="Coimbatore Junction",board_local_name="கோயம்புத்தூர் சந்திப்பு",board_hindi="कोयम्बतूर जंक्शन"}]).map(func(r):return r.text)
-	return "கோயம்புத்தூர் சந்திப்பு" in texts or "Tamil row not warmed"
+	return true if "கோயம்புத்தூர் சந்திப்பு" in texts else "Tamil row not warmed"
 
 func test_tamil_station_style_only_in_tamil_nadu():
 	preload("res://sim/layouts/kerala_coast.gd").todays_railway(false) # the new lines on

@@ -8,15 +8,15 @@ func test_a_job_is_done_once_and_can_be_waited_for():
 	var id: int = PoolJob.add_task(func(): OS.delay_msec(20); done[0] += 1)
 	PoolJob.wait_for_task_completion(id)
 	if done[0] != 1: return "done %d times" % done[0]
-	return PoolJob.is_task_completed(id) or "still known after it was waited for"
+	return true if PoolJob.is_task_completed(id) else "still known after it was waited for"
 
 func test_many_jobs_at_once_are_each_done_once():
 	var lock := Mutex.new()
 	var count := [0]
-	var ids := []
+	var ids := []; var before := PoolJob._jobs.size()   # (another test may have left one)
 	for i in 200: ids.append(PoolJob.add_task(func(): lock.lock(); count[0] += 1; lock.unlock()))
 	for id in ids: PoolJob.wait_for_task_completion(id)
-	return count[0] == 200 and PoolJob._jobs.is_empty() or "%d done, %d left over" % [count[0], PoolJob._jobs.size()]
+	return true if count[0] == 200 and PoolJob._jobs.size() == before else "%d done, %d left over" % [count[0], PoolJob._jobs.size() - before]
 
 func test_the_render_thread_puts_a_job_back_for_another_thread():
 	# One pool thread plays the render thread: it is handed the job itself.
@@ -34,7 +34,7 @@ func test_the_render_thread_puts_a_job_back_for_another_thread():
 	for task in job.tasks: WorkerThreadPool.wait_for_task_completion(task)
 	PoolJob._render = kept
 	if not job.done: return "the job was dropped"
-	return ran_on[0] != played[0] or "the render thread did it"
+	return true if ran_on[0] != played[0] else "the render thread did it"
 
 ## The rain on the trains asks a passed train's water whether its last step is done. Asked of the
 ## engine's pool, which does not know these numbers, that was an error every frame, for ever:

@@ -45,7 +45,7 @@ func test_the_handles():
 	train.controller = -1.0; works._process(LONG)
 	ok = ok and _at(works, "Handle_brake", grip).z > rest_brake.z + .06 and rest.x > -.40 and rest_brake.x < -1.0
 	_end()
-	return ok or "a handle goes the wrong way"
+	return true if ok else "a handle goes the wrong way"
 
 func test_switches_and_lamps():
 	var made := _game(); var view = made[0].tv; var works: Works = made[1]
@@ -70,7 +70,7 @@ func test_the_displays():
 	train.emergency = true; works._process(LONG)
 	ok = ok and works.desk.screens[0].shown(works.values)[7]
 	_end()
-	return ok or "%s %s" % [drive, loco]
+	return true if ok else "%s %s" % [drive, loco]
 
 ## Driven from the second section the desk stands in that one, and only there; the plain one is hidden only behind it.
 func test_both_sections():

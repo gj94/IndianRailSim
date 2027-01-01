@@ -116,5 +116,9 @@ static func plan(graph, station: Dictionary) -> Dictionary:
 					if island:item.facing_track=true
 					items.append(item)
 		_clear_of_stairs(items,graph,station,detail,span)
+		if detail.has("cut"): # (nobody and nothing where another track takes the floor)
+			var on:=func(item: Dictionary)->bool:return not preload("res://game/station_platform_civil.gd").off_floor(graph,detail,item.s,item.s,2.02+width*.5+item.across-.4)
+			items=items.filter(on)
+			for item: Dictionary in items:item.bags=item.bags.filter(on)
 		out[road]=items
 	return _sheltering(out) if preload("res://game/station_calls.gd").quiet(graph,station) else out

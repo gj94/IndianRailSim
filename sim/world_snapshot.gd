@@ -111,7 +111,7 @@ static func capture(w: RailWorld, session: Dictionary = {}, cache = null) -> Dic
 		world=_world_fields(w,cache),trains=trains,switches=switches,dispatcher=fields(w.dispatcher(),DISPATCH),
 		future=fields(w.dispatcher().future_clearances,FUTURE),session=session.duplicate(true)}
 	# Optional extension: original Classic checkpoints remain byte-identical.
-	if w.dispatcher().predictive.enabled:result.predictive=w.dispatcher().predictive.checkpoint()
+	if w.dispatcher().predictive.enabled:result.predictive=w.dispatcher().predictive.checkpoint(not w.dispatcher()._cycle.is_empty())
 	if w.scenery.get("boundary_network",false):result.boundary_network=true
 	if w.disruptions!=null:result.disruptions=w.disruptions.checkpoint()
 	# Optional extension: when services next enter (RailWorld.step asks once a second). Without it a

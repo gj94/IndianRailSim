@@ -52,10 +52,10 @@ func test_the_car_hands_its_casting_over_and_keeps_its_doorways() -> Variant:
 			if material is ShaderMaterial and material.shader.code.contains("TIME"): out = "%s moves with the time" % mesh.name
 	node.free()
 	if out is String: return out
-	return open > 0 or "no doorway opens in the shadow"
+	return true if open > 0 else "no doorway opens in the shadow"
 
 func test_the_file_is_what_the_models_give() -> Variant:
 	var kept := Shadows.kept("ir_demu_dpc")
 	if kept.is_empty(): return true
 	var car := _car("ir_demu_dpc"); var made := Shadows.make(car[0]); car[0].free()
-	return var_to_bytes(made) == var_to_bytes(kept) or "the DEMU's shadow meshes are not those of its model"
+	return true if var_to_bytes(made) == var_to_bytes(kept) else "the DEMU's shadow meshes are not those of its model"

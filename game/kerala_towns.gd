@@ -26,7 +26,13 @@ const NEW_TOWNS := {"CBE":1.0,"PTJ":.62,"MDKI":.45,"ETMD":.28,"WRA":.32,"KJKD":.
 	"MDU":1.0,"TEN":.9,"DG":.75,"VPT":.6,"CVP":.6,"SRT":.5,"TMQ":.45,"TDN":.55,"MP":.45,"TYT":.6,"PCO":.55,"MES":.7,
 	"KON":.45,"VLY":.42,"SDN":.35,"VDP":.35,"AAY":.3,"NNN":.3,"KDU":.3,"MEJ":.25,"KQN":.28,
 	# Palakkad - Pollachi - Palani: market towns and a temple town.
-	"PGTN":.6,"POY":.72,"UDT":.6,"PLNI":.65,"ODC":.45,"KLGD":.35,"PDGM":.3,"CNV":.35,"MDKM":.3}
+	"PGTN":.6,"POY":.72,"UDT":.6,"PLNI":.65,"ODC":.45,"KLGD":.35,"PDGM":.3,"CNV":.35,"MDKM":.3,
+	# Trichy - Villupuram - Chennai: a city, market towns, and from Guduvancheri on one city to the Beach.
+	"TPJ":.95,"GOC":.6,"TPE":.75,"TPTN":.9,"SRGM":.7,"MPA":.55,"LLI":.45,"ALU":.5,"VRI":.55,"VRT":.5,"ULU":.45,"VM":.7,"PNDM":.35,
+	"PMB":.3,"KKPM":.35,"UKV":.35,"BXS":.3,"VDM":.35,"TMV":.55,"MLMR":.4,"MMK":.45,"ACK":.35,"VVN":.35,"KGZ":.3,"CGL":.65,"SKL":.45,
+	"MMNK":.55,"CTM":.45,"POTI":.5,"GI":.6,"UPM":.55,"VDR":.6,"PRGL":.7,"TBM":.85,"TBMS":.8,"CMP":.85,"PV":.85,"TLM":.6,"MN":.65,
+	"PZA":.85,"STM":.8,"GDY":.9,"SP":.95,"MBM":1.0,"XMBM":1.0,"MKK":1.0,"NBK":1.0,"MSC":1.0,"MS":1.0,"XMS":1.0,"MPK":1.0,"MSF":1.0,
+	"MSB":1.0}
 const MAJOR := .42
 const HALT := .2
 ## Least town weight at which a road of each class carries a shop row.

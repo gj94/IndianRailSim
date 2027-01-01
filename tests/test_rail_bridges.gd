@@ -7,7 +7,7 @@ const GeoMesh := preload("res://game/geographic_mesh.gd")
 static var _made: Array = []
 static func _world() -> Array:
 	var Kerala := preload("res://sim/layouts/kerala_coast.gd")
-	Kerala.todays_railway(false)
+	Kerala.todays_railway(false); Kerala.chennai_line = false # (with that line on, by its own tables: test_chennai_works.gd)
 	if _made.is_empty():
 		var w = Kerala.build(true)
 		var geo = preload("res://game/geographic_data.gd").new(w.scenery.route)

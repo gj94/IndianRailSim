@@ -67,16 +67,16 @@ static var _sites_lock:=Mutex.new()
 ## Sites in cells: Vector2i -> [{point: Vector2, road: Vector2, half: float (road half width), row}].
 static func site_cells() -> Dictionary:
 	_sites_lock.lock()
+	const Tables:=preload("res://game/scenery_tables.gd")
 	var path:=preload("res://game/level_crossing_view.gd").sites_path()
-	if _sites_from!=path:
-		_sites_from=path;_sites={}
-		var data=JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-		if data is Dictionary:
-			for row: Dictionary in data.get("crossings",[]):
-				var p:=Vector2(row.point[0],row.point[2])
-				var key:=Vector2i(floori(p.x/SITE_CELL),floori(p.y/SITE_CELL))
-				if not _sites.has(key):_sites[key]=[]
-				_sites[key].append({point=p,road=Vector2(row.road[0],row.road[1]).normalized(),half=float(row.width)*.5,row=row})
+	var from:=path+("+" if Tables.on() else "")
+	if _sites_from!=from:
+		_sites_from=from;_sites={}
+		for row: Dictionary in Tables.gates(path):
+			var p:=Vector2(row.point[0],row.point[2])
+			var key:=Vector2i(floori(p.x/SITE_CELL),floori(p.y/SITE_CELL))
+			if not _sites.has(key):_sites[key]=[]
+			_sites[key].append({point=p,road=Vector2(row.road[0],row.road[1]).normalized(),half=float(row.width)*.5,row=row})
 	var found:=_sites
 	_sites_lock.unlock()
 	return found

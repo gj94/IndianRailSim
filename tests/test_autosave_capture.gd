@@ -1,5 +1,7 @@
 extends RefCounted
 ## A save's capture on several threads with copies kept ahead (game/autosave_capture.gd) is the simulation's own, byte for byte.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_capture_is_not_touched_by_what_happens_after_it", "test_a_save_is_whole_while_the_railway_runs_on_and_when_the_player_leaves", "test_another_railway_starts_afresh", "test_doors_worked_by_hand_and_changes_no_setter_sees", "test_equal_to_a_full_capture_as_the_day_runs", "test_every_optional_part_is_in_it"]
 const Times := preload("res://persistence/railway_times.gd")
 const Snapshot := preload("res://sim/world_snapshot.gd")
 const Capture := preload("res://game/autosave_capture.gd")
@@ -73,7 +75,7 @@ func test_another_railway_starts_afresh():
 
 ## capture()'s own text, and what it leans on. When the simulation saves something new or in another way, this turns red before a
 ## save can lose it: bring game/autosave_capture.gd in line, compare with tools/soak_autosave_capture.gd, then note the new sum here.
-const CAPTURE_TEXT := "fe0bc3d47a8728ecd8cc970100d66f954acd63da12b3c392827c7df6bea8926c"
+const CAPTURE_TEXT := "d3f89b153633c8c70cfdf8b6a742f32028706aa15c056c8d09666929e0190141"
 func test_the_simulations_own_capture_is_the_one_this_was_written_for():
 	var text := FileAccess.get_file_as_string("res://sim/world_snapshot.gd").replace("\r", "")
 	var parts := ""

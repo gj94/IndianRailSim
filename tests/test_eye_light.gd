@@ -32,7 +32,7 @@ func test_the_day_brings_no_jump():
 		if absf(e-last)>.05:return "%.3f at minute %d" % [e-last,m]
 		last=e
 	var dawn:=_at(Daylight.sample(6.25*3600.0),true,0)
-	return dawn>.35 or "at 06:15 the land stays black: %.2f" % dawn
+	return true if dawn>.35 else "at 06:15 the land stays black: %.2f" % dawn
 
 func test_fast_into_the_light_slow_into_the_dark():
 	var out:=.5;var into:=0.0

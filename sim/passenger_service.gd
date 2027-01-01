@@ -2,7 +2,18 @@ extends RefCounted
 ## Deterministic passenger journeys; independent of scene residency and frame rate.
 const Stock := preload("res://sim/stock/ported_stock.gd")
 const Berth := preload("res://sim/berth_clearance.gd")
-const CAPACITY := {"ir_tejas_cc":80,"ir_humsafar_3a":80,"ir_garibrath_3a":80,"ir_antyodaya_gs":80,"ir_vistadome":44,"ir_ddeck":50,"ir_emu_dmc":18,"ir_memu_dmc":18,"ir_demu_dpc":14,"icf_1a":18,"icf_2a":46,"icf_3a":64,"icf_2s":108,"icf_cc":73,"icf_sl":72,"icf_gs":108,"lhb_1a":24,"lhb_2a":52,"lhb_3a":72,"lhb_2s":102,"lhb_cc":78,"lhb_sl":80,"lhb_gs":100,"vb_dtc":44,"vb_mc":78,"vb_mc2":78,"vb_tc_cc":78,"vb_tc_ec":52,"vb_ndtc_ec":52,"vb_ndtc_ec2":52,"ab2_sl":80,"ab2_gs":80,"ab2_slrd":8}
+const CAPACITY := {"ir_tejas_cc":80,"ir_humsafar_3a":80,"ir_garibrath_3a":80,"ir_antyodaya_gs":80,"ir_vistadome":44,"ir_ddeck":50,"ir_emu_dmc":18,"ir_chn_dmc":76,"ir_chn_tc":108,"ir_chn_tl":108,"ir_memu_dmc":18,"ir_demu_dpc":14,"icf_1a":18,"icf_2a":46,"icf_3a":64,"icf_2s":108,"icf_cc":73,"icf_sl":72,"icf_gs":108,"lhb_1a":24,"lhb_2a":52,"lhb_3a":72,"lhb_2s":102,"lhb_cc":78,"lhb_sl":80,"lhb_gs":100,"vb_dtc":44,"vb_mc":78,"vb_mc2":78,"vb_tc_cc":78,"vb_tc_ec":52,"vb_ndtc_ec":52,"vb_ndtc_ec2":52,"ab2_sl":80,"ab2_gs":80,"ab2_slrd":8}
+## How people get through the doors of a coach, by its model. `seats`: how many seats use each doorway of a side, in the order
+## of the model's seats and from its last doorway to its first; empty: two doorways, taken in turn. `walk`: seconds from the
+## seat to the platform, or the other way. `apart`: seconds between two people at one doorway. `turn`: seconds from the last
+## alighter's turn until the first boarder sets out.
+const TWO_DOORS := {seats=[],walk=22.0,apart=1.2,turn=22.0}
+## The Chennai suburban coaches (docs/chennai/emu.md "Doors and halts"): doorways 1.25 m wide, each used from the seats nearest
+## to it, so 12 s is an easy walk. Two abreast, at half the time apart. The first boarder comes to the doorway as the last alighter
+## leaves it (ALIGHT_AT_DOOR, BOARD_AT_DOOR and the tenth of the walk that the doorway takes).
+const SUBURBAN_MOTOR := {seats=[48,28],walk=12.0,apart=.6,turn=6.0}
+const SUBURBAN_TRAILER := {seats=[36,24,24,24],walk=12.0,apart=.6,turn=6.0}
+const DOORS := {"ir_chn_dmc":SUBURBAN_MOTOR,"ir_chn_tc":SUBURBAN_TRAILER,"ir_chn_tl":SUBURBAN_TRAILER}
 const OPEN_SECONDS := 3.0
 const CLOSE_SECONDS := 3.0
 ## Phases with doors open or opening (constant, not a literal on every check).
@@ -13,7 +24,7 @@ const DEPOT_PHASES := ["working","stabled"]
 ## a call counts as served once they have been open this long (seconds, summed
 ## over every opening at the call). Every other train is untouched by this.
 const MIN_DOORS_OPEN := 20.0
-## Where along an exchange walk the doorway is (fraction of the 22 s): an
+## Where along an exchange walk the doorway is (fraction of its time): an
 ## alighter reaches it 65% of the way, a boarder 25% (the walk game/passenger_crowd.gd
 ## draws). Closing the doors lets through only those already at or past it.
 const ALIGHT_AT_DOOR := .65
@@ -132,15 +143,16 @@ static func _index_events(t: Train, events: Array) -> void:
 	var lane_of:={}
 	var lanes: Array=[]
 	var last_begin: Array=[]
+	var last_end: Array=[]
 	var ordered:=true
 	for i in events.size():
 		var e: Dictionary=events[i]
-		var key: int=int(e.car)*2+int(e.door)
+		var key: int=int(e.car)*8+int(e.door)
 		var lane: int=lane_of.get(key,-1)
 		if lane<0:
-			lane=lanes.size();lane_of[key]=lane;lanes.append([]);last_begin.append(-INF)
-		if e.begin<last_begin[lane] or not is_equal_approx(e.end-e.begin,22.0):ordered=false
-		last_begin[lane]=e.begin
+			lane=lanes.size();lane_of[key]=lane;lanes.append([]);last_begin.append(-INF);last_end.append(-INF)
+		if e.begin<last_begin[lane] or e.end<last_end[lane]:ordered=false
+		last_begin[lane]=e.begin;last_end[lane]=e.end
 		lanes[lane].append(i)
 	t.passenger_lanes=lanes if ordered else []
 	t.passenger_begun=[];t.passenger_ended=[]
@@ -153,6 +165,14 @@ static func _destination(rng: RandomNumberGenerator, call: int, calls: int) -> i
 	# Local journeys dominate the stopping service; some riders stay to terminus.
 	if rng.randf()<.22:return calls-1
 	return mini(calls-1,call+1+floori(-log(maxf(.000001,1.0-rng.randf()))*2.4))
+
+## The doorway a seat's passenger uses, counted from the first of a side.
+static func door_of(doors: Dictionary, seat: int) -> int:
+	if doors.seats.is_empty():return seat%2
+	var door: int=doors.seats.size()-1
+	while door>0 and seat>=doors.seats[doors.seats.size()-1-door]:
+		seat-=doors.seats[doors.seats.size()-1-door];door-=1
+	return door
 
 static func platform_at(w, road: String) -> Dictionary:
 	for st in w.stations:
@@ -171,30 +191,31 @@ static func _begin(t: Train, call: int, calls: int, platform: Dictionary, waitin
 	var rng:=RandomNumberGenerator.new();rng.seed=t.id.hash()+call*7907+919
 	for car in p.cars.size():
 		var c: Dictionary=p.cars[car]
-		var queue:=[OPEN_SECONDS,OPEN_SECONDS]
+		var doors: Dictionary=DOORS.get(c.model,TWO_DOORS)
+		var queue:=[];queue.resize(maxi(2,doors.seats.size()));queue.fill(OPEN_SECONDS)
 		var available:=[]
 		for seat in c.seats.size():
 			if c.seats[seat]>=0 and (c.seats[seat]<=call or call==calls-1):
-				var door: int=seat%2
-				# Each coach has two independent end-door queues. Allow time to
+				var door:=door_of(doors,seat)
+				# Each doorway has a queue of its own. Allow time to
 				# reach the vestibule before passing its threshold.
-				var begin: float=queue[door];var end:=begin+22.0
+				var begin: float=queue[door];var end: float=begin+doors.walk
 				p.events.append({kind="alight",car=car,seat=seat,door=door,begin=begin,end=end,id=c.ids[seat],destination=-1,state=0})
-				queue[door]+=1.2
+				queue[door]+=doors.apart
 				available.append(seat)
 			elif c.seats[seat]<0:available.append(seat)
 		if call<calls-1:
-			# Board after the last alighter has crossed; initial and intermediate
+			# Board after the last alighter is through; initial and intermediate
 			# demand differs, with more passengers at major stations.
 			var demand:=mini(available.size(),rng.randi_range(5,14) if call>0 else rng.randi_range(8,20))
 			if platform.major:demand=mini(available.size(),demand+4)
 			if not waiting.is_empty():demand=mini(demand,waiting[car])
-			for door in 2:queue[door]+=22.0 if queue[door]>OPEN_SECONDS else 0.0
+			for door in queue.size():queue[door]+=doors.turn if queue[door]>OPEN_SECONDS else 0.0
 			for i in demand:
-				var at:=rng.randi_range(0,available.size()-1);var seat: int=available.pop_at(at);var door: int=seat%2
-				var begin: float=queue[door];var end:=begin+22.0
+				var at:=rng.randi_range(0,available.size()-1);var seat: int=available.pop_at(at);var door:=door_of(doors,seat)
+				var begin: float=queue[door];var end: float=begin+doors.walk
 				p.events.append({kind="board",car=car,seat=seat,door=door,begin=begin,end=end,id=p.serial,destination=_destination(rng,call,calls),state=0})
-				p.serial+=1;queue[door]+=1.2
+				p.serial+=1;queue[door]+=doors.apart
 	for e in p.events:p.duration=maxf(p.duration,e.end+CLOSE_SECONDS)
 
 static func _cancel(p: Dictionary) -> void:

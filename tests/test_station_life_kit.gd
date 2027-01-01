@@ -13,6 +13,9 @@ func _w() -> RailWorld:
 		K.todays_railway(false)
 		_world = K.build(true)
 		K.todays_railway(true)
+	# (What is an island on the railway into Chennai is asked of its switch too: it stays as the variable says. Each time, not only
+	# when the railway is built: the runner puts the switch out before every test.)
+	preload("res://sim/layouts/kerala_coast.gd").chennai_line = OS.get_environment("TRAIN_GAME_CHENNAI_LINE") != "0"
 	return _world
 
 func _faces(every := 1) -> Array:

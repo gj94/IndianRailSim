@@ -10,6 +10,7 @@ extends RefCounted
 ## The node faces the approaching train: local -Z towards it, local +X to the driver's left
 ## (game/world_view.gd builds it with Basis.looking_at(-forward)), y up from the graph's track
 ## reference (the rail top is 0.5 m above it).
+const Words := preload("res://game/label_words.gd")
 const SignalAsset := preload("res://game/signal_asset.gd")
 const Place := preload("res://game/signal_post_place.gd")
 const PlateShader := preload("res://game/shaders/speed_board_plate.gdshader")
@@ -123,8 +124,8 @@ static func _number_plate(node: Node3D, y: float, name: String) -> void:
 	var plate := MeshInstance3D.new(); plate.mesh = _plate_box; plate.material_override = _plate_material
 	plate.position = Vector3(0, y, -.13); node.add_child(plate)
 	var label := Label3D.new()
-	label.text = name; label.font_size = 48; label.pixel_size = .002
-	label.modulate = Color("151b1b"); label.outline_size = 0
+	Words.put(label,&"text",name); Words.put(label,&"font_size",48); Words.put(label,&"pixel_size",.002)
+	Words.put(label,&"modulate",Color("151b1b")); Words.put(label,&"outline_size",0)
 	label.rotation.y = PI; label.position = Vector3(0, y, -.16)
 	node.add_child(label)
 

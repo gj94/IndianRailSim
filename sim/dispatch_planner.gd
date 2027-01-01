@@ -5,6 +5,7 @@ const Resources := preload("res://sim/dispatch_resources.gd")
 const Precedence := preload("res://sim/precedence.gd")
 const Frames := preload("res://sim/line_frames.gd")
 const Reversal := preload("res://sim/reversal.gd")
+const SideLine := preload("res://sim/side_line.gd")
 const MAX_EXIT_LOOKAHEAD := 8
 ## How far ahead (s) a higher-category opposing train is protected on a single line.
 const HIGHER_HORIZON := 900.0
@@ -175,6 +176,7 @@ func warm(w) -> void:
 		for row: Array in _ends_by_station(w).get(st.code, []):Berths.arrival_direction(w, st, row[0], row[2])
 		var part: Dictionary = way_out._part(w, self, st.code)
 		if not part.is_empty():_mask(w, "part|" + str(part.key), part.stations.keys(), part.sections.keys())
+	preload("res://sim/yard_turn.gd").warm(w)
 	if was_new and w._route_distances != null:w._route_distances.cache.clear()
 
 ## The same tables for another planner of the same railway (future_clearance.gd's).
@@ -207,6 +209,8 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 	var flexible_terminal: bool=w.scenery.get("geographic",false) and booked_station.get("platform_details",{}).get(stop.block,{}).get("platform_width",0)>0
 	var options: Array = w.route_options(signal_id)
 	_siblings = options; _siblings_at = signal_id
+	# (A third line beside the double line, worked both ways: sim/side_line.gd.)
+	var beside: bool = w.dispatcher().rules.get("third_line", true) and SideLine.any(w)
 	var preferred: Dictionary = Policy.choose_platform(w, t, options, stop, signal_id)
 	# The booked call's station code, read once (perf, exact: the walk below asked
 	# Policy.station for it again for every option; `stop` is not written in it).
@@ -255,7 +259,7 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 		if is_inf(distance): reason = "Cannot reach next call: " + stop.name
 		elif not leads: reason = "That way to %s is %.0f km, round the map" % [stop.name, distance / 1000.0]
 		var following_index: int=t.timetable.index+(1 if t.timetable.at_stop else 0)+1
-		if stopping and following_index>=t.timetable.stops.size() and not preload("res://sim/depot_workings.gd").terminal_road_compatible(w,st,last.edge,last.dir,option.edges):
+		if stopping and following_index>=t.timetable.stops.size() and not preload("res://sim/turnround.gd").ends_on(w,t,st,last.edge,last.dir,option.edges):
 			reason="Terminal platform must preserve the outgoing running line for depot clearance"
 		if stopping and following_index<t.timetable.stops.size():
 			var following: Dictionary=t.timetable.stops[following_index]
@@ -267,6 +271,7 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 				# An empty rake waits for one of the roads that do; its reason says so (several
 				# lines only: the new day's audits read "cannot reach" as a wrong road taken).
 				reason=("Empty rake from the depot waits for a platform that leads to " if t.depot.get("phase","")=="positioning" and _network(w) else "Road cannot reach following call: ")+following.name
+		if beside and reason.is_empty(): reason = SideLine.strays(w, t, option, options, stop)
 		# A call booked on the real platforms (`platforms`): another road only when
 		# none of them can be had soon (each holds a train standing there).
 		# (Nor the road a planned crossing has promised it: refused its booked road by the plan and
@@ -274,6 +279,7 @@ func candidates(w, t: Train, signal_id: String, platform: String = "") -> Array:
 		if stopping and reason.is_empty() and stop.has("platforms") and not (promised==last.edge and w.dispatcher().rules.get("plan_platform",false)) and not Policy.real_platform(st,last.edge,stop.platforms) and not (preferred.get("off_main",false) and preferred.option.destination==option.destination) and _booked_platform_ahead(w,t,st,stop,options):
 			reason="Waiting for a booked platform (PF %s)" % ", ".join(stop.platforms.map(func(n):return str(n)))
 		cost += distance * .00001
+		if beside: cost += SideLine.cost(w, self, t, option)
 		if starts.has(last.edge) and last.edge != str(stop.block): cost += preload("res://sim/depot_starts.gd").START_COST
 		if not preferred.is_empty() and preferred.option.destination == option.destination:
 			cost -= 1000
@@ -376,11 +382,12 @@ func gate_ahead(w, t: Train, option: Dictionary) -> Dictionary:
 
 ## The route from gate `x` onto its single line that takes t to its first call
 ## beyond the gate, when no route from it that stays off the single line can: {}
-## otherwise (not bound there). Kept per train, gate, call and road.
+## otherwise (not bound there). Kept per train, gate, call and place.
 func _gate_option(w, t: Train, x: String) -> Dictionary:
 	var tt = t.timetable
 	if tt == null or t.path.is_empty(): return {}
-	var key := "%s|%d|%s|%d|%s|%s|%.0f" % [t.id, tt.get_instance_id(), x, tt.index, tt.at_stop, t.path[0].edge, t.head_s]
+	# (The very place of its head, not the metre: a call can lie within it.)
+	var key := [t.id, tt.get_instance_id(), x, tt.index, tt.at_stop, t.path[0].edge, int(t.path[0].dir), t.head_s, tt.stops[mini(tt.index + (1 if tt.at_stop else 0), tt.stops.size() - 1)].block]
 	if _gate_calls.has(key): return _gate_calls[key]
 	if _gate_calls.size() > 512: _gate_calls.clear()
 	var result := {}
@@ -903,11 +910,19 @@ func _adjacent_sections(w, st: Dictionary) -> Array:
 ## out of which its next call beyond st is nearest, when that is no further than
 ## the way from st's own roads (a way that does not take the section is shorter).
 ## "" when its journey ends at st. Kept per train, call and station.
+## So it must not hang on where t is when it is first asked: a railway loaded from a save asks
+## anew. What lies before st and what beyond is measured from the call t made last, not from
+## its head; before its first call a train on st's roads has only calls beyond st. (Of an
+## express running through Madurai East, once its head was past the middle of the road, the
+## answer was "": loaded there, the road it was kept for was given away.)
+## `made`: a call t has just made at st counts as here (way_out.gd: it stands or moves there still).
 var _onward_cache := {}
-func onward_section(w, t: Train, st: Dictionary) -> String:
+func onward_section(w, t: Train, st: Dictionary, made: bool = false) -> String:
 	var tt = t.timetable
 	if tt == null or t.path.is_empty(): return ""
-	var key: String = "%s|%d|%d|%s|%s" % [t.id, tt.get_instance_id(), tt.index, tt.at_stop, st.code]
+	var key: String = "%s|%d|%d|%s|%s" % [t.id, tt.get_instance_id(), tt.index, tt.at_stop, st.code] + ("+" if made else "")
+	key += "|" + str(tt.stops[mini(tt.index + (1 if tt.at_stop else 0), tt.stops.size() - 1)].block)
+	if tt.index == 0 and not tt.at_stop: key += "|%s|%d" % [t.path[0].edge, int(t.path[0].dir)]
 	if _onward_cache.has(key): return _onward_cache[key]
 	if _onward_cache.size() > 2048: _onward_cache.clear()
 	var result := ""
@@ -917,16 +932,20 @@ func onward_section(w, t: Train, st: Dictionary) -> String:
 		var calls_here := -1
 		for i in range(tt.index, tt.stops.size()):
 			if Frames.call_code(tt.stops[i]) == st.code: calls_here = i; break
+		if calls_here < 0 and made and tt.index > 0 and Frames.call_code(tt.stops[tt.index - 1]) == st.code: calls_here = tt.index - 1
 		if calls_here >= 0:
 			if calls_here + 1 < tt.stops.size(): next = tt.stops[calls_here + 1]
 		else:
 			# Not calling here: its first call beyond st.
+			var last: int = tt.index if tt.at_stop else tt.index - 1
+			var from := Reversal.leaving(tt.stops[last]) if last >= 0 else {block = t.path[0].edge, direction = int(t.path[0].dir), s = t.head_s}
 			var to_station := INF
-			for road: String in st.platform_tracks:
+			if last < 0 and t.path.any(func(seg): return seg.edge in st.platform_tracks): to_station = 0.0
+			else: for road: String in st.platform_tracks:
 				for d in [1, -1]:
-					if w.graph.allows(road, d): to_station = minf(to_station, w._stop_distance(t.path[0].edge, t.path[0].dir, t.head_s, {block = road, direction = d, s = w.graph.edges[road].length * .5}, []))
+					if w.graph.allows(road, d): to_station = minf(to_station, w._stop_distance(from.block, from.direction, from.s, {block = road, direction = d, s = w.graph.edges[road].length * .5}, []))
 			for i in range(tt.index + (1 if tt.at_stop else 0), tt.stops.size()):
-				var d: float = w._stop_distance(t.path[0].edge, t.path[0].dir, t.head_s, tt.stops[i], [])
+				var d: float = w._stop_distance(from.block, from.direction, from.s, tt.stops[i], [])
 				if is_finite(d) and d < to_station: continue
 				next = tt.stops[i]
 				break

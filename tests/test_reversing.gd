@@ -6,6 +6,8 @@ extends RefCounted
 ## throat; and on the real layout with the new lines switched on: Kozhikode side
 ## and Nilambur, Thrissur side and Palakkad at Shoranur, north and the Kottayam
 ## line at Ernakulam.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_timetable_without_reversals_is_untouched"]
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Frames := preload("res://sim/line_frames.gd")
 const Trial := preload("res://sim/trial_services.gd")
@@ -312,6 +314,9 @@ func test_a_timetable_without_reversals_is_untouched():
 	var text := FileAccess.get_file_as_string("res://art/timetables/kerala-round-the-clock.json")
 	var data = JSON.parse_string(text)
 	data.services = data.services.filter(func(s): return not s.stops.any(func(c): return c.get("reverse", false)))
+	var left: Array = data.services.map(func(s): return s.id)
+	for s: Dictionary in data.services: # (a rake whose next service has gone with the filter ends its day)
+		if s.has("forms") and not s.forms in left: s.erase("forms")
 	preload("res://sim/layouts/kerala_coast.gd").todays_railway(false)
 	var built := Pack.build(data)
 	preload("res://sim/layouts/kerala_coast.gd").todays_railway()

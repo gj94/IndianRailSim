@@ -71,7 +71,7 @@ func test_the_height_bar_stands_where_a_road_ends_soon():
 	var road := [Vector2(0, -40), Vector2(0, 9)]
 	var out: float = Over._way_out(road, 1, Vector2.ZERO, 1, ring, 20.0)
 	if absf(out - 5) > .6: return "the road leaves the bridge after %.1f m" % out
-	return not Over._walk(road, 1, Vector2.ZERO, 1, out + 2.5).is_empty() or "no room for the bar"
+	return true if not Over._walk(road, 1, Vector2.ZERO, 1, out + 2.5).is_empty() else "no room for the bar"
 
 func test_the_wall_of_a_low_road_stands_on_the_side_of_the_water():
 	var Over := preload("res://game/crossing_dressing_over.gd")

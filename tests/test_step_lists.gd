@@ -1,5 +1,7 @@
 extends RefCounted
 ## The lists a step no longer makes by reading every signal (27 Dec 2026) must be the ones it made.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_route_set_between_steps_is_on_the_list_of_the_next", "test_reserved_roads_are_those_of_every_locked_route", "test_the_mirrors_list_of_routes_is_the_one_read_from_the_signals"]
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Times := preload("res://persistence/railway_times.gd")
 const NativeCore := preload("res://sim/native_core.gd")

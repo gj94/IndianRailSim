@@ -200,7 +200,12 @@ static func network(lines: Array) -> PackedFloat64Array:
 			var start: bool = str(link.end) == "start"
 			var other := int(link.slot)
 			if not present.has(other) or other == k: continue
-			links.append({a = k, b = other, ak = 1.0 if start else 2.0, ap = float(l.base) if start else float(l.base) + float(l.length),
+			if str(link.end) == "point":
+				# A crossover between two lines side by side: from a place on the other axis (`s`) onto
+				# this one at `at`. `own_out`: the way out of this axis through it; `shut`: the way no
+				# train takes over it, "out" of this axis or "in" (kerala_coast.gd _merge_pairs).
+				links.append({a = k, b = other, ak = 0.0, ap = float(link.at), ao = float(link.own_out), bp = float(link.s), bo = float(link.out), shut = str(link.get("shut", ""))})
+			else: links.append({a = k, b = other, ak = 1.0 if start else 2.0, ap = float(l.base) if start else float(l.base) + float(l.length),
 				ao = -1.0 if start else 1.0, bp = float(link.s), bo = float(link.out)})
 			if other not in neighbours[k]: neighbours[k].append(other)
 			if k not in neighbours[other]: neighbours[other].append(k)
@@ -253,6 +258,9 @@ static func network(lines: Array) -> PackedFloat64Array:
 	for link: Dictionary in links:
 		for value: float in [link.bp, link.bp + link.bo * TURN_SLACK]:
 			if value not in thresholds[link.b]: thresholds[link.b].append(value)
+		if link.ak == 0.0:
+			for value: float in [link.ap, link.ap + link.ao * TURN_SLACK]:
+				if value not in thresholds[link.a]: thresholds[link.a].append(value)
 	var ways := _compile_ways(lines, links, routes, slots)
 	# A host observer sees a split leg's positions from its nearer end: the middle
 	# of each leg's stretch is a side threshold on the host.
@@ -300,10 +308,11 @@ static func _compile_ways(lines: Array, links: Array, routes: Dictionary, slots:
 	var runs := []
 	for link: Dictionary in links:
 		if legs.has(link.a) or legs.has(link.b): continue
-		runs.append({a = link.a, p = link.ap, out = link.ao, b = link.b, q = link.bp, run = -link.bo})
-		runs.append({a = link.b, p = link.bp, out = link.bo, b = link.a, q = link.ap, run = -link.ao})
+		runs.append({a = link.a, p = link.ap, out = link.ao, b = link.b, q = link.bp, run = -link.bo, shut = link.get("shut", "") == "out"})
+		runs.append({a = link.b, p = link.bp, out = link.bo, b = link.a, q = link.ap, run = -link.ao, shut = link.get("shut", "") == "in"})
 	var found := {}
 	for i in runs.size():
+		if runs[i].shut: continue
 		# Shortest from leaving through run i to arriving through every other.
 		var cost := []; cost.resize(runs.size()); cost.fill(INF)
 		var done := {}
@@ -316,7 +325,7 @@ static func _compile_ways(lines: Array, links: Array, routes: Dictionary, slots:
 			done[u] = true
 			for k in runs.size():
 				# On along the axis reached, never back through the same link.
-				if done.has(k) or runs[k].a != runs[u].b or runs[k].out != runs[u].run or (k ^ 1) == u: continue
+				if done.has(k) or runs[k].shut or runs[k].a != runs[u].b or runs[k].out != runs[u].run or (k ^ 1) == u: continue
 				var on: float = (runs[k].p - runs[u].q) * runs[k].out
 				if on < -TURN_SLACK: continue
 				cost[k] = minf(cost[k], cost[u] + absf(on))

@@ -42,6 +42,47 @@ Changes in `game/`, pictures and sounds do no harm to the day. If `sim/` or the 
 
 26 words were missing in Malayalam, Hindi or Tamil and are written now (24 entries in `tools/announcements/texts.py`). **Nobody who speaks the languages has read or heard them.**
 
+**34 more for the 917-train day into Chennai** (31 December 2026), written the same way and also **read and heard by nobody who speaks the languages**. "Not sure" names the languages whose spelling most needs a look:
+
+| Word | Malayalam | Hindi | Tamil | Not sure |
+|---|---|---|---|---|
+| Aluva | ആലുവ | आलुवा | ஆலுவா |  |
+| Arakkonam | ആരക്കോണം | अरक्कोणम | அரக்கோணம் | Malayalam |
+| Ariyalur | അരിയലൂർ | अरियलूर | அரியலூர் | Malayalam |
+| Beach | ബീച്ച് | बीच | கடற்கரை |  |
+| Boat | ബോട്ട് | बोट | போட் | Tamil |
+| Chalakudi | ചാലക്കുടി | चालकुडी | சாலக்குடி | Hindi |
+| Chengalpattu | ചെങ്കൽപട്ട് | चेंगलपट्टु | செங்கல்பட்டு | Malayalam |
+| Chengannur | ചെങ്ങന്നൂർ | चेंगन्नूर | செங்கன்னூர் | Tamil |
+| Cholan | ചോളൻ | चोलन | சோழன் | Malayalam, Hindi |
+| EMU | ഇ എം യു | ई एम यू | இ எம் யூ | Malayalam, Hindi, Tamil |
+| Empty | ഒഴിഞ്ഞ | खाली | காலி | Malayalam, Hindi, Tamil |
+| Ernakulam | എറണാകുളം | एर्णाकुलम | எர்ணாகுளம் |  |
+| Guduvancheri | ഗുഡുവാഞ്ചേരി | गुडुवांचेरी | கூடுவாஞ்சேரி | Malayalam, Hindi |
+| Idappally | ഇടപ്പള്ളി | इडप्पल्ली | இடப்பள்ளி | Tamil |
+| Kanchipuram | കാഞ്ചീപുരം | कांचीपुरम | காஞ்சிபுரம் |  |
+| Karaikkudi | കാരൈക്കുടി | कारैक्कुडी | காரைக்குடி | Malayalam |
+| Kovilpatti | കോവിൽപ്പട്ടി | कोविलपट्टी | கோவில்பட்டி |  |
+| Kuttippuram | കുറ്റിപ്പുറം | कुट्टिप्पुरम | குற்றிப்புரம் | Tamil |
+| Local | ലോക്കൽ | लोकल | லோக்கல் | Tamil |
+| Mannai | മന്നൈ | मन्नै | மன்னை | Malayalam, Hindi |
+| Mannargudi | മന്നാർഗുഡി | मन्नारगुडी | மன்னார்குடி | Malayalam |
+| Melmaruvattur | മേൽമരുവത്തൂർ | मेलमरुवत्तूर | மேல்மருவத்தூர் |  |
+| Pallavan | പല്ലവൻ | पल्लवन | பல்லவன் |  |
+| Rockfort | റോക്ക്ഫോർട്ട് | रॉकफोर्ट | மலைக்கோட்டை | Malayalam |
+| Salem | സേലം | सेलम | சேலம் |  |
+| Sethu | സേതു | सेतु | சேது |  |
+| Thanjavur | തഞ്ചാവൂർ | तंजावुर | தஞ்சாவூர் |  |
+| Tindivanam | തിണ്ടിവനം | तिंडिवनम | திண்டிவனம் | Malayalam |
+| Tirumalpur | തിരുമാൽപൂർ | तिरुमालपुर | திருமால்பூர் | Malayalam |
+| Tiruppadiripuliyur | തിരുപ്പാതിരിപ്പുലിയൂർ | तिरुप्पादिरिपुलियूर | திருப்பாதிரிப்புலியூர் | Malayalam, Hindi |
+| Uzhavan | ഉഴവൻ | उळवन | உழவன் | Malayalam, Hindi |
+| Villupuram | വില്ലുപുരം | विल्लुपुरम | விழுப்புரம் | Hindi |
+| Virudhunagar | വിരുദുനഗർ | विरुदुनगर | விருதுநகர் | Malayalam |
+| Vriddhachalam | വൃദ്ധാചലം | वृद्धाचलम | விருத்தாசலம் |  |
+
+"Beach" is said கடற்கரை in Tamil and "Rockfort" மலைக்கோட்டை, as the places are called there; "EMU" is spelled out; "Empty" (an empty rake's run) is translated.
+
 ## Saved games
 
 - **Saves from R134, R135 and R136 still load** (R136 changed neither the map nor the format; tried with states of R134's day). Same map, same format. Such a save goes on **with its own 582 trains**, not with the new timetable. Tried without a screen: three saved states of the old day (08:20, 12:30, 18:30)

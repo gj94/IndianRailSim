@@ -62,4 +62,4 @@ func test_manual_stop_counts_anywhere_the_whole_train_is_on_the_platform():
 	var beyond: Array=results[3] if dir==1 else results[2]
 	if not results[0][0] or not results[1][0]:return "Whole train on the platform not counted %s" % [results]
 	if short[0] or short[1]:return "Short of the platform counted or missed %s" % [short]
-	return (not beyond[0] and beyond[1]) or "Beyond the platform %s" % [beyond]
+	return true if (not beyond[0] and beyond[1]) else "Beyond the platform %s" % [beyond]

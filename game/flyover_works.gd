@@ -29,7 +29,7 @@ static func works() -> Array:
 	_lock.lock()
 	if not _loaded:
 		var data = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
-		_take(data.works if data is Dictionary else [])
+		_take((data.works if data is Dictionary else []) + preload("res://game/scenery_tables.gd").more(FILE).get("works", []))
 		_loaded = true
 	_lock.unlock()
 	return _works

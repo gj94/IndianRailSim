@@ -2,6 +2,8 @@ extends RefCounted
 ## A station no train of the loaded day calls at is open but quiet, one with calls is exactly
 ## as it always was, even hours before its next train (game/station_calls.gd,
 ## docs/platform-life.md). Which is which comes from the day's timetable.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_new_train_brings_the_people", "test_a_quiet_station_has_its_staff_and_no_crowd", "test_a_station_hours_from_its_next_train_keeps_its_people", "test_a_station_with_calls_is_exactly_as_it_was", "test_nothing_is_announced_where_nothing_calls", "test_the_timetable_says_who_is_quiet"]
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Calls := preload("res://game/station_calls.gd")
 const Crowd := preload("res://game/platform_crowd_plan.gd")

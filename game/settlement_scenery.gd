@@ -1,5 +1,6 @@
 extends RefCounted
 ## Streets and original architecture follow the deterministic land-use plan.
+const Words := preload("res://game/label_words.gd")
 const Geometry:=preload("res://game/scenery_geometry.gd")
 const SHOPS:=["KAVERI STORES","SARAVANA TEA","RAJA CYCLES","AMMAN TEXTILES","SRI RAM MEDICALS","DEVI ELECTRICALS","GOPAL PROVISIONS","KUMAR HARDWARE","ANNAPOORNA HOTEL","SELVI TAILORS"]
 const TAMIL:=["காவேரி மளிகை","சரவணா தேநீர்","ராஜா சைக்கிள்ஸ்","அம்மன் ஜவுளி","மருந்தகம்","மின்சாதனங்கள்","மளிகைக் கடை","வன்பொருள் கடை","அன்னபூர்ணா உணவகம்","செல்வி தையலகம்"]
@@ -149,12 +150,12 @@ func _plot_detail(item: Dictionary,index: int) -> void:
 			geometry.road(front+basis*Vector3(0,.13,0),front+basis*Vector3(0,.13,-3.0),2.0,materials.paving)
 func _text(content: String,p: Vector3,size: float,colour: Color,angle: float) -> void:
 	var label:=Label3D.new()
-	label.text=content
-	label.font=font
-	label.font_size=72
-	label.pixel_size=size/72.0
-	label.outline_size=0
-	label.modulate=colour
+	Words.put(label,&"text",content)
+	Words.put(label,&"font",font)
+	Words.put(label,&"font_size",72)
+	Words.put(label,&"pixel_size",size/72.0)
+	Words.put(label,&"outline_size",0)
+	Words.put(label,&"modulate",colour)
 	label.position=p
 	label.rotation.y=angle
 	label.visibility_range_end=220

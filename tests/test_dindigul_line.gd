@@ -12,9 +12,10 @@ const Boundary := preload("res://sim/boundary_services.gd")
 const Network := preload("res://tools/tt_builder/check/network.gd")
 static var _world: RailWorld
 
-## The shipped railway: every further line on, line A and line B among them.
+## The railway of the 733-train day: every further line on, line A and line B among them, but not the
+## one into Chennai, which begins where the portal beyond Tamaraipadi is.
 static func on() -> void:
-	Kerala.todays_railway(false)
+	Kerala.todays_railway(false); Kerala.chennai_line = false
 
 static func off() -> void:
 	Kerala.todays_railway()

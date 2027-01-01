@@ -1,7 +1,10 @@
 extends RefCounted
 ## The trains a custom service can be run with. A fixed list: nothing is put together by the
 ## player. `kmh`: the highest speed it is timed and driven at, as in the running day.
+## `line`: only on the railway with this line (Kerala.switch_on): the suburban EMU is too wide for a railway without
+## the second list of close tracks, which comes with the line into Chennai (sim/fouling.gd).
 const Stock := preload("res://sim/stock/ported_stock.gd")
+const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const LIST := [
 	{id = "lhb", name = "WAP-7 + LHB, 22 coaches", stock = "lhb", rake = "express", kmh = 110, type = "superfast"},
 	{id = "icf", name = "WAP-7 + ICF, 22 coaches", stock = "icf", rake = "express", kmh = 110, type = "mail"},
@@ -24,10 +27,13 @@ const LIST := [
 	{id = "ddeck", name = "Double Decker, 10 coaches", stock = "ddeck", rake = "fixed", kmh = 110, type = "superfast"},
 	{id = "memu3", name = "MEMU, 8 cars", stock = "memu3", rake = "fixed", kmh = 110, type = "local"},
 	{id = "demu", name = "DEMU, 6 cars", stock = "demu", rake = "fixed", kmh = 110, type = "local"},
+	{id = "emu_chn", name = "Chennai suburban EMU, 12 cars", stock = "emu_chn", rake = "fixed", kmh = 100, type = "local", line = "chennai_line"},
 ]
 
+static func offered() -> Array: return LIST.filter(func(row): return not row.has("line") or Kerala.switch_on(row.line))
+
 static func find(id: String) -> Dictionary:
-	for row: Dictionary in LIST:
+	for row: Dictionary in offered():
 		if row.id == id: return row
 	return {}
 

@@ -39,7 +39,7 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3)
 			var inner: float=2.02+face.platform_width+.02-Wall.THICK
 			a+=right_a*(inner+Back.deep(strip,s));b+=right_b*(inner+Back.deep(strip,s_b))
 			var mid: Vector3=(a+b)*.5+origin
-			var open:=absf(s+1.5-gate)<3.0 or preload("res://game/station_walk_front.gd").open_at(world,station,face.edge,face.platform_side,s+1.5) or sites.contains(geo.station_sites,mid.x,mid.z,3)
+			var open:=absf(s+1.5-gate)<3.0 or preload("res://game/station_walk_front.gd").open_at(world,station,face.edge,face.platform_side,s+1.5) or preload("res://game/station_platform_civil.gd").cut_short(world.graph,face,s+1.5) or sites.contains(geo.station_sites,mid.x,mid.z,3)
 			pieces.append({s=s,a=a,b=b,out=(right_a+right_b).normalized(),open=open})
 		var picket: bool=preload("res://game/station_dressing.gd").picket_fenced(station)
 		for i in pieces.size():
@@ -66,7 +66,7 @@ static func building_entrance(world: RailWorld,station: Dictionary,geo=null) -> 
 	if station.get("platform_tracks",[]).is_empty() or preload("res://game/authored_station.gd").available(station.code):return {}
 	var graph: TrackGraph=world.graph
 	# The building's rear (towards the tracks), from its site plan.
-	var plan: Dictionary=preload("res://game/station_precinct_plan.gd").plans(world,station)[0]
+	var plan: Dictionary=preload("res://game/station_building_places.gd").plans(world,station)[0]
 	var centre: Vector3=plan.building
 	var front: Vector3=centre+plan.basis.z*plan.footprint.y*.5
 	var Bands:=preload("res://game/station_platform_bands.gd")

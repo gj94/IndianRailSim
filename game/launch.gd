@@ -17,7 +17,7 @@ const SORTS:=["Departure · earliest first","Average speed · fastest first","Av
 const COUNT_SORTS:=Briefing.COUNT_KEYS
 const STOCK:={icf="WAP-7 + ICF",lhb="WAP-7 + LHB",vb8="Vande Bharat · 8 cars",vb16="Vande Bharat · 16 cars",vb8o="Vande Bharat, orange · 8 cars",vb16o="Vande Bharat, orange · 16 cars",ab2="Amrit Bharat 2.0 · 2 × WAP-5",
 	tejas="Tejas · WAP-5",humsafar="Humsafar · WAP-4",garibrath="Garib Rath · WAP-4",antyodaya="Antyodaya · WDP-4D",ddeck="Double Decker · WDP-4B",
-	memu3="Three-phase MEMU",demu="DEMU",emu="Suburban EMU",lhb_wap4="WAP-4 + LHB",lhb_wap5="WAP-5 + LHB",lhb_wdp4="WDP-4 + LHB",lhb_wdp4b="WDP-4B + LHB",
+	memu3="Three-phase MEMU",demu="DEMU",emu="Suburban EMU",emu_chn="Chennai suburban EMU",lhb_wap4="WAP-4 + LHB",lhb_wap5="WAP-5 + LHB",lhb_wdp4="WDP-4 + LHB",lhb_wdp4b="WDP-4B + LHB",
 	lhb_wdp4d="WDP-4D + LHB",lhb_vista="WDP-4D + LHB + Vistadome",icf_wdm3a="WDM-3A + ICF",icf_wdm3d="WDM-3D + ICF",icf_wag9="WAG-9 + ICF",lhb_wag9="WAG-9 + LHB",
 	wag9="WAG-9 · light engine",wag12="WAG-12B · light engine"}
 const FILTERS:=["All departures","Morning","Afternoon","Evening","Night"]
@@ -669,7 +669,7 @@ func _read_request_now(kind: String,row: Dictionary) -> Dictionary:
 		return result
 	var saved:=store.read_slot(row.slot,row.backup)
 	if not saved.ok:return saved
-	var result:=Snapshot.restore(saved.data.checkpoint)
+	var result: Dictionary=preload("res://persistence/switched_off.gd").explained(Snapshot.restore(saved.data.checkpoint),saved.data.checkpoint)
 	if result.ok:
 		var issue:=preload("res://game/save_validation.gd").check(result.world,result.session)
 		if not issue.is_empty():return Snapshot.error(issue)

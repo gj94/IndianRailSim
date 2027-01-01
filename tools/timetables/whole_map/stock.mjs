@@ -6,9 +6,9 @@ export const stockKind = t => t.cls === 'vb' ? 'vb' : t.t.change_ends ? 'unit' :
 // Per station: how many rakes must stand there at midnight for every start to have one, how many there is room for,
 // and the starts that go out just before the rake that could have worked them comes in: {train, after}.
 export function overnight(w, plans) {
-  const at = new Map();
+  const at = new Map(), on = new Set(plans.map(x => x.tr)); // the two trains of a rake that stays on its platform need no other
   for (const { tr, p } of plans) for (const [x, s, starts] of [[tr.nodes[0], p.stands[0], true], [tr.nodes.at(-1), p.stands.at(-1), false]]) {
-    if ((starts ? tr.entry : tr.exit) || x.S.depot) continue;
+    if ((starts ? tr.entry || (tr.prev && on.has(tr.prev)) : tr.exit || (tr.next && on.has(tr.next))) || x.S.depot) continue;
     const kinds = at.get(x.st) ?? new Map(); at.set(x.st, kinds); const k = stockKind(tr), list = kinds.get(k) ?? []; kinds.set(k, list);
     const turn = (tr.t.change_ends ? BOOK.turnUnit : BOOK.turnLoco), when = starts ? s.dep : s.arr + turn;
     list.push({ starts, tr, t: ((when % DAY) + DAY) % DAY });

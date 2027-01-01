@@ -9,7 +9,12 @@ const LINES := {"": "Kottayam line", "kottayam": "Kottayam line", "palakkad": "P
 	"guruvayur": "Guruvayur line", "shoranur_chord": "Shoranur chord", "ernakulam_chord": "Ernakulam chord",
 	"ernakulam_chord_up": "Ernakulam chord", "dindigul": "Madurai line", "nagercoil_bypass": "Nagercoil bypass",
 	"karur": "Karur line", "manamadurai": "Manamadurai line", "tuticorin": "Tuticorin line",
-	"tiruchendur": "Tiruchendur line", "tenkasi": "Tenkasi line", "pollachi": "Pollachi line", "podanur": "Podanur branch"}
+	"tiruchendur": "Tiruchendur line", "tenkasi": "Tenkasi line", "pollachi": "Pollachi line", "podanur": "Podanur branch",
+	"villupuram": "Trichy line", "chennai": "Chennai line", "beach_suburban": "Chennai suburban line",
+	"ponmalai_third": "Ponmalai third line", "chengalpattu_third": "Chengalpattu third line", "singaperumal_third": "Chengalpattu third line",
+	"guduvancheri_third": "Tambaram third line", "pudukkottai": "Pudukkottai line", "trichy_karur": "Karur line", "thanjavur": "Thanjavur line",
+	"vriddhachalam_salem": "Salem line", "vriddhachalam_cuddalore": "Cuddalore line", "villupuram_cuddalore": "Cuddalore line",
+	"villupuram_katpadi": "Katpadi line", "villupuram_puducherry": "Puducherry line", "chengalpattu_arakkonam": "Arakkonam line"}
 
 static func line_name(id: String) -> String:
 	var name: String = LINES.get(id.get_slice(":", 0), id.get_slice(":", 0).capitalize())
@@ -20,7 +25,9 @@ static func _on(name: String) -> bool:
 
 static func subtitle() -> String:
 	var north := "Kozhikode and Coimbatore" if _on("palakkad_line") else "Kozhikode"
-	return "%s to Nagercoil%s. One living railway." % [north, " and Madurai" if _on("dindigul_line") else ""]
+	var south := " to Nagercoil"
+	if _on("dindigul_line"): south += ", Madurai and Chennai" if _on("chennai_line") else " and Madurai"
+	return north + south + ". One living railway."
 
 static func places() -> Array:
 	var out := ["Kozhikode"]
@@ -28,6 +35,7 @@ static func places() -> Array:
 	if _on("pollachi_line"): out.append("Pollachi")
 	out.append_array(["Shoranur", "Ernakulam", "Kottayam", "Thiruvananthapuram", "Nagercoil"])
 	if _on("dindigul_line"): out.append_array(["Tirunelveli", "Madurai", "Dindigul"])
+	if _on("dindigul_line") and _on("chennai_line"): out.append_array(["Trichy", "Villupuram", "Chennai"])
 	return out
 
 ## The railway of `world` in one sentence.
@@ -45,6 +53,7 @@ static func way(world: RailWorld) -> String:
 	if not more.is_empty(): text += ". Also " + ", ".join(more)
 	more.clear()
 	if built.has("dindigul"): more.append("Nagercoil → Tirunelveli → Virudhunagar → Madurai → Dindigul")
+	if built.has("villupuram"): more.append("Dindigul → Trichy → Villupuram → Chengalpattu → Tambaram → Chennai Egmore and Beach")
 	if built.has("pollachi"): more.append("Palakkad → Pollachi → Palani → Dindigul, with Pollachi → Podanur")
 	if not more.is_empty():
 		text += ". In Tamil Nadu: " + "; ".join(more)

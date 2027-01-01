@@ -48,10 +48,11 @@ export class Railway {
     // Where two trains on two tracks would touch though no points join them (sim/track_fouling.gd): for every edge the
     // places on it, each with its number and side; the other side of the same number must be empty.
     if (!d.fouling) throw new Error('The export has no list of the tracks that foul each other: export the railway again (tools/export_plan_model.gd)');
-    this.foulOn = new Map(); this.foulNames = [];
-    for (const [a, a0, a1, b, b0, b1] of d.fouling) {
+    this.foulOn = new Map(); this.foulNames = []; this.foulWide = [];
+    // (Places of the second list count only if one of the two trains is wide: Fouling.wide, where the line into Chennai is on.)
+    for (const [[a, a0, a1, b, b0, b1], wide] of [...d.fouling.map(r => [r, false]), ...(d.fouling_wide ?? []).map(r => [r, true])]) {
       if (!this.edgeOf.has(a) || !this.edgeOf.has(b)) continue; // a depot track or crossover on no way that is planned
-      const i = this.foulNames.length; this.foulNames.push(`${a}/${b}`);
+      const i = this.foulNames.length; this.foulNames.push(`${a}/${b}`); this.foulWide.push(wide);
       for (const [e, lo, hi, side] of [[a, a0, a1, 0], [b, b0, b1, 1]]) { const k = this.edgeOf.get(e); if (!this.foulOn.has(k)) this.foulOn.set(k, []); this.foulOn.get(k).push({ at: i * 2 + side, lo, hi }); }
     }
     // The graph of stations: [to, metres, link].

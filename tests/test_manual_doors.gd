@@ -96,6 +96,7 @@ func test_alighters_not_yet_at_the_door_stay_aboard_and_get_off_next_call():
 
 func test_open_is_refused_while_moving_or_away_from_a_booked_platform():
 	var w:=fixture();var t: Train=w.trains.PAX
+	Pax.update(w,t,.05) # its passengers are there, as in the game from the first step
 	t.speed=1.0
 	if Pax.open_doors(w,t).ok:return "Opened while moving"
 	t.speed=0;t.timetable.at_stop=false
@@ -104,17 +105,18 @@ func test_open_is_refused_while_moving_or_away_from_a_booked_platform():
 	if Pax.open_doors(w,t).ok:return "Opened without a platform"
 	w.stations[0].platform_details.P.platform_width=5
 	var opened:=Pax.open_doors(w,t)
-	return opened.ok or "Refused at the platform: "+opened.reason
+	return true if opened.ok else "Refused at the platform: "+opened.reason
 
 func test_leaving_without_serving_marks_the_call_not_served():
 	var w:=fixture();var t: Train=w.trains.PAX
 	var tt=t.timetable
+	tt.stops[2].s=1100.0 # the fixture has all three calls in one place: it would arrive at the next at once
 	tt.index=1;tt.at_stop=true;tt.actual_arrivals[0]=0.0;tt.actual_departures[0]=0.0;tt.actual_arrivals[1]=w.clock_seconds()
 	run(w,t,1)
 	tt.observe(t,w.clock_seconds(),true)
 	if not tt.stops[1].get("unserved",false) or tt.row_status(1,w.clock_seconds())!="NOT SERVED":return "Not marked: %s" % tt.row_status(1,w.clock_seconds())
 	var progress:=preload("res://sim/service_progress.gd").snapshot(w,t)
-	return (progress.skipped==1 and progress.completed==1) or "Progress %s" % [progress]
+	return true if (progress.skipped==1 and progress.completed==1) else "Progress %s" % [progress]
 
 func test_a_served_call_departs_normally():
 	var w:=fixture();var t: Train=w.trains.PAX

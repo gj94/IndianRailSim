@@ -1,6 +1,8 @@
 extends RefCounted
 ## The prepared railway (sim/prepared_railway.gd) is the railway the map lays out: field by
 ## field, order included, and a service started on either runs the same.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_service_runs_the_same_on_the_prepared_railway"]
 const Railway := preload("res://sim/prepared_railway.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Times := preload("res://persistence/railway_times.gd")

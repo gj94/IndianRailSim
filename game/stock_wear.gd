@@ -35,7 +35,7 @@ static func age(model: String) -> float:
 	if model.begins_with("lhb_"): return .55
 	if model in ["ir_humsafar_3a", "ir_garibrath_3a", "ir_antyodaya_gs", "ir_ddeck", "ir_vistadome"]: return .55
 	if model.begins_with("icf_"): return .8
-	if model in ["ir_memu_dmc", "ir_demu_dpc", "ir_emu_dmc"] or model.begins_with("memu"): return .8
+	if model in ["ir_memu_dmc", "ir_demu_dpc", "ir_emu_dmc"] or model.begins_with("ir_chn") or model.begins_with("memu"): return .8
 	if model.begins_with("wag"): return 1.0
 	if model.begins_with("ir_wd"): return .85
 	if model == "ir_wap5": return .55

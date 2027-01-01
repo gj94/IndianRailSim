@@ -8,6 +8,7 @@ extends RefCounted
 ## obstacles (platform_navigation.gd) and the crowd plan read the same positions.
 ##
 ## Off switch for GPU comparisons: TRAIN_GAME_NO_STATION_DRESSING=1 draws the R122 look.
+const Words := preload("res://game/label_words.gd")
 static var ON:=OS.get_environment("TRAIN_GAME_NO_STATION_DRESSING")!="1"
 ## How far the station clock hangs from its column's axis, along the platform (across it, it fouled the gauge at narrow platforms).
 const CLOCK_ARM:=.46
@@ -353,12 +354,12 @@ static func end_number_board(batch,root: Node3D,at: Dictionary,toward: Vector3,n
 	for z in [-1,1]:
 		batch.box(UNSHADOWED,centre+face.z*z*.0325,Vector3(.66,.40,.005),Color(.93,.92,.88,.96),face)
 		var label:=Label3D.new()
-		label.text=str(number);label.font_size=96;label.pixel_size=.0034
-		label.modulate=Color(.05,.05,.05);label.outline_size=0
+		Words.put(label,&"text",str(number));Words.put(label,&"font_size",96);Words.put(label,&"pixel_size",.0034)
+		Words.put(label,&"modulate",Color(.05,.05,.05));Words.put(label,&"outline_size",0)
 		label.position=centre+face.z*z*.037
 		label.basis=face*Basis(Vector3.UP,0.0 if z>0 else PI)
 		label.visibility_range_end=140;label.visibility_range_end_margin=20
-		label.shaded=false
+		Words.put(label,&"shaded",false)
 		root.add_child(label)
 
 ## Small, dense dressing (the picket fence) goes into its own surface of the station batch,
@@ -542,14 +543,14 @@ static func fob_board(batch,root: Node3D,base: Vector3,f: Vector3,r: Vector3,dec
 		var b:=Basis(f,Vector3.UP,r*signum)
 		batch.box(UNSHADOWED,at,Vector3(1.6,.50,.03),lin(Color(.93,.76,.12)),b)
 		var label:=Label3D.new()
-		label.font=_font()
-		label.text=("மேம்பாலத்தைப்\nபயன்படுத்தவும்" if _tamil(station) else "മേൽപ്പാലം ഉപയോഗിക്കുക")+"\nUSE FOOT OVER BRIDGE"
-		label.font_size=40;label.pixel_size=.0025;label.line_spacing=-4
-		label.modulate=Color(.05,.05,.05);label.outline_size=0
+		Words.put(label,&"font",_font())
+		Words.put(label,&"text",("மேம்பாலத்தைப்\nபயன்படுத்தவும்" if _tamil(station) else "മേൽപ്പാലം ഉപയോഗിക്കുക")+"\nUSE FOOT OVER BRIDGE")
+		Words.put(label,&"font_size",40);Words.put(label,&"pixel_size",.0025);Words.put(label,&"line_spacing",-4)
+		Words.put(label,&"modulate",Color(.05,.05,.05));Words.put(label,&"outline_size",0)
 		label.position=at+r*signum*.03
 		label.basis=b
 		label.visibility_range_end=90;label.visibility_range_end_margin=10
-		label.shaded=false
+		Words.put(label,&"shaded",false)
 		root.add_child(label)
 
 ## The boards' second language: Tamil in Tamil Nadu, Malayalam elsewhere.
@@ -576,7 +577,7 @@ static func building_wall(batch,root: Node3D,world: RailWorld,station: Dictionar
 	var Building:=preload("res://game/kerala_station_building.gd")
 	var road: String=station.platform_tracks[0]
 	var floor_y: float=world.graph.position(road,preload("res://sim/berth_clearance.gd").heart(world.graph.edges[road])).y+1.26
-	for plan: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world,station):
+	for plan: Dictionary in preload("res://game/station_building_places.gd").plans(world,station):
 		if not Building.replaces(plan.id):continue
 		var kind: String=Building.style(station,plan.id)
 		if kind!="halt" and kind!="roadside":continue
@@ -611,15 +612,15 @@ static func building_wall(batch,root: Node3D,world: RailWorld,station: Dictionar
 			batch.box(UNSHADOWED,board,Vector3(1.5,.42,.03),lin(Color(.93,.92,.86)),basis)
 			batch.box(UNSHADOWED,board-out*.005,Vector3(1.56,.48,.02),lin(Color(.42,.11,.08)),basis)
 			var label:=Label3D.new()
-			label.font=_font()
+			Words.put(label,&"font",_font())
 			# In Tamil Nadu the English alone: the game's data has no Tamil for these words, and
 			# Malayalam is not read there.
-			label.text=names[k][1] if _tamil(station) else names[k][0]+"\n"+names[k][1]
-			label.font_size=32;label.pixel_size=.0036;label.line_spacing=-2
-			label.modulate=Color(.42,.08,.05);label.outline_size=0
+			Words.put(label,&"text",names[k][1] if _tamil(station) else names[k][0]+"\n"+names[k][1])
+			Words.put(label,&"font_size",32);Words.put(label,&"pixel_size",.0036);Words.put(label,&"line_spacing",-2)
+			Words.put(label,&"modulate",Color(.42,.08,.05));Words.put(label,&"outline_size",0)
 			label.position=board+out*.02;label.basis=basis
 			label.visibility_range_end=70;label.visibility_range_end_margin=10
-			label.shaded=true
+			Words.put(label,&"shaded",true)
 			root.add_child(label)
 		if xs.size()>1:
 			var sm: float=xs[1]
@@ -710,13 +711,13 @@ static func platform_end(batch,root: Node3D,world: RailWorld,station: Dictionary
 			batch.box(UNSHADOWED,board+f*dir*.01,Vector3(1.31,.68,.02),lin(Color(.62,.08,.06)),Basis(r,Vector3.UP,-f*dir))
 			batch.beam(UNSHADOWED,post+Vector3.UP*(1.26+2.45),board+r*.62,.05,lin(Color(.86,.86,.84)))
 			var label:=Label3D.new()
-			label.font=_font()
-			label.text=("பயணிகள் தண்டவாளத்தை\nகடக்கக் கூடாது" if _tamil(station) else "യാത്രക്കാർ പാളം\nമുറിച്ചുകടക്കരുത്")+"\nPASSENGERS MUST NOT\nCROSS THE LINES"
-			label.font_size=28;label.pixel_size=.0028 if _tamil(station) else .0036;label.line_spacing=-3
-			label.modulate=Color(.55,.05,.03);label.outline_size=0
+			Words.put(label,&"font",_font())
+			Words.put(label,&"text",("பயணிகள் தண்டவாளத்தை\nகடக்கக் கூடாது" if _tamil(station) else "യാത്രക്കാർ പാളം\nമുറിച്ചുകടക്കരുത്")+"\nPASSENGERS MUST NOT\nCROSS THE LINES")
+			Words.put(label,&"font_size",28);Words.put(label,&"pixel_size",.0028 if _tamil(station) else .0036);Words.put(label,&"line_spacing",-3)
+			Words.put(label,&"modulate",Color(.55,.05,.03));Words.put(label,&"outline_size",0)
 			label.position=board-f*dir*.03;label.basis=Basis(r,Vector3.UP,-f*dir)
 			label.visibility_range_end=80;label.visibility_range_end_margin=10
-			label.shaded=true
+			Words.put(label,&"shaded",true)
 			root.add_child(label)
 		# The trolley path, 1.5 m past the ramp's foot.
 		var s_path: float=s_end+dir*(_ramp_length()+1.8)
@@ -761,12 +762,12 @@ static func stop_markers(batch,root: Node3D,world: RailWorld,face: Dictionary,or
 			var b:=Basis(f*side,Vector3.UP,-r)
 			batch.box(UNSHADOWED,at,Vector3(.46,.38,.004),lin(Color(.92,.74,.10)),b)
 			var label:=Label3D.new()
-			label.text=str(coaches)
-			label.font_size=64;label.pixel_size=.0045
-			label.modulate=Color(.04,.04,.04);label.outline_size=0
+			Words.put(label,&"text",str(coaches))
+			Words.put(label,&"font_size",64);Words.put(label,&"pixel_size",.0045)
+			Words.put(label,&"modulate",Color(.04,.04,.04));Words.put(label,&"outline_size",0)
 			label.position=at-r*.004;label.basis=b
 			label.visibility_range_end=110;label.visibility_range_end_margin=10
-			label.shaded=true
+			Words.put(label,&"shaded",true)
 			root.add_child(label)
 
 ## A ceiling fan hanging .75 m from `top` (a tie beam's underside): down-rod, motor, three

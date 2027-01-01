@@ -1,5 +1,7 @@
 extends RefCounted
 ## The front page's way to a custom service and back (game/launch.gd, docs/custom-service.md).
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_the_loading_thread_starts_it"]
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Services := preload("res://game/custom/services.gd")
 const Days := preload("res://persistence/operating_days.gd")

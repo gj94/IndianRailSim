@@ -109,7 +109,7 @@ class SiteLevel:
 
 func test_split_road_piece_reaches_a_known_crossing():
 	var parts=strip().clip(rectangle(Vector2(12,-20),Vector2(16,20)),Vector3.ZERO,-.53,-.06,Vector2.UP,[],SiteLevel.new(Vector2(14,0),Vector2.UP),"far_piece")
-	return (contains(parts,Vector2(14,0)) and contains(parts,Vector2(14,-5))) or "The far piece of a split road stops short of its crossing"
+	return true if (contains(parts,Vector2(14,0)) and contains(parts,Vector2(14,-5))) else "The far piece of a split road stops short of its crossing"
 
 func test_road_ending_at_the_railway_away_from_a_site_still_stops():
 	var level=SiteLevel.new(Vector2(40,0),Vector2.UP)
@@ -123,4 +123,4 @@ func test_site_lookup_wants_the_road_line_and_direction():
 	if not Level.site_on_road(Vector2(51,20),Vector2(0,-1),40.0,2.5,cells):return "Piece on the centre line, 30 m out, not matched"
 	if Level.site_on_road(Vector2(57,20),Vector2(0,1),40.0,2.5,cells):return "Piece 7 m off the line matched"
 	if Level.site_on_road(Vector2(50,5),Vector2(0,1),40.0,2.5,cells):return "Piece 45 m out matched"
-	return not Level.site_on_road(Vector2(50,40),Vector2(1,1),40.0,2.5,cells) or "Piece at 45° matched"
+	return true if not Level.site_on_road(Vector2(50,40),Vector2(1,1),40.0,2.5,cells) else "Piece at 45° matched"

@@ -56,14 +56,15 @@ func _init(w: RailWorld, road: String="",requested_side: int=0) -> void:
 		for s in range(ceili(owner_mid-shelter),floori(owner_mid+shelter),12):
 			if Civil.near_bridge(graph,station,owner,s,-10,22):continue
 			var here: float=s if owner==edge else Bands.closest_s(graph,edge,graph.position(owner,s))
-			if island and Civil.no_column(graph,drawn if owner==edge else Bands.face(station,owner,-side),s):continue
+			if (here<start-1.0 or here>end+1.0) and Bands.chennai():continue # (the other half may begin sooner: past this road's end every column would come to the same place)
+			if (island or drawn.has("cut")) and Civil.no_column(graph,drawn if owner==edge else Bands.face(station,owner,-side),s):continue
 			obstacles.append(Rect2(here-.08,centre-.08,.16,.16).grow(RADIUS))
 			# The seat round it stands across, on a narrow platform along it, on a strip not at all
 			# (station_platform_civil.gd shelters()).
 			var room: float=centre-Civil.SEAT_CLEAR
 			if posmod(s,36)<12 and room>=Civil.SEAT_ACROSS and centre+1.05<=floor_end(here-.3,here+.3): obstacles.append(Rect2(here-.24,centre-1.05,.48,2.1).grow(RADIUS))
 			elif posmod(s,36)<12 and room>=.26: obstacles.append(Rect2(here-1.05,centre-.24,2.1,.48).grow(RADIUS))
-		for leg: Vector2 in _board_legs(w,Bands,Civil,drawn):obstacles.append(Rect2(leg-Vector2(.07,.07),Vector2(.14,.14)).grow(RADIUS))
+		for leg: Vector2 in _board_legs(w,Bands,Civil,station,drawn):obstacles.append(Rect2(leg-Vector2(.07,.07),Vector2(.14,.14)).grow(RADIUS))
 		# Footbridge stairs landing on this face or its island.
 		var plan: Dictionary=Civil.bridge_plan(graph,station)
 		for landing in plan.get("landings",{}).values():
@@ -125,9 +126,49 @@ func _kit(w: RailWorld,station: Dictionary,drawn: Dictionary) -> void:
 
 ## The legs of the yellow nameboards as they are drawn (geographic_railway_chunk.gd nameboards(), which is too slow to
 ## ask here): in the middle of the face near each end; the two faces of an island share one board, half way between
-## the two places. Where that leaves no way past, on a strip between two tracks, one walks by all the same.
+## the two places, or have one each where these are far apart (one half begins further along than the other), and then
+## both stand on the common floor. Where that leaves no way past, on a strip between two tracks, one walks by all the same.
 const BOARD_PAST:=.25
-func _board_legs(w: RailWorld,Bands,Civil,drawn: Dictionary) -> Array[Vector2]:
+func _board_legs(w: RailWorld,Bands,Civil,station: Dictionary,drawn: Dictionary) -> Array[Vector2]:
+	if not Bands.chennai():return _board_legs_before(w,Bands,Civil,drawn)
+	var out: Array[Vector2]=[]
+	var boards:=[]
+	var ends:=func(road: String,which: float,wide: float) -> Array:
+		var span: Vector2=preload("res://sim/berth_clearance.gd").platform_span(w,road);var off:=maxf(0,(span.y-span.x)*.5-28);var got:=[]
+		for s: float in [(span.x+span.y)*.5-off,(span.x+span.y)*.5+off]:
+			var f:=graph.tangent(road,s,1)
+			got.append([graph.position(road,s)+f.cross(Vector3.UP)*which*(2.02+wide*.5),f]) # (each square to its road)
+		return got
+	boards=ends.call(edge,side,width)
+	if drawn.get("island",false) and not str(drawn.get("partner","")).is_empty():
+		var other: Dictionary=Bands.face(station,drawn.partner,-side)
+		var theirs: Array=[] if other.is_empty() else ends.call(drawn.partner,float(other.platform_side),float(other.platform_width))
+		# (A shared one stands square to the road that station_platform_bands.gd names first.)
+		var first:=true
+		for face: Dictionary in Bands.faces(station):
+			if face.edge==edge and is_equal_approx(float(face.platform_side),side):break
+			if face.edge==drawn.partner and is_equal_approx(float(face.platform_side),-side):first=false;break
+		for board: Array in theirs:
+			var twin:=-1
+			for i in boards.size():
+				if Vector2(boards[i][0].x-board[0].x,boards[i][0].z-board[0].z).length()<14.0:twin=i;break
+			if twin<0:boards.append(board)
+			else:boards[twin]=[(boards[twin][0]+board[0])*.5,boards[twin][1] if first else board[1]]
+	for one: Array in boards:
+		var p: Vector3=one[0];var board: Vector3=one[1]
+		var at: float=Bands.closest_s(graph,edge,p)
+		var along:=graph.tangent(edge,at,1);var right:=along.cross(Vector3.UP)*side
+		var across: float=(p-graph.position(edge,at)).dot(right)
+		for offset: float in [-2.4,2.4]:
+			var s:=at+board.dot(along)*offset;var y:=across+board.dot(right)*offset
+			if s<start or s>end:continue
+			if minf(y-2.02,(floor_end(s,s)-2.02)-(y-2.02))-.07-RADIUS*2.0<BOARD_PAST:continue
+			out.append(Vector2(s,y))
+	return out
+
+## The same as it was, without the railway into Chennai: a board shared by the halves of an island square to this road, and none that
+## stands on the other half alone.
+func _board_legs_before(w: RailWorld,Bands,Civil,drawn: Dictionary) -> Array[Vector2]:
 	var out: Array[Vector2]=[]
 	var others:=[]
 	var island: bool=drawn.get("island",false) and not str(drawn.get("partner","")).is_empty()
@@ -150,7 +191,7 @@ func _board_legs(w: RailWorld,Bands,Civil,drawn: Dictionary) -> Array[Vector2]:
 const STEP:=2.0
 var _floor:=PackedFloat32Array()
 func _measure(Civil,drawn: Dictionary) -> void:
-	if not drawn.get("island",false):return
+	if not drawn.get("island",false) and not drawn.has("cut"):return
 	# (Roads close in slowly, by some 3 cm a metre at the most: a look every 16 m tells where it can be narrow at all, and
 	# only there it is measured. All of every island was 10 ms a face, and a face may be asked for when a train comes in.)
 	const LOOK:=8   # of STEPs

@@ -34,6 +34,8 @@ const Lhb := preload("res://game/train_body_lhb.gd")
 const MEMU := preload("res://game/train_body_units.gd").MEMU
 const DEMU := preload("res://game/train_body_units.gd").DEMU
 const EMU := preload("res://game/train_body_units.gd").EMU
+const CHENNAI_MOTOR := preload("res://game/train_body_units.gd").CHENNAI_MOTOR
+const CHENNAI_TRAILER := preload("res://game/train_body_units.gd").CHENNAI_TRAILER
 const VB_NOSE := preload("res://game/train_body_units.gd").VB_NOSE
 const MAX_HOLES := 24
 const SHAPES := {
@@ -45,6 +47,9 @@ const SHAPES := {
 	"ir_memu_dmc": MEMU,
 	"ir_demu_dpc": DEMU,
 	"ir_emu_dmc": EMU,
+	"ir_chn_dmc": CHENNAI_MOTOR,
+	"ir_chn_tc": CHENNAI_TRAILER,
+	"ir_chn_tl": CHENNAI_TRAILER,
 	# ICF coaches (all seven share the shell, measured 8 Dec 2026 with tools/measure_icf.gd): the
 	# sole bar (1.01-1.26 m, its lower edge the lip), the side sheet turning under from 1.553 m out
 	# at 1.28 m to upright at 1.97 m, upright to the rain gutter at 3.38 m (its lip 1.643 m out).

@@ -2,6 +2,8 @@ extends RefCounted
 ## Custom services (docs/custom-service.md): the quick check against the railway itself, the
 ## start table, the start, the kept list, and the page with pad and keys. Trips to the end:
 ## tools/check_custom_service.gd.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_start_leaves_and_is_saved"]
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Check := preload("res://game/custom/check.gd")
 const Roads := preload("res://game/custom/road_model.gd")
@@ -165,6 +167,18 @@ func test_kept_services() -> Variant:
 	for entry in [null, 3, {}, {id = "a b", stops = []}, {id = "MY1", stops = [3]}, {id = "MY1", stops = [{code = "ERS", arr = "x"}]}]:
 		if not Services.sound(entry).is_empty(): return "taken as sound: %s" % [entry]
 	return true
+
+## A train too wide for the railway as it is (sim/fouling.gd) is not offered, nor run from a list kept from another day.
+func test_a_wide_train_is_offered_only_with_its_line() -> Variant:
+	var Stock := preload("res://sim/stock/ported_stock.gd")
+	var kept: bool = Kerala.chennai_line; var said := ""
+	for on: bool in [false, true]:
+		Kerala.chennai_line = on
+		var wide := Consists.offered().filter(func(row): return Stock.half_width(row.stock) > preload("res://sim/track_fouling.gd").HALF)
+		if wide.is_empty() == on: said = "with the line %s: %d wide trains" % ["on" if on else "off", wide.size()]
+		if Consists.find("emu_chn").is_empty() == on: said = "find() with the line %s" % ["on" if on else "off"]
+	Kerala.chennai_line = kept
+	return true if said.is_empty() else said
 
 func test_the_list_of_trains() -> Variant:
 	for row: Dictionary in Consists.LIST:

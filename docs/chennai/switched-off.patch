@@ -1,0 +1,13 @@
+diff --git a/game/launch.gd b/game/launch.gd
+index e1614ae..dcc90ac 100644
+--- a/game/launch.gd
++++ b/game/launch.gd
+@@ -668,7 +668,7 @@ func _read_request_now(kind: String,row: Dictionary) -> Dictionary:
+ 		return result
+ 	var saved:=store.read_slot(row.slot,row.backup)
+ 	if not saved.ok:return saved
+-	var result:=Snapshot.restore(saved.data.checkpoint)
++	var result: Dictionary=preload("res://persistence/switched_off.gd").explained(Snapshot.restore(saved.data.checkpoint),saved.data.checkpoint)
+ 	if result.ok:
+ 		var issue:=preload("res://game/save_validation.gd").check(result.world,result.session)
+ 		if not issue.is_empty():return Snapshot.error(issue)

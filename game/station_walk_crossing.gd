@@ -4,6 +4,7 @@ extends RefCounted
 ## precast slabs to and across the two tracks at rail level, the wheels' flangeways left open, a
 ## board at each side in the state's language and English. The ramps of that end come down to the
 ## slabs' height (station_platform_civil.gd ramp_line).
+const Words := preload("res://game/label_words.gd")
 const Bands := preload("res://game/station_platform_bands.gd")
 const TOP := .488            # the slabs over the track datum: 12 mm under the rail's top
 const WIDE := 2.4            # along the track
@@ -115,13 +116,13 @@ static func draw(batch, root: Node3D, geo, world, station: Dictionary, origin: V
 		batch.box("furniture", board, Vector3(1.5, .84, .03), Dressing.lin(Color(.93, .76, .12)), b)
 		batch.box("furniture", board + f * .012, Vector3(1.58, .92, .02), Dressing.lin(Color(.10, .10, .10)), b)
 		var label := Label3D.new()
-		label.font = Dressing._font()
-		label.text = ("ரயில் வருகிறதா என\nஇருபுறமும் பார்க்கவும்" if Dressing._tamil(station) else "ഇരുവശവും നോക്കി\nപാളം മുറിച്ചുകടക്കുക") + "\nLOOK BOTH WAYS\nBEFORE CROSSING"
-		label.font_size = 40; label.pixel_size = .0027; label.line_spacing = -4
-		label.modulate = Color(.05, .05, .05); label.outline_size = 0
+		Words.put(label,&"font",Dressing._font())
+		Words.put(label,&"text",("ரயில் வருகிறதா என\nஇருபுறமும் பார்க்கவும்" if Dressing._tamil(station) else "ഇരുവശവും നോക്കി\nപാളം മുറിച്ചുകടക്കുക") + "\nLOOK BOTH WAYS\nBEFORE CROSSING")
+		Words.put(label,&"font_size",40); Words.put(label,&"pixel_size",.0027); Words.put(label,&"line_spacing",-4)
+		Words.put(label,&"modulate",Color(.05, .05, .05)); Words.put(label,&"outline_size",0)
 		label.position = board - f * .03; label.basis = b
 		label.visibility_range_end = 80; label.visibility_range_end_margin = 10
-		label.shaded = true
+		Words.put(label,&"shaded",true)
 		root.add_child(label)
 	# The footing of each side's lamp, down to the ground.
 	for lamp: Array in lamps(world, station, origin):

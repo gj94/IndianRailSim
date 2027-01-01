@@ -15,6 +15,7 @@ extends RefCounted
 ## The plan (station_precinct_plan.gd) owns the footprint: envelope() sizes it,
 ## the back of the building stands on the outer platform's rear edge and the
 ## porch faces the forecourt (local -z).
+const Words := preload("res://game/label_words.gd")
 const KIND := "station_building"
 ## The raised floors: the same material in a mesh of their own, which stays out of the bounced light (gi_participation.gd).
 const FLOOR_KIND := "station_building_floor"
@@ -112,7 +113,7 @@ static func _depth(kind: String) -> float:
 static func build(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,root: Node3D) -> void:
 	var road: String=station.platform_tracks[0]
 	var floor_y: float=world.graph.position(road,preload("res://sim/berth_clearance.gd").heart(world.graph.edges[road])).y+1.26
-	for plan: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world,station):
+	for plan: Dictionary in preload("res://game/station_building_places.gd").plans(world,station):
 		if not replaces(plan.id):continue
 		var p: Vector3=plan.building-origin
 		preload("res://game/geographic_station_foundation.gd").draw(batch,geo,p,plan.basis,plan.footprint,origin)
@@ -612,12 +613,12 @@ static func _board(d: Drawer,root: Node3D,station: Dictionary,centre: Vector3,al
 	for index in rows.size():
 		var label:=Label3D.new()
 		label.name="BuildingName_"+str(index)
-		label.font=font;label.font_size=96;label.text=rows[index]
+		Words.put(label,&"font",font);Words.put(label,&"font_size",96);Words.put(label,&"text",rows[index])
 		var m: Vector2=Nameboard.measure(rows[index])
 		var measured:=maxf(1,m.x)
-		label.pixel_size=minf(row_height/m.y,(width-.6)/measured)
-		label.modulate=Color(.035,.035,.025);label.outline_size=0
-		label.double_sided=false
+		Words.put(label,&"pixel_size",minf(row_height/m.y,(width-.6)/measured))
+		Words.put(label,&"modulate",Color(.035,.035,.025));Words.put(label,&"outline_size",0)
+		Words.put(label,&"double_sided",false)
 		label.position=d.xf*(centre+out*.11+Vector3.UP*((rows.size()-1)*step*.5-index*step))
 		label.basis=d.xf.basis*basis
 		label.visibility_range_end=420

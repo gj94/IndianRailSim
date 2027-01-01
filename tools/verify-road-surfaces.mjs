@@ -59,7 +59,9 @@ export async function verifyRoadSurfaces(root, data, contextPath) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const engine = join(root, '.local/godot/Godot_v4.7.2-stable_win64_console.exe');
-  const result = spawnSync(engine, ['--headless','--path',root,'--script','res://tools/export_scenery_context.gd'], {encoding:'utf8',windowsHide:true});
+  const result = spawnSync(engine, ['--headless','--path',root,'--script','res://tools/export_scenery_context.gd'], {encoding:'utf8',windowsHide:true,
+    // These two files are of the railway without the line into Chennai, whose roads have a file of their own (road-surfaces-chennai.json).
+    env:{...process.env,TRAIN_GAME_CHENNAI_LINE:'0'}});
   assert.equal(result.status, 0, result.error?.message || result.stderr || result.stdout);
   assert(!/^(SCRIPT ERROR:|ERROR:)/m.test(result.stdout + result.stderr), 'Cannot build rendering context: ' + result.stderr);
   const steps = [], ends = [];

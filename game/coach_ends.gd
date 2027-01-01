@@ -12,6 +12,7 @@ extends RefCounted
 ## simulation reads are as before. Called by game/ported_train_view.gd for each
 ## coach it builds; the view says which end is the tail (show_tail), so a rake
 ## whose locomotive has run round carries its marks on its other end.
+const Words := preload("res://game/label_words.gd")
 const Gangway := preload("res://game/gangway_connection.gd")
 const NightLights := preload("res://game/train_night_lights.gd")
 const LensShader := preload("res://game/shaders/tail_lamp_lens.gdshader")
@@ -32,6 +33,7 @@ const BUILT_IN_TAIL := {
 	"ir_wap5": {-1: [Vector3(-1.3, 2.17, -8.478), Vector3(1.3, 2.17, -8.478)], 1: [Vector3(-1.3, 2.17, 8.478), Vector3(1.3, 2.17, 8.478)]},
 	"ir_wdp4d": {-1: [Vector3(-1.1, 2.49, -10.629), Vector3(1.1, 2.49, -10.629)], 1: [Vector3(-1.1, 2.49, 10.629), Vector3(1.1, 2.49, 10.629)]},
 	"ir_emu_dmc": {-1: [Vector3(-1.02, 1.75, -10.396), Vector3(1.18, 1.75, -10.396)]},
+	"ir_chn_dmc": {-1: [Vector3(0, 1.50, -10.387)]},
 	"ir_memu_dmc": {-1: [Vector3(-1.02, 1.75, -10.701), Vector3(1.18, 1.75, -10.701)]},
 	"ir_demu_dpc": {-1: [Vector3(-1.02, 1.75, -10.701), Vector3(1.18, 1.75, -10.701)]},
 }
@@ -192,14 +194,14 @@ static func _board(base: Node3D, wall: float) -> void:
 	_box(base, Vector3(BOARD.x + .03, BOARD.y + .03, .012), at + Vector3(0, 0, -.004), edge)
 	_box(base, Vector3(BOARD.x, BOARD.y, .015), at, yellow)
 	var label := Label3D.new()
-	label.text = "LV"
-	label.font_size = 112
-	label.pixel_size = .0017
-	label.modulate = Color("111111")
-	label.outline_size = 0
+	Words.put(label,&"text","LV")
+	Words.put(label,&"font_size",112)
+	Words.put(label,&"pixel_size",.0017)
+	Words.put(label,&"modulate",Color("111111"))
+	Words.put(label,&"outline_size",0)
 	label.position = at + Vector3(0, 0, .009)
-	label.double_sided = false
-	label.shaded = true
+	Words.put(label,&"double_sided",false)
+	Words.put(label,&"shaded",true)
 	label.visibility_range_end = 150
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	base.add_child(label)

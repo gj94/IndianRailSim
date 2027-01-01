@@ -722,6 +722,13 @@ No downloads. Nothing bought. All of it is made by scripts in the repository.
   theirs is used, and no maker's name.
 - `game/cab/demu_screen.gd`, `game/cab/demu_table.gd`: the driver's two displays, drawn in code, with the font of the game's menus.
 
+2026-12-29: the driver's cab of the Chennai suburban EMU (docs/cabs/chn_emu.md):
+
+- `assets/models/cabs/chn_emu_desk.glb` and its picture `chn_emu_desk_chn_emu_sheet.png`: original geometry and an original
+  picture from `tools/blender/build_cab_desk_chn_emu.py` (background Blender). No downloads. Lettering: Blender's own Inter (SIL
+  Open Font Licence), drawn into the picture. Films, gallery pages and training papers were looked at for layout and wording only;
+  no picture or drawing of theirs is used, and no maker's name.
+
 2026-12-27: the closed verge and the ground beside the line (docs/ground-as-it-is.md), credit gj94, CC0:
 
 - `assets/textures/carpet/` (`leaf`, `grass`, `litter`, `sprigs`, each a colour picture and a normal map): made here with

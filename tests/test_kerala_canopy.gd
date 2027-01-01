@@ -17,14 +17,14 @@ func test_canopy_palms_stand_18_to_25_m_and_broadleaf_dominates_forest():
 		elif pick.kind == "mango_tree": broadleaf += 1
 		if Chunk.canopy_tree(rng, true, false).kind == "mango_tree": forest_broadleaf += 1
 	if palms < 1000 or broadleaf < 1000: return "Mix lost a species: %d palms, %d broadleaf" % [palms, broadleaf]
-	return forest_broadleaf > broadleaf or "Mapped forest should be more broadleaf"
+	return true if forest_broadleaf > broadleaf else "Mapped forest should be more broadleaf"
 
 func test_openness_thins_but_never_clears_the_canopy():
 	var lo := 1.0; var hi := 0.0
 	for x in range(0, 20000, 37):
 		var o: float = Chunk.canopy_openness(Vector2(x * 1.3, x * .7 + 50))
 		lo = minf(lo, o); hi = maxf(hi, o)
-	return (lo >= 0.0 and hi <= .7 and hi - lo > .2) or "Openness range %.2f-%.2f" % [lo, hi]
+	return true if (lo >= 0.0 and hi <= .7 and hi - lo > .2) else "Openness range %.2f-%.2f" % [lo, hi]
 
 func test_far_canopy_stands_on_the_far_patch_mesh():
 	var corners := PackedFloat32Array()
@@ -35,7 +35,7 @@ func test_far_canopy_stands_on_the_far_patch_mesh():
 	var upper: float = Chunk._far_height(corners, 96, 32)   # u .75 >= v .25: triangle a,b,c
 	var lower: float = Chunk._far_height(corners, 32, 96)   # v > u: triangle a,c,d
 	if not is_equal_approx(upper, .75 * 3 + .25 * 7): return "Upper triangle %f" % upper
-	return is_equal_approx(lower, .25 * 3 + .75 * 7) or "Lower triangle %f" % lower
+	return true if is_equal_approx(lower, .25 * 3 + .75 * 7) else "Lower triangle %f" % lower
 
 func test_far_kinds_use_the_near_trees_atlases():
 	var library = Library.new()
@@ -46,4 +46,4 @@ func test_far_kinds_use_the_near_trees_atlases():
 	if library.far_kind("banana_clump") != "tf3_KL_LS_Banana_Clump": return "Banana understorey missing"
 	library.place_far("mango_tree", Vector3.ZERO, 0.0, Vector3(1.2, 1.1, 1.2))
 	library.place_far("shrub", Vector3.ZERO)
-	return (library.far_placements.has("tf3_KL_LS_Jackfruit_Tree") and library.far_placements.size() == 1) or "Placements %s" % str(library.far_placements.keys())
+	return true if (library.far_placements.has("tf3_KL_LS_Jackfruit_Tree") and library.far_placements.size() == 1) else "Placements %s" % str(library.far_placements.keys())

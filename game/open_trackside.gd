@@ -14,6 +14,8 @@ const ROOT := "res://assets/open_trackside/"
 ## The first stretch, Kollam to Kayamkulam, in the format before (no kinds of tree, no far houses).
 ## A tile ROOT has is taken from there.
 const FIRST := "res://data/scenery/open_trackside/"
+## The same beside the railway into Chennai (tools/maps/chennai_trackside.py), read only with its switch on; a tile it has is taken from there.
+const CHENNAI := "res://assets/open_trackside_chennai/"
 const Houses := preload("res://game/open_trackside_houses.gd")
 const Occupancy := preload("res://game/geographic_scenery_occupancy.gd")
 const Styles := preload("res://game/house_styles.gd")
@@ -51,7 +53,14 @@ static func prepare() -> void:
 	if not _ready:
 		var data=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"index.json")) if FileAccess.file_exists(ROOT+"index.json") else null
 		if data is Dictionary and int(data.get("version",0)) in [2,3]:
-			_index=data.tiles;_packs=data.packs;_version=int(data.version)
+			_index=data.tiles;_packs=data.packs.map(func(pack):return ROOT+str(pack));_version=int(data.version)
+		if preload("res://game/scenery_tables.gd").on() and FileAccess.file_exists(CHENNAI+"index.json"):
+			var more: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(CHENNAI+"index.json"))
+			if int(more.version)==_version:
+				for key: String in more.tiles:
+					var at: Array=more.tiles[key];at[0]=int(at[0])+_packs.size();_index[key]=at
+				_packs.append_array(more.packs.map(func(pack):return CHENNAI+str(pack)))
+			else:push_warning("Open trackside data of another version not read: "+CHENNAI)
 		var first:={};var dropped:={};var packs:=[]
 		for file in DirAccess.get_files_at(FIRST):
 			if not file.ends_with(".json"):continue
@@ -97,7 +106,7 @@ static func read(key: Vector2i) -> Dictionary:
 	var name:="%d_%d" % [key.x,key.y]
 	var named:=_index.has(name)
 	var at: Array=_index[name] if named else _first[name]
-	var file:=FileAccess.open((ROOT+_packs[int(at[0])] if named else FIRST+_first_packs[int(at[0])])+".bin",FileAccess.READ)
+	var file:=FileAccess.open((_packs[int(at[0])] if named else FIRST+_first_packs[int(at[0])])+".bin",FileAccess.READ)
 	if file==null:return {}
 	file.seek(int(at[1]))
 	var raw:=file.get_buffer(int(at[2])).decompress(int(at[3]),FileAccess.COMPRESSION_DEFLATE)

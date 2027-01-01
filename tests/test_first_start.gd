@@ -21,28 +21,28 @@ func test_the_bar_never_runs_backwards_and_ends_full():
 		if screen._bar < last: return "from %.3f back to %.3f at %s" % [last, screen._bar, step]
 		last = screen._bar
 	screen.free()
-	return is_equal_approx(last, 1.0) or "all in, all through, and the bar stands at %.3f" % last
+	return true if is_equal_approx(last, 1.0) else "all in, all through, and the bar stands at %.3f" % last
 
 func test_scenery_alone_does_not_fill_the_bar_while_the_driver_works():
 	var screen := _screen()
 	screen.pipelines(0, 500, false); screen.report(80, 80, "", 0, 0, 0)
 	var full: float = screen._bar
 	screen.free()
-	return full < .5 or "%.2f with no pipeline ready" % full
+	return true if full < .5 else "%.2f with no pipeline ready" % full
 
 func test_scenery_waits_only_while_the_curtain_hangs():
 	var curtain := Curtain.new()
 	curtain.attached(1000)
-	return curtain.may_attach() or "no curtain, and yet scenery is held back"
+	return true if curtain.may_attach() else "no curtain, and yet scenery is held back"
 
 func test_threads_are_free_only_when_all_of_them_ran_at_once():
 	if not Curtain._side_by_side(PackedInt64Array([100, 900, 1500])): return "three that overlapped"
-	return not Curtain._side_by_side(PackedInt64Array([100, 900, 100 + Curtain.MOMENT_USEC])) or "one began after another had ended"
+	return true if not Curtain._side_by_side(PackedInt64Array([100, 900, 100 + Curtain.MOMENT_USEC])) else "one began after another had ended"
 
 func test_without_a_window_there_is_no_screen_and_no_wait():
 	if StartScreen.up(): return "a screen before there is one"
 	if StartScreen.beat("anything", .5): return "a beat drew a frame with no screen"
-	return Curtain.new().update(null, true) or "the curtain held a headless world back"
+	return true if Curtain.new().update(null, true) else "the curtain held a headless world back"
 
 class Listener extends Node:
 	var heard := []
@@ -60,4 +60,4 @@ func test_the_close_button_pressed_during_the_set_up_reaches_the_journey_once():
 	Screen.tell(journey); Screen.tell(journey)
 	var heard: Array = journey.heard.duplicate()
 	journey.free()
-	return heard == [Node.NOTIFICATION_WM_CLOSE_REQUEST] or "heard %s" % str(heard)
+	return true if heard == [Node.NOTIFICATION_WM_CLOSE_REQUEST] else "heard %s" % str(heard)

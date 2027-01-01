@@ -64,7 +64,7 @@ func test_route_note_shows_only_the_parts_allowed():
 	if realistic!="Limit change in 420 m":return "Distance only: %s" % realistic
 	var value:=RouteAhead.text_for(facts,func(id):return id=="limit_next_value")
 	if value!="Next limit 50 km/h":return "Value only: %s" % value
-	return RouteAhead.text_for(facts,func(_id):return false).is_empty() or "Nothing on should say nothing"
+	return true if RouteAhead.text_for(facts,func(_id):return false).is_empty() else "Nothing on should say nothing"
 
 func test_card_keeps_only_the_clock_when_switched_off():
 	var journey:={scheduled=true,distance_m=4000.0,estimated_seconds=300.0,waiting="S12"}
@@ -97,4 +97,4 @@ func test_platform_fit_turns_green_exactly_when_the_stop_would_count():
 	for f: Dictionary in seen.slice(0,2):
 		if f.tail<-.01 or f.head>1.01 or f.head<=f.tail:return "Fractions %s" % [f]
 	t.automatic=true
-	return Fit.facts(w,t).is_empty() or "Shown for an AI-driven train"
+	return true if Fit.facts(w,t).is_empty() else "Shown for an AI-driven train"

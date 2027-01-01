@@ -34,7 +34,7 @@ func test_obstacles_looked_up_by_place_are_the_same_obstacles():
 
 func test_all_detailed_models_have_bilateral_source_doors():
 	var doors: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/interiors/exterior_doors.json"))
-	if doors.size()!=44:return "Expected all 44 detailed masters"
+	if doors.size()!=47:return "Expected all 47 detailed masters"
 	for model in doors:
 		var row: Dictionary=doors[model]
 		# One entrance a side is enough: the Vistadome, and a single-cab diesel.

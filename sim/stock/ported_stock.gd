@@ -5,7 +5,7 @@ extends RefCounted
 const CHOICES := ["lhb", "icf", "vb8", "vb16", "ab2",
 	"tejas", "humsafar", "garibrath", "antyodaya", "ddeck", "memu3", "demu", "emu",
 	"lhb_wap4", "lhb_wap5", "lhb_wdp4", "lhb_wdp4b", "lhb_wdp4d", "lhb_vista", "icf_wdm3a", "icf_wdm3d",
-	"icf_wag9", "lhb_wag9", "wag9", "wag12", "vb8o", "vb16o"]
+	"icf_wag9", "lhb_wag9", "wag9", "wag12", "vb8o", "vb16o", "emu_chn"]
 ## The Vande Bharat in its orange and grey dress (docs/vb-orange.md): the same cars, order and
 ## performance; every vehicle of its formation carries `dress` (game/orange_vande_bharat.gd).
 const ORANGE := {"vb8o": "vb8", "vb16o": "vb16"}
@@ -34,6 +34,20 @@ const IR_RAKES := {
 ## Multiple units are built from driving cars only (trailers are not modelled):
 ## two-car units, cabs outward, coupled cab to cab.
 const IR_UNITS := {"memu3": ["ir_memu_dmc", 8], "demu": ["ir_demu_dpc", 6], "emu": ["ir_emu_dmc", 12]}
+## The Chennai suburban EMU (docs/chennai/emu.md): two end units of a driving motor coach and two
+## trailers, two middle units likewise, so the motor coaches stand 1st, 4th, 9th and 12th. [model, turned].
+const CHENNAI_EMU := [["ir_chn_dmc", false], ["ir_chn_tl", true], ["ir_chn_tc", false], ["ir_chn_dmc", false], ["ir_chn_tc", true], ["ir_chn_tc", false],
+	["ir_chn_tc", true], ["ir_chn_tc", false], ["ir_chn_dmc", true], ["ir_chn_tc", true], ["ir_chn_tl", false], ["ir_chn_dmc", true]]
+## Half the width of a body, metres, where it is wider than the 1.645 m the list of close tracks is made
+## for (sim/track_fouling.gd HALF): the suburban stock is 3.658 m wide (RDSO 0096). The
+## interlocking reads it (sim/fouling.gd is_wide): where the second list of close tracks is on (with the line into
+## Chennai), such a train and another keep apart by it (docs/chennai/emu.md, tests/test_wide_trains.gd).
+const WIDE_HALF := {"ir_emu_dmc": 1.829, "ir_chn_dmc": 1.829, "ir_chn_tc": 1.829, "ir_chn_tl": 1.829}
+
+static func half_width(choice: String) -> float:
+	var most := 1.645
+	for car in formation(choice): most = maxf(most, float(WIDE_HALF.get(car.model, 0.0)))
+	return most
 const IR_GEOMETRY := {
 	"ir_wap4": {pitch = 18.754, bogie = 5.2, axle_offsets = [-1.735, 0.0, 2.16], radius = .546},
 	"ir_wap5": {pitch = 18.122, bogie = 5.1, axle_offsets = [-1.4, 1.4], radius = .546},
@@ -43,6 +57,9 @@ const IR_GEOMETRY := {
 	"ir_wdp4b": {pitch = 21.204, bogie = 6.934, axle_offsets = [-1.686, 0.397, 2.531], radius = .546},
 	"ir_wdp4d": {pitch = 22.962, bogie = 7.848, axle_offsets = [-1.686, 0.397, 2.531], radius = .546},
 	"ir_emu_dmc": {pitch = 21.6, bogie = 7.315, axle_offsets = [-1.448, 1.448], radius = .476},
+	"ir_chn_dmc": {pitch = 21.6, bogie = 7.315, axle_offsets = [-1.448, 1.448], radius = .476},
+	"ir_chn_tc": {pitch = 21.6, bogie = 7.315, axle_offsets = [-1.448, 1.448], radius = .476},
+	"ir_chn_tl": {pitch = 21.6, bogie = 7.315, axle_offsets = [-1.448, 1.448], radius = .476},
 	"ir_memu_dmc": {pitch = 22.297, bogie = 7.45, axle_offsets = [-1.448, 1.448], radius = .476},
 	"ir_demu_dpc": {pitch = 22.297, bogie = 7.45, axle_offsets = [-1.448, 1.448], radius = .476}}
 
@@ -64,7 +81,7 @@ static func top_speed_kmh(choice: String) -> float:
 	if base(choice) == "icf":return 110.0
 	if base(choice) == "lhb":return 140.0
 	if choice == "tejas":return 160.0
-	if choice == "wag9":return 100.0
+	if choice in ["wag9", "emu_chn"]:return 100.0
 	if choice == "wag12":return 120.0
 	if IR_UNITS.has(choice):return 110.0
 	return 130.0 if choice == "ab2" or IR_RAKES.has(choice) else 180.0
@@ -87,6 +104,7 @@ const LABELS := {
 	"memu3": "Three-phase MEMU · 8 cars",
 	"demu": "DEMU · 6 cars",
 	"emu": "Suburban EMU · 12 cars",
+	"emu_chn": "Chennai suburban EMU · 12 cars",
 	"lhb_wap4": "WAP-4 + LHB · red / grey rake",
 	"lhb_wap5": "WAP-5 + LHB · red / grey rake",
 	"lhb_wdp4": "WDP-4 + LHB · red / grey rake",
@@ -166,6 +184,8 @@ static func formation(choice: String, profile: String = "") -> Array:
 			for i in ids.size(): flips.append(i >= ids.size() / 2)
 			flips[1] = true
 			flips[ids.size() - 2] = false
+		"emu_chn":
+			for car in CHENNAI_EMU: ids.append(car[0]); flips.append(car[1])
 		"vb16", "vb16o":
 			ids = ["vb_dtc", "vb_mc", "vb_tc_cc", "vb_mc2", "vb_mc", "vb_tc_cc", "vb_mc2", "vb_ndtc_ec", "vb_ndtc_ec2", "vb_mc2", "vb_tc_cc", "vb_mc", "vb_mc2", "vb_tc_cc", "vb_mc", "vb_dtc"]
 		_:
@@ -261,6 +281,14 @@ static func configure(train: Train, choice: String, profile: String = "") -> voi
 			# Streamlined, gangwayed unit with regenerative + disc brakes (R62).
 			train.drag_factor = DRAG_VB
 			train.service_decel = 1.0
+		"emu_chn":
+			# RDSO 0096: motor coach 53.9 t, trailers 36.8 and 37.9 t, 514 t for the train; 1,168
+			# seated passengers. Four motor coaches of 4 x 210 kW (one hour); 0.54 m/s2 to 40 km/h.
+			train.mass = 590000.0
+			train.max_power = 16 * 210000.0
+			train.max_accel = .55
+			train.service_decel = .8
+			train.max_speed = 100.0 / 3.6
 		_:
 			if LOCO_VARIANTS.has(choice):
 				# Another locomotive on the same rake: the booked performance of

@@ -109,7 +109,7 @@ func test_party_walls_have_no_windows():
 		var part: Pen.Part=batch.bulk.architecture
 		for k in part.v.size():
 			if roundi(part.c[k].a*15.0)==12 and absf(part.n[k].x)>.9:glass[i]+=1
-	return (glass[0]>0 and glass[1]==0) or "side windows: %s" % [glass]
+	return true if (glass[0]>0 and glass[1]==0) else "side windows: %s" % [glass]
 
 func test_shops_open_to_the_street_with_a_name_each():
 	var forms:={}
@@ -126,7 +126,7 @@ func test_shops_open_to_the_street_with_a_name_each():
 				if int(part.c[i].g*16.0)>Words.VEGETABLES:return "no such trade"
 		if fronts>2:return "%d fronts for two shops" % fronts
 		if not c.has_meta("tn_signs"):return "no name board"
-	return forms.size()==3 or "forms used: %s" % [forms.keys()]
+	return true if forms.size()==3 else "forms used: %s" % [forms.keys()]
 
 func test_kerala_names_are_malayalam_or_english_and_each_has_its_cell():
 	var texts:=Words.all_texts()
@@ -162,7 +162,7 @@ func test_a_distant_house_wears_the_colours_of_the_near_one():
 		var far:=Batch.new();Styles.distant(far,Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,s.duplicate())
 		var tris: int=far.bulk.architecture.v.size()/2
 		if tris>28:return "%s far off has %d triangles" % [Styles.NAMES[kind],tris]
-	return (thatched>0 and cement>0) or "no thatched roof (%d) or bare cement wall (%d) among them" % [thatched,cement]
+	return true if (thatched>0 and cement>0) else "no thatched roof (%d) or bare cement wall (%d) among them" % [thatched,cement]
 
 ## Made-up heights through the rules a real footprint goes through.
 func test_a_measured_height_decides_floors_and_kind():
@@ -192,7 +192,7 @@ func test_a_measured_height_decides_floors_and_kind():
 	var halls:=[0,0]
 	for i in 400:
 		for t in 2:halls[t]+=int(Houses.what({kind=Open.BLOCK,w=40.0,d=20.0,height=10.0,use=0,storeys=3},Vector2(i*37.0,i*11.0),[.2,.9][t],-1).kind==Open.HALL)
-	return (halls[0]>300 and halls[1]<60) or "halls %s of 400" % [halls]
+	return true if (halls[0]>300 and halls[1]<60) else "halls %s of 400" % [halls]
 
 func test_high_blocks_are_as_high_as_measured_and_stay_cheap():
 	for kind in [Styles.TOWER,Styles.OFFICE]:

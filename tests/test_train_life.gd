@@ -503,7 +503,7 @@ func test_a_vehicle_needs_few_batches_of_new_people():
 		fits += int(name.begins_with("fit_")); heads += int(name.begins_with("head_") and not "_cut" in name)
 		if not name.begins_with("head_"): there += pieces[name].size()
 	if fits > 3 or heads > 3: return "%d outfits and %d heads" % [fits, heads]     # (two, and one more for a sex that is not there yet)
-	return there == 40 or "%d of 40 people have clothes" % there
+	return true if there == 40 else "%d of 40 people have clothes" % there
 
 ## Loose hair and what is in somebody's hands cost a batch only for whoever is close.
 func test_small_pieces_are_for_near_by_only():

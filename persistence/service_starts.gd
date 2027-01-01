@@ -40,7 +40,7 @@ static func load_start(row: Dictionary, directory: String=DIRECTORY) -> Dictiona
 	var saved:=State.read(path)
 	if not saved.ok:return Snapshot.error("Service start could not be read.")
 	var result:=Snapshot.restore(saved.data)
-	if not result.ok:return result
+	if not result.ok:return preload("res://persistence/switched_off.gd").explained(result,saved.data)
 	var w: RailWorld=result.world
 	if not w.trains.has(row.id):return Snapshot.error("Selected service is missing.")
 	var t: Train=w.trains[row.id]

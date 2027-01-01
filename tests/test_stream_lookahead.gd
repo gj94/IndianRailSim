@@ -57,11 +57,13 @@ func test_the_screen_waits_for_trains_but_not_for_ever():
 	v.trains_ahead=1
 	v._refresh_loading();v._lift_screen(null)
 	var waits: bool=v.loading
+	# The engine's clock begins with the process, and below zero means "not begun": alone, this file is too early for it.
+	while Time.get_ticks_msec()<=v.TRAINS_WAIT_MSEC+1000:OS.delay_msec(100)
 	v._trains_since=Time.get_ticks_msec()-v.TRAINS_WAIT_MSEC-1000
 	v._lift_screen(null)
 	var lifted: bool=not v.loading
 	v.root.free()
-	return (missing and waits and lifted) or "sections missing: up %s; a train missing: up %s; after the longest wait: down %s" % [missing,waits,lifted]
+	return true if (missing and waits and lifted) else "sections missing: up %s; a train missing: up %s; after the longest wait: down %s" % [missing,waits,lifted]
 
 func test_prediction_cancels_when_camera_detaches_or_direction_changes():
 	var v=fixture();var t:=Train.new("test",100);t.path=[{edge="ab",dir=1}];t.head_s=4000;t.speed=40

@@ -451,7 +451,7 @@ def on_axis(pts, chain, q):
     return s, float(np.dot(np.subtract(q, p), n)), t
 
 
-def station_roads(T, code, s, platforms_research, b_ways=()):
+def station_roads(T, code, s, platforms_research, b_ways=(), reach=60):
     """Roads at a station from the mapped cross-section (station_operations.py's
     method): running lines, loops, platform faces; goods lines kept apart."""
     tracks, plats = T(s, 125.0)
@@ -461,7 +461,7 @@ def station_roads(T, code, s, platforms_research, b_ways=()):
         if all(abs(t['offset']-o['offset']) > 2.0 for o in dedup): dedup.append(t)
     tracks = sorted(dedup, key=lambda r: r['offset'])
     goods = [t for t in tracks if t['service'] in ('yard', 'spur')]
-    usable = [t for t in tracks if t['service'] not in ('yard', 'spur', 'crossover') and abs(t['offset']) <= 60]
+    usable = [t for t in tracks if t['service'] not in ('yard', 'spur', 'crossover') and abs(t['offset']) <= reach]
     force = RUNNING.get(code, {})
     def pick(lane, cands):
         if lane in force:

@@ -1,3 +1,15 @@
+## 1 January 2027 - R139: the railway into Chennai, 917 trains
+
+- **Asked** (the user): "Prepare a new build and commit and push if all good incl public repo".
+- **R139**: `docs/r139-release-notes.md`, `docs/builds.md`. The timetable PC's `next/chennai-day` (443561cef) with its three patches (`docs/chennai/main-pc-chennai.md`). **Games saved in R138 and before do not open:** the map has changed.
+- **The timetable is public** (the user, 1 January, on the train times without a stated licence: "Train time tables are not copyrighted, so it's fine"): the day of 917 trains goes into `gj94/IndianRailSim` too.
+- **Done here:** the merge (new local trains count as "units" in `game/train_life.gd`), 1,356 announcement clips, seats and elbow room of the three new coaches, their night reflections, the rivers of the new line levelled beside the railway with the piers of their bridges (`docs/road-shifts.md`).
+- **The user should playtest:** a suburban train from Tambaram to Beach (L079 08:06), from the cab and from a seat; Egmore and Tambaram on foot, 18:30; the Kaveri and Kollidam bridges; an express over the whole new line; the frame rate in the city.
+- **A crash while a journey loads,** found with the first R139 (not given out): an engine fault when several threads run one untyped line for the first time together. The first job of a kind now runs alone (`game/first_alone.gd`, `docs/first-start.md`, "Two threads and one line"). New code for the builder threads: declare the types, and begin through `first_alone.gd`. It may be the unexplained crash from source of 30 December; not proven.
+- **First to speed up:** K1 looking back, p95 17 to 22.5 ms since R138; the railway's step and the world's work in each frame both grew with the map (`docs/builds.md`, R139).
+- **For the timetable PC:** `test_chennai_works.gd` read the bridges' rows as an earlier test had left them, and failed or not by the order of the run (mended).
+- **Known on the new line:** `docs/r139-release-notes.md`, "Known". The mirrored footbridge boards: `fob_board` in `game/station_dressing.gd` builds a left-handed basis on one side (`Basis(f,UP,r*signum)`; the first axis must be `UP.cross(r*signum)`), since before R138. The older lines' rivers still have steps, the Bharathappuzha up to 7 m, 140 to 450 m from the track.
+
 ## 31 December 2026 - R138: new passengers
 
 - **Asked** (the user): "Our pax are looking worse than Roblox"; then build, commit and push.
@@ -9,6 +21,9 @@
   small gaps at churidar, sari and lungi in a stride; the children's grown-up faces; the chaos gang (`game/chaos/kit.gd`) still old.
 - **Open:** one crash from source on 30 December is not explained (`docs/builds.md`). While sections are built on threads, labels are set there and laid out on the main thread at the same time; no crash was seen from it in
   120,000 labels, but a wrong-image error message comes only that way. Handing the settings to the main thread (a tried patch) would end it.
+- **Disk clean-up** (the user, 31 December: "Clean up old builds and whatever game files are eating space", then yes to all three groups): builds R133 to R136, the finished agents' copies `smooth`, `sound`, `people` on D:, and 92 old test folders in `.local` (`night`, `life`, `fs`, `agents-1207`, `agents-1208`, ...) are gone. Paths in older notes that point there now lead to `.local/kept/`:
+  their scripts and notes (`notes-old-tests.tar.gz`, `notes-agents.tar.gz`), the lineside sound sources (`soundlife/`; the tools in `tools/life-sound/` look for them in `.local/life/soundlife/`), the shed-length patches (`sized-sheds-patches/`). Pictures and films were not kept.
+  A loose commit from the `smooth` copy is now the branch `keep/window-mirrors-night-cost`. Not touched: 81 GB of old day states in `.git`, whose step-by-step history after R126 is only on this PC.
 - **Public repo** `gj94/IndianRailSim`: R138 too (the user, 31 December: "Push the public repo as well"), with three new pictures in `showcase/`.
 - **Still waiting from before:** thinning the platforms by the hour, the renderer's 1 to 3 ms while trains move, a stricter `gather-shader-cache.mjs --check`, freight trains.
 

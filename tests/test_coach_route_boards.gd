@@ -18,7 +18,7 @@ func test_boards_are_found_on_both_sides():
 
 func test_the_board_reads_the_service():
 	var line:=Boards.line(_train("K1","Ernakulam Junction–Nagercoil Junction Passenger","Ernakulam Junction","Nagercoil Junction"))
-	return line=="K1  ERNAKULAM JN – NAGERCOIL JN" or "Read: "+line
+	return true if line=="K1  ERNAKULAM JN – NAGERCOIL JN" else "Read: "+line
 
 func test_a_train_without_a_service_keeps_its_boards_as_built():
 	var model: Node3D=load("res://assets/models/ported/icf_sl.glb").instantiate()
@@ -26,6 +26,7 @@ func test_a_train_without_a_service_keeps_its_boards_as_built():
 	Boards.dress(model,"icf_sl",Train.new("EMPTY",100.0))
 	var unchanged:=model.get_child_count()==before
 	Boards.dress(model,"icf_sl",_train("M013","Kannur–Tirunelveli Mail / Express","Kannur","Tirunelveli"))
-	var lettered:=model.find_children("RouteBoardText","Label3D",true,false).size()
+	# By what they say: the engine gives the second board of a coach a name of its own.
+	var lettered:=model.find_children("*","Label3D",true,false).filter(func(l):return l.text=="M013  KANNUR – TIRUNELVELI").size()
 	model.free()
-	return (unchanged and lettered==2) or "unchanged=%s lettered=%d" % [unchanged,lettered]
+	return true if (unchanged and lettered==2) else "unchanged=%s lettered=%d" % [unchanged,lettered]

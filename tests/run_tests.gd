@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless test runner. Runs every tests/test_*.gd file.
 ## Each test file extends RefCounted and defines test_* methods that return
-## true on pass, or a String describing the failure.
+## true on pass, or a String describing the failure. Not `x or "why"`: that is always true
+## (tests/test_tests_can_fail.gd); `true if x else "why"`.
 ##
 ## Run: godot --headless --path . --script res://tests/run_tests.gd
 
@@ -32,6 +33,11 @@ func run_tests() -> void:
 		if arg.begins_with("--method="): method=arg.trim_prefix("--method=")
 	var failures := 0
 	var passes := 0
+	# A test file may name, in `const NEEDS_THE_LINE`, its tests that need the line into Chennai: most read the installed day, which
+	# was recorded with it. With TRAIN_GAME_CHENNAI_LINE=0, and only then, they are not run; each says so and is counted apart.
+	# --also-skipped runs them all the same.
+	var no_line := OS.get_environment("TRAIN_GAME_CHENNAI_LINE") == "0" and not "--also-skipped" in OS.get_cmdline_user_args()
+	var skipped := 0
 	var dir := DirAccess.open("res://tests")
 	var names: Array=Array(dir.get_files()).filter(func(f):return f.begins_with("test_") and f.ends_with(".gd"))
 	names.sort()
@@ -49,9 +55,16 @@ func run_tests() -> void:
 			printerr("FAIL %s  does not compile" % file)
 			continue
 		var suite = script.new()
+		var needs: Array = script.get_script_constant_map().get("NEEDS_THE_LINE", [])
+		for name in needs:
+			if not suite.has_method(name): failures += 1; printerr("FAIL %s  NEEDS_THE_LINE names %s, which is no test here" % [file, name])
 		for m in suite.get_method_list():
 			var name: String = m.name
 			if not name.begins_with("test_") or (not method.is_empty() and not name.contains(method)):
+				continue
+			if no_line and name in needs:
+				skipped += 1
+				print("SKIP %s::%s  it needs the line into Chennai, which is switched off (TRAIN_GAME_CHENNAI_LINE=0)" % [file, name])
 				continue
 			var start := Time.get_ticks_usec()
 			# The new day's railway (five further lines) is the default since M5; the
@@ -70,5 +83,6 @@ func run_tests() -> void:
 		if arg.begins_with("--timings="):
 			timings.sort_custom(func(a,b):return a.seconds>b.seconds)
 			FileAccess.open(arg.trim_prefix("--timings="),FileAccess.WRITE).store_string(JSON.stringify(timings,"\t"))
+	if skipped > 0: print("Skipped: %d, for want of the line into Chennai" % skipped)
 	print("Tests: %d passed, %d failed" % [passes, failures])
 	quit(1 if failures > 0 else 0)

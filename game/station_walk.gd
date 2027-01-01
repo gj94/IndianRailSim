@@ -87,7 +87,7 @@ func _front(world, geo) -> void:
 	Front.draw(record, null, geo, world, station, origin)
 	add(record, "path")
 	record = Recorder.new(); record.sound = "stone"
-	for plan: Dictionary in preload("res://game/station_precinct_plan.gd").plans(world, station):
+	for plan: Dictionary in preload("res://game/station_building_places.gd").plans(world, station):
 		var Building := preload("res://game/kerala_station_building.gd")
 		var p: Vector3 = plan.building - origin
 		for foot: Vector3 in preload("res://game/station_precinct_plan.gd").apron_posts(plan):

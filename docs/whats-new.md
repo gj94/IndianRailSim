@@ -2,10 +2,17 @@
 
 Every build with notes, newest first. Each number opens that build's notes.
 
+## January 2027
+
+| Build | Date | What came |
+|---|---|---|
+| [R139](r139-release-notes.md) | 1 January | On to Chennai: 425 km more of line, 917 trains, the suburban locals |
+
 ## December 2026
 
 | Build | Date | What came |
 |---|---|---|
+| [R138](r138-release-notes.md) | 31 December | New passengers |
 | [R137](r137-release-notes.md) | 29 December | 733 trains, a service of your own, stations to walk through, windows with rain and mirrors |
 | [R136](r136-release-notes.md) | 28 December | Overgrown track edges, roads under and over the line, lakes in one piece |
 | [R135](r135-release-notes.md) | 28 December | Real bridges, smoother roads, and rain that comes and goes |

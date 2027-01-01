@@ -244,13 +244,13 @@ func test_in_a_tunnel_by_day_the_beam_is_the_nights():
 	if not same: return "the night's beam changed in a tunnel"
 	if not bore or not short: return "in the bore: energy %.0f of %.0f, reach %.0f" % [day, night, 140.0]
 	if not dim or not off: return "dim or off does nothing in a bore"
-	return smooth and out or "the beam jumps at a mouth, or stays on after it"
+	return true if smooth and out else "the beam jumps at a mouth, or stays on after it"
 
 func test_coach_lamps_come_up_under_rain_cloud():
 	var View := preload("res://game/ported_train_view.gd")
 	var clear: float = View.saloon_lamps(0.0, 0.0); var overcast: float = View.saloon_lamps(0.0, .08)
 	var light: float = View.saloon_lamps(0.0, .2); var heavy: float = View.saloon_lamps(0.0, .54); var night: float = View.saloon_lamps(1.0, 0.0)
-	return (is_equal_approx(clear, .4) and overcast < .42 and light > overcast and light < heavy and is_equal_approx(heavy, night) and is_equal_approx(View.saloon_lamps(1.0, .54), night)) or "%s" % [[clear, overcast, light, heavy, night]]
+	return true if is_equal_approx(clear, .4) and overcast < .42 and light > overcast and light < heavy and is_equal_approx(heavy, night) and is_equal_approx(View.saloon_lamps(1.0, .54), night) else "%s" % [[clear, overcast, light, heavy, night]]
 
 func test_only_coaches_with_berths_have_lighter_lamp_shadows():
 	var View := preload("res://game/ported_train_view.gd")

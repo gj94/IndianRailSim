@@ -24,7 +24,8 @@ static func add_task(work: Callable, _high_priority: bool=false, name: String=""
 
 static func _run(work: Callable, name: String) -> void:
 	var began:=Time.get_ticks_usec()
-	work.call()
+	# (The first of each kind alone, "Yard TBM" as "Yard": first_alone.gd.)
+	preload("res://game/first_alone.gd").run(name.get_slice(" ",0),work)
 	_note.call_deferred(name,(Time.get_ticks_usec()-began)*.001)
 static func _note(name: String, ms: float) -> void:
 	longest[name]=maxf(float(longest.get(name,0.0)),ms)

@@ -20,9 +20,18 @@ static func world(loops: bool) -> RailWorld:
 	if not _worlds.has(loops):
 		Kerala.todays_railway(false)
 		Kerala.mapped_loops = loops
+		if not loops: Kerala.chennai_line = false # (that railway is older than the line into Chennai)
 		_worlds[loops] = Kerala.build(true)
 		Kerala.todays_railway()
 	return _worlds[loops]
+
+## The same without the line into Chennai, whose own near roads and crossing alignments tests/test_chennai_line.gd knows by name.
+static func without_chennai() -> RailWorld:
+	if not _worlds.has("without Chennai"):
+		Kerala.todays_railway(false); Kerala.chennai_line = false
+		_worlds["without Chennai"] = Kerala.build(true)
+		Kerala.todays_railway()
+	return _worlds["without Chennai"]
 
 static func files() -> Array:
 	if _files.is_empty():
@@ -197,7 +206,7 @@ func test_the_lines_past_vadippatti_do_not_cross():
 ## Two trains stand side by side on any two roads of a station: between their starters the
 ## roads are nowhere nearer than two coaches need (3.6 m on straight track, a little more here).
 func test_two_trains_find_room_on_neighbouring_roads():
-	var w := world(true)
+	var w := without_chennai()
 	var near := []
 	for st: Dictionary in w.stations:
 		var roads := {}
@@ -229,7 +238,7 @@ func test_two_trains_find_room_on_neighbouring_roads():
 ## The Down and the Up line of every double section, from station to station: nowhere nearer than
 ## 4 m between centres.
 func test_the_two_lines_keep_four_metres_on_every_section():
-	var w := world(true)
+	var w := without_chennai()
 	var name := RegEx.create_from_string("^([A-Z0-9]+_[A-Z0-9]+)_([DU])\\d+(_C\\d+)?$")
 	var lanes := {}
 	for id: String in w.graph.edges:

@@ -2,6 +2,8 @@ extends RefCounted
 ## Whether a start would shut others in (WayOut.shut_in) is asked while services enter, where the railway's
 ## caches are off. It took 0.45 s, every second for minutes (28 Dec 2026). The trains it needs come from the
 ## mirror now: the answer must be the one of going through all of them.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_nor_does_the_question_for_a_crossing_road", "test_the_mirror_leaves_out_no_train_that_matters"]
 const Evening := preload("res://tests/test_native_questions.gd")
 
 ## As RailWorld.step() has it while services enter; `change` is what has happened since the mirror was made.

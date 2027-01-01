@@ -18,6 +18,7 @@ const PLACES := {
 	"ir_wdp4b": {front = [2.70, -9.67], rear = [3.60, 9.32]},
 	"ir_wdp4d": {front = [2.74, -10.64], rear = [2.74, 10.64]},
 	"ir_emu_dmc": {front = [3.65, -9.87]},
+	"ir_chn_dmc": {front = [3.66, -10.10]},
 	"ir_memu_dmc": {front = [3.65, -10.09]},
 	"ir_demu_dpc": {front = [3.65, -10.31]},
 	"vb_dtc": {front = [2.10, -11.70]}}

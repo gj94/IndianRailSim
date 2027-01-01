@@ -1,0 +1,100 @@
+From 1edf86419a6547a19afaa855f1ee1d3b6302c1ad Mon Sep 17 00:00:00 2001
+From: gj94 <30393864+gj94@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 17:03:45 +0800
+Subject: [PATCH] The suburban EMU may be in a timetable where the list for
+ wide trains is
+
+The ban goes in its three places: the test asks for the second list of close tracks, the catalogue and the day's quality
+allow (and want) emu_chn where the line to Chennai Beach is. The first EMU stays out. Only on the lead's word.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ tests/test_track_fouling.gd                   | 13 ++++++++++---
+ tools/timetables/whole_map/check_catalogue.py |  8 +++++---
+ tools/whole_map/day_quality.py                |  6 +++---
+ 3 files changed, 18 insertions(+), 9 deletions(-)
+
+diff --git a/tests/test_track_fouling.gd b/tests/test_track_fouling.gd
+index c779b005..c8b4f8b4 100644
+--- a/tests/test_track_fouling.gd
++++ b/tests/test_track_fouling.gd
+@@ -3,6 +3,7 @@ extends RefCounted
+ ## interlocking, the planner and the map's check read.
+ const Fouling := preload("res://sim/track_fouling.gd")
+ const Spacing := preload("res://tools/track_spacing.gd")
++const Kerala := preload("res://sim/layouts/kerala_coast.gd")
+ const Maps := preload("res://tests/test_mapped_loops.gd")
+ 
+ class Said:
+@@ -113,10 +114,16 @@ func test_no_more_station_roads_lie_too_close():
+ 	for pair: String in known: t.check(found.has(pair), "%s are mended: take them off this list" % pair)
+ 	return t.said()
+ 
+-## The widths leave out the suburban EMUs (3.66 m), so no service may be one.
+-func test_no_service_is_a_suburban_emu():
++## A suburban EMU (3.66 m) may be in a timetable only where the railway has the second list of close tracks, the one for wide
++## trains. It comes with the line into Chennai.
++static func _emu_without_its_list(text: String, w: RailWorld) -> bool:
++	return RegEx.create_from_string("\"stock\"\\s*:\\s*\"emu(_chn)?\"").search(text) != null and not w._fouls.has("wide")
++
++func test_a_suburban_emu_runs_only_where_the_list_for_wide_trains_is():
+ 	var t := Said.new()
++	var bare: RailWorld = Kerala.build(true)
+ 	for path in ["res://art/timetables/kerala-round-the-clock.json"]:
+ 		var text := FileAccess.get_file_as_string(path)
+-		t.check(text.contains("\"stock\"") and not RegEx.create_from_string("\"stock\"\\s*:\\s*\"emu(_chn)?\"").search(text), path)
++		t.check(text.contains("\"stock\"") and not _emu_without_its_list(text, bare), path)
++	for stock in ["emu", "emu_chn"]: t.check(_emu_without_its_list("{\"stock\": \"%s\"}" % stock, bare) != bare._fouls.has("wide"), stock)
+ 	return t.said()
+diff --git a/tools/timetables/whole_map/check_catalogue.py b/tools/timetables/whole_map/check_catalogue.py
+index ed2afa9f..ef8fef45 100644
+--- a/tools/timetables/whole_map/check_catalogue.py
++++ b/tools/timetables/whole_map/check_catalogue.py
+@@ -43,7 +43,8 @@ BEYOND = {("@N", "Mangaluru Central"): 221, ("@N", "Kannur"): 89, ("@C", "KSR Be
+           ("@C", "Hazrat Nizamuddin"): 2610, ("@KUTR", "SMVT Bengaluru"): 375, ("@MES", "Rameswaram"): 161, ("@PCO", "Tiruchendur"): 61, ("@PYM", "Tuticorin"): 29}
+ BEYOND_KMH = 72
+ FEWEST = 4      # trains a day that every kind of engine or unit should have
+-UNFIT = {"emu", "emu_chn"}  # too wide for these lines, and a test forbids it
++UNFIT = {"emu"}         # the first suburban EMU: emu_chn runs instead of it
++CITY = {"emu_chn"}      # too wide for lines without the second list of close tracks (docs/chennai/emu.md), which comes with the line to Chennai Beach
+ GAPS = [("Kozhikode - Shoranur", "CLT", "KUL"), ("Shoranur - Thrissur", "WKI", "MGK"), ("Thrissur - Ernakulam", "AWY", "KLMR"),
+         ("Ernakulam - Kottayam", "ETM", "KFQ"), ("Kottayam - Kayamkulam", "CGV", "CGY"), ("Ernakulam - Alappuzha *", "TNU", "KUMM"),
+         ("Alappuzha - Ambalappuzha *", "PUPR", "AMPA"), ("Kayamkulam - Kollam", "OCR", "KPY"), ("Kollam - Thiruvananthapuram", "IRP", "MYY"),
+@@ -220,8 +221,9 @@ def main():
+             legs_out.append((have - need, have / max(need, 1), k, a, b, have, need))
+     faults += believable(r, rows, runs)
+     kinds = collections.Counter(COLOURS.get(x["stock"], x["stock"]) for x in rows)
+-    faults += ["only %d trains of the kind %s" % (kinds[s], s) for s in sorted(STOCK - UNFIT - LIGHT - set(COLOURS)) if kinds[s] < FEWEST]
+-    faults += ["%d trains of the kind %s, which does not fit" % (kinds[s], s) for s in UNFIT if kinds[s]]
++    unfit = UNFIT if "MSB" in r.station else UNFIT | CITY
++    faults += ["only %d trains of the kind %s" % (kinds[s], s) for s in sorted(STOCK - unfit - LIGHT - set(COLOURS)) if kinds[s] < FEWEST]
++    faults += ["%d trains of the kind %s, which does not fit" % (kinds[s], s) for s in sorted(unfit) if kinds[s]]
+     same = collections.defaultdict(list)
+     for x in rows:
+         if x["class"] != "local" and x["must"] != "spare":
+diff --git a/tools/whole_map/day_quality.py b/tools/whole_map/day_quality.py
+index 8c4d740a..7698deae 100644
+--- a/tools/whole_map/day_quality.py
++++ b/tools/whole_map/day_quality.py
+@@ -73,8 +73,8 @@ TITLES = {
+ ORDER = list(TITLES)
+ # Every kind of rake the game has, from its own list, and how many trains of each a day should have.
+ FEWEST = 4
+-# Not asked of the suburban EMU (too wide, tests/test_track_fouling.gd). The goods engines count by engine, whatever they haul; the orange Vande Bharat counts with the white one.
+-UNFIT = {"emu", "emu_chn"}
++# Not asked of the first suburban EMU (emu_chn runs instead of it), and of that one only where the line to Chennai Beach is. The goods engines count by engine, whatever they haul; the orange Vande Bharat counts with the white one.
++UNFIT, CITY = {"emu"}, {"emu_chn"}
+ SAME_ENGINE = {"icf_wag9": "wag9", "lhb_wag9": "wag9", "vb8o": "vb8", "vb16o": "vb16"}
+ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../sim/stock/ported_stock.gd"), encoding="utf-8") as f:
+     KINDS = sorted({SAME_ENGINE.get(k, k) for k in re.findall(r'"(\w+)"', f.read().split("const CHOICES := [", 1)[1].split("]", 1)[0]) if k not in UNFIT})
+@@ -437,7 +437,7 @@ class Quality:
+ 
+         used = collections.Counter(SAME_ENGINE.get(s.stock, s.stock) for s in self.day.services)
+         for kind in KINDS:
+-            if used[kind] < FEWEST:
++            if used[kind] < FEWEST and (kind not in CITY or "MSB" in self.r.stations):
+                 self.add("few_of_kind", FEWEST - used[kind], f"{kind}: {used[kind]} trains, {FEWEST} wanted")
+ 
+     def speed(self):
+-- 
+2.43.0

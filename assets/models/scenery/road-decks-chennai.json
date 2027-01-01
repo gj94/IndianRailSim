@@ -1,0 +1,7 @@
+{"note": "Made by tools/maps/decks_over.py (docs/road-shifts.md). tunnel: the railway is in a tunnel there, the road lies on the hill. high: the road is over the rails already and stays as it is. ends: no room for ramps, the road ends on both sides of the line.",
+"tunnel": [],
+"high": [],
+"ends": ["w1286834229", "w84737236"],
+"decks": [
+
+]}

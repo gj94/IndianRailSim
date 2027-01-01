@@ -22,4 +22,4 @@ func test_the_road_at_the_next_station_is_chosen_from_a_starter_that_leads_there
 	if Policy.station_ahead(w, options).get("code", "") != "NBPB": return "no station seen ahead of " + starter
 	var choice := Policy.choose_platform(w, t, options, t.timetable.stop_ahead(), starter)
 	if choice.is_empty(): return "no road chosen"
-	return choice.option.edges[-1].edge == "NBPB_P1" or "sent to " + choice.option.edges[-1].edge
+	return true if choice.option.edges[-1].edge == "NBPB_P1" else "sent to " + choice.option.edges[-1].edge

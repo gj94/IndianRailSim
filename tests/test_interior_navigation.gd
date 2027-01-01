@@ -32,7 +32,7 @@ func test_crouch_only_clearance_and_nearest_limit():
 
 func test_real_fleet_profiles_have_supported_floors_and_crouch_superset():
 	var profiles: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Profiles))
-	if profiles.size()!=44: return "Missing a detailed fleet model"
+	if profiles.size()!=47: return "Missing a detailed fleet model"
 	for id in profiles:
 		var d: Dictionary=profiles[id]
 		if d.source_sha256.length()!=64 or d.source_revision.length()!=40: return id+" unpinned"

@@ -7,9 +7,10 @@ A 3D train simulation of the railways of Kerala and their neighbours, built with
 train from its cab, ride as a passenger, or run the dispatcher's desk. The map follows the real
 alignment from beyond Kozhikode to beyond Nagercoil, through Kottayam, up the Palakkad Gap to
 Coimbatore and along the Nilambur and Guruvayur branches, and on into Tamil Nadu: Nagercoil to
-Tirunelveli, Madurai and Dindigul, and Palakkad and Podanur by Pollachi and Palani to Dindigul.
-One operating day ships, 733 trains from midnight to midnight, over all of it: mails, superfasts and Vande Bharats on
-long routes, most of them to or from beyond the map, with MEMUs and locals between them, all running
+Tirunelveli, Madurai and Dindigul, Palakkad and Podanur by Pollachi and Palani to Dindigul, and from
+there by Trichy, Villupuram and Tambaram to Chennai Egmore and Beach.
+One operating day ships, 917 trains from midnight to midnight, over all of it: mails, superfasts and Vande Bharats on
+long routes, many of them to or from beyond the map, with MEMUs, locals and Chennai's suburban trains between them, all running
 on signals, interlocking and a predictive dispatcher.
 
 Windows only for now (Direct3D 12 or Vulkan; a recent GPU with 8 GB or more is recommended).
@@ -32,7 +33,7 @@ Many more, with a caption each: **[the showcase](showcase/README.md)**.
 - **Drive** any train of the day from its cab: a combined power and brake handle, emergency brake,
   horn, headlights, wipers, cab lamps, doors at stations. Hand your train to the AI driver and take
   it back at any time. How strictly signals are enforced is yours to choose, from Beginner to Strict.
-- **Short drives:** 69 drives of 20 to 45 minutes out of the real day, each with something to do, 20
+- **Short drives:** 74 drives of 20 to 45 minutes out of the real day, each with something to do, 20
   of them when things go wrong. A report comes at the end.
 - **When things go wrong** (off until you choose it): failed signals and points, overhead line and
   engine trouble, animals, slow stretches and more, with a card in the cab that says what to do.
@@ -55,13 +56,14 @@ Many more, with a caption each: **[the showcase](showcase/README.md)**.
   Thiruvananthapuram to beyond Nagercoil, the Kottayam line, the Palakkad line through the Walayar
   ghat to Coimbatore, the Nilambur and Guruvayur branches and the chords at Shoranur and Ernakulam.
   In Tamil Nadu, Nagercoil–Tirunelveli–Virudhunagar–Madurai–Dindigul and
-  Palakkad/Podanur–Pollachi–Palani–Dindigul.
+  Palakkad/Podanur–Pollachi–Palani–Dindigul, and Dindigul–Trichy–Villupuram–Chengalpattu–Tambaram–Chennai,
+  with three and four tracks side by side into the city.
   Track, curves, gradients, bridges, tunnels and station layouts follow OpenStreetMap and SRTM
   terrain.
 - **Permanent way:** points and crossovers with interlocking, home, starter and automatic signals
   with route indicators, speed restrictions and speed boards, level crossings whose barriers come
   down for trains, overhead wires, rail joints you hear and can show.
-- **A whole day of trains:** 733 services round the clock, booked from each train's own running
+- **A whole day of trains:** 917 services round the clock, booked from each train's own running
   performance, on believable routes (Thiruvananthapuram to beyond Coimbatore by Kottayam and the
   Palakkad Gap, to beyond Kozhikode by the coast), with overtakes booked at passing loops,
   crossings on single line and rakes that come from and return to depots. A predictive dispatcher
@@ -73,9 +75,9 @@ Many more, with a caption each: **[the showcase](showcase/README.md)**.
 - **Locomotives:** WAP-7, WAP-5, WAP-4, WAG-9, WAG-12B, WDP-4, WDP-4B, WDP-4D, WDM-3A, WDM-3D.
 - **Stock:** LHB and ICF rakes in several classes, Vande Bharat (8 and 16 cars), Amrit Bharat
   push-pull, Tejas, Humsafar, Garib Rath, Antyodaya, Double Decker, Vistadome, MEMU, DEMU and
-  suburban EMU sets, each running to its own performance.
+  the twelve-car Chennai suburban EMU, each running to its own performance.
 - **Working cabs** in all the vehicles that lead the day's trains: Amrit Bharat, WAP-4, WAP-5, WAP-7, WDM-3A, WDM-3D,
-  WDP-4, WDP-4B, WDP-4D, Vande Bharat, MEMU and DEMU. Speedometers, handles, screens and lamps follow
+  WDP-4, WDP-4B, WDP-4D, Vande Bharat, MEMU, DEMU and the Chennai suburban train. Speedometers, handles, screens and lamps follow
   the train; what the game does not simulate, such as air pressure, rests at zero. What is known and
   what is guessed is written down for each (`docs/cabs/`).
 - **Inside:** coach interiors with seats you can sit in,
@@ -125,7 +127,7 @@ Many more, with a caption each: **[the showcase](showcase/README.md)**.
 - Graphics presets from Performance to Epic with every option adjustable, a benchmark with a
   results page, and Direct3D 12 or Vulkan.
 - A development launcher (`-- --dev-service=K1 --dev-time=07:20 --dev-view=headout`) that starts
-  straight in a journey, tools to look at any place on the map, and about 2,900 headless
+  straight in a journey, tools to look at any place on the map, and about 3,500 headless
   tests of the simulation, signalling and game.
 
 ## Licence

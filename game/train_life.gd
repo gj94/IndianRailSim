@@ -53,7 +53,7 @@ const UNIT_FLOOR := 1.25
 ## The upright rails outside a coach's doorway, by shell: how far along from the middle of the doorway, how far out from
 ## the door's plane (measured on the models). The units have none.
 const RAILS := {"icf": Vector2(.48, .135), "lhb": Vector2(.60, .09), "ab2": Vector2(.48, .09), "ir": Vector2(.48, .09)}
-const UNITS := ["ir_memu_dmc", "ir_demu_dpc", "ir_emu_dmc"]
+const UNITS := ["ir_memu_dmc", "ir_demu_dpc", "ir_emu_dmc", "ir_chn_dmc", "ir_chn_tc", "ir_chn_tl"]
 ## How high a seated figure's seat is over its marker (the floor under a bench).
 const STEP_SEAT := .44
 ## People sit on the steps only under this speed, m/s; a platform side is kept until the

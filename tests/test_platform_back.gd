@@ -13,6 +13,9 @@ func _w() -> RailWorld:
 		K.todays_railway(false)
 		_world = K.build(true)
 		K.todays_railway(true)
+	# (What is an island on the railway into Chennai is asked of its switch too: it stays as the variable says. Each time, not only
+	# when the railway is built: the runner puts the switch out before every test.)
+	preload("res://sim/layouts/kerala_coast.gd").chennai_line = OS.get_environment("TRAIN_GAME_CHENNAI_LINE") != "0"
 	return _world
 
 ## [station, face, strip] of every face that has one.
@@ -27,7 +30,10 @@ func _strips() -> Array:
 func test_every_strip_has_its_platform() -> Variant:
 	if not Back.on(): return true
 	var held := 0
-	for code: String in Back.Table.STRIPS: held += Back.Table.STRIPS[code].size()
+	for table: Dictionary in [Back.Table.STRIPS, Back.Chennai.STRIPS]:
+		# (The railway into Chennai is there with its switch alone.)
+		if table == Back.Chennai.STRIPS and not _w().stations.any(func(st): return table.has(st.code)): continue
+		for code: String in table: held += table[code].size()
 	var found := _strips()
 	if found.size() != held: return "%d strips in the table, %d platforms for them: run tools/bake_platform_backs.gd" % [held, found.size()]
 	for r: Array in found:

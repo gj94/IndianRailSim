@@ -1,6 +1,8 @@
 extends RefCounted
 ## The dispatcher's questions the native core answers since 26 December 2026 (docs/smooth-steps.md):
 ## each against the walk or the calculation it stands for, on the shipped evening peak.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_kept_solve_is_a_fresh_one", "test_no_train_a_station_needs_is_left_out", "test_reach_is_a_finite_distance", "test_road_owners_are_those_the_walk_finds"]
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Times := preload("res://persistence/railway_times.gd")
 const Distances := preload("res://sim/route_distances.gd")

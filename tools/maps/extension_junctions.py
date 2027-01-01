@@ -167,6 +167,46 @@ def _headings(axis, chain):
     t = np.gradient(axis, axis=0); return np.unwrap(np.arctan2(t[:, 1], t[:, 0]))
 
 
+# Where a track leaves the axis more steeply than this (lateral per metre along it), every grid
+# point stays a knot (None: as lines A and B were made). Set by chennai_line.py.
+DENSE_SLOPE = None
+# How the easing weighs: near the map, along the parent track where one leaves another, how much more
+# the bending counts each round where a track is still too sharp, and for how many rounds. The values
+# lines A and B were made with; a large yard on a curve needs the stiffer ones of chennai_line.py (a bend
+# that cannot be eased at once otherwise grows until it breaks the joints and pulls its neighbours along).
+NEAR, ALONG, GROW, ROUNDS = .6, 3000.0, 1.25, 60
+# True: as near the map as can be with no curve sharper than the limit, solved as such (`_bounded`),
+# instead of weighing the bending up round by round. Set by chennai_line.py, whose yards are larger.
+BOUNDED = False
+
+
+def _bounded(H, g, rows, n, y, curve_of, least_of, margin=1.16, rounds=30, rho=2e5):
+    """min (y'Hy)/2 - g'y with |curvature| <= 1/least at every inner point of every track. The
+    curvature is linear in the laterals but for the track's slope to the axis and the axis' own bend;
+    both are taken from the last answer, round by round. Each round: ADMM, one factorisation."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import splu
+    I, J, V, K = [], [], [], []; m = 0
+    for r in rows:
+        s, idx = r['s'], r['idx']
+        for i in range(1, len(s)-1):
+            a, b = s[i]-s[i-1], s[i+1]-s[i]
+            for j, v in ((idx[i-1], 2/(a*(a+b))), (idx[i], -2/(a*b)), (idx[i+1], 2/(b*(a+b)))): I.append(m); J.append(j); V.append(v)
+            K.append(r['k'][i]); m += 1
+    D = coo_matrix((V, (I, J)), shape=(m, n)).tocsr(); K = np.array(K); inner = lambda f: np.concatenate([f(r)[1:-1] for r in rows])
+    lu = splu((H+rho*(D.T@D)).tocsc()); best = None
+    for step in range(rounds):
+        slope = inner(lambda r: np.gradient(y[r['idx']], r['s'])); grow = (1+slope**2)**1.5; true = inner(lambda r: curve_of(r, y)); least = inner(lambda r: least_of(r, y))
+        worst = float(np.min(1/np.maximum(np.abs(true), 1e-9)/least))
+        if step and worst >= 1.0: break
+        c = true*grow-D@y; bound = grow/(least*margin); z = np.clip(D@y+c, -bound, bound); u = np.zeros(m)
+        for _ in range(1500):
+            y1 = lu.solve(g+rho*(D.T@(z-c-u))); w = 1.6*(D@y1+c)+(1-1.6)*z; z1 = np.clip(w+u, -bound, bound); u += w-z1
+            done = np.abs(z1-z).max() < 1e-7 and np.abs(D@y1+c-z1).max() < 5e-5; y, z = y1, z1
+            if done: break
+    return y, step
+
+
 def ease(line, lines):
     """Ease every plan of a line file. Per station one least-squares problem over all its
     tracks (lateral at every GRID m; a node two tracks name is one unknown): near the mapped
@@ -209,7 +249,7 @@ def ease(line, lines):
         def slope_terms(r, i):
             i0, i1 = max(0, i-1), min(len(r['s'])-1, i+1); ds = r['s'][i1]-r['s'][i0]
             return [(r['idx'][i1], 1/ds), (r['idx'][i0], -1/ds)]
-        for step in range(60):
+        for step in range(ROUNDS):
             I, J, V, B = [], [], [], []; m = 0
             def add(terms, b, w):
                 nonlocal m
@@ -217,14 +257,14 @@ def ease(line, lines):
                 B.append(b*w); m += 1
             for r in rows:
                 s, idx = r['s'], r['idx']
-                for i in range(len(s)): add([(idx[i], 1.0)], r['y0'][i], 300.0 if r['drawn'] or i in (0, len(s)-1) and named.get(_name(r, i), [0])[0:2] and len(named.get(_name(r, i), [])) < 2 else .6)
+                for i in range(len(s)): add([(idx[i], 1.0)], r['y0'][i], 300.0 if r['drawn'] or i in (0, len(s)-1) and named.get(_name(r, i), [0])[0:2] and len(named.get(_name(r, i), [])) < 2 else NEAR)
                 for i in range(1, len(s)-1):
                     a, b = s[i]-s[i-1], s[i+1]-s[i]
                     add([(idx[i-1], 2/(a*(a+b))), (idx[i], -2/(a*b)), (idx[i+1], 2/(b*(a+b)))], -r['k'][i], 150.0*r['w'][i])
                 for end in (0, len(s)-1):
                     name = _name(r, end); le = r['t'].get('line_end', {})
                     if r['drawn'] and name in le: continue
-                    if name in le:
+                    if name in le and le[name][0] in lines:
                         other = lines[le[name][0]]; o = np.asarray(other['alignment'])[:, [0, 2]]
                         start = other['junctions'][0]['station'] == op['code'] and other['junctions'][0]['end'] == 'start'
                         v = o[3]-o[0] if start else o[-1]-o[-4]
@@ -238,20 +278,33 @@ def ease(line, lines):
                         if through is None: continue
                         i = _at(through, node[name])
                         e = [(r['idx'][1], 1/(s[1]-s[0])), (r['idx'][0], -1/(s[1]-s[0]))] if end == 0 else [(r['idx'][-1], 1/(s[-1]-s[-2])), (r['idx'][-2], -1/(s[-1]-s[-2]))]
-                        add(e+[(j, -v_) for j, v_ in slope_terms(through, i)], 0.0, 3000.0); continue
+                        add(e+[(j, -v_) for j, v_ in slope_terms(through, i)], 0.0, ALONG); continue
                     else: want = 0.0
                     e = [(r['idx'][1], 1/(s[1]-s[0])), (r['idx'][0], -1/(s[1]-s[0]))] if end == 0 else [(r['idx'][-1], 1/(s[-1]-s[-2])), (r['idx'][-2], -1/(s[-1]-s[-2]))]
-                    add(e, want, 3000.0)
+                    add(e, want, ALONG)
+            # Tracks to be kept apart (`apart`, tools/maps/chennai_line.py widen): [track, track, s, metres from the first to the second].
+            for ta, tb, x, gap in plan.get('apart', []):
+                def at_x(r):
+                    i = min(max(int(np.searchsorted(r['s'], x)), 1), len(r['s'])-1); u = (x-r['s'][i-1])/(r['s'][i]-r['s'][i-1]); return [(r['idx'][i-1], 1-u), (r['idx'][i], u)]
+                add(at_x(by[tb])+[(j, -v) for j, v in at_x(by[ta])], gap, WIDE)
             A = coo_matrix((V, (I, J)), shape=(m, n)).tocsr(); b = np.array(B)
             y = spsolve((A.T@A).tocsc(), A.T@b)
+            if BOUNDED:
+                y, step = _bounded(A.T@A, A.T@b, rows, n, y, lambda r, y_: _bend(xy(r['s'], y_[r['idx']])),
+                    lambda r, y_: np.maximum(float(BRANCH_RADIUS if r['drawn'] else EASE_RADIUS), 180.0*np.hypot(1, np.gradient(y_[r['idx']], r['s']))))
             worst = 1e9; done = True
             for r in rows:
                 p = xy(r['s'], y[r['idx']]); rad = _radius(p)
-                hot = rad < (BRANCH_RADIUS if r['drawn'] else EASE_RADIUS)
+                least = np.full(len(rad), float(BRANCH_RADIUS if r['drawn'] else EASE_RADIUS))
+                if DENSE_SLOPE:
+                    # (the game lays a point every 2.5 m along the axis: further apart on a steep
+                    # course, so there the same curve turns more from point to point; 1 degree at most)
+                    steep = np.hypot(1, np.gradient(y[r['idx']], r['s'])); least = np.maximum(least, 170.0*steep)
+                hot = rad < least
                 if r['drawn']: hot[:] = False
-                for i in np.nonzero(hot)[0]: r['w'][max(0, i-2):i+3] *= 1.25
+                for i in np.nonzero(hot)[0]: r['w'][max(0, i-2):i+3] *= GROW
                 worst = min(worst, rad.min()); done &= not hot.any()
-            if done: break
+            if done or BOUNDED: break
         tight = [(round(float(rad_.min())), r['t']['id'], round(float(r['s'][int(rad_.argmin())]))) for r in rows for rad_ in [_radius(xy(r['s'], y[r['idx']]))] if rad_.min() < EASE_RADIUS]
         if tight: print(f"  {op['code']} still sharper than {EASE_RADIUS:.0f} m: {tight}")
         report = []
@@ -262,6 +315,7 @@ def ease(line, lines):
             keep = []; last = -1e9; stops = sorted(names)
             for i, x in enumerate(r['s']):
                 if x in names: keep.append([round(float(x), 3), round(float(yy[i]), 3), names[x]]); last = x
+                elif BOUNDED or DENSE_SLOPE and abs(yy[min(i+1, len(yy)-1)]-yy[i-1])/(r['s'][min(i+1, len(yy)-1)]-r['s'][i-1]) > DENSE_SLOPE: keep.append([round(float(x), 3), round(float(yy[i]), 3)]); last = x
                 elif x-last >= KNOT-.1 and min((q-x for q in stops if q > x), default=99) >= KNOT*.6:
                     keep.append([round(float(x), 3), round(float(yy[i]), 3)]); last = x
             r['t']['knots'] = keep; r['t']['eased'] = True; r['t'].pop('drawn', None)
@@ -280,6 +334,13 @@ def _at(r, j):
     return int(hit[0]) if len(hit) else -1
 
 
+def _bend(p):
+    """Signed curvature at each point over the points either side (0 at the ends)."""
+    out = np.zeros(len(p)); u, v = p[1:-1]-p[:-2], p[2:]-p[1:-1]
+    out[1:-1] = 2*np.arctan2(u[:, 0]*v[:, 1]-u[:, 1]*v[:, 0], (u*v).sum(1))/(np.linalg.norm(u, axis=1)+np.linalg.norm(v, axis=1))
+    return out
+
+
 def _radius(p):
     """Radius at each point over the points either side (INF at the ends)."""
     out = np.full(len(p), 1e9)
@@ -291,6 +352,7 @@ def _radius(p):
 
 
 XO_RADIUS = 130.0
+WIDE = 30.0        # how firmly tracks named in `apart` are held apart
 
 
 def _crossovers(plan):
@@ -303,7 +365,7 @@ def _crossovers(plan):
         a, b = find(x['a']), find(x['b'])
         if len(a) != 1 or len(b) != 1: continue
         (ta, ka), (tb, kb) = a[0], b[0]
-        need = float(np.sqrt(6*XO_RADIUS*abs(ka[1]-kb[1])))
+        need = float(np.sqrt(6*plan.get('crossover_radii', {}).get(x['id'], plan.get('crossover_radius', XO_RADIUS))*abs(ka[1]-kb[1])))
         short = need-abs(kb[0]-ka[0])
         if short <= 0: continue
         moved = 0.0

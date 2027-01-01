@@ -2,6 +2,8 @@ extends RefCounted
 ## Positions on a railway whose lines form rings (sim/line_frames.gd, "ways"): seen the way
 ## a train can run, not folded back through a junction that faces the other way, and not the
 ## long way round; a train's own calls along its booked route, whichever way round that goes.
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_the_places_of_calls_depend_on_the_side_alone"]
 const Frames := preload("res://sim/line_frames.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Split := preload("res://tests/test_split_frames.gd")

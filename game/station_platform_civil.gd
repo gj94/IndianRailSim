@@ -62,6 +62,7 @@ static func edge(batch,geo,a: Vector3,b: Vector3,right: Vector3,side: float,widt
 const WIDEN:=2.1
 static func width_at(graph,face: Dictionary,s0: float,s1: float) -> float:
 	var width: float=face.platform_width
+	if face.has("cut"):return minf(_cut_at(face.cut,s0),_cut_at(face.cut,s1)) # (station_platform_bands.gd: another line's track beside it)
 	var partner: String=str(face.get("partner",""))
 	if not face.get("island",false) or partner.is_empty() or not graph.edges.has(partner):return width
 	var road: String=face.edge
@@ -78,27 +79,66 @@ static func width_at(graph,face: Dictionary,s0: float,s1: float) -> float:
 		var best:=INF
 		for i in range(maxi(1,near-9),mini(pts.size(),near+10)):
 			best=minf(best,q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q,Vector2(pts[i-1].x,pts[i-1].z),Vector2(pts[i].x,pts[i].z))))
+		# Past the partner's own end (its road goes over into a ladder there) the track it runs on into counts: the
+		# slab lay over the rails of it, at Chengalpattu P1 for 144 m.
+		if (near<8 or near>=pts.size()-9) and preload("res://game/station_platform_bands.gd").chennai():
+			var last: Vector3=pts[0] if near<8 else pts[-1]
+			if absf(sqrt(best)-q.distance_to(Vector2(last.x,last.z)))<.001:
+				var on:=_runs_on(graph,road,partner,graph.edges[partner].a if near<8 else graph.edges[partner].b,p,graph.tangent(road,s,1).cross(Vector3.UP)*float(face.platform_side),2.0*(EDGE+width+WIDEN))
+				if on<INF:best=on*on
 		half=minf(half,sqrt(best)*.5-EDGE)
 	# Where the two roads bow apart the halves follow them, up to WIDEN each: they left a slot
 	# down the middle of the island (half a metre at Kayamkulam, over three at Vanchi Maniyachchi).
 	return maxf(half if half<=width+WIDEN else width,0.0)
+
+static func _cut_at(line: Array,s: float) -> float:
+	for i in range(1,line.size()):
+		if s<=line[i][0]:return lerpf(line[i-1][1],line[i][1],clampf((s-line[i-1][0])/maxf(line[i][0]-line[i-1][0],.01),0.0,1.0))
+	return line[-1][1]
+
+## An outer platform that another line's track leaves less than its full width here.
+static func cut_short(graph,face: Dictionary,s: float) -> bool:
+	return face.has("cut") and width_at(graph,face,s,s)<float(face.nominal_width)-.1
+
+## No floor at all here: an island's road where the other one has come up to it (Villupuram P8's first 12 metres). Neither slab nor lamp.
+static func no_floor(graph,face: Dictionary,s: float) -> bool:
+	return preload("res://game/station_platform_bands.gd").chennai() and width_at(graph,face,s,s)<.1
+
+## How far from `p`, square to its road on the platform's side (`out`), the track lies that goes on from `node`, the end of
+## the road opposite (INF: none within `far` metres). Looked for over the next few pieces of track, some 300 m.
+static func _runs_on(graph,road: String,partner: String,node: String,p: Vector3,out: Vector3,far: float) -> float:
+	var a:=Vector2(p.x,p.z);var b:=a+Vector2(out.x,out.z).normalized()*far
+	var least:=INF;var seen:={road:true,partner:true};var open:=[[node,0.0]]
+	while not open.is_empty():
+		var here: Array=open.pop_front()
+		for id: String in graph.nodes[here[0]].edges:
+			if seen.has(id):continue
+			seen[id]=true
+			var e: Dictionary=graph.edges[id];var pts: PackedVector3Array=e.points
+			for i in range(1,pts.size()):
+				var hit=Geometry2D.segment_intersects_segment(a,b,Vector2(pts[i-1].x,pts[i-1].z),Vector2(pts[i].x,pts[i].z))
+				if hit!=null and a.distance_to(hit)>EDGE:least=minf(least,a.distance_to(hit))
+			if here[1]+float(e.length)<300.0:open.append([e.b if e.a==here[0] else e.a,here[1]+float(e.length)])
+	return least
 
 ## How far out from the road's centre there is floor over from..to: on an island across both halves, to the
 ## other road's coping. (Everything else stands by the face's one width: at Vanchi Maniyachchi's P3/P4 the
 ## roads close in to .8 m of floor, and benches and bins stood over the rails there.)
 const BY_THE_EDGE:=.9   # what stands on the floor keeps this much of it free before the other road
 static func reach(graph,face: Dictionary,from: float,to: float) -> float:
-	if not face.get("island",false) or str(face.get("partner","")).is_empty():return INF
+	var island: bool=face.get("island",false) and not str(face.get("partner","")).is_empty()
+	if not island and not face.has("cut"):return INF
 	var least:=INF;var s:=from
 	while true:
 		least=minf(least,width_at(graph,face,s,s))
 		if s>=to:break
 		s=minf(s+2.0,to)
-	return EDGE+least*2.0
+	return EDGE+least*(2.0 if island else 1.0)
 
 ## An island's roof follows the floor: the half beyond the column line is drawn in where the other road closes in, to the
 ## coping and the usual half metre over it (it stood up to 5.8 m over the next track, at Madurai P7/P8). 1 = the full half.
 const EAVE_OVER:=.5
+const EAVE_BEND:=.25   # as much further it may reach between two samples
 static func roof_share(graph,face: Dictionary,s: float,half: float) -> float:
 	if not face.get("island",false):return 1.0
 	return clampf(reach(graph,face,s,s)+EAVE_OVER-EDGE-float(face.platform_width),minf(1.0,half),half)/half
@@ -114,13 +154,14 @@ static func off_floor(graph,face: Dictionary,from: float,to: float,out: float) -
 
 ## An island's shed stands on its middle: no column where there is no floor for it.
 static func no_column(graph,face: Dictionary,s: float) -> bool:
+	if face.has("cut"):return width_at(graph,face,s-BAY*.5,s+BAY*.5)<float(face.platform_width)-.3 # (nor a roof, which would hang over the other track)
 	return bool(face.get("island",false)) and off_floor(graph,face,s,s,EDGE+float(face.platform_width)+.1)
 
 ## Where a post stands that belongs in the middle of its half: there, or on the island's own middle where
 ## the half is narrower than that.
 static func post_lateral(graph,face: Dictionary,s: float) -> float:
 	var usual: float=float(face.platform_width)*.5
-	return EDGE+(minf(usual,width_at(graph,face,s,s)) if face.get("island",false) else usual)
+	return EDGE+(minf(usual,width_at(graph,face,s,s)*(.5 if face.has("cut") else 1.0)) if face.get("island",false) or face.has("cut") else usual)
 
 ## `sheds` = shed_runs() of this face: the floor under a roof takes less sky.
 static func deck(batch,station: Dictionary,face: Dictionary,a: Vector3,b: Vector3,right: Vector3,right_b: Vector3,s_a: float,s_b: float,sheds: Array) -> void:
@@ -498,6 +539,13 @@ static func shelters(batch,graph: TrackGraph,station: Dictionary,face: Dictionar
 			var r:=graph.tangent(road,s,1).cross(Vector3.UP)*side
 			var share:=roof_share(graph,face,s,half)
 			samples.append({p=p+r*lateral,r=r,s=s,share=share,profile=_profile_in(profile,share),floor=minf(EDGE+(width*2.0 if face.island else width),reach(graph,face,s,s))})
+		# Between two samples the eave is straight; where the coping bends in between, both are drawn in to it.
+		for i in count:
+			var A: Dictionary=samples[i];var B: Dictionary=samples[i+1]
+			if minf(A.share,B.share)>=1.0 or not Bands.chennai():continue
+			var past: float=(A.share+B.share)*.5-roof_share(graph,face,(A.s+B.s)*.5,half)
+			if past*half<=EAVE_BEND:continue
+			for one: Dictionary in [A,B]:one.share=maxf(one.share-past,minf(1.0,half)/half);one.profile=_profile_in(profile,one.share)
 		for i in count:
 			var A: Dictionary=samples[i];var B: Dictionary=samples[i+1]
 			var slope:=0.0
@@ -693,7 +741,7 @@ static func _plan_bridge(graph,station: Dictionary) -> Dictionary:
 	var faces:=Bands.faces(station).filter(func(face):return face.platform_width>=STAIR_FACE or (face.island and face.platform_width*2.0>=2.6))
 	var road: String=station.platform_tracks[0]
 	var middle: float=preload("res://game/station_furniture.gd").middle_of(graph.edges[road])
-	var usual: Array=PLACES.get(String(station.get("code","")),[60.0,false])
+	var usual: Array=PLACES.get(String(station.get("code","")),preload("res://game/station_walk_links_chennai.gd").PLACES.get(String(station.get("code","")),[60.0,false]))
 	for k in 61:
 		# 60, 64, 56, 68, 52 ... metres past the middle: nearest valid first.
 		var shift: float=usual[0]+(4.0*ceilf(k*.5))*(1.0 if k%2==1 else -1.0)

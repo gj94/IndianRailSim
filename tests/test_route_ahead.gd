@@ -42,7 +42,7 @@ func test_shared_rule_boards_the_main_road_and_names_the_points():
 		for plate in post.plates:
 			plates+=1
 			if "XOVER" in plate.edge or "_P3" in plate.edge:return "Plate on "+plate.edge
-	return plates>=3 or "Only %d plates" % plates
+	return true if plates>=3 else "Only %d plates" % plates
 
 func test_readout_names_points_and_agrees_with_the_board():
 	var w:=station();var g:=w.graph
@@ -60,7 +60,7 @@ func test_readout_names_points_and_agrees_with_the_board():
 	var far:=RouteAhead.text_for(facts,func(id):return id=="limit_next_distance")
 	if far!="Points limit in 500 m":return "Distance only: "+far
 	var value:=RouteAhead.text_for(facts,func(id):return id=="limit_next_value")
-	return value=="Next limit 30 km/h (points)" or "Value only: "+value
+	return true if value=="Next limit 30 km/h (points)" else "Value only: "+value
 
 func test_rise_counts_to_where_this_trains_limit_rises():
 	var w:=station();var g:=w.graph
@@ -85,4 +85,4 @@ func test_rise_counts_to_where_this_trains_limit_rises():
 	facts=RouteAhead.parts(w,t)
 	if not facts.limit_rise or facts.limit_road!="points" or not is_equal_approx(facts.next_limit*3.6,130):return "Points release: %s" % facts
 	var text:=RouteAhead.text_for(facts,func(id):return id!="gradient")
-	return text=="Clear of points 130 km/h in %d m" % roundi(facts.limit_in) or "Release text: "+text
+	return true if text=="Clear of points 130 km/h in %d m" % roundi(facts.limit_in) else "Release text: "+text

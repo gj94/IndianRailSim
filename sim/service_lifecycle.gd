@@ -127,6 +127,10 @@ static func _another_road(w, t: Train, seen: Dictionary) -> bool:
 	return false
 
 static func update(w) -> void:
+	# A rake sent aside and held outside its station (here, once a second: a train the native core moves has no turn of its own in the script).
+	if w.scenery.has("turn_starts"):
+		for t: Train in w._active_trains:
+			if t.depot.get("aside", false): preload("res://sim/yard_turn.gd").aside_held(w, t)
 	var scheduled := []
 	# Native (RailTrack.lifecycle_scan): the scheduled services in order, and only
 	# the active trains this walk could change, in order: it visits just those.
@@ -158,6 +162,13 @@ static func update(w) -> void:
 	# What these services read of the railway, kept until one of them starts (perf).
 	var seen := {}
 	for t: Train in scheduled:
+		# In the place of the rake it is booked to go on with (sim/turnround.gd).
+		if t.timetable.stops[0].has("formed_by"):
+			var Turnround := preload("res://sim/turnround.gd")
+			var ending: Train = Turnround.waits_for(w, t)
+			if ending != null:
+				if Turnround.take_over(w, t, ending): seen.clear()
+				continue
 		# From a depot when it can (Job C Stage 2); else on its platform, as before.
 		if DepotStarts.try_start(w,t,seen):
 			seen.clear()

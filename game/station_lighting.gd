@@ -74,7 +74,7 @@ func _init(w: RailWorld,parent: Node3D) -> void:
 							roof_s.append(preload("res://game/station_platform_bands.gd").closest_s(w.graph,face.edge,w.graph.position(face.partner,ps)))
 					else:
 						for s in range(ceili(mid-half),floori(mid+half),24):
-							if not bridge.call(s):roof_s.append(float(s))
+							if not bridge.call(s) and not (face.has("cut") and Civil.no_column(w.graph,face,s)):roof_s.append(float(s))
 					for s: float in roof_s:
 						if s<span.x or s>span.y:continue
 						var forward:=w.graph.tangent(face.edge,s,1)
@@ -90,7 +90,7 @@ func _init(w: RailWorld,parent: Node3D) -> void:
 				var board_mid: float=(span.x+span.y)*.5
 				var boards:=[board_mid-maxf(0,half_platform-28),board_mid+maxf(0,half_platform-28)]
 				for s: float in post_positions(span,mid,half):
-					if bridge.call(s) or boards.any(func(b):return absf(s-b)<5.0):continue
+					if bridge.call(s) or Civil.no_floor(w.graph,face,s) or boards.any(func(b):return absf(s-b)<5.0):continue
 					var forward:=w.graph.tangent(face.edge,s,1)
 					var right:=forward.cross(Vector3.UP)
 					var at: Vector3=w.graph.position(face.edge,s)+right*face.platform_side*Civil.post_lateral(w.graph,face,s)
@@ -176,7 +176,7 @@ func _light_ways(group: Dictionary) -> void:
 		for at: Vector3 in Front.lamps(way):_add_site(group.sites,at,way.plan.basis,"way")
 	# Before a building without a surveyed forecourt.
 	var Plans:=preload("res://game/station_precinct_plan.gd")
-	for plan: Dictionary in Plans.plans(w,station):
+	for plan: Dictionary in preload("res://game/station_building_places.gd").plans(w,station):
 		for foot: Vector3 in Plans.apron_posts(plan):group.sites.append({position=foot+Vector3.UP*POST_HEIGHT,basis=plan.basis,kind="post",energy=FORECOURT})
 	# The footbridge's tubes (drawn with it) light its floor and stairs to walk by.
 	for at: Vector3 in preload("res://game/station_platform_civil.gd").bridge_lamps(w.graph,station):_add_site(group.sites,at,Basis.IDENTITY,"bridge")

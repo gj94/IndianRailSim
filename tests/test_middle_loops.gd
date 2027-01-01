@@ -8,7 +8,7 @@ const Berth := preload("res://sim/berth_clearance.gd")
 const Spacing := preload("res://tools/track_spacing.gd")
 
 static func _railway() -> RailWorld:
-	Kerala.todays_railway(false)
+	Kerala.todays_railway(false); Kerala.chennai_line = false # (measured at these six; the line into Chennai adds four)
 	var w := Kerala.build(true)
 	Kerala.todays_railway(true)
 	return w

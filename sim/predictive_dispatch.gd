@@ -309,10 +309,13 @@ func advice(w: RailWorld,t: Train) -> String:
 	if p.get("action","pass")=="follow":return "Following order retained · no predicted punctuality benefit from an overtake by "+p.other
 	return "Planned overtake by %s at %s · %s / %s" % [p.other,p.station,p.road,p.passing_road]
 
-func checkpoint() -> Dictionary:
+func checkpoint(within_cycle: bool=false) -> Dictionary:
 	var saved:=plans.duplicate(true)
 	for p: Dictionary in saved.values():p.erase("generation")
-	return {version=1,enabled=enabled,plans=saved,next_refresh=_next_refresh if is_finite(_next_refresh) else 0.0}
+	var result:={version=1,enabled=enabled,plans=saved,next_refresh=_next_refresh if is_finite(_next_refresh) else 0.0}
+	# Within a decision cycle its later slices still go by the claims its first one made: they are saved too.
+	if within_cycle and not _claims_dirty:result.owners=_road_owners.duplicate()
+	return result
 
 func restore(w: RailWorld,data) -> String:
 	if not data is Dictionary or data.get("version")!=1 or not data.get("enabled") is bool:return "Invalid predictive dispatcher version or mode"
@@ -341,8 +344,13 @@ func restore(w: RailWorld,data) -> String:
 			if not w.graph.edges.has(road_id) or not p.owners[road_id] is Array:return "Invalid predictive road owner"
 			for owner in p.owners[road_id]:
 				if not owner is String:return "Invalid predictive road owner"
+	if data.has("owners"):
+		if not data.owners is Dictionary:return "Invalid predictive road claims"
+		for road_id in data.owners:
+			if not (road_id is String or road_id is StringName) or not w.graph.edges.has(road_id) or not data.owners[road_id] is String:return "Invalid predictive road claims"
 	if _worker!=null:_worker.close()
 	configure(data.enabled,asynchronous);_generation+=1;_claims_dirty=true
 	plans=data.plans.duplicate(true);_next_refresh=data.next_refresh
+	if data.has("owners"):_road_owners=data.owners.duplicate();_claims_dirty=false
 	for p: Dictionary in plans.values():p.generation=_generation
 	return ""

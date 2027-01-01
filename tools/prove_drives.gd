@@ -181,7 +181,7 @@ static func _promised(drive: Dictionary, record: Record, meeting: Dictionary) ->
 
 func install(day: Dictionary, out: String) -> bool:
 	var drives := _found(day, out)
-	var kept := []; var dropped := []; var left := {}; var undriven := []
+	var kept := []; var dropped := []; var left := {}; var undriven := []; var spare := []
 	for kind: String in Finder.KINDS: left[kind] = int(Finder.KINDS[kind][1])
 	left[Drives.Troubles.KIND] = Drives.Troubles.MOST
 	var troubles := {} # kind of disruption -> drives kept: no more of one than its share
@@ -202,13 +202,14 @@ func install(day: Dictionary, out: String) -> bool:
 		var proof = _proof(out, drive)
 		if proof == null: undriven.append(drive.id); continue
 		if not proof.ok: dropped.append([drive, proof]); continue
-		if left[drive.kind] <= 0: continue
+		if left[drive.kind] <= 0: spare.append([drive, proof]); continue
 		if not drive.disruption.is_empty():
 			if troubles[drive.disruption.kind] >= PER_KIND: continue
 			troubles[drive.disruption.kind] += 1
 		left[drive.kind] -= 1
-		drive.proof = {arrived = proof.arrived, minutes = snappedf(proof.minutes, .1), happened = proof.happened}
 		kept.append([drive, proof])
+	every_rake(kept, spare)
+	for entry: Array in kept: entry[0].proof = {arrived = entry[1].arrived, minutes = snappedf(entry[1].minutes, .1), happened = entry[1].happened}
 	# Those nobody has driven are left out; the list is only made without them when it is full all the same.
 	if not undriven.is_empty(): print("NOT DRIVEN %s" % ", ".join(undriven))
 	for kind: String in Finder.KINDS:
@@ -225,6 +226,19 @@ func install(day: Dictionary, out: String) -> bool:
 	for entry: Array in dropped: print("DROPPED %s: %s" % [entry[0].id, entry[1].text])
 	print("DRIVES %d kept, %d dropped, %d spare; %s" % [kept.size(), dropped.size(), drives.size() - kept.size() - dropped.size(), Drives.shipped_path(day)])
 	return true
+
+## A rake that only a spare drive has comes into the list, in the place of the last drive of the same kind whose rake
+## the list has twice. (Entries: [drive, proof]. Drives with a disruption stay: they are chosen by its kind.)
+static func every_rake(kept: Array, spare: Array) -> void:
+	for entry: Array in spare:
+		var drive: Dictionary = entry[0]
+		if not drive.disruption.is_empty() or kept.any(func(k): return k[0].stock == drive.stock): continue
+		var out := -1
+		for i in kept.size():
+			var d: Dictionary = kept[i][0]
+			if d.kind != drive.kind or not d.disruption.is_empty() or kept.filter(func(k): return k[0].stock == d.stock).size() < 2: continue
+			if out < 0 or d.pick > kept[out][0].pick: out = i
+		if out >= 0: kept[out] = entry
 
 func _write(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)

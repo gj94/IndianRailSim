@@ -47,6 +47,8 @@ const BOX_TO := Vector2(200000.0, 250000.0)
 ## The strip east of the box, over the plain beyond Madurai and the Gulf of Mannar: its own
 ## cells, added to the box's (which stay the same for a seed), with the Dindigul line built.
 const EAST_TO := 300000.0
+## With the railway into Chennai the strip goes this far east and north, over the plain to the Bay of Bengal.
+const CHENNAI_CORNER := Vector2(480000.0, -420000.0)
 ## How far cells are published round the camera (WeatherState.cells).
 const CELLS_REACH := 60000.0
 ## Rain levels: rain-rate bounds of light, medium, heavy, stormy (as Weather.level_for_rain).
@@ -286,7 +288,9 @@ func _generate(b: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	_births(out, b, BOX_FROM, BOX_TO, 0)
 	const Kerala := preload("res://sim/layouts/kerala_coast.gd")
-	if Kerala.branch_lines and Kerala.dindigul_line: _births(out, b, Vector2(BOX_TO.x, BOX_FROM.y), Vector2(EAST_TO, BOX_TO.y), 3000)
+	if Kerala.branch_lines and Kerala.dindigul_line:
+		var chennai: bool = Kerala.chennai_line
+		_births(out, b, Vector2(BOX_TO.x, CHENNAI_CORNER.y if chennai else BOX_FROM.y), Vector2(CHENNAI_CORNER.x if chennai else EAST_TO, BOX_TO.y), 3000)
 	return out
 
 ## The cells and sheets born over one box, numbered from `first` (their own random numbers).

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Station platforms, electrification and mapped bridge spans. Local geometry.
+const Words := preload("res://game/label_words.gd")
 const MeshBuilder := preload("res://game/geographic_mesh.gd")
 const Library := preload("res://game/scenery_library.gd")
 const Context := preload("res://game/world_view.gd")
@@ -98,6 +99,7 @@ static func nameboards(w: RailWorld, station: Dictionary) -> Array:
 		var twin:=-1
 		for i in merged.size():
 			var pair: bool=merged[i].partner==board.edge or board.partner==merged[i].edge
+			if preload("res://game/station_platform_bands.gd").chennai():pair=merged[i].partner==board.edge and board.partner==merged[i].edge # (a road with an island on each side has two boards, and only one is shared)
 			if pair and Vector2(merged[i].position.x-board.position.x,merged[i].position.z-board.position.z).length()<14.0:twin=i;break
 		if twin<0:merged.append(board)
 		else:merged[twin].position=(merged[twin].position+board.position)*.5
@@ -138,6 +140,7 @@ func build_station(index: int) -> Dictionary:
 			# platforms bend smoothly instead of leaving faceted, overlapping slabs.
 			var right:=graph.tangent(road,s,1).cross(Vector3.UP)
 			var right_b:=graph.tangent(road,minf(s+8,end),1).cross(Vector3.UP)
+			if preload("res://game/station_platform_civil.gd").no_floor(graph,face,s) and preload("res://game/station_platform_civil.gd").no_floor(graph,face,minf(s+8,end)):continue
 			# An island's half narrows where its roads close in (station_platform_civil.gd width_at).
 			var piece: Dictionary=face
 			var narrow: float=preload("res://game/station_platform_civil.gd").width_at(graph,face,s,minf(s+8,end))
@@ -306,9 +309,9 @@ static func label_font() -> SystemFont:
 
 func _label(text: String,position: Vector3,basis: Basis,pixel: float,color: Color,distance: float) -> void:
 	var label:=Label3D.new()
-	label.font=label_font()
-	label.text=text; label.font_size=64; label.pixel_size=pixel
-	label.modulate=color; label.outline_size=0
+	Words.put(label,&"font",label_font())
+	Words.put(label,&"text",text); Words.put(label,&"font_size",64); Words.put(label,&"pixel_size",pixel)
+	Words.put(label,&"modulate",color); Words.put(label,&"outline_size",0)
 	label.position=position; label.basis=basis
 	label.visibility_range_end=distance
 	root.add_child(label)
@@ -326,8 +329,8 @@ func _mast_numbers(plan: Dictionary,ohe_layout) -> void:
 		var b:=Basis.looking_at(-facing,Vector3.UP)
 		batch.box("furniture",at,Vector3(.42,.22,.02),Color(.93,.92,.86),b)
 		var label:=Label3D.new()
-		label.text=ohe_layout.mast_number(plan,base);label.font_size=48;label.pixel_size=.0036
-		label.modulate=Color("121514");label.outline_size=0;label.double_sided=false;label.shaded=true
+		Words.put(label,&"text",ohe_layout.mast_number(plan,base));Words.put(label,&"font_size",48);Words.put(label,&"pixel_size",.0036)
+		Words.put(label,&"modulate",Color("121514"));Words.put(label,&"outline_size",0);Words.put(label,&"double_sided",false);Words.put(label,&"shaded",true)
 		label.position=at+facing*.012;label.basis=b
 		label.visibility_range_end=140
 		root.add_child(label)

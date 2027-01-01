@@ -54,7 +54,7 @@ func test_main_thread_part_of_a_crossing_stays_small():
 		Gates.arrive(result.crossing,world)
 		worst=maxf(worst,(Time.get_ticks_usec()-began)*.001)
 	holder.free()
-	return worst<4.0 or "Main-thread part of a crossing took %.2f ms" % worst
+	return true if worst<4.0 else "Main-thread part of a crossing took %.2f ms" % worst
 
 ## A builder's crossing is whole: nothing deferred to the main thread, the lamps, lamp posts'
 ## lights and barriers handed back, and the same nodes and vertices as one built on the main
@@ -68,6 +68,7 @@ func test_a_crossing_built_on_a_builder_is_the_same_and_complete():
 			var threaded: Dictionary=_on_thread(job)
 			var entry: Dictionary=threaded.crossing
 			var main: Dictionary=_view().build(job,null)
+			Engine.get_main_loop().root.add_child(threaded.node)   # (its signs get their words as it comes into the world: label_words.gd)
 			while not (main.crossing.later as Array).is_empty():Gates.finish_later(main.crossing)
 			if not (entry.later as Array).is_empty():result="Pieces left for the main thread at %s" % job.id
 			elif entry.pivots.size()!=2 or entry.lamps.size()!=2 or (entry.lights as Array).size()!=2:result="Incomplete at %s: %d pivots, %d lamps, %d lights" % [job.id,entry.pivots.size(),entry.lamps.size(),(entry.lights as Array).size()]
@@ -108,20 +109,20 @@ func test_a_crossing_arriving_beside_a_train_is_closed_at_once():
 	Gates.arrive(entry,w)
 	var closed:=pivots.all(func(p):return is_zero_approx(p.rotation.z))
 	assembly.free()
-	return closed or "Barriers not down on arrival beside a train"
+	return true if closed else "Barriers not down on arrival beside a train"
 
 ## Every crossing lies at the height of the rails it crosses: a line that is raised or lowered takes its
 ## crossings with it (Podanur's flyover: its bank carries one, 2.5 m under the rails before).
 func test_every_crossing_lies_at_the_height_of_its_rails():
 	var Build := preload("res://tools/maps/build_level_crossings.gd")
-	var tracks = preload("res://game/level_crossing_boards.gd").new(preload("res://tests/test_mapped_loops.gd").world(true).graph)
+	var tracks = preload("res://game/level_crossing_boards.gd").new(preload("res://tests/test_mapped_loops.gd").without_chennai().graph)
 	var looked := 0
 	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/terrain/level_crossings.json")).crossings:
 		var y: float = Build.rail_height(tracks, row)
 		if is_nan(y): continue
 		looked += 1
 		if absf(y - float(row.point[1])) > Build.HEIGHT_OFF: return "%s lies at %.2f m, its rails at %.2f m" % [row.id, row.point[1], y]
-	return looked > 500 or "only %d crossings looked at" % looked
+	return true if looked > 500 else "only %d crossings looked at" % looked
 
 ## The railway without the mapped loops has its own file, fitted to its own tracks.
 func test_the_railway_without_loops_has_its_own_crossings_at_its_own_height():
@@ -141,7 +142,7 @@ func test_the_railway_without_loops_has_its_own_crossings_at_its_own_height():
 		if is_nan(y): continue
 		looked += 1
 		if absf(y - float(row.point[1])) > Build.HEIGHT_OFF: return "%s lies at %.2f m, its rails at %.2f m" % [row.id, row.point[1], y]
-	return looked > 500 or "only %d crossings looked at" % looked
+	return true if looked > 500 else "only %d crossings looked at" % looked
 
 ## Whether this side's road, 24 m from the rails, is at the height of one of the crossing's banks there.
 func _on_a_bank(row: Dictionary, side: Array) -> bool:

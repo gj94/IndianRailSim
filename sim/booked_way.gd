@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## The way from one call to the next is the shortest over the track; it depends on the layout
 ## alone and is kept for each pair of calls, and joined for each train until its next call
-## changes.
+## changes. Before its first call it begins where the train is, and is joined anew on each
+## stretch of track: else a railway loaded from a save has another way than the one that ran on.
 const Reversal := preload("res://sim/reversal.gd")
 const Frames := preload("res://sim/line_frames.gd")
 
@@ -36,8 +37,8 @@ func _of(w, t: Train) -> Dictionary:
 	var first: int = mini(tt.index + (1 if tt.at_stop else 0), tt.stops.size() - 1)
 	var next: Dictionary = tt.stops[first]
 	var kept = _trains.get(t.id)
-	if kept != null and is_same(kept.table, tt) and kept.first == first and kept.count == tt.stops.size() and kept.road == next.block and kept.sense == int(next.direction): return kept
-	var way := {table = tt, first = first, count = tt.stops.size(), road = next.block, sense = int(next.direction), stations = {}, lines = {}}
+	if kept != null and is_same(kept.table, tt) and kept.first == first and kept.count == tt.stops.size() and kept.road == next.block and kept.sense == int(next.direction) and (first > 0 or kept.on == t.path[0].edge): return kept
+	var way := {table = tt, first = first, count = tt.stops.size(), road = next.block, sense = int(next.direction), on = t.path[0].edge, stations = {}, lines = {}}
 	for i in range(first, tt.stops.size()):
 		var from: Dictionary = {block = t.path[0].edge, direction = int(t.path[0].dir)}
 		if i > 0: from = Reversal.leaving(tt.stops[i - 1])

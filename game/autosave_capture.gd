@@ -131,7 +131,7 @@ func capture(w: RailWorld, session: Dictionary) -> Dictionary:
 		world=signals.wait_to_finish(),trains=trains,switches=switches,dispatcher=dispatcher,
 		future=Snapshot.fields(w.dispatcher().future_clearances,Snapshot.FUTURE),session=session.duplicate(true)}
 	_signals=kept_signals[Snapshot.KEPT_SIGNALS]
-	if w.dispatcher().predictive.enabled:result.predictive=w.dispatcher().predictive.checkpoint()
+	if w.dispatcher().predictive.enabled:result.predictive=w.dispatcher().predictive.checkpoint(not w.dispatcher()._cycle.is_empty())
 	if w.scenery.get("boundary_network",false):result.boundary_network=true
 	if w.disruptions!=null:result.disruptions=w.disruptions.checkpoint()
 	result.service_entry=w._next_service_entry

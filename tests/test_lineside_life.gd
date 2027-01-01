@@ -17,7 +17,7 @@ func test_faith_comes_from_mapped_building_and_religion_tags():
 	for b in cases:
 		if Landmarks.faith({building = b}) != cases[b]: return "building=%s gave %s" % [b, Landmarks.faith({building = b})]
 	if Landmarks.faith({building = "religious", religion = "muslim"}) != "muslim": return "religion tag ignored"
-	return Landmarks.faith({amenity = "place_of_worship", religion = "christian"}) == "christian" or "amenity ignored"
+	return true if Landmarks.faith({amenity = "place_of_worship", religion = "christian"}) == "christian" else "amenity ignored"
 
 func test_church_fits_inside_its_footprint_and_faces_the_road():
 	var ring := _rect(12, 26, .4)
@@ -36,7 +36,7 @@ func test_small_temple_becomes_a_shrine_and_huge_footprint_falls_back():
 	var long := Landmarks.fit(_rect(24.5, 65.4), {building = "mosque"}, _manifest())
 	if long.get("kind", "") != "kerala_mosque": return "Long mosque compound was not given a mosque"
 	if maxf(long.scale.x, long.scale.z) > minf(long.scale.x, long.scale.z) * 1.51: return "Mosque stretched out of proportion: %s" % long.scale
-	return Landmarks.fit(_rect(90, 90), {building = "mosque"}, _manifest()).is_empty() or "Oversized footprint was not left to the extruder"
+	return true if Landmarks.fit(_rect(90, 90), {building = "mosque"}, _manifest()).is_empty() else "Oversized footprint was not left to the extruder"
 
 func test_every_life_and_landmark_model_is_built_and_catalogued():
 	var manifest := _manifest()

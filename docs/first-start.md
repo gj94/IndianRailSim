@@ -162,3 +162,19 @@ to 17 ms of a frame in the storm runs before this. The gain is not measured on i
   S016 at 10:47, 2560x1440, clear, the same half minute: 27.6 ms a frame with it, 11.0 ms with
   `TRAIN_GAME_FRAME_TRACE_LIGHT=1`. Take frame times from the light one, GPU times from the full one.
 - `<trace>.present.csv` now begins at the launch, not when the journey is ready.
+
+## Two threads and one line (1 January 2027)
+
+The first R139 stopped in 3 of 90 single starts while the first sections were built, with nothing in the log. A dump of one (Windows' own; the
+game must be started with its error reporting on) shows a section builder calling address 0 in the engine's script interpreter, with two Vector3 to
+work out and the answer already made ready.
+
+- **The engine:** a sum of values without a declared type is looked up when its line first runs, and the result is kept beside the line, the types
+  first and the function after them. Another thread that comes to the line in between finds the types right and calls nothing.
+  `tools/untyped_race.gd` stops plain Godot 4.7.2 within seconds, 3 times out of 3; with one run before the others, 13,259 scripts went through.
+- **Here:** eight builders begin the same scripts at the same moment behind every loading screen. That is as old as the builders; one crash
+  from source on 30 December was never explained.
+- **The cure:** the first job of a kind runs alone, the others go on after it, 4 ms apart (`game/first_alone.gd`; section builders, long jobs, hills).
+  Lines that the first job did not come to can still meet two threads at once, but no longer in step. Declared types end it for a line altogether.
+- **Not the cause:** labels set on threads and laid out on the main thread, suspected first. They are set on the main thread now all the same (`game/label_words.gd`).
+- **Under a debugger, or with two games at once,** it did not show in 134 starts.

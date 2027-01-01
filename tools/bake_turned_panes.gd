@@ -1,7 +1,7 @@
 extends SceneTree
 ## The window sheets of the gj94 stock that face inwards, turned round (game/turned_panes.gd), into
 ## assets/models/ported/panes/<model>.res. No window needed; run it again when a model of that stock changes:
-##   <godot console> --headless --path . --script res://tools/bake_turned_panes.gd
+##   <godot console> --headless --path . --script res://tools/bake_turned_panes.gd [-- --only=ir_memu_dmc,ir_pantry]
 const Turned := preload("res://game/turned_panes.gd")
 const Fleet := preload("res://game/fleet_surface.gd")
 const Stock := preload("res://sim/stock/ported_stock.gd")
@@ -9,7 +9,10 @@ const Stock := preload("res://sim/stock/ported_stock.gd")
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Turned.ROOT))
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/ported/manifest.json"))
+	var only := []
+	for a: String in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = Array(a.trim_prefix("--only=").split(","))
 	for key: String in catalog:
+		if not only.is_empty() and key not in only: continue
 		if not Stock.gj94(key) or key in Stock.LOCOMOTIVES: continue
 		var model: Node3D = (load("res://assets/models/ported/%s.glb" % key) as PackedScene).instantiate()
 		for mesh: MeshInstance3D in model.find_children("Visual_BODY_PIVOT*", "MeshInstance3D", true, false):

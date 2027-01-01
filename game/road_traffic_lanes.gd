@@ -76,8 +76,9 @@ static var _crossings_from:="" # the file they are from: the railway without its
 static var _crossings_lock:=Mutex.new()
 static func crossings() -> Array:
 	_crossings_lock.lock()
-	if _crossings_from!=Gates.sites_path():
-		_crossings_from=Gates.sites_path();_crossings=[]
+	var from: String=Gates.sites_path()+("+" if preload("res://game/scenery_tables.gd").on() else "")
+	if _crossings_from!=from:
+		_crossings_from=from;_crossings=[]
 		for job: Dictionary in Gates.jobs():
 			if job.item!="level_crossing":continue
 			var spots: Array=Gates.gate_spots(job)

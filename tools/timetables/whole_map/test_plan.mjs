@@ -2,9 +2,9 @@
 //   node tools/timetables/whole_map/test_plan.mjs <model.json>
 // Each one fails when what it is about is taken out (the words in brackets say what).
 import { Railway } from './railway.mjs'; import { Physics } from './physics.mjs'; import { Runs } from './runs.mjs';
-import { trainOf } from './trains.mjs'; import { Day } from './planner.mjs'; import { BOOK } from './settings.mjs';
+import { trainOf, holds } from './trains.mjs'; import { Day } from './planner.mjs'; import { BOOK } from './settings.mjs';
 import { amend, onRoad, safer, startsAtRisk } from './amend.mjs'; import { add, counted, fine, mend } from './mend.mjs'; import { tidy } from './tidy.mjs'; import { sides } from './sides.mjs'; import { overnight } from './stock.mjs'; import { packOf, faults, repaint } from './pack.mjs'; import { overtakes } from './figures.mjs';
-import { many } from './many.mjs'; import { grades, scarceKinds } from './grades.mjs'; import { crowd, ease, share, thin } from './crowd.mjs';
+import { many } from './many.mjs'; import { revive } from './kept.mjs'; import { grades, scarceKinds } from './grades.mjs'; import { crowd, ease, share, thin } from './crowd.mjs';
 
 const w = new Railway(process.argv[2]), runs = new Runs(w, new Physics(w), BOOK);
 let bad = 0; const ok = (what, yes, more = '') => { if (!yes) bad++; console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : ' ' + more}`); };
@@ -183,7 +183,7 @@ ok('a double and a single stretch between major stations', double && one);
   for (const S of w.stations) for (const d of ['1', '-1']) for (const kind of ['memu3', 'lhb']) {
     const ways = S.yard.end[d], n = w.graph[S.index].map(([m]) => m).find(m => !w.linkBetween(m, S.index) && Math.sign(S.s - w.stations[m].s) === +d); if (n === undefined || !Object.keys(ways).length) continue;
     const t = train('local', kind, [w.stations[n].code, S.code], 640, [w.stations[n].code, S.code], 10); if (!t.nodes) continue; const x = t.nodes.at(-1);
-    const has = r => (ways[w.roads[r].id] ?? []).some(u => u.room >= t.t.length && (u.stock === 'any' || (u.stock === 'units') === t.t.change_ends)), no = x.roads.filter(r => !has(r));
+    const has = r => (ways[w.roads[r].id] ?? []).some(u => u.room >= t.t.length && holds(u.stock, t.t)), no = x.roads.filter(r => !has(r));
     if (no.length && no.length < x.roads.length) { seen++; for (const r of no) if (!x.second.has(r)) wrong += ` ${w.roads[r].id}`; }
     if (x.roads.some(has) && x.roads.every(r => x.second.has(r))) wrong += ` all at ${S.code}`;
   }
@@ -222,10 +222,14 @@ ok('a double and a single stretch between major stations', double && one);
   }
   ok('a train with a choice leaves the road to those without [scarcePrice()]', tried > 0 && moved > 0, `${moved} of ${tried}`);
 }
+{ // Which yards take which stock.
+  const kinds = { icf: false, memu3: true, vb8: true, emu: true }, is = (kind, want) => Object.keys(kinds).every(k => holds(kind, { stock: k, change_ends: kinds[k] }) === want.includes(k));
+  ok('a yard takes its own kinds of stock and no other [holds()]', is('any', ['icf', 'memu3', 'vb8', 'emu']) && is('hauled', ['icf']) && is('units', ['memu3', 'vb8', 'emu']) && is('emu', ['emu']) && is('hauled+sets', ['icf', 'memu3', 'vb8']) && is('no such kind', []));
+}
 { // Tracks on which two trains would touch though no points join them: made up here, at a loop on double line.
   const mid = double.slice(1, -1).find(c => { const S = w.stations[w.codeOf.get(c)]; return S.kind === 'loop' && S.main['1'] !== S.main['-1'] && [1, -1].every(d => w.roads[w.roadOf.get(S.main[d])].face); }), S = w.stations[w.codeOf.get(mid)], [down, up] = ['1', '-1'].map(d => w.roads[w.roadOf.get(S.main[d])]);
-  const meetAt = (rows, calls) => {
-    const x = new Railway(process.argv[2], { fouling: rows }), R = new Runs(x, new Physics(x), BOOK), day = new Day(x, R), made = (path, start, i) => trainOf(x, { key: 'F' + i, name: 'Test', class: 'mail', stock: 'icf', from: 'A', to: 'B', route: [path[0], path.at(-1)], calls: calls ? [path[0], mid, path.at(-1)] : [path[0], path.at(-1)], times: { [path[0]]: hhmm(start) }, move: 0, must: 'must' }, i);
+  const meetAt = (rows, calls, wide = [], stock = ['icf', 'icf']) => {
+    const x = new Railway(process.argv[2], { fouling: rows, fouling_wide: wide }), R = new Runs(x, new Physics(x), BOOK), day = new Day(x, R), made = (path, start, i) => trainOf(x, { key: 'F' + i, name: 'Test', class: 'mail', stock: stock[i], from: 'A', to: 'B', route: [path[0], path.at(-1)], calls: calls ? [path[0], mid, path.at(-1)] : [path[0], path.at(-1)], times: { [path[0]]: hhmm(start) }, move: 0, must: 'must' }, i);
     const at = (t, p) => { const k = t.nodes.findIndex(n => n.st === S.index), s = p.stands.find(s => s.k === k); if (s) return [s.arr - 20, s.dep + 20]; const y = p.runs.findIndex((r, i) => p.stands[i].k < k && p.stands[i + 1].k > k), r = p.runs[y]; const q = r.run.pass.find(q => q.k === k - p.stands[y].k); return [r.at + q.in, r.at + q.out]; };
     const a = made(double, 640, 0), pa = lay(day, a), ta = at(a, pa), back = [...double].reverse(), alone = made(back, 640, 1), t0 = at(alone, new Day(x, R).solve(alone));
     const b = made(back, 640 + Math.round((ta[0] - t0[0]) / 60), 1); b.move = 1200; const pb = day.solve(b); if (!pb.stands) return null;
@@ -236,6 +240,10 @@ ok('a double and a single stretch between major stations', double && one);
   for (const [calls, what] of [[true, 'standing'], [false, 'running through']]) {
     const free = meetAt([], calls), shut = meetAt(row, calls);
     ok(`two trains ${what} on tracks that touch are kept apart [foul]`, free && shut && free.apart < 0 && shut.apart >= 0, JSON.stringify([mid, free, shut]));
+    const broad = [...w.fleet.values()].find(f => f.wide)?.stock;
+    if (broad) for (const [stock, apart] of [[['icf', 'icf'], false], [[broad, 'icf'], true], [['icf', broad], true], [[broad, broad], true]]) {
+      const v = meetAt([], calls, row, stock); ok(`${stock.join(' and ')}, ${what}, on tracks too near for wide trains: ${apart ? 'kept apart' : 'as ever'} [apart()]`, v && (v.apart >= 0) === apart && (v.forced === 1) === apart, JSON.stringify(v));
+    }
     ok(`and found out when they are not (${what}) [against]`, shut?.forced === 1 && free?.forced === 0, JSON.stringify([free, shut]));
   }
 }
@@ -336,5 +344,84 @@ ok('a double and a single stretch between major stations', double && one);
   const may = (t, minutes, trains = all) => { const p = day.plans.get(t.index), by = minutes * 60, q = { ...p, stands: p.stands.map(s => ({ ...s, arr: s.arr + by, dep: s.dep + by })) }; day.lift(t); const yes = fine(day, trains, t, p, q); day.lay(t, p); return yes; };
   ok('a stopping train may go some minutes', may(all[6], 20) && may(all[3], -60)); ok('but not leave a long time without one in the evening [fine()]', !may(all[6], -240) && !may(all[6], 200)); ok('nor in the morning', !may(all[1], 200));
   const night = train('local', 'icf', double, 900, ends); lay(day, night); ok('and not go into the dead of night', !may(night, -14 * 60, [...all, night])); const fast = train('mail', 'icf', double, 1050, ends); lay(day, fast); ok('an express may', may(fast, -300, [...all, fast]));
+}
+{ // One rake for two trains: it stays on its road until the next one leaves (`forms`), and roads named in a row (`platforms`).
+  const day = new Day(w, runs), back = [...double].reverse(), a = train('local', 'memu3', double, 600, 'all'), run = lay(day, a), end = Math.ceil(run.stands.at(-1).arr / 60); day.lift(a);
+  const b = train('local', 'memu3', back, end + 2, 'all'), c = train('local', 'memu3', back, end + 30, 'all'); a.next = b; b.prev = a;
+  const pa = lay(day, a), pb = lay(day, b), last = pa.stands.at(-1), first = pb.stands?.[0];
+  ok('the next train leaves from the road its rake came in on [solve()]', first && first.road === last.road, pb.fail);
+  ok('and not before the rake has turned [turnForms]', first && first.dep >= last.arr + BOOK.turnForms, `${last.arr} ${first?.dep}`);
+  ok('the two are not in each other\'s way there [own1()]', day.against(b, pb).size === 0 && day.against(a, pa).size === 0);
+  const other = train('local', 'memu3', back, end + 30, 'all'), po = { ...pb, stands: pb.stands.map(s => ({ ...s, arr: s.arr - 120, dep: s.dep - 120 })), runs: pb.runs.map(r => r && { ...r, at: r.at - 120 }) };
+  ok('a train of another rake would be [entries()]', day.against(other, po).size > 0);
+  const pack = packOf(w, [{ tr: a, p: pa, id: 'L001' }, { tr: b, p: pb, id: 'L002' }], []); ok('the pack carries the link [packOf()]', pack.services.find(x => x.id === 'L001').forms === 'L002' && faults(pack, w).length === 0, faults(pack, w).join('; '));
+  // A rake that waits for hours, longer than the time a train may be moved: another on its road in between is seen from both ends.
+  for (const first of [true, false]) {
+    const day = new Day(w, runs), a = train('local', 'memu3', double, 600, 'all'), pa = lay(day, a), arr = Math.ceil(pa.stands.at(-1).arr / 60), road = pa.stands.at(-1).road; day.lift(a);
+    const b = train('local', 'memu3', back, arr + 300, 'all'), named = { [double.at(-1)]: [[w.roads[road].id.slice(double.at(-1).length + 1)], [w.roads[road].id.slice(double.at(-1).length + 1)]] };
+    const c = trainOf(w, { ...train('local', 'memu3', back, arr + 150, 'all').row, platforms: named }, count++), fixed = t => trainOf(w, { ...t.row, platforms: named }, count++), a2 = fixed(a), b2 = fixed(b);
+    a2.next = b2; b2.prev = a2; const order = first ? [a2, b2] : [b2, a2], alone = order.map(t => lay(day, t)); ok(`a rake can wait for hours, ${first ? 'the first train' : 'the second'} laid down first [freeUntil()]`, alone.every(p => p.stands), alone.map(p => p.fail).join());
+    for (const t of [a2, b2]) if (day.plans.has(t.index)) day.lift(t);
+    lay(day, order[0]); lay(day, c); const p = day.solve(order[1]); ok('and not where another train stands meanwhile', !p.stands || day.against(order[1], p).size === 0, 'runs into it');
+  }
+  // A train with `on_time` starts at its time, and leaves a station at the time given for it, or after the longest stand allowed.
+  {
+    const day = new Day(w, runs), plain = train('local', 'memu3', double, 600, 'all', 5), p0 = day.solve(plain), mid = double.findIndex((c, k) => k > 3 && k < double.length - 2), at = k => p0.stands.find(s => s.k === k);
+    const go = Math.ceil((at(mid).dep - p0.stands[0].dep) / 60), put = (late, most) => { const t = trainOf(w, { ...plain.row, times: { ...plain.row.times, [double[0]]: hhmm(600), [double[mid]]: hhmm(600 + go + late), [double.at(-1)]: hhmm(600 + go + late + 300) }, on_time: { [double[mid]]: most } }, count++), p = day.solve(t); return p.stands && [p.stands[0].dep / 60, p.stands.find(s => s.k === mid).dep / 60]; };
+    const a1 = put(6, 9), b1 = put(30, 9);
+    ok('a train starts at its time and leaves a station at the time given for it [on_time]', a1 && Math.abs(a1[0] - 600) <= 1 && Math.abs(a1[1] - 606 - go) <= 1.2, JSON.stringify(a1));
+    const far = trainOf(w, { ...plain.row, on_time: {}, farthest: 12 }, count++);
+    ok('and never farther from its time than its row allows [farthest]', Math.abs(day.solve(far, { widen: 7200, relax: 2, star: null }).stands[0].dep / 60 - 600) <= 12 && far.most === 720, String(far.most));
+    ok('and stands there no longer than allowed', b1 && b1[1] < 600 + go + 12, JSON.stringify(b1));
+  }
+  // Where only one rake at a time may stand before or after its journey, one whose row names other roads has no part in that.
+  { const S = w.stations.find(s => day0.oneChange(s.index)), few = S && [...day0._one.get(S.index)].map(r => r.slice(S.code.length + 1)), row = p => ({ row: { platforms: { [S.code]: [p, p] } } });
+    ok('a rake that stands on other roads than the few of a yard has no part in their rule [oneChange()]', S && day0.oneChange(S.index, row(few)) && !day0.oneChange(S.index, row(['P0'])) && day0.oneChange(S.index, { row: {} })); }
+  // `past`: a stretch run on the track beside the pair. Two trains on it stay out of the way of one on the pair, and of each other the opposite way.
+  {
+    const runs1 = (codes) => { const t = trainOf(w, { ...train('mail', 'vb8', codes, 600, []).row, past: [`${codes[0]}-${codes.at(-1)}`] }, count++); return !t.error && !!new Day(w, runs).solve(t, { narrow: 0 }).stands; };
+    const pair = (() => {
+      for (const S of w.stations) for (const r of S.roadIds) for (const out of w.roads[r].out) for (const l of out ?? []) {
+        const T = w.stations[w.roads[l.to].at]; if (T.index === S.index || w.portals[S.code] || w.portals[T.code] || w.graph[S.index].some(g => g[0] === T.index) || !day0.onlySingle(S.index, T.index)) continue;
+        const codes = w.shortest(S.index, T.index).map(i => w.stations[i].code); if (codes.length > 2 && runs1(codes) && runs1([...codes].reverse())) return [S, T];
+      }
+      return null;
+    })();
+    if (w.portals['@MSB']) ok('there is a track past some halts to try it on [past]', !!pair);
+    if (pair) {
+      const day = new Day(w, runs), codes = w.shortest(pair[0].index, pair[1].index).map(i => w.stations[i].code), halts = codes.slice(1, -1), name = `${codes[0]}-${codes.at(-1)}`, put = (path, start, past) => trainOf(w, { ...train('mail', 'vb8', path, start, []).row, ...(past ? { past: [name] } : {}) }, count++);
+      const x = put(codes, 600, true), slow = train('local', 'memu3', codes, 597, 'all', 0), other = put([...codes].reverse(), 600, true);
+      ok('a train can run on the track past the halts [past]', !x.error && !x.nodes.some(n => halts.includes(n.S.code)), x.error);
+      if (!slow.error && !x.error && !other.error) {
+        const same = put(codes, 600, false); lay(day, slow);
+        const p = day.solve(x), q = day.solve(same), end = o => o.stands?.at(-1).arr ?? Infinity;
+        ok('beside a slower one, which the pair would keep it behind', !!p.stands && end(q) > end(p) + 60, `${p.fail} ${end(p)} ${end(q)}`);
+        if (p.stands) {
+          day.lay(x, p); const o = day.solve(other), b = new Day(w, runs).solve(other); ok('and one the opposite way does not meet it there', !!o.stands && day.against(other, o).size === 0, o.fail);
+          ok('as it would if it were alone', !!b.stands && day.against(other, b).size > 0, b.fail);
+        }
+      }
+    }
+  }
+  const code = double.at(-1), roads = a.nodes.at(-1).roads.map(r => w.roads[r].id), want = roads.at(-1).slice(code.length + 1);
+  const made = platforms => trainOf(w, { ...a.row, key: 'named', platforms: { [code]: [null, platforms] } }, count++);
+  ok('a row can name the roads its rake may end on [platforms]', roads.length > 1 && made([want]).nodes.at(-1).roads.map(r => w.roads[r].id).join() === roads.at(-1) && made(['P99']).error !== undefined, JSON.stringify(made(['P99']).error));
+}
+{ // A kept plan on a track that has become some seconds slower.
+  const day = new Day(w, runs), t = train('local', 'memu3', double, 622, 'all', 2), p = lay(day, t); day.lift(t);
+  const kept = less => ({ cost: 0, stands: p.stands.map((q, i) => [q.k, w.roads[q.road].id, q.arr - (i === 2 ? less : 0), q.dep - (i === 2 ? less : 0), q.lead]) });
+  const as = revive(w, runs, day, t, kept(0)), few = revive(w, runs, day, t, kept(6)), many = revive(w, runs, day, t, kept(90));
+  ok('seconds lost before a stop are passed on, a minute and more is not [PASSED, left]', as && few && few.stands.every((q, i) => i === 0 || i === few.stands.length - 1 || q.dep - q.arr > t.nodes[q.k].dwell - .6) && Math.abs(few.stands[2].dep - as.stands[2].dep) < 1.1 && !many);
+}
+{ // A portal whose track leads to some of the station's roads only.
+  let seen = 0, wrong = [];
+  for (const [token, p] of Object.entries(w.portals)) for (const [d, r] of Object.entries(p.roads)) {
+    const S = w.stations[w.codeOf.get(p.station)], into = +d !== p.out; if (!r.reach || !into || r.reach.length === S.roadIds.length) continue;
+    const next = w.graph[S.index].map(g => g[0]).find(n => r.reach.some(x => (w.roads[w.roadOf.get(x)].out[+d > 0 ? 1 : 0] ?? []).some(l => w.roads[l.to].at === n)) && w.stations[n].kind === 'major'); if (next === undefined) continue;
+    const t = trainOf(w, { key: 'P' + count, name: 'Test', class: 'sf', stock: 'lhb', from: 'A', to: 'B', route: [token, w.stations[next].code], calls: [], times: { [w.stations[next].code]: '12:00' }, move: 20, must: 'must' }, count++);
+    if (t.error) { wrong.push(t.error); continue; }
+    seen++; const roads = new Day(w, runs).roadsAt(t, 0).map(x => w.roads[x].id); if (!roads.length || roads.some(x => !r.reach.includes(x))) wrong.push(`${token}: ${roads}`);
+  }
+  ok('a train from a portal runs only on the roads its track leads to [door]', !wrong.length && (seen > 0 || !Object.values(w.portals).some(p => Object.values(p.roads).some(r => r.reach?.length === 1))), wrong.join('; '));
 }
 console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);

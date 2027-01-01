@@ -1,4 +1,31 @@
-**Play folders kept:** in `export/` R133 (the last that opens games saved before R134) to R138; in `D:/Games` R135, R136 and R137. The older ones were deleted at the user's word, 27 and 28 December 2026.
+**Play folders kept:** R137, R138 and R139, in `export/` and in `D:/Games`. The older ones were deleted at the user's word, 27, 28 and 31 December 2026; with R133 went the last build that opens games saved before R134.
+
+## R139 — the railway into Chennai, 917 trains (local, 1 January 2027)
+
+Local play folder: `export/TrainGame-Kerala-Coast-R139-Windows/TrainGame.exe` (6.3 GB, 605 files). A finished build is committed and pushed as usual. **Games saved in R138 and before do not open.**
+
+- **In it:** `docs/r139-release-notes.md`. Source `04f4b94c2`, no uncommitted changes. The day, the line and `sim/` are the timetable PC's (`next/chennai-day`, 443561cef, with its patches); the seal was checked before the build.
+- **Suite** (native, on `04f4b94c2`, the very source): 3,556 passed, 1 failed: the test of signs counted other tests' labels. Mended after the build (`a8d420c8e`, test only). Built with `-SkipTests`. 544 compiled shader files; the build called them out of date because four scripts that also hold shader code had their signs changed, not their shaders.
+- **The package**, 3840x2160, High, about 50 s of play each after the first 5 s, alone on the graphics card:
+
+| Place | median / p95 / p99 / worst, ms | over 33 ms | median in R138 |
+|---|---|---|---|
+| L079 08:20, suburban train, cab | 11.0 / 18.1 / 21.2 / 35.9 | 1 | new |
+| L128 08:40, suburban train from outside | 14.8 / 21.7 / 26.1 / 50.2 | 3 | new |
+| Tambaram platform, 18:30, clear | 14.6 / 15.5 / 17.5 / 42.3 | 4 | new |
+| Chennai Egmore platform, 18:30, clear | 13.8 / 19.4 / 23.4 / 42.4 | 4 | new |
+| L389 18:42, heavy rain, cab | 11.9 / 20.2 / 24.8 / 33.5 | 1 | new |
+| V009 10:20, clear, cab | 11.7 / 13.8 / 15.1 / 39.7 | 1 | another train had that number |
+| Ernakulam platform 1, 18:30, clear | 15.1 / 16.0 / 17.6 / 41.3 | 4 | 14.4 and 14.0 |
+| K1 09:05, looking back along the train, clear | 15.5 / 22.6 / 27.4 / 72.9 | 7 | 14.3 and 14.8 |
+| the same, twice more | 14.9 / 22.5 / 27.9 / 58.2 and 15.6 / 22.8 / 27.5 / 45.4 | 6, 5 | |
+| L079 08:20, cab, 5.5 minutes, 2560x1440, with an autosave | 11.8 / 16.6 / 20.8 / 57.2 | 7 | new |
+
+  In the first 5 s: two to seven frames over 33 ms each, the longest 41 to 52 ms.
+- **Slower than R138: K1 looking back.** The p95 rose from about 17 to 22.5 ms in all three drives. By part (p95, R138 to R139): waiting for the railway's step 5.6 to 7.5 ms, the world's work in a frame 3.2 to 4.9, everything in a frame's script 9.5 to 14.2. The railway and the day are a third and a quarter larger. First thing to speed up next.
+- **The first R139** (`f0a75391f`) was not given out: 3 of some 90 single starts crashed while the first sections were built. Found in a dump, cured (`docs/first-start.md`, "Two threads and one line"). The final one: 110 single starts, none crashed; ready after 16.9 s (median; 14.8 to 21.6, part of them beside the test suite).
+- **Saving:** the five-minute autosave of L079 at 08:25 (20 MB), loaded again in the package: as saved, no errors.
+- **Not proven:** that the crash is gone altogether (110 good starts speak for well under one in thirty); a long journey driven by hand; the 34 new names in the announcements, heard by nobody who speaks the languages.
 
 ## R138 — new passengers (local, 31 December 2026)
 

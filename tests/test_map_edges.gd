@@ -43,7 +43,7 @@ func test_where_elevation_exists_the_ground_is_unchanged():
 		pair[0].height_at(p.x,p.y)
 		if (pair[0].elevation[key] as PackedByteArray).is_empty():return "no elevation tile at %s" % p
 	var a: float=pair[0].height_at(c.x,c.y);var b: float=pair[1].height_at(c.x,c.y)
-	return a==b or "coast height changed: %.3f vs %.3f" % [a,b]
+	return true if a==b else "coast height changed: %.3f vs %.3f" % [a,b]
 
 func test_beyond_every_data_the_ground_is_sea_level():
 	var data=_pair()[0]

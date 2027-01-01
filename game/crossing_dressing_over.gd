@@ -11,6 +11,7 @@ extends RefCounted
 ##   each side of the bridge, red and white bar at the clear height, a "height" board in
 ##   Malayalam and English. Drawn with the railway bridge (geographic_bridges.gd).
 ## Deterministic (way ids, positions); render only; TRAIN_GAME_NO_CROSSING_DRESSING=1 off.
+const Words := preload("res://game/label_words.gd")
 const Dressing := preload("res://game/crossing_dressing.gd")
 const Earthworks := preload("res://game/geographic_earthworks.gd")
 const Clearance := preload("res://game/geographic_bridge_clearance.gd")
@@ -114,9 +115,9 @@ static func _plate(c, centre: Vector3, face: Basis, colour: Color, border: Color
 
 static func _label(c, text: String, position: Vector3, face: Basis, size: int, colour: Color) -> void:
 	var label:=Label3D.new()
-	label.font=preload("res://game/geographic_railway_chunk.gd").label_font()
-	label.text=text;label.font_size=size;label.pixel_size=.0032
-	label.modulate=colour;label.outline_size=0;label.shaded=true;label.double_sided=false
+	Words.put(label,&"font",preload("res://game/geographic_railway_chunk.gd").label_font())
+	Words.put(label,&"text",text);Words.put(label,&"font_size",size);Words.put(label,&"pixel_size",.0032)
+	Words.put(label,&"modulate",colour);Words.put(label,&"outline_size",0);Words.put(label,&"shaded",true);Words.put(label,&"double_sided",false)
 	label.position=position;label.basis=face
 	label.visibility_range_end=180
 	c.root.add_child(label)

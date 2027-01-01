@@ -43,7 +43,7 @@ func _near(a: float, b: float) -> bool: return absf(a - b) < .05
 func test_the_description_fits_the_model():
 	var made := _game("demu")
 	made[1]._process(LONG)
-	return _done(made[1].desk != null and made[1].desk.key == "ir_demu_dpc" and made[1].desk.problems().is_empty() or "%s" % [made[1].desk.problems() if made[1].desk != null else "no desk"])
+	return _done(true if made[1].desk != null and made[1].desk.key == "ir_demu_dpc" and made[1].desk.problems().is_empty() else "%s" % [made[1].desk.problems() if made[1].desk != null else "no desk"])
 
 ## The indicator is even, 1.55 degrees for a km/h. The throttle stands only at whole notches, idle far, 8 near.
 func test_the_needle_and_the_throttle():
@@ -62,7 +62,7 @@ func test_the_needle_and_the_throttle():
 	game.train.emergency = true
 	works._process(LONG); works._process(LONG)
 	var idle: Vector3 = grip.call()
-	return _done(_near(_turned(works, "Handle_throttle"), 0.0) and full.z > idle.z + .12 or "power is not drawn towards the driver: %s, idle %s" % [full, idle])
+	return _done(true if _near(_turned(works, "Handle_throttle"), 0.0) and full.z > idle.z + .12 else "power is not drawn towards the driver: %s, idle %s" % [full, idle])
 
 func test_the_brake_handle():
 	var made := _game("demu")
@@ -73,7 +73,7 @@ func test_the_brake_handle():
 		if absf(_turned(works, "Handle_brake") - row[1]) > .1: return _done("at %s: %s" % [row, _turned(works, "Handle_brake")])
 	game.train.emergency = true
 	works._process(LONG)
-	return _done(_near(_turned(works, "Handle_brake"), 125.0) or "EMERGENCY: %s" % _turned(works, "Handle_brake"))
+	return _done(true if _near(_turned(works, "Handle_brake"), 125.0) else "EMERGENCY: %s" % _turned(works, "Handle_brake"))
 
 func test_the_switches():
 	var made := _game("demu")

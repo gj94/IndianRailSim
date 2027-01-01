@@ -27,7 +27,8 @@ func capture(w: RailWorld) -> Dictionary:
 	for id in w.graph.switches:switches[id]=w.graph.switches[id].reversed
 	return {clock=w.clock_seconds(),world=Snapshot.fields(w,Snapshot.WORLD+EXTRA),trains=trains,switches=switches,
 		dispatch=Snapshot.fields(w.dispatcher(),Snapshot.DISPATCH),future=Snapshot.fields(w.dispatcher().future_clearances,Snapshot.FUTURE),
-		predictive=w.dispatcher().predictive.checkpoint(),disruptions=w.disruptions.checkpoint() if w.disruptions!=null else {}}
+		predictive=w.dispatcher().predictive.checkpoint(not w.dispatcher()._cycle.is_empty()),vb_yield=w.dispatcher()._vb_yield.duplicate(true),
+		disruptions=w.disruptions.checkpoint() if w.disruptions!=null else {}}
 
 func restore(w: RailWorld, state: Dictionary) -> void:
 	assert(not w._within_step and w.trains.size()==state.trains.size())
@@ -47,6 +48,7 @@ func restore(w: RailWorld, state: Dictionary) -> void:
 	Snapshot.apply(w.dispatcher().future_clearances,state.future.duplicate(true),Snapshot.FUTURE)
 	var predictive_issue: String=w.dispatcher().predictive.restore(w,state.predictive)
 	assert(predictive_issue.is_empty(),predictive_issue)
+	w.dispatcher()._vb_yield=state.vb_yield.duplicate(true);w.dispatcher().starting_soon.clear()
 	if w.disruptions!=null and not state.disruptions.is_empty():w.disruptions.rewind(state.disruptions)
 	# Retain topology-only caches, discard everything containing future occupancy,
 	# claims or mutable signal references. These are rebuilt by ordinary queries.

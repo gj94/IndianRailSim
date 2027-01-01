@@ -143,7 +143,7 @@ func test_notches_run_one_at_a_time():
 	t.emergency = true; v.read(t); v.follow_notch(row, .05)
 	if v.notch != 0.0 or v.notch_handle != 0.0: return "the emergency brake leaves notch %s" % v.notch
 	t.emergency = false; t.controller = 1.0; v.read(t); v.follow_notch({steps = 8}, .016)
-	return v.notch == 8.0 or "without a time it is at once: %s" % v.notch
+	return true if v.notch == 8.0 else "without a time it is at once: %s" % v.notch
 
 ## `eye` and `desk_lamp` of a description, in both cabs.
 func test_a_description_gives_its_own_eye_and_lamp():
@@ -165,7 +165,7 @@ func test_a_description_gives_its_own_eye_and_lamp():
 		and is_equal_approx(fixtures[0].get_meta("base_energy"), .8) and is_equal_approx(fixtures[1].get_meta("base_energy"), .5)
 	Classes.given = old
 	_end()
-	return ok or "the lamps"
+	return true if ok else "the lamps"
 
 ## The cab lamp's switch (I) and the light agree, in a locomotive and in a unit; a unit's saloon keeps its lamps.
 func test_the_cab_lamp_and_its_switch_agree():
@@ -203,7 +203,7 @@ func test_parts_follow_and_never_swing_past():
 		if i == 0 and now < -30.0: _end(); return "it jumped"
 		last = now
 	_end()
-	return _near(last, -40.0) or "it did not arrive: %f" % last
+	return true if _near(last, -40.0) else "it did not arrive: %f" % last
 
 func test_nothing_is_written_when_nothing_changes():
 	var made := _game("icf", "wap7")
@@ -365,7 +365,7 @@ func test_the_description_is_checked():
 	desk.setup("wap7", wrong)
 	var found := desk.problems()
 	desk.free()
-	return right.is_empty() and found.size() == 4 or "%s / %s" % [right, found]
+	return true if right.is_empty() and found.size() == 4 else "%s / %s" % [right, found]
 
 ## The classes that are there: every name in a description is in its model, and what does not move is listed.
 func test_the_classes_descriptions():

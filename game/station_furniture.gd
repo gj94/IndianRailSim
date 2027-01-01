@@ -4,6 +4,7 @@ extends RefCounted
 ## water booths, and benches and paired bins along the open platform between
 ## the lamp posts. One vertex-coloured batch ("furniture"); alpha < 1 marks
 ## faces that light up at night. Island platforms are furnished once.
+const Words := preload("res://game/label_words.gd")
 const Lighting := preload("res://game/station_lighting.gd")
 const Dressing := preload("res://game/station_dressing.gd")
 const Kit := preload("res://game/station_life_kit.gd")   # (its models stand in these places when they are there)
@@ -36,7 +37,7 @@ static func draw(batch,root: Node3D,graph: TrackGraph,station: Dictionary,face: 
 	var span:=_span_of(graph.edges[road])
 	var number: int=station.platform_tracks.find(road)+1
 	var major: bool=station.get("major",false)
-	var bridge:=func(s: float)->bool:return preload("res://game/station_platform_civil.gd").near_bridge(graph,station,road,s,-20,32)
+	var bridge:=func(s: float)->bool:return preload("res://game/station_platform_civil.gd").near_bridge(graph,station,road,s,-20,32) or preload("res://game/station_platform_civil.gd").cut_short(graph,face,s)
 	var frame:=func(s: float,across: float)->Dictionary:
 		var f:=graph.tangent(road,s,1)
 		var right:=f.cross(Vector3.UP)
@@ -81,7 +82,7 @@ static func draw(batch,root: Node3D,graph: TrackGraph,station: Dictionary,face: 
 		var board_mid: float=(span.x+span.y)*.5
 		var reach: float=maxf(0,(span.y-span.x)*.5-28)
 		for s: float in [posts[0],posts[-1]]:
-			if bridge.call(s) or absf(s-(board_mid-reach))<5.0 or absf(s-(board_mid+reach))<5.0:continue
+			if bridge.call(s) or preload("res://game/station_platform_civil.gd").no_floor(graph,face,s) or absf(s-(board_mid-reach))<5.0 or absf(s-(board_mid+reach))<5.0:continue
 			var at: Dictionary=frame.call(s,preload("res://game/station_platform_civil.gd").post_lateral(graph,face,s)-2.02-width*.5)
 			Dressing.end_number_board(batch,root,at,-at.right*side,number)
 	var bench_across:=bench_lateral(face)-2.02-width*.5
@@ -122,7 +123,7 @@ static func footprints(graph: TrackGraph,station: Dictionary,face: Dictionary,be
 	var span:=_span_of(graph.edges[road])
 	var centre: float=2.02+width*.5
 	var Civil:=preload("res://game/station_platform_civil.gd")
-	var bridge:=func(s: float)->bool:return Civil.near_bridge(graph,station,road,s,-20,32)
+	var bridge:=func(s: float)->bool:return Civil.near_bridge(graph,station,road,s,-20,32) or Civil.cut_short(graph,face,s)
 	if half>0:
 		if nominal>=5.2 and not bridge.call(mid+half*.42):out.append(Rect2(mid+half*.42-1.36,centre-.81,2.72,1.62))
 		if nominal>=4.2 and not bridge.call(mid-half*.46):out.append(Rect2(mid-half*.46-.78,centre-.35,1.56,.7))
@@ -195,12 +196,12 @@ static func _number_board(batch,root: Node3D,at: Dictionary,number: int,side: fl
 	for z in [-1,1]:
 		if not dressed:batch.box("furniture",centre+b.z*z*.036,Vector3(.92,.54,.005),Color(.10,.28,.58,.55),b)
 		var label:=Label3D.new()
-		label.text=str(number);label.font_size=96;label.pixel_size=.0042
-		label.modulate=Color(.05,.05,.05) if dressed else Color(.97,.96,.9);label.outline_size=0
+		Words.put(label,&"text",str(number));Words.put(label,&"font_size",96);Words.put(label,&"pixel_size",.0042)
+		Words.put(label,&"modulate",Color(.05,.05,.05) if dressed else Color(.97,.96,.9));Words.put(label,&"outline_size",0)
 		label.position=centre+b.z*z*(.047 if dressed else .045)
 		label.basis=b*Basis(Vector3.UP,0.0 if z>0 else PI)
 		label.visibility_range_end=160;label.visibility_range_end_margin=20
-		label.shaded=false
+		Words.put(label,&"shaded",false)
 		root.add_child(label)
 
 ## Coach position indicator: a black LED box with the coach position in amber

@@ -36,6 +36,7 @@ var scenery: Dictionary = {} # geographic/layout metadata consumed by rendering
 const Fouling := preload("res://sim/fouling.gd")
 var foul_rows: Array = []
 var _fouls: Dictionary = {}
+var _wide_seen: Array = [] # the active trains as Fouling.drop_left_open last saw them (transient; only with places for wide trains)
 var single_line_sections: Dictionary = {} # edge -> direction-locked section between passing places
 ## Time-of-day speed limits (the Walayar ghat's elephant limits): [{id, variants:
 ## [{variant, from, to (minutes of the day), limit, goods (m/s)}], edges}], from the
@@ -1108,6 +1109,7 @@ func step(dt: float) -> void:
 			if native_running:
 				if not entry_synced:_core.sync_trains(_active_trains)
 				_native_live=true
+		if _fouls.has("wide"): Fouling.drop_left_open(self)
 		if _dispatcher != null: _dispatcher.advance()
 		_update_automatic_blocks()
 		if profile_enabled: stamp = _profile_phase("dispatch_and_signals", stamp)
@@ -1573,7 +1575,7 @@ func _drive_automatic(t: Train, dt: float = .05, prepared: Dictionary = {}) -> v
 	var caching: bool=lookahead_reuse_slices>1 and t.speed>2.0
 	var buffer: float=scan[1] if scanned else (distance_to_buffer(t, lookahead) if prepared.is_empty() else prepared.buffer)
 	if profile_enabled:pstamp=_profile_phase("drv.horizon_buffer",pstamp)
-	var stop_at := buffer - 7.0
+	var stop_at := buffer - preload("res://sim/berth_clearance.gd").BUFFER_MARGIN
 	var ns: Dictionary
 	if scanned:ns={} if scan[2]<0.0 else {id=_native_signal_ids[int(scan[2])],distance=scan[3]}
 	else:ns=next_signal(t) if prepared.is_empty() else prepared.next_signal

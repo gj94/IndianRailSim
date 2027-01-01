@@ -11,6 +11,7 @@ const DESKS := {
 	ir_wap4 = "res://game/cab/wap4.gd",
 	ir_memu_dmc = "res://game/cab/memu.gd",
 	ir_demu_dpc = "res://game/cab/demu.gd",
+	ir_chn_dmc = "res://game/cab/chn_emu.gd",
 	ir_wdp4 = "res://game/cab/wdp4.gd",
 	ir_wdp4b = "res://game/cab/wdp4b.gd",
 	ir_wdp4d = "res://game/cab/wdp4d.gd",

@@ -47,28 +47,30 @@ export function sources(folder = root) {
 // [name, arguments, seconds in play]: day and night, every weather that has its own shaders,
 // each kind of view, each line and each kind of train.
 const STARTS = [
-  ['junction-rain', ['--dev-service=M094', '--dev-time=12:36', '--dev-view=cab', '--dev-weather=heavy']],
-  ['junction-night-storm', ['--dev-service=S132', '--dev-time=20:42', '--dev-view=cab', '--dev-weather=stormy']],
-  ['outside-day', ['--dev-service=V009', '--dev-time=10:13', '--dev-view=outside', '--dev-weather=clear']],
-  ['passenger', ['--dev-service=S149', '--dev-time=20:02', '--dev-view=passenger', '--dev-weather=medium']],
-  ['kottayam-line-rain', ['--dev-service=M054', '--dev-time=10:15', '--dev-view=cab', '--dev-weather=heavy'], 90],
+  ['junction-rain', ['--dev-service=L034', '--dev-time=12:26', '--dev-view=cab', '--dev-weather=heavy']],
+  ['junction-night-storm', ['--dev-service=S113', '--dev-time=20:36', '--dev-view=cab', '--dev-weather=stormy']],
+  ['outside-day', ['--dev-service=V010', '--dev-time=10:18', '--dev-view=outside', '--dev-weather=clear']],
+  ['passenger', ['--dev-service=S125', '--dev-time=19:55', '--dev-view=passenger', '--dev-weather=medium']],
+  ['kottayam-line-rain', ['--dev-service=M097', '--dev-time=10:20', '--dev-view=cab', '--dev-weather=heavy'], 90],
   ['ghat', ['--dev-service=V012', '--dev-time=10:50', '--dev-view=cab', '--dev-weather=break'], 60],
-  ['memu-morning', ['--dev-service=L021', '--dev-time=06:38', '--dev-view=cab', '--dev-weather=hazy'], 60],
-  ['humsafar-dusk', ['--dev-service=S114', '--dev-time=18:05', '--dev-view=cab', '--dev-weather=changing'], 60],
+  ['memu-morning', ['--dev-service=L031', '--dev-time=06:44', '--dev-view=cab', '--dev-weather=hazy'], 60],
+  ['humsafar-dusk', ['--dev-service=M127', '--dev-time=18:25', '--dev-view=cab', '--dev-weather=changing'], 60],
   ['backwaters-outside', ['--dev-service=K1', '--dev-time=08:20', '--dev-view=outside', '--dev-weather=light'], 60],
-  ['madurai-night', ['--dev-service=M168', '--dev-time=20:51', '--dev-view=cab', '--dev-weather=light'], 60],
-  ['pollachi-line', ['--dev-service=S059', '--dev-time=08:55', '--dev-view=headout', '--dev-weather=clear'], 60],
+  ['madurai-night', ['--dev-service=M144', '--dev-time=19:45', '--dev-view=cab', '--dev-weather=light'], 60],
+  ['pollachi-line', ['--dev-service=M077', '--dev-time=08:55', '--dev-view=headout', '--dev-weather=clear'], 60],
   // The orange Vande Bharat and the two goods engines that run light (the day of 733 trains).
-  ['orange-rain', ['--dev-service=V010', '--dev-time=10:20', '--dev-view=cab', '--dev-weather=heavy'], 60],
-  ['wag9-dawn', ['--dev-service=L024', '--dev-time=06:22', '--dev-view=cab', '--dev-weather=light'], 45],
-  ['wag12-night', ['--dev-service=L009', '--dev-time=01:35', '--dev-view=cab', '--dev-weather=stormy'], 45],
+  ['orange-rain', ['--dev-service=V011', '--dev-time=10:20', '--dev-view=cab', '--dev-weather=heavy'], 60],
+  ['wag9-dawn', ['--dev-service=L009', '--dev-time=04:50', '--dev-view=cab', '--dev-weather=light'], 45],
+  ['wag12-night', ['--dev-service=L002', '--dev-time=01:35', '--dev-view=cab', '--dev-weather=stormy'], 45],
+  // The first suburban train of the lines into Chennai (the day of 917 trains).
+  ['chennai-suburban', ['--dev-service=L079', '--dev-time=08:20', '--dev-view=cab', '--dev-weather=medium'], 60],
   // The people of a full platform, seen on foot and from a train that comes in, by day and under lamps with umbrellas.
   ['platform-day', ['--dev-time=08:40', '--dev-view=platform:ERS:1', '--dev-weather=clear'], 60],
   ['platform-night-rain', ['--dev-time=20:40', '--dev-view=platform:ERS:1', '--dev-weather=heavy'], 60],
   ['arrival-looking-back', ['--dev-service=K1', '--dev-time=09:05', '--dev-view=headout:back', '--dev-weather=clear'], 60],
   // Chaos mode draws all of its things once behind the loading screen (game/chaos_view.gd prepare()).
   ['chaos-day', ['--dev-service=K1', '--dev-time=07:40', '--dev-view=outside', '--dev-weather=clear', '--dev-chaos-now=flood@2000'], 90],
-  ['chaos-night-rain', ['--dev-service=S141', '--dev-time=22:27', '--dev-view=cab', '--dev-weather=heavy', '--dev-chaos-now=works@2500'], 90],
+  ['chaos-night-rain', ['--dev-service=S118', '--dev-time=22:27', '--dev-view=cab', '--dev-weather=heavy', '--dev-chaos-now=works@2500'], 90],
 ];
 
 // One start; ends early when the game says it cannot begin there (it would wait at Home).

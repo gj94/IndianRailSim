@@ -16,7 +16,7 @@ static func family(model: String) -> String:
 	if model in Stock.LOCOMOTIVES or model.begins_with("wag"): return "loco"
 	if model.begins_with("icf_"): return "icf"
 	if model.begins_with("vb_"): return "vb"
-	if model in ["ir_memu_dmc", "ir_emu_dmc", "ir_demu_dpc"]: return "unit"
+	if model in ["ir_memu_dmc", "ir_emu_dmc", "ir_demu_dpc"] or model.begins_with("ir_chn"): return "unit"
 	return "disc"
 
 ## A well-mixed 32-bit number from a text, for the deterministic draws below. String.hash

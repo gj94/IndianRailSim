@@ -330,6 +330,7 @@ static func conflict(w: RailWorld,t: Train,st: Dictionary,table: Dictionary={}) 
 			if forecast<0 and other.max_speed<=t.max_speed and not (t.timetable!=null and t.timetable.at_stop):continue
 		# Several lines only: no overtake by a train that leaves by another way (below).
 		if not opposing and _ways_part(w,t,other,st):continue
+		if not opposing and preload("res://sim/side_line.gd").other_pair(w,t,other,st):continue
 		# Rule ends_here (24 Dec 2026): nor, where t leaves over a single line, by one that ends
 		# its run here: it goes no further, and t loses its turn on the line for it.
 		if not opposing and _ends_here(w,t,other,st):continue
@@ -958,11 +959,14 @@ static func _highest_platform(w: RailWorld,t: Train,options: Array,stop: Diction
 		# (Nor a road kept for a train due before this one that starts from it, depot_starts.kept_for_start.)
 		if starting and DepotStarts.kept_for_start(w,last.edge,t,kept_cache):continue
 		if st.platform_details[last.edge].get("platform_width",0)<=0:continue
-		if not starting and not preload("res://sim/depot_workings.gd").terminal_road_compatible(w,st,last.edge,last.dir,option.edges if st.has("fan_leads") else []):continue
+		if not starting and not preload("res://sim/turnround.gd").ends_on(w,t,st,last.edge,last.dir,option.edges if st.has("fan_leads") else []):continue
 		var own: bool=not double or str(st.platform_details[last.edge].get("lane",own_lane))==("D" if stop.direction==1 else "U")
 		if own_only and not own:continue
 		# (A terminating rake whose yard lies beyond a headshunt: a road that reaches it, sim/shunt.gd.)
 		var yard_side: bool=not starting and w.scenery.has("shunt_yards") and preload("res://sim/shunt.gd").prefers(w,t,st,last.edge,last.dir)
+		# (Or that reaches it once the rake has changed ends there, sim/yard_turn.gd.)
+		var turn_side: bool=not starting and w.scenery.has("turn_starts")
+		if turn_side:yard_side=yard_side or preload("res://sim/yard_turn.gd").leads_in(w,t,st,last.edge,last.dir)
 		# (A rake out of a yard through its headshunt: its service's booked platform when it can have it.)
 		var booked: bool=starting and t.depot.has("service") and last.edge==str(t.depot.get("booked",""))
 		# (Any rake out of a depot: a road of its first call's booked platforms first. The planner
@@ -973,7 +977,7 @@ static func _highest_platform(w: RailWorld,t: Train,options: Array,stop: Diction
 		if starting and not booked and stop.has("platforms") and real_platform(st,last.edge,stop.platforms):booked=true
 		# (Booked on a road without a way into the yard, it takes one that has it first: rule own_road
 		# sent rakes from Shoranur empty to Thrissur, 33 km, past the yard they had ended at.)
-		if yard_side and own_road and not booked and shut_out==null:shut_out=not options.any(func(o):return o.edges[-1].edge==str(stop.block) and preload("res://sim/shunt.gd").leads_in(w,t,st,o.edges[-1].edge,o.edges[-1].dir))
+		if yard_side and own_road and not booked and shut_out==null:shut_out=not options.any(func(o):return o.edges[-1].edge==str(stop.block) and (preload("res://sim/shunt.gd").leads_in(w,t,st,o.edges[-1].edge,o.edges[-1].dir) or (turn_side and preload("res://sim/yard_turn.gd").leads_in(w,t,st,o.edges[-1].edge,o.edges[-1].dir))))
 		ranked.append({option=option,last=last,rank=(1000 if own else 0)+((5000 if shut_out==true else 2000) if yard_side else 0)+(4000 if booked else 0)-(5000 if starts.has(last.edge) and last.edge!=str(stop.block) else 0)+int(last.edge.get_slice("_P",1))})
 	ranked.sort_custom(func(a,b):return a.rank>b.rank)
 	# Rule rake_admitted (27 Dec 2026): the first of them that the dispatcher's checks let it
@@ -1075,7 +1079,7 @@ static func choose_platform(w: RailWorld,t: Train,options: Array,stop: Dictionar
 	var several: bool=not net.is_empty() and net[0].has("net")
 	var primary:=1 if _single_both(w,st) or t.path[0].dir==1 else 2
 	# (A station with a yard behind a headshunt: the platforms rakes coming out are running to, sim/shunt.gd.)
-	var rake_targets: Dictionary=preload("res://sim/shunt.gd").targets(w,str(st.code)) if stopping and w.scenery.has("shunt_yards") else {}
+	var rake_targets: Dictionary=preload("res://sim/shunt.gd").targets(w,str(st.code)) if stopping and (w.scenery.has("shunt_yards") or w.scenery.has("turn_starts")) else {}
 	var between: bool=w.dispatcher().rules.get("loop_between",false)
 	var starts: Dictionary=preload("res://sim/depot_starts.gd").start_roads(w,st)
 	var own_road: bool=w.dispatcher().rules.get("own_road",false)

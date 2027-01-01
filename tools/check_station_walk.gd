@@ -31,7 +31,7 @@ func run() -> void:
 	var geo = preload("res://game/geographic_data.gd").new(w.scenery.route)
 	geo.install_railway(w)
 	preload("res://game/station_calls.gd").know(w)
-	geo.station_sites = preload("res://game/station_precinct_plan.gd").build(w, geo)
+	geo.station_sites = preload("res://game/station_building_places.gd").build(w, geo)
 	print("WALK railway in %.1f s" % ((Time.get_ticks_msec() - began) * .001))
 	var count := 0; var faces := 0; var built := 0.0; var longest := 0.0; var fronts := 0
 	for i in w.stations.size():

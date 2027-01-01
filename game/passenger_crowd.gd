@@ -556,6 +556,8 @@ func _door_indices(data: Dictionary, model: String, side: int) -> Array:
 		if signi(d[0])!=side or (model=="vb_dtc" and absf(d[0])>1.61):continue
 		result.append(i)
 	result.sort_custom(func(a,b):return data.doors[a].point[1]<data.doors[b].point[1])
+	# (Doorways used all along the coach: sim/passenger_service.gd DOORS. Others have the two at its ends.)
+	if preload("res://sim/passenger_service.gd").DOORS.has(model):return result
 	return [result[0],result[-1]] if result.size()>1 else result
 
 static func _walk_path(points: Array[Vector3], inside_count: int, ratio: float, boarding: bool) -> Dictionary:

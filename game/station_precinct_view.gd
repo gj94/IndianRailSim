@@ -106,7 +106,7 @@ static func draw(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,
 ## two-wheelers and a tea shop.
 static func standin_forecourt(batch,geo,world: RailWorld,station: Dictionary,origin: Vector3,props) -> void:
 	var quiet: bool=preload("res://game/station_calls.gd").quiet(world.graph,station)
-	for plan: Dictionary in Plans.plans(world,station):
+	for plan: Dictionary in preload("res://game/station_building_places.gd").plans(world,station):
 		if not plan.get("standin",false) or plan.halt:continue
 		var p: Vector3=plan.building-origin
 		var basis: Basis=plan.basis

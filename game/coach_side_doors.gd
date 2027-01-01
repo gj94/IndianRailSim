@@ -11,12 +11,12 @@ extends RefCounted
 const SWING := deg_to_rad(86.0)
 const PLUG := .045
 const PLUG_PART := .25
-const POCKET := ["ir_emu_dmc", "ir_memu_dmc", "ir_demu_dpc"]
+const POCKET := ["ir_chn_dmc", "ir_chn_tc", "ir_chn_tl", "ir_emu_dmc", "ir_memu_dmc", "ir_demu_dpc"]
 ## Doorways drawn as part of the body, measured from the models: [half length,
 ## bottom, top] in carriage metres. Unit cars have two leaves that part.
 const DOORWAYS := {
 	"ir_memu_dmc": [.65, 1.24, 3.25], "ir_demu_dpc": [.60, 1.24, 3.25],
-	"ir_emu_dmc": [.75, 1.21, 3.22], "ir_ddeck": [.40, 1.12, 3.20]}
+	"ir_emu_dmc": [.75, 1.21, 3.22], "ir_chn_dmc": [.625, 1.21, 3.16], "ir_chn_tc": [.625, 1.21, 3.16], "ir_chn_tl": [.625, 1.21, 3.16], "ir_ddeck": [.40, 1.12, 3.20]}
 ## The gj94 LHB-shell coaches and Amrit Bharat: 0.79 m by 1.85 m leaves.
 const DOORWAY := [.40, 1.24, 3.11]
 ## Outside of the body side, in carriage x: the doorway cut and a baked leaf lie beyond it.

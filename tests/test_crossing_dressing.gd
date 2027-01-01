@@ -68,7 +68,7 @@ func test_dressing_is_the_same_every_build():
 	if a.kinds.keys()!=b.kinds.keys():return "Kinds differ: %s / %s" % [a.kinds.keys(),b.kinds.keys()]
 	for kind in a.kinds:
 		if a.kinds[kind]!=b.kinds[kind]:return "Vertices of %s differ" % kind
-	return a.labels==b.labels or "Labels differ"
+	return true if a.labels==b.labels else "Labels differ"
 
 ## A quiet village gate has no lodge (frames 26 and 27); a primary road's has; both keep
 ## their lamp posts, a skirt under each boom, fences and the stop-look boards.
@@ -97,7 +97,7 @@ func test_shipped_sites_mix_finishes_paints_and_lodges():
 	if n<200:return "Only %d crossings" % n
 	if brick<n*.25 or brick>n*.55:return "%d of %d brick" % [brick,n]
 	if yellow<n*.2 or yellow>n*.5:return "%d of %d black and yellow" % [yellow,n]
-	return lodges<n*.25 or "%d of %d crossings have a lodge" % [lodges,n]
+	return true if lodges<n*.25 else "%d of %d crossings have a lodge" % [lodges,n]
 
 ## Draws every road's part of a span through the chunk path (approaches, abutments, boards
 ## and the deck) into one batch from `origin`.
@@ -160,7 +160,7 @@ func test_bridge_dressing_is_the_same_from_any_origin():
 	for key in sets[0]:
 		if not sets[1].has(key):missing+=1
 	# Float rounding at a 5 cm grid may move a handful of points across a cell edge.
-	return missing<=sets[0].size()/100 or "%d of %d points moved" % [missing,sets[0].size()]
+	return true if missing<=sets[0].size()/100 else "%d of %d points moved" % [missing,sets[0].size()]
 
 ## Water names and numbers for the boards.
 func test_bridge_boards_name_the_water():
@@ -170,7 +170,7 @@ func test_bridge_boards_name_the_water():
 	Dress.board(batch,geo,layout,Vector3(0,10,0),Vector3(0,0,-1),Vector3(1,0,0),span,Vector3(1e6,0,1e6))
 	var labels: Array=batch.get_meta("labels",[])
 	var texts:=labels.map(func(l):return l.text)
-	return ("ASHTAMUDI LAKE" in texts and texts.any(func(t):return str(t).begins_with("BR. No."))) or "Board reads %s" % [texts]
+	return true if ("ASHTAMUDI LAKE" in texts and texts.any(func(t):return str(t).begins_with("BR. No."))) else "Board reads %s" % [texts]
 
 ## Road underpasses: height-gauge portals stand on roads under short railway bridges, their
 ## posts clear of every track (the structure gauge), the bar under the deck's soffit.
@@ -194,7 +194,7 @@ func test_underpass_gauges_keep_clear_of_the_tracks():
 				if not layout.clearance.clear_point(v+origin,2.36):return "Gauge at %s within the structure gauge" % [v+origin]
 			break
 		if found>=4:break
-	return found>0 or "No underpass gauge found"
+	return true if found>0 else "No underpass gauge found"
 
 ## The winch and the stop-look board are pushed clear of a road that bends away just past
 ## the gates.

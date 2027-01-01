@@ -1,0 +1,5530 @@
+{
+ "source": "southern-zone-261001.osm.pbf",
+ "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+ "lines": [
+  {
+   "id": "chord",
+   "what": "Tamaraipadi - Tiruchchirappalli - Villupuram - Chengalpattu - Chennai Egmore - Chennai Beach",
+   "anchors": [
+    "TMP",
+    "TPJ",
+    "ALU",
+    "VRI",
+    "VM",
+    "CGL",
+    "TBM",
+    "MS",
+    "MSB"
+   ],
+   "km": 424.57,
+   "plan_scale": 1.00233,
+   "track_km": 957.0,
+   "stations": [
+    {
+     "code": "TMP",
+     "name": "Tamaraipadi",
+     "ta": "தாமரைப்பாடி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5316869489,
+     "ll": [
+      78.041874,
+      10.400717
+     ],
+     "km": 0.0,
+     "lateral_m": -30,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VDM",
+     "name": "Vadamadurai",
+     "ta": "வடமதுரை",
+     "hi": "",
+     "kind": "station",
+     "osm": 5316869488,
+     "ll": [
+      78.102611,
+      10.436791
+     ],
+     "km": 7.753,
+     "lateral_m": -11,
+     "tracks": 3,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "AYR",
+     "name": "Ayyalur",
+     "ta": "அய்யலூர்",
+     "hi": "अय्यलुर",
+     "kind": "station",
+     "osm": 5315603382,
+     "ll": [
+      78.159326,
+      10.486389
+     ],
+     "km": 16.084,
+     "lateral_m": -15,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KFC",
+     "name": "Kalpattichatram",
+     "ta": "கல்பட்டிசத்திரம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5315603341,
+     "ll": [
+      78.23828,
+      10.519708
+     ],
+     "km": 25.533,
+     "lateral_m": -19,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VPJ",
+     "name": "Vaiyampatti",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5315603268,
+     "ll": [
+      78.308589,
+      10.54338
+     ],
+     "km": 33.785,
+     "lateral_m": -16,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "CII",
+     "name": "Chettiyapatti",
+     "ta": "செட்டியப்பட்டி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5315603267,
+     "ll": [
+      78.362687,
+      10.572553
+     ],
+     "km": 40.585,
+     "lateral_m": 13,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MPA",
+     "name": "Manaparai",
+     "ta": "மணப்பாறை",
+     "hi": "मनपारै",
+     "kind": "station",
+     "osm": 5315603266,
+     "ll": [
+      78.418111,
+      10.607339
+     ],
+     "km": 47.842,
+     "lateral_m": 30,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 557
+    },
+    {
+     "code": "SMDM",
+     "name": "Samudram",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5315603265,
+     "ll": [
+      78.493516,
+      10.652689
+     ],
+     "km": 57.707,
+     "lateral_m": -12,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KLS",
+     "name": "Kolatur",
+     "ta": "குளத்தூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5315603264,
+     "ll": [
+      78.547197,
+      10.700451
+     ],
+     "km": 65.678,
+     "lateral_m": -24,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PUG",
+     "name": "Punggudi",
+     "ta": "பூங்குடி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5315603263,
+     "ll": [
+      78.618856,
+      10.747281
+     ],
+     "km": 75.163,
+     "lateral_m": -17,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 460
+    },
+    {
+     "code": "TPJ",
+     "name": "Tiruchchirappalli Junction",
+     "ta": "திருச்சிராப்பள்ளி சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 2669085028,
+     "ll": [
+      78.685294,
+      10.794268
+     ],
+     "km": 84.108,
+     "lateral_m": -38,
+     "tracks": 12,
+     "running": 4,
+     "platforms": 4,
+     "platform_m": 848
+    },
+    {
+     "code": "GOC",
+     "name": "Ponmalai (Golden Rock)",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5300868168,
+     "ll": [
+      78.710434,
+      10.791569
+     ],
+     "km": 87.009,
+     "lateral_m": 49,
+     "tracks": 13,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TPTN",
+     "name": "Tiruchchirappalli Town",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303840009,
+     "ll": [
+      78.70304,
+      10.829305
+     ],
+     "km": 92.558,
+     "lateral_m": -14,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SRGM",
+     "name": "Srirangam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303840008,
+     "ll": [
+      78.695962,
+      10.857703
+     ],
+     "km": 95.989,
+     "lateral_m": -29,
+     "tracks": 4,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "UKV",
+     "name": "Uttamar Kovil",
+     "ta": "உத்தமர்கோவில்",
+     "hi": "",
+     "kind": "station",
+     "osm": 2634373115,
+     "ll": [
+      78.702267,
+      10.877529
+     ],
+     "km": 98.319,
+     "lateral_m": 19,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "BXS",
+     "name": "Pichchandar Kovil",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 2634373114,
+     "ll": [
+      78.719353,
+      10.881932
+     ],
+     "km": 100.37,
+     "lateral_m": -12,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VLDE",
+     "name": "Valadi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 2634373112,
+     "ll": [
+      78.75801,
+      10.872555
+     ],
+     "km": 104.739,
+     "lateral_m": -17,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "LLI",
+     "name": "Lalgudi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303840006,
+     "ll": [
+      78.815324,
+      10.87542
+     ],
+     "km": 111.029,
+     "lateral_m": 37,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 556
+    },
+    {
+     "code": "KTTR",
+     "name": "Kattur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 2634373103,
+     "ll": [
+      78.855536,
+      10.896101
+     ],
+     "km": 116.19,
+     "lateral_m": 12,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PMB",
+     "name": "Pullampadi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 1926969492,
+     "ll": [
+      78.917111,
+      10.93968
+     ],
+     "km": 124.635,
+     "lateral_m": 27,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KKPM",
+     "name": "Kallakkudi Palanganatham",
+     "ta": "கல்லக்குடி பழங்காநத்தம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303839987,
+     "ll": [
+      78.949703,
+      10.966485
+     ],
+     "km": 129.271,
+     "lateral_m": 27,
+     "tracks": 7,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KLGM",
+     "name": "Kallagam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303839986,
+     "ll": [
+      79.005033,
+      11.02518
+     ],
+     "km": 138.169,
+     "lateral_m": -20,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SLTH",
+     "name": "Sillakkudi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303839985,
+     "ll": [
+      79.037228,
+      11.09672
+     ],
+     "km": 147.048,
+     "lateral_m": -18,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "ALU",
+     "name": "Ariyalur",
+     "ta": "அரியலூர் புகைவண்டி நிலையம்",
+     "hi": "अरियालुर",
+     "kind": "station",
+     "osm": 5303839984,
+     "ll": [
+      79.068638,
+      11.148906
+     ],
+     "km": 153.945,
+     "lateral_m": 53,
+     "tracks": 8,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "OTK",
+     "name": "Ottakovil",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303839983,
+     "ll": [
+      79.101136,
+      11.216343
+     ],
+     "km": 162.478,
+     "lateral_m": 25,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VER",
+     "name": "Vellur",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5303839982,
+     "ll": [
+      79.136792,
+      11.241188
+     ],
+     "km": 167.257,
+     "lateral_m": 26,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SNDI",
+     "name": "Sendurai",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165679,
+     "ll": [
+      79.16755,
+      11.255281
+     ],
+     "km": 170.96,
+     "lateral_m": 24,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MTUR",
+     "name": "Mathur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165678,
+     "ll": [
+      79.206163,
+      11.318521
+     ],
+     "km": 179.345,
+     "lateral_m": 29,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "ICHG",
+     "name": "Ichchangadu Halt",
+     "ta": "ஈச்சங்காடு நிறுத்தம்",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5303165677,
+     "ll": [
+      79.212923,
+      11.354755
+     ],
+     "km": 183.551,
+     "lateral_m": -9,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "ICG",
+     "name": "Ichchangadu",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165674,
+     "ll": [
+      79.219375,
+      11.370574
+     ],
+     "km": 185.437,
+     "lateral_m": -14,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PNDM",
+     "name": "Pennadam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165673,
+     "ll": [
+      79.220962,
+      11.398439
+     ],
+     "km": 188.664,
+     "lateral_m": 26,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TLNR",
+     "name": "Talanallur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165655,
+     "ll": [
+      79.269337,
+      11.469716
+     ],
+     "km": 198.49,
+     "lateral_m": 17,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VRT",
+     "name": "Vriddhachalam Town",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165653,
+     "ll": [
+      79.311571,
+      11.519991
+     ],
+     "km": 205.738,
+     "lateral_m": 21,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VRI",
+     "name": "Vriddhachalam Junction",
+     "ta": "விருதாச்சலம் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 5302069335,
+     "ll": [
+      79.316523,
+      11.533336
+     ],
+     "km": 207.304,
+     "lateral_m": 90,
+     "tracks": 9,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PVN",
+     "name": "Pavunur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165652,
+     "ll": [
+      79.315716,
+      11.600902
+     ],
+     "km": 214.814,
+     "lateral_m": -27,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "ULU",
+     "name": "Ulundurpet",
+     "ta": "உளுந்தூர்பேட்டை",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165645,
+     "ll": [
+      79.318178,
+      11.702029
+     ],
+     "km": 226.531,
+     "lateral_m": 31,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PRKL",
+     "name": "Parikkal",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165644,
+     "ll": [
+      79.371335,
+      11.775759
+     ],
+     "km": 237.053,
+     "lateral_m": 24,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TVNL",
+     "name": "Tiruvennainallur Road",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165643,
+     "ll": [
+      79.413053,
+      11.84127
+     ],
+     "km": 245.803,
+     "lateral_m": 35,
+     "tracks": 3,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 441
+    },
+    {
+     "code": "KDMD",
+     "name": "Kandambakkam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5303165642,
+     "ll": [
+      79.455481,
+      11.898338
+     ],
+     "km": 254.08,
+     "lateral_m": -17,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VM",
+     "name": "Viluppuram Junction",
+     "ta": "விழுப்புரம் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 5301034189,
+     "ll": [
+      79.499149,
+      11.941697
+     ],
+     "km": 261.932,
+     "lateral_m": -22,
+     "tracks": 12,
+     "running": 3,
+     "platforms": 4,
+     "platform_m": 616
+    },
+    {
+     "code": "MYP",
+     "name": "Mundiyampakkam",
+     "ta": "முண்டியம்பாக்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5308325636,
+     "ll": [
+      79.511568,
+      11.995165
+     ],
+     "km": 268.042,
+     "lateral_m": -16,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VVN",
+     "name": "Vikravandi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5287054303,
+     "ll": [
+      79.542701,
+      12.045515
+     ],
+     "km": 274.624,
+     "lateral_m": 18,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PEI",
+     "name": "Perani",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5276187592,
+     "ll": [
+      79.552244,
+      12.102876
+     ],
+     "km": 281.076,
+     "lateral_m": -22,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "NMO",
+     "name": "Nedimolyanur",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5896882253,
+     "ll": [
+      79.568253,
+      12.129319
+     ],
+     "km": 284.505,
+     "lateral_m": -7,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MTL",
+     "name": "Mailam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5275810573,
+     "ll": [
+      79.60214,
+      12.160258
+     ],
+     "km": 289.764,
+     "lateral_m": 34,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TMV",
+     "name": "Tindivanam",
+     "ta": "திண்டிவனம்",
+     "hi": "तिण्डिवनम",
+     "kind": "station",
+     "osm": 5306585646,
+     "ll": [
+      79.651531,
+      12.229161
+     ],
+     "km": 299.198,
+     "lateral_m": 31,
+     "tracks": 3,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PCLM",
+     "name": "Panchalam",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5276145854,
+     "ll": [
+      79.691879,
+      12.274954
+     ],
+     "km": 306.047,
+     "lateral_m": 29,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "OLA",
+     "name": "Olakur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5276145853,
+     "ll": [
+      79.720936,
+      12.304935
+     ],
+     "km": 310.643,
+     "lateral_m": 27,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KSGL",
+     "name": "Karasangal",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274891872,
+     "ll": [
+      79.750512,
+      12.334797
+     ],
+     "km": 315.265,
+     "lateral_m": 17,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TZD",
+     "name": "Tozhuppedu",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5287023929,
+     "ll": [
+      79.784737,
+      12.368915
+     ],
+     "km": 320.572,
+     "lateral_m": -19,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "ACK",
+     "name": "Acharapakkam",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5306412998,
+     "ll": [
+      79.821645,
+      12.40714
+     ],
+     "km": 326.461,
+     "lateral_m": -37,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 302
+    },
+    {
+     "code": "MLMR",
+     "name": "Melmaruvattur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 3383990519,
+     "ll": [
+      79.832866,
+      12.428675
+     ],
+     "km": 329.138,
+     "lateral_m": -27,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 3,
+     "platform_m": 624
+    },
+    {
+     "code": "PQM",
+     "name": "Pakkam",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5276343418,
+     "ll": [
+      79.850258,
+      12.464957
+     ],
+     "km": 333.604,
+     "lateral_m": -7,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MMK",
+     "name": "Madurantakam",
+     "ta": "மதுராந்தகம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5306412986,
+     "ll": [
+      79.893334,
+      12.504743
+     ],
+     "km": 340.178,
+     "lateral_m": -19,
+     "tracks": 4,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KGZ",
+     "name": "Karunguzhi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274698920,
+     "ll": [
+      79.911518,
+      12.532107
+     ],
+     "km": 343.838,
+     "lateral_m": -15,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PTM",
+     "name": "Padalam",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5282980467,
+     "ll": [
+      79.950379,
+      12.59001
+     ],
+     "km": 351.622,
+     "lateral_m": -15,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "OV",
+     "name": "Otivakkam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5306327078,
+     "ll": [
+      79.975262,
+      12.622725
+     ],
+     "km": 356.264,
+     "lateral_m": -9,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TRX",
+     "name": "Tirumani",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5286998288,
+     "ll": [
+      79.989189,
+      12.665888
+     ],
+     "km": 361.596,
+     "lateral_m": -10,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "CGL",
+     "name": "Chengalpattu Junction",
+     "ta": "செங்கல்பட்டு சந்திப்பு",
+     "hi": "चेंगलपट्टु जंक्शन",
+     "kind": "station",
+     "osm": 5273662388,
+     "ll": [
+      79.980516,
+      12.693465
+     ],
+     "km": 364.817,
+     "lateral_m": -32,
+     "tracks": 9,
+     "running": 3,
+     "platforms": 4,
+     "platform_m": 778
+    },
+    {
+     "code": "PWU",
+     "name": "Paranur",
+     "ta": "பரனூர்",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5311775875,
+     "ll": [
+      79.983963,
+      12.73012
+     ],
+     "km": 369.098,
+     "lateral_m": 31,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 1,
+     "platform_m": 286
+    },
+    {
+     "code": "SKL",
+     "name": "Singaperumal Koil",
+     "ta": "சிங்கப்பெருமாள் கோயில்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311775876,
+     "ll": [
+      80.00078,
+      12.761923
+     ],
+     "km": 373.175,
+     "lateral_m": 36,
+     "tracks": 5,
+     "running": 3,
+     "platforms": 3,
+     "platform_m": 290
+    },
+    {
+     "code": "MMNK",
+     "name": "Maraimalai Nagar Kamarajar",
+     "ta": "மறைமலைநகர்",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5311775877,
+     "ll": [
+      80.020191,
+      12.796482
+     ],
+     "km": 377.559,
+     "lateral_m": 39,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 1,
+     "platform_m": 306
+    },
+    {
+     "code": "CTM",
+     "name": "Kattangulathur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5273746526,
+     "ll": [
+      80.026634,
+      12.805558
+     ],
+     "km": 378.784,
+     "lateral_m": 46,
+     "tracks": 4,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "POTI",
+     "name": "Potheri",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5311775878,
+     "ll": [
+      80.036874,
+      12.820757
+     ],
+     "km": 380.799,
+     "lateral_m": 30,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "GI",
+     "name": "Guduvancheri",
+     "ta": "கூடுவாஞ்சேரி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274260962,
+     "ll": [
+      80.05765,
+      12.84523
+     ],
+     "km": 384.338,
+     "lateral_m": 51,
+     "tracks": 4,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "UPM",
+     "name": "Urappakkam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5287023930,
+     "ll": [
+      80.072022,
+      12.867366
+     ],
+     "km": 387.237,
+     "lateral_m": 24,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KKBT",
+     "name": "Kilambakkam",
+     "ta": "கிளாம்பாக்கம்",
+     "hi": "किलांबाक्कम",
+     "kind": "halt",
+     "osm": 11822901092,
+     "ll": [
+      80.076522,
+      12.874362
+     ],
+     "km": 388.148,
+     "lateral_m": 28,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 2,
+     "platform_m": 318
+    },
+    {
+     "code": "VDR",
+     "name": "Vandalur",
+     "ta": "வண்டலூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311775879,
+     "ll": [
+      80.084974,
+      12.891606
+     ],
+     "km": 390.274,
+     "lateral_m": 41,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PRGL",
+     "name": "Perungalattur",
+     "ta": "பெருங்களத்தூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4767159308,
+     "ll": [
+      80.095046,
+      12.905243
+     ],
+     "km": 392.138,
+     "lateral_m": 10,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 1,
+     "platform_m": 299
+    },
+    {
+     "code": "TBM",
+     "name": "Tambaram",
+     "ta": "தாம்பரம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5286945822,
+     "ll": [
+      80.117919,
+      12.925792
+     ],
+     "km": 395.516,
+     "lateral_m": -26,
+     "tracks": 9,
+     "running": 9,
+     "platforms": 3,
+     "platform_m": 564
+    },
+    {
+     "code": "TBMS",
+     "name": "Tambaram Sanatorium",
+     "ta": "தாம்பரம் தாம்பரம் சானடோரியம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311775880,
+     "ll": [
+      80.130703,
+      12.936959
+     ],
+     "km": 397.393,
+     "lateral_m": -13,
+     "tracks": 8,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 303
+    },
+    {
+     "code": "CMP",
+     "name": "Chromepet",
+     "ta": "குரோம்பேட்டை",
+     "hi": "",
+     "kind": "station",
+     "osm": 5273733276,
+     "ll": [
+      80.141168,
+      12.95219
+     ],
+     "km": 399.424,
+     "lateral_m": -29,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PV",
+     "name": "Pallavaram",
+     "ta": "பல்லாவரம்",
+     "hi": "पल्लावरम",
+     "kind": "station",
+     "osm": 4435694788,
+     "ll": [
+      80.15205,
+      12.967574
+     ],
+     "km": 401.496,
+     "lateral_m": -15,
+     "tracks": 5,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 320
+    },
+    {
+     "code": "TLM",
+     "name": "Tirusulam",
+     "ta": "திருசூலம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4885083053,
+     "ll": [
+      80.165793,
+      12.980461
+     ],
+     "km": 403.56,
+     "lateral_m": -27,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 301
+    },
+    {
+     "code": "MN",
+     "name": "Meenambakkam",
+     "ta": "மீனம்பாக்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4885094689,
+     "ll": [
+      80.175093,
+      12.984698
+     ],
+     "km": 404.673,
+     "lateral_m": -15,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 315
+    },
+    {
+     "code": "PZA",
+     "name": "Palavanthangal",
+     "ta": "பழவந்தாங்கல்",
+     "hi": "",
+     "kind": "station",
+     "osm": 3187977875,
+     "ll": [
+      80.18794,
+      12.990638
+     ],
+     "km": 406.213,
+     "lateral_m": -13,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 352
+    },
+    {
+     "code": "STM",
+     "name": "Saint Thomas Mount",
+     "ta": "பரங்கிமலை",
+     "hi": "",
+     "kind": "station",
+     "osm": 4221752111,
+     "ll": [
+      80.199371,
+      12.994765
+     ],
+     "km": 407.534,
+     "lateral_m": 17,
+     "tracks": 7,
+     "running": 7,
+     "platforms": 3,
+     "platform_m": 394
+    },
+    {
+     "code": "GDY",
+     "name": "Guindy",
+     "ta": "கிண்டி",
+     "hi": "गिंडी",
+     "kind": "station",
+     "osm": 3264712327,
+     "ll": [
+      80.212606,
+      13.008669
+     ],
+     "km": 409.718,
+     "lateral_m": -36,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 490
+    },
+    {
+     "code": "SP",
+     "name": "Saidapet",
+     "ta": "சைதாப்பேட்டை",
+     "hi": "",
+     "kind": "station",
+     "osm": 2481259029,
+     "ll": [
+      80.223719,
+      13.02331
+     ],
+     "km": 411.809,
+     "lateral_m": -13,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 298
+    },
+    {
+     "code": "MBM",
+     "name": "Mambalam",
+     "ta": "மாம்பலம்",
+     "hi": "मांबलम",
+     "kind": "station",
+     "osm": 2481259006,
+     "ll": [
+      80.227775,
+      13.038066
+     ],
+     "km": 413.499,
+     "lateral_m": -7,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 594
+    },
+    {
+     "code": "MKK",
+     "name": "Kodambakkam",
+     "ta": "கோடம்பாக்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 2481259002,
+     "ll": [
+      80.230689,
+      13.051662
+     ],
+     "km": 415.04,
+     "lateral_m": -14,
+     "tracks": 5,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 311
+    },
+    {
+     "code": "NBK",
+     "name": "Nungambakkam",
+     "ta": "நுங்கம்பாக்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311775881,
+     "ll": [
+      80.232839,
+      13.065841
+     ],
+     "km": 416.626,
+     "lateral_m": -12,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 312
+    },
+    {
+     "code": "MSC",
+     "name": "Chennai Chetpet",
+     "ta": "சேத்துப்பட்டு",
+     "hi": "",
+     "kind": "station",
+     "osm": 248467412,
+     "ll": [
+      80.242421,
+      13.074342
+     ],
+     "km": 418.182,
+     "lateral_m": -31,
+     "tracks": 5,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 319
+    },
+    {
+     "code": "MS",
+     "name": "Chennai Egmore",
+     "ta": "சென்னை எழும்பூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5275790188,
+     "ll": [
+      80.261257,
+      13.077749
+     ],
+     "km": 420.263,
+     "lateral_m": 35,
+     "tracks": 16,
+     "running": 11,
+     "platforms": 17,
+     "platform_m": 715
+    },
+    {
+     "code": "MPK",
+     "name": "Chennai Park",
+     "ta": "சென்னை பூங்கா",
+     "hi": "",
+     "kind": "station",
+     "osm": 2481258999,
+     "ll": [
+      80.273088,
+      13.080754
+     ],
+     "km": 421.588,
+     "lateral_m": -37,
+     "tracks": 6,
+     "running": 6,
+     "platforms": 5,
+     "platform_m": 320
+    },
+    {
+     "code": "MPKT",
+     "name": "Chennai Park Town",
+     "ta": "பூங்கா நகர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 2481258995,
+     "ll": [
+      80.276295,
+      13.079587
+     ],
+     "km": 421.959,
+     "lateral_m": 7,
+     "tracks": 6,
+     "running": 6,
+     "platforms": 5,
+     "platform_m": 320
+    },
+    {
+     "code": "MSF",
+     "name": "Chennai Fort",
+     "ta": "சென்னை கோட்டை",
+     "hi": "",
+     "kind": "station",
+     "osm": 217653511,
+     "ll": [
+      80.283146,
+      13.083604
+     ],
+     "km": 422.909,
+     "lateral_m": 19,
+     "tracks": 6,
+     "running": 5,
+     "platforms": 5,
+     "platform_m": 279
+    },
+    {
+     "code": "MSB",
+     "name": "Chennai Beach",
+     "ta": "",
+     "hi": "",
+     "kind": "stop_position",
+     "osm": 5895473234,
+     "ll": [
+      80.292649,
+      13.093092
+     ],
+     "km": 424.566,
+     "lateral_m": 0,
+     "tracks": 16,
+     "running": 8,
+     "platforms": 4,
+     "platform_m": 508
+    }
+   ],
+   "tracks": [
+    {
+     "tracks": 2,
+     "from_km": 0.0,
+     "to_km": 19.88
+    },
+    {
+     "tracks": 1,
+     "from_km": 19.88,
+     "to_km": 23.18
+    },
+    {
+     "tracks": 2,
+     "from_km": 23.18,
+     "to_km": 82.69
+    },
+    {
+     "tracks": 3,
+     "from_km": 82.69,
+     "to_km": 83.79
+    },
+    {
+     "tracks": 4,
+     "from_km": 83.79,
+     "to_km": 84.39
+    },
+    {
+     "tracks": 3,
+     "from_km": 84.39,
+     "to_km": 89.48
+    },
+    {
+     "tracks": 2,
+     "from_km": 89.48,
+     "to_km": 95.57
+    },
+    {
+     "tracks": 3,
+     "from_km": 95.57,
+     "to_km": 96.57
+    },
+    {
+     "tracks": 2,
+     "from_km": 96.57,
+     "to_km": 128.91
+    },
+    {
+     "tracks": 3,
+     "from_km": 128.91,
+     "to_km": 129.71
+    },
+    {
+     "tracks": 2,
+     "from_km": 129.71,
+     "to_km": 207.05
+    },
+    {
+     "tracks": 3,
+     "from_km": 207.05,
+     "to_km": 207.15
+    },
+    {
+     "tracks": 4,
+     "from_km": 207.15,
+     "to_km": 208.64
+    },
+    {
+     "tracks": 3,
+     "from_km": 208.64,
+     "to_km": 208.84
+    },
+    {
+     "tracks": 2,
+     "from_km": 208.84,
+     "to_km": 259.82
+    },
+    {
+     "tracks": 3,
+     "from_km": 259.82,
+     "to_km": 261.52
+    },
+    {
+     "tracks": 2,
+     "from_km": 261.52,
+     "to_km": 339.8
+    },
+    {
+     "tracks": 3,
+     "from_km": 339.8,
+     "to_km": 340.89
+    },
+    {
+     "tracks": 2,
+     "from_km": 340.89,
+     "to_km": 363.52
+    },
+    {
+     "tracks": 3,
+     "from_km": 363.52,
+     "to_km": 395.12
+    },
+    {
+     "tracks": 4,
+     "from_km": 395.12,
+     "to_km": 395.22
+    },
+    {
+     "tracks": 5,
+     "from_km": 395.22,
+     "to_km": 396.61
+    },
+    {
+     "tracks": 4,
+     "from_km": 396.61,
+     "to_km": 419.33
+    },
+    {
+     "tracks": 5,
+     "from_km": 419.33,
+     "to_km": 420.53
+    },
+    {
+     "tracks": 4,
+     "from_km": 420.53,
+     "to_km": 422.12
+    },
+    {
+     "tracks": 5,
+     "from_km": 422.12,
+     "to_km": 424.57
+    }
+   ],
+   "bridges": {
+    "count": 70,
+    "longest": [
+     {
+      "km": 97.52,
+      "length_m": 907,
+      "decks": 2,
+      "crosses": [
+       "Kollidam"
+      ]
+     },
+     {
+      "km": 352.53,
+      "length_m": 711,
+      "decks": 2,
+      "crosses": [
+       "Palar"
+      ]
+     },
+     {
+      "km": 93.82,
+      "length_m": 605,
+      "decks": 2,
+      "crosses": [
+       "Kaveri"
+      ]
+     },
+     {
+      "km": 250.7,
+      "length_m": 574,
+      "decks": 2,
+      "crosses": [
+       "Ponnaiyar"
+      ]
+     },
+     {
+      "km": 187.82,
+      "length_m": 425,
+      "decks": 2,
+      "crosses": [
+       "Vellar River"
+      ]
+     },
+     {
+      "km": 246.46,
+      "length_m": 317,
+      "decks": 2,
+      "crosses": [
+       "Malattar River"
+      ]
+     },
+     {
+      "km": 342.34,
+      "length_m": 303,
+      "decks": 1,
+      "crosses": [
+       "river"
+      ]
+     },
+     {
+      "km": 283.06,
+      "length_m": 277,
+      "decks": 2,
+      "crosses": [
+       "Varadaru"
+      ]
+     },
+     {
+      "km": 181.01,
+      "length_m": 221,
+      "decks": 2,
+      "crosses": [
+       "Elumur River"
+      ]
+     },
+     {
+      "km": 206.17,
+      "length_m": 212,
+      "decks": 2,
+      "crosses": [
+       "Manimutha River"
+      ]
+     },
+     {
+      "km": 234.85,
+      "length_m": 206,
+      "decks": 2,
+      "crosses": [
+       "Gadilam River"
+      ]
+     },
+     {
+      "km": 150.17,
+      "length_m": 194,
+      "decks": 2,
+      "crosses": [
+       "Marudaiyar River"
+      ]
+     },
+     {
+      "km": 121.64,
+      "length_m": 166,
+      "decks": 2,
+      "crosses": [
+       "Nandiyar River"
+      ]
+     },
+     {
+      "km": 285.47,
+      "length_m": 146,
+      "decks": 2,
+      "crosses": [
+       "Tondiaru"
+      ]
+     }
+    ]
+   },
+   "level_crossings": 153,
+   "curves": {
+    "under_400": 7,
+    "r400_800": 49,
+    "r800_1200": 74,
+    "tightest": [
+     {
+      "radius_m": 202,
+      "km": 84.6,
+      "length_m": 281
+     },
+     {
+      "radius_m": 214,
+      "km": 422.17,
+      "length_m": 272
+     },
+     {
+      "radius_m": 239,
+      "km": 422.81,
+      "length_m": 347
+     },
+     {
+      "radius_m": 279,
+      "km": 365.24,
+      "length_m": 358
+     },
+     {
+      "radius_m": 282,
+      "km": 423.32,
+      "length_m": 372
+     },
+     {
+      "radius_m": 366,
+      "km": 261.47,
+      "length_m": 134
+     },
+     {
+      "radius_m": 379,
+      "km": 421.77,
+      "length_m": 169
+     },
+     {
+      "radius_m": 423,
+      "km": 416.89,
+      "length_m": 538
+     }
+    ]
+   },
+   "maxspeed_km": {
+    "not tagged": 425.6
+   },
+   "branches": [
+    {
+     "junction": "TPJ",
+     "what": "Thanjavur, Kumbakonam, Karaikal",
+     "leaves_m": 506,
+     "side": "right",
+     "angle_deg": 45.5,
+     "first": "MCJ",
+     "first_name": "Manjattidal",
+     "first_km": 6.35,
+     "double_share": 0.88
+    },
+    {
+     "junction": "TPJ",
+     "what": "Pudukkottai, Karaikkudi, Rameswaram",
+     "leaves_m": -1322,
+     "side": "right",
+     "angle_deg": 138.6,
+     "first": "KRMG",
+     "first_name": "Kumaramangalam",
+     "first_km": 13.27,
+     "double_share": 0.08
+    },
+    {
+     "junction": "TPJ",
+     "what": "Karur, Erode",
+     "leaves_m": 599,
+     "side": "left",
+     "angle_deg": -49.2,
+     "first": "TPE",
+     "first_name": "Tiruchchirappalli Palakarai",
+     "first_km": 1.82,
+     "double_share": 0.0
+    },
+    {
+     "junction": "VRI",
+     "what": "Salem (Chinna Salem)",
+     "leaves_m": 1431,
+     "side": "left",
+     "angle_deg": -69.2,
+     "first": "MKSP",
+     "first_name": "Mukhasa Parur",
+     "first_km": 22.04,
+     "double_share": 0.21
+    },
+    {
+     "junction": "VRI",
+     "what": "Neyveli, Cuddalore Port",
+     "leaves_m": -18,
+     "side": "left",
+     "angle_deg": -1.0,
+     "first": "UMG",
+     "first_name": "Uttangalmangalam",
+     "first_km": 14.39,
+     "double_share": 0.01
+    },
+    {
+     "junction": "VM",
+     "what": "Cuddalore, Mayiladuthurai (main line)",
+     "leaves_m": -1925,
+     "side": "right",
+     "angle_deg": 177.9,
+     "first": "SXR",
+     "first_name": "Serndanur",
+     "first_km": 8.16,
+     "double_share": 0.05
+    },
+    {
+     "junction": "VM",
+     "what": "Tiruvannamalai, Katpadi",
+     "leaves_m": 994,
+     "side": "left",
+     "angle_deg": -92.7,
+     "first": "VKM",
+     "first_name": "Venkatesapuram",
+     "first_km": 8.19,
+     "double_share": 0.01
+    },
+    {
+     "junction": "VM",
+     "what": "Puducherry",
+     "leaves_m": -535,
+     "side": "right",
+     "angle_deg": 119.5,
+     "first": "VRA",
+     "first_name": "Valavanur",
+     "first_km": 8.95,
+     "double_share": 0.01
+    },
+    {
+     "junction": "CGL",
+     "what": "Kanchipuram, Arakkonam",
+     "leaves_m": 743,
+     "side": "left",
+     "angle_deg": -28.0,
+     "first": "RDY",
+     "first_name": "Reddipalayam",
+     "first_km": 4.92,
+     "double_share": 0.03
+    },
+    {
+     "junction": "MSB",
+     "what": "Royapuram, Washermanpet, Basin Bridge, Gudur",
+     "leaves_m": -19,
+     "side": "left",
+     "angle_deg": -0.7,
+     "first": "RPM",
+     "first_name": "Royapuram",
+     "first_km": 2.62,
+     "double_share": 0.73
+    }
+   ],
+   "two_lines_apart": [
+    {
+     "from_km": 19.88,
+     "to_km": 23.15,
+     "this_m": 3272,
+     "other_m": 4974,
+     "apart_m": 1617
+    },
+    {
+     "from_km": 261.7,
+     "to_km": 262.34,
+     "this_m": 649,
+     "other_m": 620,
+     "apart_m": 57
+    }
+   ]
+  },
+  {
+   "id": "mrts",
+   "what": "Chintadripet - Velachery (MRTS; on to St Thomas Mount, about 5 km, is mapped too; Beach - Fort - Park Town - Chintadripet, about 3.5 km, runs beside the chord line)",
+   "anchors": [
+    "MCPT",
+    "MTMY",
+    "VLCY"
+   ],
+   "km": 15.89,
+   "plan_scale": 1.00363,
+   "track_km": 31.7,
+   "stations": [
+    {
+     "code": "MCPT",
+     "name": "Chintadaripet",
+     "ta": "சிந்தாதிரிப்பேட்டை",
+     "hi": "चिंतादरीपेट",
+     "kind": "station",
+     "osm": 5311755231,
+     "ll": [
+      80.273861,
+      13.073795
+     ],
+     "km": 0.0,
+     "lateral_m": -4,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 6,
+     "platform_m": 0
+    },
+    {
+     "code": "MCPK",
+     "name": "Chepauk",
+     "ta": "சேப்பாக்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 2486239287,
+     "ll": [
+      80.280596,
+      13.061931
+     ],
+     "km": 1.567,
+     "lateral_m": -5,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MTCN",
+     "name": "Thiruvallikeni",
+     "ta": "",
+     "hi": "तिरुवल्लिक्केणि",
+     "kind": "station",
+     "osm": 2486239288,
+     "ll": [
+      80.280604,
+      13.055935
+     ],
+     "km": 2.234,
+     "lateral_m": -8,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MLHS",
+     "name": "Light House",
+     "ta": "கலங்கரை விளக்கம்",
+     "hi": "लाइट हाउज़",
+     "kind": "station",
+     "osm": 5311755232,
+     "ll": [
+      80.276989,
+      13.045537
+     ],
+     "km": 3.467,
+     "lateral_m": -9,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MKAK",
+     "name": "Mundakakanni Amman Koil",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755233,
+     "ll": [
+      80.269882,
+      13.040651
+     ],
+     "km": 4.497,
+     "lateral_m": 7,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MTMY",
+     "name": "Thirumayilai",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755234,
+     "ll": [
+      80.267513,
+      13.035398
+     ],
+     "km": 5.15,
+     "lateral_m": -2,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MNDY",
+     "name": "Mandaveli",
+     "ta": "மந்தைவெளி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755235,
+     "ll": [
+      80.260618,
+      13.028093
+     ],
+     "km": 6.296,
+     "lateral_m": -4,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "GWYR",
+     "name": "Greenways Road",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755236,
+     "ll": [
+      80.252729,
+      13.021585
+     ],
+     "km": 7.476,
+     "lateral_m": -13,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KTPM",
+     "name": "Kotturpuram",
+     "ta": "கோட்டூர்புரம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274913769,
+     "ll": [
+      80.248452,
+      13.013718
+     ],
+     "km": 8.498,
+     "lateral_m": -15,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KTBR",
+     "name": "Kasturiba Nagar",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755237,
+     "ll": [
+      80.24786,
+      13.005382
+     ],
+     "km": 9.424,
+     "lateral_m": -15,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "INDR",
+     "name": "Indira Nagar",
+     "ta": "இந்திரா நகர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755238,
+     "ll": [
+      80.249716,
+      12.996062
+     ],
+     "km": 10.484,
+     "lateral_m": -8,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TYMR",
+     "name": "Tiruvanmiyur",
+     "ta": "திருவான்மியூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755239,
+     "ll": [
+      80.251587,
+      12.988982
+     ],
+     "km": 11.293,
+     "lateral_m": -12,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TRMN",
+     "name": "Taramani",
+     "ta": "தரமணி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755240,
+     "ll": [
+      80.241644,
+      12.978658
+     ],
+     "km": 13.091,
+     "lateral_m": -4,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PRGD",
+     "name": "Perungudi",
+     "ta": "பெருங்குடி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311755241,
+     "ll": [
+      80.232192,
+      12.976058
+     ],
+     "km": 14.198,
+     "lateral_m": -3,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VLCY",
+     "name": "Velachery",
+     "ta": "வேளச்சேரி",
+     "hi": "वेलाचेरी",
+     "kind": "station",
+     "osm": 5311755242,
+     "ll": [
+      80.219508,
+      12.967619
+     ],
+     "km": 15.888,
+     "lateral_m": 33,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    }
+   ],
+   "tracks": [
+    {
+     "tracks": 2,
+     "from_km": 0.0,
+     "to_km": 15.84
+    }
+   ],
+   "bridges": {
+    "count": 1,
+    "longest": [
+     {
+      "km": 7.74,
+      "length_m": 2075,
+      "decks": 38,
+      "crosses": [
+       "Adyar River",
+       "Buckingham Kaalvaai"
+      ]
+     }
+    ]
+   },
+   "level_crossings": 0,
+   "curves": {
+    "under_400": 13,
+    "r400_800": 7,
+    "r800_1200": 2,
+    "tightest": [
+     {
+      "radius_m": 271,
+      "km": 4.72,
+      "length_m": 223
+     },
+     {
+      "radius_m": 277,
+      "km": 3.6,
+      "length_m": 431
+     },
+     {
+      "radius_m": 296,
+      "km": 7.21,
+      "length_m": 238
+     },
+     {
+      "radius_m": 298,
+      "km": 6.46,
+      "length_m": 298
+     },
+     {
+      "radius_m": 300,
+      "km": 0.55,
+      "length_m": 293
+     },
+     {
+      "radius_m": 302,
+      "km": 1.24,
+      "length_m": 283
+     },
+     {
+      "radius_m": 309,
+      "km": 5.22,
+      "length_m": 174
+     },
+     {
+      "radius_m": 310,
+      "km": 0.04,
+      "length_m": 267
+     }
+    ]
+   },
+   "maxspeed_km": {
+    "not tagged": 15.9
+   },
+   "two_lines_apart": []
+  },
+  {
+   "id": "kanchipuram",
+   "what": "Chengalpattu - Kanchipuram - Arakkonam",
+   "anchors": [
+    "CGL",
+    "CJ",
+    "AJJ"
+   ],
+   "km": 68.81,
+   "plan_scale": 1.00292,
+   "track_km": 81.9,
+   "stations": [
+    {
+     "code": "CGL",
+     "name": "Chengalpattu Junction",
+     "ta": "செங்கல்பட்டு சந்திப்பு",
+     "hi": "चेंगलपट्टु जंक्शन",
+     "kind": "station",
+     "osm": 5273662388,
+     "ll": [
+      79.980516,
+      12.693465
+     ],
+     "km": 0.034,
+     "lateral_m": -32,
+     "tracks": 9,
+     "running": 3,
+     "platforms": 4,
+     "platform_m": 371
+    },
+    {
+     "code": "RDY",
+     "name": "Reddipalayam",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 261713038,
+     "ll": [
+      79.953204,
+      12.728117
+     ],
+     "km": 4.907,
+     "lateral_m": -17,
+     "tracks": 1,
+     "running": 1,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VB",
+     "name": "Villiyambakkam",
+     "ta": "வில்லியம்பாக்கம்",
+     "hi": "",
+     "kind": "halt",
+     "osm": 261713045,
+     "ll": [
+      79.934146,
+      12.751865
+     ],
+     "km": 8.282,
+     "lateral_m": -8,
+     "tracks": 1,
+     "running": 1,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PALR",
+     "name": "Palur",
+     "ta": "பாலூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 3725756379,
+     "ll": [
+      79.906907,
+      12.766346
+     ],
+     "km": 11.646,
+     "lateral_m": -7,
+     "tracks": 2,
+     "running": 1,
+     "platforms": 2,
+     "platform_m": 292
+    },
+    {
+     "code": "PYV",
+     "name": "Palayasivaram",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 2048191334,
+     "ll": [
+      79.877801,
+      12.776791
+     ],
+     "km": 15.031,
+     "lateral_m": 17,
+     "tracks": 1,
+     "running": 1,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "WJ",
+     "name": "Walajabad",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 261716087,
+     "ll": [
+      79.818583,
+      12.796826
+     ],
+     "km": 21.936,
+     "lateral_m": -10,
+     "tracks": 3,
+     "running": 1,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "NTT",
+     "name": "Nathapettai",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 2048191333,
+     "ll": [
+      79.755821,
+      12.823748
+     ],
+     "km": 29.441,
+     "lateral_m": -18,
+     "tracks": 1,
+     "running": 1,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "CJE",
+     "name": "Kanchipuram East",
+     "ta": "காஞ்சிபுரம் கிழக்கு",
+     "hi": "",
+     "kind": "station",
+     "osm": 261716103,
+     "ll": [
+      79.712198,
+      12.840861
+     ],
+     "km": 34.808,
+     "lateral_m": -19,
+     "tracks": 3,
+     "running": 1,
+     "platforms": 1,
+     "platform_m": 232
+    },
+    {
+     "code": "CJ",
+     "name": "Kanchipuram",
+     "ta": "காஞ்சிபுரம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 256777901,
+     "ll": [
+      79.705073,
+      12.848311
+     ],
+     "km": 36.081,
+     "lateral_m": -29,
+     "tracks": 5,
+     "running": 3,
+     "platforms": 2,
+     "platform_m": 465
+    },
+    {
+     "code": "TMLP",
+     "name": "Tirumalpur",
+     "ta": "திருமால்பூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 267158149,
+     "ll": [
+      79.673763,
+      12.956567
+     ],
+     "km": 48.691,
+     "lateral_m": -15,
+     "tracks": 2,
+     "running": 1,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TKO",
+     "name": "Takkolam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 2048214335,
+     "ll": [
+      79.677491,
+      13.024346
+     ],
+     "km": 56.348,
+     "lateral_m": 8,
+     "tracks": 1,
+     "running": 1,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "AJJ",
+     "name": "Arakkonam Junction",
+     "ta": "அரக்கோணம் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 5273664184,
+     "ll": [
+      79.668525,
+      13.082339
+     ],
+     "km": 68.811,
+     "lateral_m": -100,
+     "tracks": 16,
+     "running": 4,
+     "platforms": 4,
+     "platform_m": 699
+    }
+   ],
+   "tracks": [
+    {
+     "tracks": 3,
+     "from_km": 0.0,
+     "to_km": 0.8
+    },
+    {
+     "tracks": 1,
+     "from_km": 0.8,
+     "to_km": 35.79
+    },
+    {
+     "tracks": 3,
+     "from_km": 35.79,
+     "to_km": 36.79
+    },
+    {
+     "tracks": 2,
+     "from_km": 36.79,
+     "to_km": 36.89
+    },
+    {
+     "tracks": 1,
+     "from_km": 36.89,
+     "to_km": 65.61
+    },
+    {
+     "tracks": 3,
+     "from_km": 65.61,
+     "to_km": 66.71
+    },
+    {
+     "tracks": 4,
+     "from_km": 66.71,
+     "to_km": 66.8
+    },
+    {
+     "tracks": 5,
+     "from_km": 66.8,
+     "to_km": 67.7
+    },
+    {
+     "tracks": 4,
+     "from_km": 67.7,
+     "to_km": 68.8
+    }
+   ],
+   "bridges": {
+    "count": 13,
+    "longest": [
+     {
+      "km": 1.95,
+      "length_m": 83,
+      "decks": 1,
+      "crosses": [
+       "Ninjalamadu"
+      ]
+     },
+     {
+      "km": 57.88,
+      "length_m": 83,
+      "decks": 1,
+      "crosses": [
+       "Kortalaiyar"
+      ]
+     },
+     {
+      "km": 48.91,
+      "length_m": 66,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 61.0,
+      "length_m": 58,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 43.38,
+      "length_m": 55,
+      "decks": 1,
+      "crosses": [
+       "canal"
+      ]
+     },
+     {
+      "km": 40.73,
+      "length_m": 39,
+      "decks": 1,
+      "crosses": [
+       "river"
+      ]
+     },
+     {
+      "km": 31.07,
+      "length_m": 33,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 59.58,
+      "length_m": 18,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 62.0,
+      "length_m": 17,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 49.0,
+      "length_m": 15,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 63.46,
+      "length_m": 14,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 63.53,
+      "length_m": 7,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 5.96,
+      "length_m": 5,
+      "decks": 1,
+      "crosses": []
+     }
+    ]
+   },
+   "level_crossings": 42,
+   "curves": {
+    "under_400": 3,
+    "r400_800": 14,
+    "r800_1200": 11,
+    "tightest": [
+     {
+      "radius_m": 12,
+      "km": 67.48,
+      "length_m": 72
+     },
+     {
+      "radius_m": 330,
+      "km": 35.07,
+      "length_m": 403
+     },
+     {
+      "radius_m": 380,
+      "km": 33.95,
+      "length_m": 538
+     },
+     {
+      "radius_m": 454,
+      "km": 0.52,
+      "length_m": 129
+     },
+     {
+      "radius_m": 483,
+      "km": 52.69,
+      "length_m": 334
+     },
+     {
+      "radius_m": 489,
+      "km": 64.91,
+      "length_m": 838
+     },
+     {
+      "radius_m": 512,
+      "km": 0.71,
+      "length_m": 140
+     },
+     {
+      "radius_m": 534,
+      "km": 57.95,
+      "length_m": 534
+     }
+    ]
+   },
+   "maxspeed_km": {
+    "130": 0.3,
+    "not tagged": 68.7
+   },
+   "two_lines_apart": []
+  },
+  {
+   "id": "north",
+   "what": "Moore Market Complex - Gummidipoondi",
+   "anchors": [
+    "MASS",
+    "BBQ",
+    "TNP",
+    "GPD"
+   ],
+   "km": 49.15,
+   "plan_scale": 1.00361,
+   "track_km": 144.6,
+   "stations": [
+    {
+     "code": "MASS",
+     "name": "Chennai Suburban Terminal (Moore Market Complex)",
+     "ta": "சென்னை புறநகர் முனையம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 1115820281,
+     "ll": [
+      80.273974,
+      13.083311
+     ],
+     "km": 0.0,
+     "lateral_m": 4,
+     "tracks": 6,
+     "running": 5,
+     "platforms": 4,
+     "platform_m": 363
+    },
+    {
+     "code": "MAS",
+     "name": "Chennai Central",
+     "ta": "சென்னை சென்ட்ரல",
+     "hi": "",
+     "kind": "station",
+     "osm": 217845073,
+     "ll": [
+      80.274595,
+      13.086149
+     ],
+     "km": 0.297,
+     "lateral_m": 119,
+     "tracks": 8,
+     "running": 5,
+     "platforms": 4,
+     "platform_m": 363
+    },
+    {
+     "code": "BBQ",
+     "name": "Basin Bridge Junction",
+     "ta": "பேசின் பிரிட்ஜ் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 217954831,
+     "ll": [
+      80.271325,
+      13.102084
+     ],
+     "km": 2.125,
+     "lateral_m": 18,
+     "tracks": 10,
+     "running": 6,
+     "platforms": 4,
+     "platform_m": 289
+    },
+    {
+     "code": "KOK",
+     "name": "Korukkupet",
+     "ta": "கொருக்குப்பேட்டை",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274761658,
+     "ll": [
+      80.278456,
+      13.119425
+     ],
+     "km": 6.134,
+     "lateral_m": 46,
+     "tracks": 9,
+     "running": 6,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TNP",
+     "name": "Tondiarpet",
+     "ta": "தண்டையார்பேட்டை",
+     "hi": "तोंदिअर्पेट",
+     "kind": "station",
+     "osm": 5311732458,
+     "ll": [
+      80.281924,
+      13.12752
+     ],
+     "km": 7.115,
+     "lateral_m": 31,
+     "tracks": 8,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VOC",
+     "name": "V.O.C. Nagar",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5287054301,
+     "ll": [
+      80.287611,
+      13.140807
+     ],
+     "km": 8.704,
+     "lateral_m": -20,
+     "tracks": 13,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TVT",
+     "name": "Tiruvottiyur",
+     "ta": "திருவொற்றியூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732459,
+     "ll": [
+      80.296208,
+      13.158641
+     ],
+     "km": 10.887,
+     "lateral_m": 25,
+     "tracks": 8,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "WCN",
+     "name": "Wimco Nagar",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732501,
+     "ll": [
+      80.305459,
+      13.179683
+     ],
+     "km": 13.422,
+     "lateral_m": -11,
+     "tracks": 4,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KAVM",
+     "name": "Kathivakkam",
+     "ta": "கத்திவாக்கம்",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5311732516,
+     "ll": [
+      80.316547,
+      13.204038
+     ],
+     "km": 16.372,
+     "lateral_m": -14,
+     "tracks": 5,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "ENR",
+     "name": "Ennore",
+     "ta": "எண்ணூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274094702,
+     "ll": [
+      80.321601,
+      13.217468
+     ],
+     "km": 17.977,
+     "lateral_m": -12,
+     "tracks": 9,
+     "running": 9,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "AIP",
+     "name": "Attippattu",
+     "ta": "அத்திப்பட்டு",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732620,
+     "ll": [
+      80.289648,
+      13.260841
+     ],
+     "km": 23.952,
+     "lateral_m": -12,
+     "tracks": 5,
+     "running": 3,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "NPKM",
+     "name": "Nandiyampakkam",
+     "ta": "நந்தியம்பாக்கம்",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5311732622,
+     "ll": [
+      80.275856,
+      13.268683
+     ],
+     "km": 25.68,
+     "lateral_m": -10,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MJR",
+     "name": "Minjur",
+     "ta": "மீஞ்சூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 2605993507,
+     "ll": [
+      80.260244,
+      13.28134
+     ],
+     "km": 27.876,
+     "lateral_m": -21,
+     "tracks": 3,
+     "running": 3,
+     "platforms": 2,
+     "platform_m": 349
+    },
+    {
+     "code": "APB",
+     "name": "Anuppambattu",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732623,
+     "ll": [
+      80.230943,
+      13.30419
+     ],
+     "km": 31.94,
+     "lateral_m": -36,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PON",
+     "name": "Ponneri",
+     "ta": "பொன்னேரி",
+     "hi": "पोन्नेरी",
+     "kind": "station",
+     "osm": 5311732624,
+     "ll": [
+      80.198884,
+      13.332337
+     ],
+     "km": 36.658,
+     "lateral_m": -36,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 3,
+     "platform_m": 285
+    },
+    {
+     "code": "KVP",
+     "name": "Kavaraippettai",
+     "ta": "கவரைப்பேட்டை",
+     "hi": "कवरैपेट्टै",
+     "kind": "station",
+     "osm": 5311732625,
+     "ll": [
+      80.147628,
+      13.363221
+     ],
+     "km": 43.279,
+     "lateral_m": -32,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 319
+    },
+    {
+     "code": "GPD",
+     "name": "Gummidipundi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732626,
+     "ll": [
+      80.12369,
+      13.409824
+     ],
+     "km": 49.149,
+     "lateral_m": 38,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    }
+   ],
+   "tracks": [
+    {
+     "tracks": 4,
+     "from_km": 0.0,
+     "to_km": 0.7
+    },
+    {
+     "tracks": 5,
+     "from_km": 0.7,
+     "to_km": 0.9
+    },
+    {
+     "tracks": 6,
+     "from_km": 0.9,
+     "to_km": 1.99
+    },
+    {
+     "tracks": 5,
+     "from_km": 1.99,
+     "to_km": 2.29
+    },
+    {
+     "tracks": 4,
+     "from_km": 2.29,
+     "to_km": 4.38
+    },
+    {
+     "tracks": 2,
+     "from_km": 4.38,
+     "to_km": 5.68
+    },
+    {
+     "tracks": 5,
+     "from_km": 5.68,
+     "to_km": 5.78
+    },
+    {
+     "tracks": 6,
+     "from_km": 5.78,
+     "to_km": 6.78
+    },
+    {
+     "tracks": 5,
+     "from_km": 6.78,
+     "to_km": 7.07
+    },
+    {
+     "tracks": 4,
+     "from_km": 7.07,
+     "to_km": 8.07
+    },
+    {
+     "tracks": 3,
+     "from_km": 8.07,
+     "to_km": 17.24
+    },
+    {
+     "tracks": 4,
+     "from_km": 17.24,
+     "to_km": 17.34
+    },
+    {
+     "tracks": 6,
+     "from_km": 17.34,
+     "to_km": 17.54
+    },
+    {
+     "tracks": 7,
+     "from_km": 17.54,
+     "to_km": 18.33
+    },
+    {
+     "tracks": 5,
+     "from_km": 18.33,
+     "to_km": 19.43
+    },
+    {
+     "tracks": 4,
+     "from_km": 19.43,
+     "to_km": 23.02
+    },
+    {
+     "tracks": 3,
+     "from_km": 23.02,
+     "to_km": 25.01
+    },
+    {
+     "tracks": 2,
+     "from_km": 25.01,
+     "to_km": 27.4
+    },
+    {
+     "tracks": 3,
+     "from_km": 27.4,
+     "to_km": 28.5
+    },
+    {
+     "tracks": 2,
+     "from_km": 28.5,
+     "to_km": 49.12
+    }
+   ],
+   "bridges": {
+    "count": 8,
+    "longest": [
+     {
+      "km": 18.89,
+      "length_m": 417,
+      "decks": 4,
+      "crosses": [
+       "Buckingham Canal",
+       "Kortallaiyar River"
+      ]
+     },
+     {
+      "km": 37.77,
+      "length_m": 152,
+      "decks": 2,
+      "crosses": [
+       "Arani"
+      ]
+     },
+     {
+      "km": 32.76,
+      "length_m": 51,
+      "decks": 2,
+      "crosses": []
+     },
+     {
+      "km": 2.46,
+      "length_m": 46,
+      "decks": 4,
+      "crosses": [
+       "Otteri Nullah"
+      ]
+     },
+     {
+      "km": 4.96,
+      "length_m": 43,
+      "decks": 2,
+      "crosses": [
+       "Buckingham Canal"
+      ]
+     },
+     {
+      "km": 4.42,
+      "length_m": 34,
+      "decks": 2,
+      "crosses": []
+     },
+     {
+      "km": 37.57,
+      "length_m": 14,
+      "decks": 2,
+      "crosses": []
+     },
+     {
+      "km": 34.0,
+      "length_m": 7,
+      "decks": 2,
+      "crosses": []
+     }
+    ]
+   },
+   "level_crossings": 18,
+   "curves": {
+    "under_400": 3,
+    "r400_800": 13,
+    "r800_1200": 6,
+    "tightest": [
+     {
+      "radius_m": 16,
+      "km": 3.69,
+      "length_m": 57
+     },
+     {
+      "radius_m": 321,
+      "km": 2.24,
+      "length_m": 323
+     },
+     {
+      "radius_m": 357,
+      "km": 5.52,
+      "length_m": 259
+     },
+     {
+      "radius_m": 408,
+      "km": 0.79,
+      "length_m": 274
+     },
+     {
+      "radius_m": 457,
+      "km": 2.91,
+      "length_m": 394
+     },
+     {
+      "radius_m": 514,
+      "km": 6.86,
+      "length_m": 155
+     },
+     {
+      "radius_m": 534,
+      "km": 4.37,
+      "length_m": 140
+     },
+     {
+      "radius_m": 561,
+      "km": 7.07,
+      "length_m": 94
+     }
+    ]
+   },
+   "maxspeed_km": {
+    "130": 1.3,
+    "not tagged": 48.0
+   },
+   "two_lines_apart": []
+  },
+  {
+   "id": "west",
+   "what": "Chennai Central - Arakkonam - Katpadi - Jolarpettai - Salem - Erode - Coimbatore",
+   "anchors": [
+    "MAS",
+    "BBQ",
+    "AVD",
+    "AJJ",
+    "WJR",
+    "KPD",
+    "JTJ",
+    "SA",
+    "ED",
+    "TUP",
+    "CBE"
+   ],
+   "km": 493.96,
+   "plan_scale": 1.00153,
+   "track_km": 1106.1,
+   "stations": [
+    {
+     "code": "MAS",
+     "name": "Chennai Central",
+     "ta": "சென்னை சென்ட்ரல",
+     "hi": "",
+     "kind": "station",
+     "osm": 217845073,
+     "ll": [
+      80.274595,
+      13.086149
+     ],
+     "km": 0.0,
+     "lateral_m": 24,
+     "tracks": 13,
+     "running": 7,
+     "platforms": 7,
+     "platform_m": 268
+    },
+    {
+     "code": "BBQ",
+     "name": "Basin Bridge Junction",
+     "ta": "பேசின் பிரிட்ஜ் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 217954831,
+     "ll": [
+      80.271325,
+      13.102084
+     ],
+     "km": 1.807,
+     "lateral_m": -14,
+     "tracks": 11,
+     "running": 7,
+     "platforms": 4,
+     "platform_m": 293
+    },
+    {
+     "code": "VJM",
+     "name": "Vyasarpadi Jeeva",
+     "ta": "வியாசர்பாடி ஜீவா",
+     "hi": "",
+     "kind": "station",
+     "osm": 5287023932,
+     "ll": [
+      80.25722,
+      13.109196
+     ],
+     "km": 3.798,
+     "lateral_m": 25,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 1,
+     "platform_m": 292
+    },
+    {
+     "code": "PER",
+     "name": "Perambur",
+     "ta": "பெரம்பூர்",
+     "hi": "पेरंबूर",
+     "kind": "station",
+     "osm": 5276205560,
+     "ll": [
+      80.244414,
+      13.107719
+     ],
+     "km": 5.198,
+     "lateral_m": 29,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 5,
+     "platform_m": 591
+    },
+    {
+     "code": "PCW",
+     "name": "Perambur Carriage Works",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5276187591,
+     "ll": [
+      80.238886,
+      13.107281
+     ],
+     "km": 5.799,
+     "lateral_m": -14,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 5,
+     "platform_m": 591
+    },
+    {
+     "code": "PEW",
+     "name": "Perambur Loco Works",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5276214842,
+     "ll": [
+      80.22584,
+      13.108377
+     ],
+     "km": 7.219,
+     "lateral_m": 10,
+     "tracks": 10,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 273
+    },
+    {
+     "code": "VLK",
+     "name": "Villivakkam",
+     "ta": "வில்லிவாக்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 235931387,
+     "ll": [
+      80.209202,
+      13.110208
+     ],
+     "km": 9.058,
+     "lateral_m": -2,
+     "tracks": 6,
+     "running": 4,
+     "platforms": 3,
+     "platform_m": 304
+    },
+    {
+     "code": "KOTR",
+     "name": "Korattur",
+     "ta": "கொரட்டூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274761659,
+     "ll": [
+      80.184152,
+      13.113142
+     ],
+     "km": 11.772,
+     "lateral_m": -19,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 298
+    },
+    {
+     "code": "PVM",
+     "name": "Pattaravakkam",
+     "ta": "பட்டரவாக்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 248545108,
+     "ll": [
+      80.166398,
+      13.11439
+     ],
+     "km": 13.706,
+     "lateral_m": -21,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 317
+    },
+    {
+     "code": "ABU",
+     "name": "Ambattur",
+     "ta": "அம்பத்தூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778033,
+     "ll": [
+      80.152861,
+      13.114089
+     ],
+     "km": 15.174,
+     "lateral_m": -18,
+     "tracks": 12,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 574
+    },
+    {
+     "code": "TMVL",
+     "name": "Thirumullaivoyal",
+     "ta": "திருமுல்லைவாயில்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778034,
+     "ll": [
+      80.137137,
+      13.115319
+     ],
+     "km": 16.885,
+     "lateral_m": -13,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 1,
+     "platform_m": 329
+    },
+    {
+     "code": "ANNR",
+     "name": "Annanur",
+     "ta": "அண்ணனூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778035,
+     "ll": [
+      80.126913,
+      13.116356
+     ],
+     "km": 18.0,
+     "lateral_m": -11,
+     "tracks": 12,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 317
+    },
+    {
+     "code": "AVD",
+     "name": "Avadi",
+     "ta": "ஆவடி",
+     "hi": "आवडि",
+     "kind": "station",
+     "osm": 3678939665,
+     "ll": [
+      80.101543,
+      13.118274
+     ],
+     "km": 20.76,
+     "lateral_m": 10,
+     "tracks": 8,
+     "running": 6,
+     "platforms": 3,
+     "platform_m": 564
+    },
+    {
+     "code": "HC",
+     "name": "Hindu College",
+     "ta": "இந்துக் கல்லூரி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274201067,
+     "ll": [
+      80.07443,
+      13.118483
+     ],
+     "km": 23.7,
+     "lateral_m": -12,
+     "tracks": 5,
+     "running": 5,
+     "platforms": 1,
+     "platform_m": 289
+    },
+    {
+     "code": "PAB",
+     "name": "Pattabiram",
+     "ta": "பட்டாபிராம்",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5274201086,
+     "ll": [
+      80.064985,
+      13.118657
+     ],
+     "km": 24.724,
+     "lateral_m": -35,
+     "tracks": 5,
+     "running": 5,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "NEC",
+     "name": "Nemilicherry",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5227805678,
+     "ll": [
+      80.043756,
+      13.121702
+     ],
+     "km": 27.05,
+     "lateral_m": 7,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 1,
+     "platform_m": 299
+    },
+    {
+     "code": "TI",
+     "name": "Tiruninravur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5286998286,
+     "ll": [
+      80.029744,
+      13.123994
+     ],
+     "km": 28.589,
+     "lateral_m": 41,
+     "tracks": 6,
+     "running": 6,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VEU",
+     "name": "Veppampattu",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778036,
+     "ll": [
+      79.998422,
+      13.123599
+     ],
+     "km": 31.983,
+     "lateral_m": -9,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SVR",
+     "name": "Sevvapet Road",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778038,
+     "ll": [
+      79.966062,
+      13.125268
+     ],
+     "km": 35.496,
+     "lateral_m": 37,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PTLR",
+     "name": "Putlur",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5310778040,
+     "ll": [
+      79.937359,
+      13.123026
+     ],
+     "km": 38.625,
+     "lateral_m": -10,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TRL",
+     "name": "Tiruvallur",
+     "ta": "திருவள்ளூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778041,
+     "ll": [
+      79.91216,
+      13.116192
+     ],
+     "km": 41.461,
+     "lateral_m": 46,
+     "tracks": 9,
+     "running": 4,
+     "platforms": 4,
+     "platform_m": 647
+    },
+    {
+     "code": "EGT",
+     "name": "Egattur",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5273795372,
+     "ll": [
+      79.884172,
+      13.107108
+     ],
+     "km": 44.658,
+     "lateral_m": 37,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 3,
+     "platform_m": 288
+    },
+    {
+     "code": "KBT",
+     "name": "Kadambattur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778042,
+     "ll": [
+      79.863147,
+      13.099855
+     ],
+     "km": 47.075,
+     "lateral_m": -16,
+     "tracks": 6,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SPAM",
+     "name": "Senji Panambakkam",
+     "ta": "",
+     "hi": "",
+     "kind": "halt",
+     "osm": 5286938848,
+     "ll": [
+      79.836081,
+      13.09452
+     ],
+     "km": 50.073,
+     "lateral_m": -12,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MAF",
+     "name": "Manavur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5275671388,
+     "ll": [
+      79.801259,
+      13.096372
+     ],
+     "km": 53.872,
+     "lateral_m": -12,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TO",
+     "name": "Tiruvalangadu",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778043,
+     "ll": [
+      79.763766,
+      13.090182
+     ],
+     "km": 58.009,
+     "lateral_m": -13,
+     "tracks": 7,
+     "running": 6,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MSU",
+     "name": "Mosur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778044,
+     "ll": [
+      79.712236,
+      13.084937
+     ],
+     "km": 63.628,
+     "lateral_m": -14,
+     "tracks": 4,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PLMG",
+     "name": "Puliyamangalam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778045,
+     "ll": [
+      79.684979,
+      13.083403
+     ],
+     "km": 66.589,
+     "lateral_m": 50,
+     "tracks": 5,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "AJJ",
+     "name": "Arakkonam Junction",
+     "ta": "அரக்கோணம் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 5273664184,
+     "ll": [
+      79.668525,
+      13.082339
+     ],
+     "km": 68.376,
+     "lateral_m": 100,
+     "tracks": 15,
+     "running": 4,
+     "platforms": 4,
+     "platform_m": 729
+    },
+    {
+     "code": "CTRE",
+     "name": "Chitteri",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5273796758,
+     "ll": [
+      79.598122,
+      13.067948
+     ],
+     "km": 76.265,
+     "lateral_m": -28,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "AVN",
+     "name": "Anavardikhanpettai",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5273584429,
+     "ll": [
+      79.567244,
+      13.050776
+     ],
+     "km": 80.116,
+     "lateral_m": 31,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MDVE",
+     "name": "Mahendravadi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5275671389,
+     "ll": [
+      79.517448,
+      13.022121
+     ],
+     "km": 86.379,
+     "lateral_m": -14,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SHU",
+     "name": "Sholinghur",
+     "ta": "சோளிங்கர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778046,
+     "ll": [
+      79.486762,
+      13.014113
+     ],
+     "km": 89.857,
+     "lateral_m": -16,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TUG",
+     "name": "Thalangai",
+     "ta": "தலங்கை",
+     "hi": "",
+     "kind": "station",
+     "osm": 5286998289,
+     "ll": [
+      79.44704,
+      13.008597
+     ],
+     "km": 94.216,
+     "lateral_m": -12,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MRLM",
+     "name": "Marudalam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778047,
+     "ll": [
+      79.396735,
+      12.996648
+     ],
+     "km": 99.845,
+     "lateral_m": -8,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "WJR",
+     "name": "Walaja Road Junction",
+     "ta": "வாலாஜா ரோடு",
+     "hi": "",
+     "kind": "station",
+     "osm": 4740275882,
+     "ll": [
+      79.360197,
+      12.970931
+     ],
+     "km": 104.875,
+     "lateral_m": 1,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MCN",
+     "name": "Mukundarayapuram",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 3480915452,
+     "ll": [
+      79.289201,
+      12.978249
+     ],
+     "km": 112.735,
+     "lateral_m": 8,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 602
+    },
+    {
+     "code": "THL",
+     "name": "Tiruvalam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5286998285,
+     "ll": [
+      79.245911,
+      12.975006
+     ],
+     "km": 117.556,
+     "lateral_m": 22,
+     "tracks": 7,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SVUR",
+     "name": "Sevur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5286945821,
+     "ll": [
+      79.190102,
+      12.9718
+     ],
+     "km": 123.722,
+     "lateral_m": -21,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KPD",
+     "name": "KPD",
+     "ta": "",
+     "hi": "",
+     "kind": "stop_position",
+     "osm": 7711861255,
+     "ll": [
+      79.137845,
+      12.972358
+     ],
+     "km": 129.497,
+     "lateral_m": -6,
+     "tracks": 10,
+     "running": 3,
+     "platforms": 1,
+     "platform_m": 646
+    },
+    {
+     "code": "LTI",
+     "name": "Latteri",
+     "ta": "லத்தேரி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5274913770,
+     "ll": [
+      79.066238,
+      12.967043
+     ],
+     "km": 137.318,
+     "lateral_m": -20,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VJ",
+     "name": "Virinchipuram",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 1114856411,
+     "ll": [
+      79.029915,
+      12.9622
+     ],
+     "km": 141.297,
+     "lateral_m": 10,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KVN",
+     "name": "Kavanur",
+     "ta": "காவனூர்",
+     "hi": "कावनुर",
+     "kind": "station",
+     "osm": 5310778048,
+     "ll": [
+      78.969782,
+      12.949054
+     ],
+     "km": 147.982,
+     "lateral_m": -11,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "GYM",
+     "name": "Gudiyattam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778049,
+     "ll": [
+      78.914347,
+      12.937296
+     ],
+     "km": 154.136,
+     "lateral_m": 18,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MEH",
+     "name": "Melattur",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5275675165,
+     "ll": [
+      78.875262,
+      12.917877
+     ],
+     "km": 158.947,
+     "lateral_m": 6,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VLT",
+     "name": "Valathoor",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5287054300,
+     "ll": [
+      78.839676,
+      12.889687
+     ],
+     "km": 163.965,
+     "lateral_m": -31,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MPI",
+     "name": "Melpatti",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5310778050,
+     "ll": [
+      78.795185,
+      12.858345
+     ],
+     "km": 169.959,
+     "lateral_m": 15,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PCKM",
+     "name": "Pachchakuppam",
+     "ta": "பச்ச்குப்பம்",
+     "hi": "पच्चकुप्पम",
+     "kind": "station",
+     "osm": 5310778051,
+     "ll": [
+      78.758238,
+      12.823475
+     ],
+     "km": 175.667,
+     "lateral_m": 17,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "AB",
+     "name": "Ambur",
+     "ta": "ஆம்பூர்",
+     "hi": "आम्बूर",
+     "kind": "station",
+     "osm": 5300488135,
+     "ll": [
+      78.721785,
+      12.784066
+     ],
+     "km": 181.626,
+     "lateral_m": 21,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VGM",
+     "name": "Vinnamangalam",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732434,
+     "ll": [
+      78.67861,
+      12.72821
+     ],
+     "km": 189.508,
+     "lateral_m": -32,
+     "tracks": 3,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VN",
+     "name": "Vaniyambadi",
+     "ta": "வாணியம்பாடி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732450,
+     "ll": [
+      78.622748,
+      12.679344
+     ],
+     "km": 197.693,
+     "lateral_m": 17,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KDY",
+     "name": "Kettandapatti",
+     "ta": "கெட்டாண்டப்பட்டி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5311732451,
+     "ll": [
+      78.570896,
+      12.625281
+     ],
+     "km": 206.658,
+     "lateral_m": 26,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "JTJ",
+     "name": "Jolarpettai Junction",
+     "ta": "ஜோலார்பேட்டை சந்திப்பு",
+     "hi": "जोलारपेट्टै जंक्शन",
+     "kind": "station",
+     "osm": 5311732452,
+     "ll": [
+      78.57839,
+      12.56399
+     ],
+     "km": 213.491,
+     "lateral_m": -50,
+     "tracks": 20,
+     "running": 4,
+     "platforms": 3,
+     "platform_m": 626
+    },
+    {
+     "code": "",
+     "name": "Railway Station",
+     "ta": "",
+     "hi": "Railway Station",
+     "kind": "station",
+     "osm": 11828181188,
+     "ll": [
+      78.577165,
+      12.555708
+     ],
+     "km": 214.41,
+     "lateral_m": -13,
+     "tracks": 15,
+     "running": 4,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TPT",
+     "name": "Tirupattur",
+     "ta": "திருப்பத்தூர்",
+     "hi": "तीरुपत्तुर",
+     "kind": "station",
+     "osm": 5353573546,
+     "ll": [
+      78.561817,
+      12.498356
+     ],
+     "km": 220.981,
+     "lateral_m": -25,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 3,
+     "platform_m": 561
+    },
+    {
+     "code": "MOLK",
+     "name": "Molakarampatti",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5614640589,
+     "ll": [
+      78.535037,
+      12.455749
+     ],
+     "km": 226.52,
+     "lateral_m": -47,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "KEY",
+     "name": "Kagankarai",
+     "ta": "ககன்கரை",
+     "hi": "",
+     "kind": "station",
+     "osm": 5614640588,
+     "ll": [
+      78.508518,
+      12.410174
+     ],
+     "km": 232.342,
+     "lateral_m": 16,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 284
+    },
+    {
+     "code": "KNNT",
+     "name": "Kunnattur",
+     "ta": "குன்னத்தூர்",
+     "hi": "कुन्नत्तुर",
+     "kind": "halt",
+     "osm": 5614640590,
+     "ll": [
+      78.497819,
+      12.361852
+     ],
+     "km": 237.865,
+     "lateral_m": -22,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 241
+    },
+    {
+     "code": "",
+     "name": "Samalpatti",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 12281414286,
+     "ll": [
+      78.482843,
+      12.311276
+     ],
+     "km": 244.277,
+     "lateral_m": 52,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 547
+    },
+    {
+     "code": "SLY",
+     "name": "Samalpatti",
+     "ta": "சாமல்பட்டி",
+     "hi": "समलपट्टी",
+     "kind": "station",
+     "osm": 5615288574,
+     "ll": [
+      78.482944,
+      12.310928
+     ],
+     "km": 244.291,
+     "lateral_m": 14,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 547
+    },
+    {
+     "code": "DST",
+     "name": "Dasampatti",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5615288613,
+     "ll": [
+      78.439648,
+      12.251998
+     ],
+     "km": 252.63,
+     "lateral_m": -21,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "DPI",
+     "name": "Doddampatti",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5615288835,
+     "ll": [
+      78.422334,
+      12.181299
+     ],
+     "km": 260.915,
+     "lateral_m": -23,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "MAP",
+     "name": "Morappur",
+     "ta": "மொரப்பூர்",
+     "hi": "मोरप्पूर",
+     "kind": "station",
+     "osm": 5615288917,
+     "ll": [
+      78.394782,
+      12.125905
+     ],
+     "km": 267.896,
+     "lateral_m": 16,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 573
+    },
+    {
+     "code": "TNGR",
+     "name": "Thonganur",
+     "ta": "தொங்கணூர்",
+     "hi": "तोंगनूर",
+     "kind": "halt",
+     "osm": 5616004255,
+     "ll": [
+      78.358953,
+      12.082203
+     ],
+     "km": 274.179,
+     "lateral_m": -36,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "BDY",
+     "name": "Buddireddippatti",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 5616004256,
+     "ll": [
+      78.313751,
+      12.046308
+     ],
+     "km": 280.502,
+     "lateral_m": 11,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 331
+    },
+    {
+     "code": "BQI",
+     "name": "Bommidi",
+     "ta": "பொம்மிடி",
+     "hi": "बोम्मिडि",
+     "kind": "station",
+     "osm": 5616004257,
+     "ll": [
+      78.245963,
+      11.984149
+     ],
+     "km": 290.632,
+     "lateral_m": -37,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 597
+    },
+    {
+     "code": "LCR",
+     "name": "Lokur",
+     "ta": "லோகூர்",
+     "hi": "लोकुर",
+     "kind": "station",
+     "osm": 5616004263,
+     "ll": [
+      78.174684,
+      11.928748
+     ],
+     "km": 300.727,
+     "lateral_m": 32,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 240
+    },
+    {
+     "code": "DSPT",
+     "name": "Danishpet",
+     "ta": "டேனிஷ்பேட்டை",
+     "hi": "ढेनिशपेटै",
+     "kind": "station",
+     "osm": 1114856501,
+     "ll": [
+      78.138037,
+      11.858515
+     ],
+     "km": 310.087,
+     "lateral_m": -37,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 284
+    },
+    {
+     "code": "TNT",
+     "name": "Tinnappatti",
+     "ta": "திண்ணாப்பாட்டி",
+     "hi": "तिन्नाप्पाट्टि",
+     "kind": "station",
+     "osm": 1114856503,
+     "ll": [
+      78.098332,
+      11.812362
+     ],
+     "km": 317.121,
+     "lateral_m": 16,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 372
+    },
+    {
+     "code": "KPPR",
+     "name": "Karuppur",
+     "ta": "கருப்பூர்",
+     "hi": "करुप्पुर",
+     "kind": "station",
+     "osm": 1114856494,
+     "ll": [
+      78.089885,
+      11.724174
+     ],
+     "km": 327.208,
+     "lateral_m": 25,
+     "tracks": 6,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 249
+    },
+    {
+     "code": "MGSJ",
+     "name": "Magnesite Junction",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 842949090,
+     "ll": [
+      78.097414,
+      11.694788
+     ],
+     "km": 330.602,
+     "lateral_m": -6,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SA",
+     "name": "Salem Junction",
+     "ta": "சேலம் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 2671295576,
+     "ll": [
+      78.113543,
+      11.670755
+     ],
+     "km": 333.795,
+     "lateral_m": -19,
+     "tracks": 12,
+     "running": 5,
+     "platforms": 5,
+     "platform_m": 816
+    },
+    {
+     "code": "NEA",
+     "name": "Neykkarapatti",
+     "ta": "நெய்க்கரபட்டி",
+     "hi": "",
+     "kind": "halt",
+     "osm": 4560593589,
+     "ll": [
+      78.103927,
+      11.624375
+     ],
+     "km": 339.37,
+     "lateral_m": -13,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 181
+    },
+    {
+     "code": "VRPD",
+     "name": "Virapandy Road",
+     "ta": "வீரபாண்டி சாலை",
+     "hi": "",
+     "kind": "station",
+     "osm": 4558948122,
+     "ll": [
+      78.074539,
+      11.596662
+     ],
+     "km": 343.893,
+     "lateral_m": -11,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 188
+    },
+    {
+     "code": "DC",
+     "name": "Magudanchavadi",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 1114856418,
+     "ll": [
+      77.987712,
+      11.551401
+     ],
+     "km": 354.631,
+     "lateral_m": 25,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 228
+    },
+    {
+     "code": "MVPM",
+     "name": "Mavelipalaiyam",
+     "ta": "மாவேலிபாளையம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4545548088,
+     "ll": [
+      77.899939,
+      11.482736
+     ],
+     "km": 367.119,
+     "lateral_m": 30,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 206
+    },
+    {
+     "code": "SGE",
+     "name": "Sankari Durg",
+     "ta": "சங்கரிதுர்க்கம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4543689930,
+     "ll": [
+      77.87081,
+      11.448064
+     ],
+     "km": 372.132,
+     "lateral_m": 62,
+     "tracks": 10,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 507
+    },
+    {
+     "code": "ANU",
+     "name": "Anangur",
+     "ta": "ஆனங்கூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 1114856496,
+     "ll": [
+      77.820989,
+      11.398425
+     ],
+     "km": 379.957,
+     "lateral_m": 14,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "CV",
+     "name": "Cauvery",
+     "ta": "காவேரி",
+     "hi": "",
+     "kind": "station",
+     "osm": 1053980228,
+     "ll": [
+      77.760971,
+      11.351082
+     ],
+     "km": 388.484,
+     "lateral_m": 42,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 310
+    },
+    {
+     "code": "ED",
+     "name": "Erode Junction",
+     "ta": "ஈரோடு சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 288370387,
+     "ll": [
+      77.72579,
+      11.328626
+     ],
+     "km": 393.332,
+     "lateral_m": 70,
+     "tracks": 19,
+     "running": 4,
+     "platforms": 2,
+     "platform_m": 571
+    },
+    {
+     "code": "",
+     "name": "Erode Diesel Loco Shed Track: Double Electric-Line",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 13059448655,
+     "ll": [
+      77.718172,
+      11.323833
+     ],
+     "km": 394.316,
+     "lateral_m": -3,
+     "tracks": 24,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "TPM",
+     "name": "Totiyapalayam",
+     "ta": "தொட்டிப்பாளயம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 1114856467,
+     "ll": [
+      77.681165,
+      11.291998
+     ],
+     "km": 399.77,
+     "lateral_m": 14,
+     "tracks": 3,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "PY",
+     "name": "Perundurai",
+     "ta": "பெருந்துறை",
+     "hi": "",
+     "kind": "station",
+     "osm": 4530788362,
+     "ll": [
+      77.628832,
+      11.253903
+     ],
+     "km": 406.907,
+     "lateral_m": 15,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 289
+    },
+    {
+     "code": "IGR",
+     "name": "Ingur",
+     "ta": "ஈங்கூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5991431168,
+     "ll": [
+      77.58736,
+      11.225595
+     ],
+     "km": 412.418,
+     "lateral_m": 13,
+     "tracks": 5,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "VZ",
+     "name": "Vijayamangalam",
+     "ta": "விஜயமங்கலம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 1114856443,
+     "ll": [
+      77.521714,
+      11.196285
+     ],
+     "km": 420.337,
+     "lateral_m": 17,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "UKL",
+     "name": "Uttukuli",
+     "ta": "ஊத்துக்குளி",
+     "hi": "",
+     "kind": "station",
+     "osm": 5992425075,
+     "ll": [
+      77.445625,
+      11.15496
+     ],
+     "km": 430.044,
+     "lateral_m": 23,
+     "tracks": 7,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 394
+    },
+    {
+     "code": "KUY",
+     "name": "Koolipalayam",
+     "ta": "கூலிபாளையம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 5992425165,
+     "ll": [
+      77.390337,
+      11.144176
+     ],
+     "km": 436.408,
+     "lateral_m": -14,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 172
+    },
+    {
+     "code": "TUP",
+     "name": "Tiruppur",
+     "ta": "திருப்பூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 1186110389,
+     "ll": [
+      77.339869,
+      11.108222
+     ],
+     "km": 443.553,
+     "lateral_m": -62,
+     "tracks": 8,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 637
+    },
+    {
+     "code": "VNJ",
+     "name": "Vanjipalaiyam",
+     "ta": "வஞ்சிபாளையம்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4510872349,
+     "ll": [
+      77.26623,
+      11.118171
+     ],
+     "km": 451.718,
+     "lateral_m": -15,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 289
+    },
+    {
+     "code": "SNO",
+     "name": "Somanur",
+     "ta": "சோமனுர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4511261279,
+     "ll": [
+      77.185744,
+      11.086873
+     ],
+     "km": 461.247,
+     "lateral_m": 17,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    },
+    {
+     "code": "SUU",
+     "name": "Sulur Road",
+     "ta": "சூலூர் சாலை",
+     "hi": "",
+     "kind": "station",
+     "osm": 4510326880,
+     "ll": [
+      77.117274,
+      11.049473
+     ],
+     "km": 469.8,
+     "lateral_m": -15,
+     "tracks": 4,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 284
+    },
+    {
+     "code": "IGU",
+     "name": "Irugur Junction",
+     "ta": "இருகூர் சந்திப்பு",
+     "hi": "",
+     "kind": "station",
+     "osm": 4512893961,
+     "ll": [
+      77.067821,
+      11.015944
+     ],
+     "km": 476.378,
+     "lateral_m": 11,
+     "tracks": 7,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 418
+    },
+    {
+     "code": "SHI",
+     "name": "Singanallur",
+     "ta": "சிங்காநல்லூர்",
+     "hi": "",
+     "kind": "station",
+     "osm": 4512893925,
+     "ll": [
+      77.039119,
+      11.012469
+     ],
+     "km": 479.785,
+     "lateral_m": -42,
+     "tracks": 2,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 413
+    },
+    {
+     "code": "PLMD",
+     "name": "Peelamedu",
+     "ta": "பீளமேடு",
+     "hi": "",
+     "kind": "station",
+     "osm": 4961511851,
+     "ll": [
+      77.00003,
+      11.032753
+     ],
+     "km": 484.763,
+     "lateral_m": -35,
+     "tracks": 8,
+     "running": 2,
+     "platforms": 2,
+     "platform_m": 432
+    },
+    {
+     "code": "",
+     "name": "Coimbatore North",
+     "ta": "",
+     "hi": "",
+     "kind": "station",
+     "osm": 13651428039,
+     "ll": [
+      76.954615,
+      11.020223
+     ],
+     "km": 491.116,
+     "lateral_m": -14,
+     "tracks": 7,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 572
+    },
+    {
+     "code": "CBF",
+     "name": "Coimbatore North",
+     "ta": "கோயம்புத்தூர் வடக்கு",
+     "hi": "कोयम्बटूर नार्थ",
+     "kind": "station",
+     "osm": 4523435051,
+     "ll": [
+      76.955721,
+      11.018336
+     ],
+     "km": 491.355,
+     "lateral_m": -56,
+     "tracks": 7,
+     "running": 2,
+     "platforms": 1,
+     "platform_m": 572
+    },
+    {
+     "code": "CBE",
+     "name": "Coimbatore Junction",
+     "ta": "",
+     "hi": "",
+     "kind": "stop_position",
+     "osm": 13326713960,
+     "ll": [
+      76.96662,
+      10.997574
+     ],
+     "km": 493.951,
+     "lateral_m": -30,
+     "tracks": 15,
+     "running": 2,
+     "platforms": 0,
+     "platform_m": 0
+    }
+   ],
+   "tracks": [
+    {
+     "tracks": 4,
+     "from_km": 0.0,
+     "to_km": 0.4
+    },
+    {
+     "tracks": 5,
+     "from_km": 0.4,
+     "to_km": 0.5
+    },
+    {
+     "tracks": 6,
+     "from_km": 0.5,
+     "to_km": 1.99
+    },
+    {
+     "tracks": 4,
+     "from_km": 1.99,
+     "to_km": 20.03
+    },
+    {
+     "tracks": 5,
+     "from_km": 20.03,
+     "to_km": 21.23
+    },
+    {
+     "tracks": 4,
+     "from_km": 21.23,
+     "to_km": 28.4
+    },
+    {
+     "tracks": 5,
+     "from_km": 28.4,
+     "to_km": 29.3
+    },
+    {
+     "tracks": 4,
+     "from_km": 29.3,
+     "to_km": 67.08
+    },
+    {
+     "tracks": 3,
+     "from_km": 67.08,
+     "to_km": 68.08
+    },
+    {
+     "tracks": 4,
+     "from_km": 68.08,
+     "to_km": 70.17
+    },
+    {
+     "tracks": 5,
+     "from_km": 70.17,
+     "to_km": 70.47
+    },
+    {
+     "tracks": 3,
+     "from_km": 70.47,
+     "to_km": 71.57
+    },
+    {
+     "tracks": 2,
+     "from_km": 71.57,
+     "to_km": 129.83
+    },
+    {
+     "tracks": 3,
+     "from_km": 129.83,
+     "to_km": 130.93
+    },
+    {
+     "tracks": 2,
+     "from_km": 130.93,
+     "to_km": 207.7
+    },
+    {
+     "tracks": 1,
+     "from_km": 207.7,
+     "to_km": 208.89
+    },
+    {
+     "tracks": 2,
+     "from_km": 208.89,
+     "to_km": 213.29
+    },
+    {
+     "tracks": 3,
+     "from_km": 213.29,
+     "to_km": 213.49
+    },
+    {
+     "tracks": 4,
+     "from_km": 213.49,
+     "to_km": 216.38
+    },
+    {
+     "tracks": 2,
+     "from_km": 216.38,
+     "to_km": 291.68
+    },
+    {
+     "tracks": 1,
+     "from_km": 291.68,
+     "to_km": 299.37
+    },
+    {
+     "tracks": 2,
+     "from_km": 299.37,
+     "to_km": 301.87
+    },
+    {
+     "tracks": 1,
+     "from_km": 301.87,
+     "to_km": 308.96
+    },
+    {
+     "tracks": 2,
+     "from_km": 308.96,
+     "to_km": 332.74
+    },
+    {
+     "tracks": 3,
+     "from_km": 332.74,
+     "to_km": 333.24
+    },
+    {
+     "tracks": 4,
+     "from_km": 333.24,
+     "to_km": 334.64
+    },
+    {
+     "tracks": 3,
+     "from_km": 334.64,
+     "to_km": 336.54
+    },
+    {
+     "tracks": 2,
+     "from_km": 336.54,
+     "to_km": 355.42
+    },
+    {
+     "tracks": 1,
+     "from_km": 355.42,
+     "to_km": 366.41
+    },
+    {
+     "tracks": 2,
+     "from_km": 366.41,
+     "to_km": 367.81
+    },
+    {
+     "tracks": 1,
+     "from_km": 367.81,
+     "to_km": 368.81
+    },
+    {
+     "tracks": 2,
+     "from_km": 368.81,
+     "to_km": 374.0
+    },
+    {
+     "tracks": 1,
+     "from_km": 374.0,
+     "to_km": 381.4
+    },
+    {
+     "tracks": 2,
+     "from_km": 381.4,
+     "to_km": 384.09
+    },
+    {
+     "tracks": 1,
+     "from_km": 384.09,
+     "to_km": 388.19
+    },
+    {
+     "tracks": 2,
+     "from_km": 388.19,
+     "to_km": 389.99
+    },
+    {
+     "tracks": 1,
+     "from_km": 389.99,
+     "to_km": 392.69
+    },
+    {
+     "tracks": 3,
+     "from_km": 392.69,
+     "to_km": 393.99
+    },
+    {
+     "tracks": 2,
+     "from_km": 393.99,
+     "to_km": 493.95
+    }
+   ],
+   "bridges": {
+    "count": 251,
+    "longest": [
+     {
+      "km": 114.84,
+      "length_m": 612,
+      "decks": 2,
+      "crosses": [
+       "Ponnai River"
+      ]
+     },
+     {
+      "km": 389.45,
+      "length_m": 472,
+      "decks": 2,
+      "crosses": [
+       "Kaveri"
+      ]
+     },
+     {
+      "km": 157.08,
+      "length_m": 419,
+      "decks": 2,
+      "crosses": [
+       "Kaundinya Mahanadhi"
+      ]
+     },
+     {
+      "km": 52.46,
+      "length_m": 330,
+      "decks": 4,
+      "crosses": [
+       "river"
+      ]
+     },
+     {
+      "km": 171.17,
+      "length_m": 282,
+      "decks": 1,
+      "crosses": [
+       "Palar"
+      ]
+     },
+     {
+      "km": 259.99,
+      "length_m": 195,
+      "decks": 2,
+      "crosses": [
+       "Ponnaiyar"
+      ]
+     },
+     {
+      "km": 78.67,
+      "length_m": 100,
+      "decks": 2,
+      "crosses": []
+     },
+     {
+      "km": 233.43,
+      "length_m": 93,
+      "decks": 2,
+      "crosses": []
+     },
+     {
+      "km": 490.12,
+      "length_m": 89,
+      "decks": 2,
+      "crosses": []
+     },
+     {
+      "km": 237.22,
+      "length_m": 78,
+      "decks": 2,
+      "crosses": [
+       "Mattur Ar"
+      ]
+     },
+     {
+      "km": 201.74,
+      "length_m": 64,
+      "decks": 2,
+      "crosses": [
+       "river"
+      ]
+     },
+     {
+      "km": 391.21,
+      "length_m": 63,
+      "decks": 1,
+      "crosses": [
+       "drain"
+      ]
+     },
+     {
+      "km": 131.99,
+      "length_m": 62,
+      "decks": 1,
+      "crosses": []
+     },
+     {
+      "km": 309.64,
+      "length_m": 54,
+      "decks": 1,
+      "crosses": []
+     }
+    ]
+   },
+   "level_crossings": 112,
+   "curves": {
+    "under_400": 1,
+    "r400_800": 34,
+    "r800_1200": 26,
+    "tightest": [
+     {
+      "radius_m": 341,
+      "km": 0.26,
+      "length_m": 299
+     },
+     {
+      "radius_m": 435,
+      "km": 490.13,
+      "length_m": 423
+     },
+     {
+      "radius_m": 444,
+      "km": 1.87,
+      "length_m": 389
+     },
+     {
+      "radius_m": 474,
+      "km": 476.72,
+      "length_m": 519
+     },
+     {
+      "radius_m": 489,
+      "km": 2.62,
+      "length_m": 419
+     },
+     {
+      "radius_m": 498,
+      "km": 487.24,
+      "length_m": 584
+     },
+     {
+      "radius_m": 507,
+      "km": 302.58,
+      "length_m": 194
+     },
+     {
+      "radius_m": 538,
+      "km": 489.38,
+      "length_m": 534
+     }
+    ]
+   },
+   "maxspeed_km": {
+    "110": 67.5,
+    "130": 206.6,
+    "not tagged": 220.6
+   },
+   "two_lines_apart": [
+    {
+     "from_km": 291.69,
+     "to_km": 297.31,
+     "this_m": 5623,
+     "other_m": 5677,
+     "apart_m": 711
+    },
+    {
+     "from_km": 301.93,
+     "to_km": 306.96,
+     "this_m": 5038,
+     "other_m": 5002,
+     "apart_m": 112
+    },
+    {
+     "from_km": 307.32,
+     "to_km": 308.76,
+     "this_m": 1444,
+     "other_m": 1490,
+     "apart_m": 81
+    },
+    {
+     "from_km": 355.49,
+     "to_km": 366.3,
+     "this_m": 10818,
+     "other_m": 17571,
+     "apart_m": 5715
+    },
+    {
+     "from_km": 374.08,
+     "to_km": 381.29,
+     "this_m": 7223,
+     "other_m": 7944,
+     "apart_m": 1058
+    },
+    {
+     "from_km": 384.2,
+     "to_km": 388.15,
+     "this_m": 3958,
+     "other_m": 5822,
+     "apart_m": 1910
+    },
+    {
+     "from_km": 390.05,
+     "to_km": 392.69,
+     "this_m": 2648,
+     "other_m": 3846,
+     "apart_m": 1226
+    }
+   ]
+  }
+ ]
+}

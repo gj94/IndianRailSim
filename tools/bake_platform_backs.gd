@@ -2,6 +2,8 @@ extends SceneTree
 ## Works out how deep the floor behind every outer platform's back edge can be (docs/platform-width.md) and
 ## writes game/platform_back_table.gd and the list in docs/platform-width.md:
 ##   <godot> --headless --path . --script res://tools/bake_platform_backs.gd
+## With `-- --chennai` the stations of the railway into Chennai instead, into platform_back_table_chennai.gd and the list in
+## docs/chennai/stations.md; for them the roads, waters, houses and outlines are the game's own (geo.tile), of every line.
 ## A station's width, in this order: tools/platform_widths.json (put there by hand: "CODE": metres, or
 ## "CODE/platform number": metres), the surveyed outline in the map tiles, a guess by the station's size.
 ## What limits it, place by place: other tracks, station buildings and ways out, mapped roads, houses and
@@ -26,15 +28,17 @@ var world; var geo; var graph
 var clearance              # (what the houses are asked against, without strips)
 var posts := {}            # 32 m cell -> [[x, z, mast?]]
 var lines := {}            # 32 m cell -> [[a, b, edge]]
+var ours := "--chennai" in OS.get_cmdline_user_args()
 
 func _tile(k: Vector2i) -> Dictionary:
 	if tiles.has(k): return tiles[k]
 	var out := {ways = [], outlines = []}
 	var path := "res://data/routes/kerala_coast/tiles/%d_%d.json" % [k.x, k.y]
-	if FileAccess.file_exists(path):
-		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if ours or FileAccess.file_exists(path):
+		var data: Dictionary = geo.tile(k) if ours else JSON.parse_string(FileAccess.get_file_as_string(path))
 		for f: Dictionary in data.get("features", []):
 			if not f.kind in ["building", "road", "water", "stream", "platform"]: continue
+			if ours and f.kind == "road" and geo.road_profiles.station_walkways.has(str(f.id)): continue   # (a path on the platform itself: not drawn)
 			var rings: Array = []
 			match f.geometry.type:
 				"LineString": rings = [f.geometry.coordinates]
@@ -78,7 +82,7 @@ func _post(p: Vector3, mast: bool) -> void:
 static func _reach(p: Vector2, a: Vector2, b: Vector2) -> float: return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 
 func _initialize() -> void:
-	var Kerala = load("res://sim/layouts/kerala_coast.gd"); Kerala.todays_railway(false)
+	var Kerala = load("res://sim/layouts/kerala_coast.gd"); Kerala.todays_railway(false); Kerala.chennai_line = ours
 	world = Kerala.build(true); graph = world.graph
 	geo = load("res://game/geographic_data.gd").new(world.scenery.route); geo.install_railway(world)
 	geo.station_sites = load("res://game/coastal_station_sites.gd").build(world, geo)
@@ -109,7 +113,9 @@ func _initialize() -> void:
 	var hand: Dictionary = {}
 	if FileAccess.file_exists("res://tools/platform_widths.json"): hand = JSON.parse_string(FileAccess.get_file_as_string("res://tools/platform_widths.json"))
 	var table := {}; var list := []; var metres := 0.0; var whole := 0.0; var stopped := {}
+	var Slots = load("res://tools/maps/chennai_crossings.gd"); var slots: Dictionary = Slots.slots() if ours else {}
 	for st: Dictionary in world.stations:
+		if ours and (st.platform_tracks.is_empty() or not slots.has(Slots.slot_of(graph.edges[st.platform_tracks[0]].chainage_start))): continue
 		for face: Dictionary in Bands.faces(st):
 			if not Bands.fenced(face) or not Bands.usable(face) or face.get("guarded", false): continue
 			var span: Vector2 = load("res://sim/berth_clearance.gd").platform_span(world, face.edge)
@@ -167,7 +173,7 @@ func _row(st: Dictionary, face: Dictionary, span: Vector2, wanted: float, stoppe
 	var side := float(face.platform_side); var rear: float = EDGE + float(face.platform_width)
 	var from := float(ceili(span.x + 4)); var count := floori((floorf(span.y - 4) - from) / STEP) + 1
 	if count < 6: return {}
-	var plans: Array = load("res://game/station_precinct_plan.gd").plans(world, st)
+	var plans: Array = load("res://game/station_building_places.gd").plans(world, st)
 	var ways: Array = Front.ways(world, st).filter(func(w): return w.edge == face.edge and is_equal_approx(float(w.side), side))
 	var gate := INF
 	var entrance: Dictionary = Boundary.building_entrance(world, st, geo)
@@ -267,8 +273,8 @@ static func _smooth(free: Array) -> Array:
 	return d
 
 func _write(table: Dictionary, list: Array) -> void:
-	var f := FileAccess.open("res://game/platform_back_table.gd", FileAccess.WRITE)
-	f.store_line("extends RefCounted\n## Made by tools/bake_platform_backs.gd; do not edit (docs/platform-width.md).\n## code -> road and side -> {from: s of the first value, deep: metres every 3 m, posts: masts in it [s, metres out]}")
+	var f := FileAccess.open("res://game/platform_back_table_chennai.gd" if ours else "res://game/platform_back_table.gd", FileAccess.WRITE)
+	f.store_line("extends RefCounted\n## Made by tools/bake_platform_backs.gd%s; do not edit (docs/platform-width.md).\n## code -> road and side -> {from: s of the first value, deep: metres every 3 m, posts: masts in it [s, metres out]}" % (" -- --chennai" if ours else ""))
 	f.store_line("const STRIPS := {")
 	for code: String in table:
 		f.store_line("\t\"%s\": {" % code)
@@ -277,10 +283,11 @@ func _write(table: Dictionary, list: Array) -> void:
 			f.store_line("\t\t\"%s\": {\"from\": %s, \"deep\": [%s], \"posts\": %s}," % [name, row.from, ",".join(row.deep.map(func(v): return str(v))), str(row.posts)])
 		f.store_line("\t},")
 	f.store_line("}"); f.close()
-	var doc := FileAccess.get_file_as_string("res://docs/platform-width.md")
+	var page := "res://docs/chennai/stations.md" if ours else "res://docs/platform-width.md"
+	var doc := FileAccess.get_file_as_string(page)
 	var mark := "<!-- list -->"
 	var text := (doc.substr(0, doc.find(mark)) if doc.contains(mark) else doc) + mark + "\n\n| Station | Platform | Width m | From | Deeper over |\n|---|---|---|---|---|\n"
 	for source in ["by hand", "survey", "guess"]:
 		for r: Array in list:
 			if r[4] == source: text += "| %s %s | %d | %.1f | %s | %d %% |\n" % [r[0], r[1], r[2], r[3], r[4], r[5]]
-	f = FileAccess.open("res://docs/platform-width.md", FileAccess.WRITE); f.store_string(text); f.close()
+	f = FileAccess.open(page, FileAccess.WRITE); f.store_string(text); f.close()

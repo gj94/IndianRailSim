@@ -82,7 +82,7 @@ export function startsAtRisk(w, day, trains, least = 360) {
 export function safer(w, runs, day, trains, say = () => {}) {
   const by = new Map(trains.map(t => [t.key, t])), risk = () => startsAtRisk(w, day, trains), sum = l => l.reduce((s, x) => s + 360 - x.room, 0); let done = 0;
   for (const s of risk()) for (const key of [s.key, s.next]) {
-    const t = by.get(key), p = day.plans.get(t.index), before = sum(risk()), at = p.stands.find(x => w.roads[x.road].id === s.road); if (!at || !risk().some(x => x.key === s.key)) continue;
+    const t = by.get(key), p = day.plans.get(t.index), before = sum(risk()), at = p.stands.find(x => w.roads[x.road].id === s.road); if (!at || (at.k === 0 && t.prev) || (at.k === t.nodes.length - 1 && t.next) || !risk().some(x => x.key === s.key)) continue;
     day.lift(t); let q = null;
     for (const r of day.usable(t, at.k).filter(r => r !== at.road).sort((a, b) => day.across(t, at.k, a) - day.across(t, at.k, b) || a - b)) { q = onRoad(w, runs, day, t, p, at.k, r); if (!q) continue; day.lay(t, q); if (sum(risk()) < before) break; day.lift(t); q = null; }
     if (q) { done++; say(`  start at less risk: ${key} on ${w.roads[q.stands.find(x => x.k === at.k).road].id}, not ${s.road}`); } else day.lay(t, p);

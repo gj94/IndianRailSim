@@ -505,7 +505,7 @@ static var berth_shadow:=.6
 static func lamp_shadow(key: String) -> float:return berth_shadow if _berths_overhead(key) else 1.0
 static func _berths_overhead(key: String) -> bool:
 	if key.is_empty() or _cab_only(key):return false
-	for unit in ["vb_","ir_memu","ir_emu","ir_demu","memu"]:
+	for unit in ["vb_","ir_memu","ir_emu","ir_chn","ir_demu","memu"]:
 		if key.begins_with(unit):return false
 	return true
 

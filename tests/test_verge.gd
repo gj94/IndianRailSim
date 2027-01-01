@@ -185,7 +185,7 @@ func test_verge_ends_at_house_walls() -> Variant:
 	c.root.free()
 	if fault!="":return fault
 	if front<40:return "only %d plants before the walls" % front
-	return hung>0 or "nothing on ten panels"
+	return true if hung>0 else "nothing on ten panels"
 
 func test_verge_kind_known_at_the_edges() -> Variant:
 	# Every corner of a square that is drawn knows what grows there, bare or not (else its edge is green in dry country).
@@ -204,7 +204,7 @@ func test_verge_kind_known_at_the_edges() -> Variant:
 			if absf(carpet.kind[i]-want)>.01:fault="kind %.2f at a bare corner (%.0f, %.0f), not %.2f" % [carpet.kind[i],x,z,want]
 	c.root.free()
 	if fault!="":return fault
-	return bare>50 or "only %d bare corners looked at" % bare
+	return true if bare>50 else "only %d bare corners looked at" % bare
 
 class GateTile extends RefCounted:
 	var origin:=Vector3.ZERO

@@ -25,7 +25,7 @@ static var revised := true
 ## sleeper and second sitting; Antyodaya; the unit cars).
 static func open_coach(model: String) -> bool:
 	if model.get_slice("_",0) in ["icf","lhb","ab2"] and model.get_slice("_",1) in ["gs","2s","sl","slrd"]:return true
-	return model in ["ir_antyodaya_gs","ir_emu_dmc","ir_memu_dmc","ir_demu_dpc"]
+	return model in ["ir_antyodaya_gs","ir_emu_dmc","ir_memu_dmc","ir_demu_dpc"] or model.begins_with("ir_chn")
 
 ## How open a non-AC saloon is away from the windows: with every window down both
 ## sides open, the aisle hears the wheels nearly as a window seat does.

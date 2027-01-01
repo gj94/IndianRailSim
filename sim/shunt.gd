@@ -68,10 +68,9 @@ static func neck_minutes(t: Train) -> float:
 	return Reversal.CHANGE_ENDS_MINUTES if t.can_change_ends else PROPEL_MINUTES
 
 ## Whether the yard is for this rake (`stock`: "hauled" locomotive-hauled rakes,
-## "units" multiple units, "any").
+## "units" multiple units, "any", or as in yard_turn.gd `takes`).
 static func takes(yard: Dictionary, t: Train) -> bool:
-	var stock: String = str(yard.get("stock", "any"))
-	return stock == "any" or (stock == "hauled") == (not t.can_change_ends)
+	return preload("res://sim/yard_turn.gd").takes(yard, t)
 
 ## A move under way through this yard's neck (see above), or a train on it.
 static func neck_busy(w, yard: Dictionary, active: Array, occupied: Dictionary) -> bool:
@@ -170,6 +169,16 @@ static func leads_in(w, t: Train, st: Dictionary, road: String, dir: int) -> boo
 	var yard := yard_of(w, str(st.code))
 	if yard.is_empty() or dir != int(yard.neck_direction) or not takes(yard, t): return false
 	return w._reaches(road, dir, w.graph.entry_s(road, dir), {block = str(yard.neck), direction = dir, s = Berth.marker(w, t, str(yard.neck), dir, false)})
+
+## The same for any rake, at a station whose yard leaves its own points (`any_lane`): such a road is good to
+## end on whichever running line it belongs to (depot_workings.terminal_road_compatible).
+static func leads_on(w, st: Dictionary, road: String, dir: int) -> bool:
+	var yard := yard_of(w, str(st.get("code", "")))
+	if not yard.get("any_lane", false) or dir != int(yard.neck_direction): return false
+	if not yard.has("led_from"): yard.led_from = {}
+	if not yard.led_from.has(road):
+		yard.led_from[road] = w._reaches(road, dir, w.graph.entry_s(road, dir), {block = str(yard.neck), direction = dir, s = w.graph.edges[yard.neck].length * .5})
+	return yard.led_from[road]
 
 ## The empty-stock working into the yard through the neck (as depot_workings
 ## makes its own, with the call in the neck in between).
@@ -276,26 +285,38 @@ static func _depot_has_room(w, t: Train, st: Dictionary, dir: int, seen: Diction
 	return not roads.is_empty() and not DepotStarts._plan(w, t, st, roads, dir, false, seen).is_empty()
 
 static func _start_out(w, t: Train, plan: Dictionary) -> void:
+	var call: Dictionary = plan.call
+	call.minutes_from_origin = float(plan.to_neck) / BOOKED_M_PER_MINUTE + 1.0
+	plan.calls = [call]
+	plan.run = plan.from_neck
+	begin_out(w, t, plan, " by the headshunt")
+
+## The rake stands on its yard road and runs to its platform, by `calls` on the way (the
+## neck, or none for one that changes ends at the platform, sim/yard_turn.gd).
+static func begin_out(w, t: Train, plan: Dictionary, how: String) -> void:
 	var service = t.timetable
 	var origin: Dictionary = service.stops[0]
 	var now: float = w.clock_seconds()
 	w.place_train(t, plan.road, float(plan.at), int(plan.dir))
-	var call: Dictionary = plan.call
-	call.minutes_from_origin = float(plan.to_neck) / BOOKED_M_PER_MINUTE + 1.0
 	var tt := Timetable.new()
 	tt.departure = now
-	tt.stops = [{block = plan.road, name = str(w.depots[plan.road].name), direction = int(plan.dir), s = float(plan.at), minutes_from_origin = 0.0, dwell_minutes = 0.0},
-		call,
-		{block = plan.platform, name = str(origin.name), direction = int(plan.direction), s = float(plan.s),
-			minutes_from_origin = float(call.minutes_from_origin) + float(call.dwell_minutes) + float(plan.from_neck) / BOOKED_M_PER_MINUTE + 1.0, dwell_minutes = 0.0}]
-	tt.actual_arrivals.assign([now, -1.0, -1.0]); tt.actual_departures.assign([-1.0, -1.0, -1.0])
+	var left: float = float(plan.calls[-1].minutes_from_origin) + float(plan.calls[-1].dwell_minutes) if not plan.calls.is_empty() else 0.0
+	tt.stops = [{block = plan.road, name = str(w.depots[plan.road].name), direction = int(plan.dir), s = float(plan.at), minutes_from_origin = 0.0, dwell_minutes = 0.0}]
+	tt.stops.append_array(plan.calls)
+	tt.stops.append({block = plan.platform, name = str(origin.name), direction = int(plan.direction), s = float(plan.s),
+		minutes_from_origin = left + float(plan.run) / BOOKED_M_PER_MINUTE + 1.0, dwell_minutes = 0.0})
+	tt.actual_arrivals.assign([now]); tt.actual_departures.assign([-1.0])
+	for i in tt.stops.size() - 1:
+		tt.actual_arrivals.append(-1.0); tt.actual_departures.append(-1.0)
 	# The service's own timetable waits as plain data (it is saved with the train).
 	var kept := {}
 	for key in SNAPSHOT_TIMETABLE: kept[key] = service.get(key)
-	t.depot = {phase = "positioning", shunt = true, neck = str(plan.neck), road = str(plan.road), service = kept.duplicate(true),
+	t.depot = {phase = "positioning", shunt = true, neck = str(plan.get("neck", "")), road = str(plan.road), service = kept.duplicate(true),
 		booked = str(origin.block), booked_s = float(origin.s), priority = t.dispatch_priority, since = now}
+	if str(plan.get("neck", "")).is_empty(): t.depot.erase("neck"); t.depot.erase("shunt")
 	if bool(plan.get("turn", false)): t.depot.turn = true
 	t.timetable = tt
+	w.dispatcher().starting_soon.clear()
 	t.speed = 0.0
 	t.controller = -1.0
 	t.eta_calls = {}
@@ -304,7 +325,7 @@ static func _start_out(w, t: Train, plan: Dictionary) -> void:
 	t.station_approach = {}
 	t.dispatch_priority = preload("res://sim/depot_starts.gd").EMPTY_PRIORITY
 	t.lifecycle = "active"
-	t.status = "Empty stock from " + str(w.depots[plan.road].name) + " by the headshunt"
+	t.status = "Empty stock from " + str(w.depots[plan.road].name) + how
 	made.append([now, str(w.depots[plan.road].station), "out", t.id, str(plan.road), str(plan.platform)])
 
 ## What choosing a platform for a train that stops costs when a rake coming out of the
@@ -317,7 +338,7 @@ static func _start_out(w, t: Train, plan: Dictionary) -> void:
 const TARGET_COST := 500.0
 static func targets(w, code: String) -> Dictionary:
 	var result := {}
-	if yard_of(w, code).is_empty(): return result
+	if yard_of(w, code).is_empty() and not w.scenery.get("turn_starts", {}).has(code): return result
 	for other: Train in w.active_trains():
 		if coming_out(other) and str(other.depot.get("phase", "")) == "positioning" and other.timetable != null and not other.timetable.stops.is_empty():
 			var road := target(other)
@@ -345,7 +366,13 @@ static func arrived(w, t: Train) -> void:
 	# the neck end since it was propelled in, now leads (the cab end flips with the head).
 	var turn: bool = bool(t.depot.get("turn", false))
 	if turn:
-		if t.speed > .01 or not preload("res://sim/fouling.gd").may_turn(w, t) or not t.turn_back(w.graph, true): return
+		# Run in from a yard ahead (sim/yard_turn.gd): it changes ends as a train that ends there
+		# does, the driver walking to the other cab or the locomotive running round.
+		var propelled: bool = t.depot.has("neck")
+		if not propelled and w.clock_seconds() < float(t.timetable.actual_arrivals[-1]) + Reversal.default_minutes(t) * 60.0:
+			t.status = "Changing ends for booked departure"
+			return
+		if t.speed > .01 or not preload("res://sim/fouling.gd").may_turn(w, t) or not t.turn_back(w.graph, propelled or t.can_change_ends): return
 		w.reversed_train(t)
 	var service := Timetable.new()
 	for key in SNAPSHOT_TIMETABLE:
@@ -360,6 +387,7 @@ static func arrived(w, t: Train) -> void:
 	service.missed_stop = false
 	service.actual_arrivals[0] = w.clock_seconds()
 	t.timetable = service
+	w.dispatcher().starting_soon.clear()
 	# Propelled in, leaving away from the neck: the train's own locomotive comes onto the front (time only).
 	if not t.can_change_ends and not turn: t.cab_end = 3 - t.cab_end
 	t.dispatch_priority = int(t.depot.priority)

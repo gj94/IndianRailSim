@@ -73,8 +73,8 @@ TITLES = {
 ORDER = list(TITLES)
 # Every kind of rake the game has, from its own list, and how many trains of each a day should have.
 FEWEST = 4
-# Not asked of the suburban EMU (too wide, tests/test_track_fouling.gd). The goods engines count by engine, whatever they haul; the orange Vande Bharat counts with the white one.
-UNFIT = {"emu"}
+# Not asked of the first suburban EMU (emu_chn runs instead of it), and of that one only where the line to Chennai Beach is. The goods engines count by engine, whatever they haul; the orange Vande Bharat counts with the white one.
+UNFIT, CITY = {"emu"}, {"emu_chn"}
 SAME_ENGINE = {"icf_wag9": "wag9", "lhb_wag9": "wag9", "vb8o": "vb8", "vb16o": "vb16"}
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../sim/stock/ported_stock.gd"), encoding="utf-8") as f:
     KINDS = sorted({SAME_ENGINE.get(k, k) for k in re.findall(r'"(\w+)"', f.read().split("const CHOICES := [", 1)[1].split("]", 1)[0]) if k not in UNFIT})
@@ -437,7 +437,7 @@ class Quality:
 
         used = collections.Counter(SAME_ENGINE.get(s.stock, s.stock) for s in self.day.services)
         for kind in KINDS:
-            if used[kind] < FEWEST:
+            if used[kind] < FEWEST and (kind not in CITY or "MSB" in self.r.stations):
                 self.add("few_of_kind", FEWEST - used[kind], f"{kind}: {used[kind]} trains, {FEWEST} wanted")
 
     def speed(self):

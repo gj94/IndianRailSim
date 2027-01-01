@@ -19,9 +19,16 @@ static func _load() -> void:
 	if _loaded: return
 	_lock.lock()
 	if not _loaded:
-		if OS.get_environment("TRAIN_GAME_RAIL_BRIDGES") != "0" and FileAccess.file_exists(FILE): _take(JSON.parse_string(FileAccess.get_file_as_string(FILE)).bridges)
+		if OS.get_environment("TRAIN_GAME_RAIL_BRIDGES") != "0" and FileAccess.file_exists(FILE): _take(JSON.parse_string(FileAccess.get_file_as_string(FILE)).bridges + _lowered(preload("res://game/scenery_tables.gd").more(FILE).get("bridges", [])))
 		_loaded = true
 	_lock.unlock()
+
+## The piers stand in the river as it is drawn: its level beside the railway was lowered here and there (water_levels.gd).
+static func _lowered(rows: Array) -> Array:
+	var levels: Dictionary = preload("res://game/scenery_tables.gd").more(preload("res://game/water_levels.gd").RIVERS).get("bridges", {})
+	for row: Dictionary in rows:
+		if row.get("water") != null: row.water = minf(float(row.water), float(levels.get(str(roundi(row.start)), row.water)))
+	return rows
 
 ## These rows instead of the file's (the tool that writes it, tests); null: the file's again.
 static func use(rows) -> void:

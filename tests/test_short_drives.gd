@@ -242,6 +242,13 @@ func test_the_day_ships_a_list_that_fits_it():
 	for service: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://art/timetables/kerala-round-the-clock.json")).services: has[service.stock] = true
 	return true if kinds.size() >= 9 and stock.size() >= ceili(has.size() * .8) and hours.size() == 6 and lines.size() >= 4 else "kinds %d, stock %d, hours %d, lines %d" % [kinds.size(), stock.size(), hours.size(), lines.size()]
 
+func test_a_rake_that_only_a_spare_drive_has_gets_a_place():
+	var one := func(id: String, kind: String, stock: String, pick: int, disruption := {}): return [{id = id, kind = kind, stock = stock, pick = pick, disruption = disruption}, {}]
+	var kept := [one.call("a", "climb", "icf", 1), one.call("b", "climb", "icf", 4), one.call("c", "climb", "demu", 7), one.call("d", "rain", "icf", 9), one.call("e", "trouble", "icf", 8, {kind = "cattle"})]
+	preload("res://tools/prove_drives.gd").every_rake(kept, [one.call("f", "climb", "icf", 20), one.call("g", "climb", "ab2", 21), one.call("h", "night", "vb8", 22), one.call("i", "trouble", "tejas", 23, {kind = "tree"})])
+	var ids := kept.map(func(k): return k[0].id)
+	return true if ids == ["a", "g", "c", "d", "e"] else "%s" % [ids]
+
 func test_a_list_of_another_day_is_not_used():
 	var text := Drives.encode([], "one", true)
 	return true if Drives.decode(text, "one").ok and not Drives.decode(text, "another").ok and not Drives.decode("{", "one").ok else "used"

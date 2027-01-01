@@ -6,6 +6,11 @@ const LineKm := preload("res://game/line_kilometres.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const PATH := "res://data/terrain/level_crossings.json"
 
+## The one pair with more room than 2 m: the suburban pair beside the main line into Chennai. Its stations carry the main line's
+## kilometres, as Indian Railways writes them, but its axis counts its own length from Tambaram, and the two run apart and together
+## again. Measured: 13 m at Chromepet, at most 25 m (Chennai Park). Nobody reads the file's number in the game; the posts beside
+## the track count the axis.
+const BESIDE := {"beach_suburban": 30.0}
 static var _world: RailWorld
 func _built() -> RailWorld:
 	Kerala.todays_railway(false)   # the new day's railway (the runner pins today's)
@@ -24,7 +29,7 @@ func test_each_station_on_a_further_line_stands_at_its_own_kilometre():
 	for st: Dictionary in _built().stations:
 		if st.get("km")==null or float(st.s)<780000.0:continue
 		var km:=LineKm.route_metres(axes,float(st.s))/1000.0
-		if not _near(km,float(st.km),.002):return "%s at km %.3f, the line file says %.3f" % [st.code,km,float(st.km)]
+		if not _near(km,float(st.km),float(BESIDE.get(str(st.get("line","")),2.0))*.001):return "%s at km %.3f, the line file says %.3f" % [st.code,km,float(st.km)]
 		checked+=1
 	if checked<20:return "Only %d stations checked" % checked
 	return true

@@ -21,13 +21,13 @@ func _initialize() -> void:
 	var geo = preload("res://game/geographic_data.gd").new(w.scenery.route)
 	geo.install_railway(w)
 	preload("res://game/station_calls.gd").know(w)
-	geo.station_sites = preload("res://game/station_precinct_plan.gd").build(w, geo)
+	geo.station_sites = preload("res://game/station_building_places.gd").build(w, geo)
 	var ohe = preload("res://game/geographic_ohe_layout.gd").new(w)
 	var sight := Sight.new(w)
 	var bad := 0; var count := 0
 	for st: Dictionary in w.stations:
 		var code := String(st.get("code", ""))
-		if not (Links.HALTS.has(code) or all) or not (only.is_empty() or code in only): continue
+		if not (Links.halts().has(code) or all) or not (only.is_empty() or code in only): continue
 		if st.get("platform_tracks", []).size() < 2: continue
 		count += 1
 		var net = Walk.build(w, st, geo)

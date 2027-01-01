@@ -24,6 +24,7 @@ static func load_state(row: Dictionary,directory: String=DIRECTORY) -> Dictionar
 	var saved:=State.read(path)
 	if not saved.ok:return Snapshot.error("Time state could not be read.")
 	var result:=Snapshot.restore(saved.data)
+	if not result.ok:return preload("res://persistence/switched_off.gd").explained(result,saved.data)
 	if result.ok and absf(result.world.clock_seconds()-row.clock)>.001:return Snapshot.error("Timeline clock mismatch.")
 	return result
 

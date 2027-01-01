@@ -50,6 +50,10 @@ static func _load() -> void:
 		if FileAccess.file_exists(PATH):
 			var data=JSON.parse_string(FileAccess.get_file_as_string(PATH))
 			if data is Dictionary:
+				var more: Dictionary=preload("res://game/scenery_tables.gd").more(PATH)
+				# (A way or a tile that both files have, where the lines meet, is that railway's.)
+				for kind: String in ["ways","supports","arches","foot","near"]:
+					if more.has(kind):data.get_or_add(kind,{}).merge(more[kind],true)
 				var ways:={}
 				for way: String in data.ways:
 					var runs:=[]

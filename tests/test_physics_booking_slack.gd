@@ -43,7 +43,7 @@ func test_off_by_default_spreads_the_whole_allowance():
 	b._cache[b._key("t", [1, 2], true, true, 0.0)] = [0.0, 600.0]
 	var out := b.booked(null, "t", [1, 2], true, true, 0.0)
 	if not b.slack.is_empty() or not b.major.is_empty():return "slack set by default"
-	return is_equal_approx(float(out[1]), 642.0) or "booked %s, want 642" % [out]
+	return true if is_equal_approx(float(out[1]), 642.0) else "booked %s, want 642" % [out]
 
 func test_slack_spreads_part_and_books_the_rest_before_a_major_call():
 	var b := booker(model())
@@ -65,4 +65,4 @@ func test_slack_spreads_part_and_books_the_rest_before_a_major_call():
 	var no_call := b.booked(null, "t", [1, 2], true, false, 0.0)
 	if not is_equal_approx(float(no_call[1]), 624.0):return "no call at the major station %s" % [no_call]
 	b.set_slack({})
-	return is_equal_approx(float(b.booked(null, "t", [1, 2], true, true, 0.0)[1]), 642.0) or "set_slack({}) did not restore the spread allowance"
+	return true if is_equal_approx(float(b.booked(null, "t", [1, 2], true, true, 0.0)[1]), 642.0) else "set_slack({}) did not restore the spread allowance"

@@ -172,7 +172,7 @@ func test_only_the_running_lines_own_restrictions_are_boarded():
 	# About 890 masts on the running lines alone, 1350 with the main roads through
 	# stations (3 Dec 2026); boarding every turnout too put six masts a kilometre.
 	if view.jobs.size()>1500:return "Still %d masts" % view.jobs.size()
-	return plates>300 or "Only %d plates" % plates
+	return true if plates>300 else "Only %d plates" % plates
 
 func test_shared_road_labels_compact_only_genuinely_contiguous_roads():
 	var view=preload("res://game/track_speed_board_view.gd")

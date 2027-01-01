@@ -1,0 +1,41 @@
+diff --git a/tests/test_chennai_line.gd b/tests/test_chennai_line.gd
+index 47055ec7..2039c919 100644
+--- a/tests/test_chennai_line.gd
++++ b/tests/test_chennai_line.gd
+@@ -469,25 +469,30 @@ func test_expresses_reach_egmore_from_the_third_line_and_keep_off_the_suburban_p
+ 	return true
+ 
+ ## A train standing on a road of the large stations, at its platform or at the signal beyond, stands clear of the next track:
+-## otherwise the two roads take one train between them (Tambaram's roads 9 and 10 did, and Chengalpattu's 5 and 6).
++## otherwise the two roads take one train between them (Tambaram's roads 9 and 10 did, and Chengalpattu's 5 and 6). By both lists
++## of close tracks: suburban EMUs, which are wider, come to every one of these roads or beside it.
++## Known: at Egmore's north end roads 7 and 9 lie 0.6 and 0.7 m inside the wide list (farther in, road 9 is too short for the longest
++## express), and road 6 lies 0.2 m inside it beside road 7. An EMU and another train do not stand on both.
++const CLOSE_FOR_AN_EMU := ["MS_P7/MS_P9", "MS_P9/MS_P7", "MS_P6/MS_P7"]
+ func test_trains_stand_clear_of_the_next_road_at_the_large_stations():
+-	var w := world(); var rows: Array = preload("res://sim/track_fouling.gd").measure(w.graph); var t := Train.new("T", 1); var looked := 0
++	var Close := preload("res://sim/track_fouling.gd"); var w := world(); var t := Train.new("T", 1); var looked := 0
++	var rows: Array = Close.measure(w.graph) + Close.measure_wide(w.graph)
+ 	for code in ["CGL", "SKL", "GI", "TBM", "MS", "MSB"]:
+ 		for road: String in A._st(w, code).platform_tracks:
+-			for stock in ["emu", "lhb"]:
++			for stock in ["emu_chn", "lhb"]:
+ 				preload("res://sim/stock/ported_stock.gd").configure(t, stock, "")
+ 				if Berth.capacity(w, road) < t.length: continue
+ 				for dir in [1, -1]:
+ 					var head: float = Berth.marker(w, t, road, dir); var a := minf(head, head - dir * t.length); var b := maxf(head, head - dir * t.length)
+ 					looked += 1
+-					# (To the signal it waits at, not only to its own front: the lock counts so far. And 1.5 m more: for wide EMUs the list is a little longer.)
++					# (To the signal it waits at, not only to its own front: the lock counts so far.)
+ 					var ahead: Array = w.signals.values().filter(func(q): return q.edge == road and int(q.dir) == dir and (float(q.s) - head) * dir > 0.0)
+ 					if not ahead.is_empty():
+-						var at: float = ahead.map(func(q): return float(q.s)).reduce(func(m, s): return s if (m - s) * dir > 0.0 else m) + dir * 1.5
++						var at: float = ahead.map(func(q): return float(q.s)).reduce(func(m, s): return s if (m - s) * dir > 0.0 else m)
+ 						a = minf(a, at); b = maxf(b, at)
+ 					for x: Dictionary in rows:
+ 						for q in [[x.a, x.a0, x.a1, x.b], [x.b, x.b0, x.b1, x.a]]:
+-							if q[0] == road and q[1] < b and q[2] > a: return "%s on %s stands beside %s, %.1f m apart" % [stock, road, q[3], x.apart]
++							if q[0] == road and q[1] < b and q[2] > a and not (x.get("wide", false) and "%s/%s" % [road, q[3]] in CLOSE_FOR_AN_EMU): return "%s on %s stands beside %s, %.1f m apart" % [stock, road, q[3], x.apart]
+ 	return true if looked > 60 else "Only %d looked at" % looked
+ 
+ ## At Tambaram an EMU for the suburban pair is not held for an express to Egmore that comes up behind it: the express goes by

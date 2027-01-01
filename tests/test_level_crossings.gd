@@ -42,7 +42,7 @@ func test_shipped_sites_are_well_formed():
 		ids[job.id]=true
 		if job.item=="whistle_board":boards+=1;continue
 		if absf(job.road.length()-1.0)>.01 or job.width<2.0 or job.span<0:return "Bad site %s" % job
-	return boards>100 or "Only %d W/L boards" % boards
+	return true if boards>100 else "Only %d W/L boards" % boards
 
 func test_barriers_close_for_an_approaching_train_and_rise_after_it():
 	var w:=_world();var x:=_crossing(1500.0)
@@ -140,7 +140,7 @@ func test_nothing_rises_into_the_train_path_on_a_skewed_double_line():
 					if minf(absf(p.z),absf(p.z-4.5))<Gates.GATE_CLEAR-.01:result="Road lamp within the gauge"
 	assembly.free()
 	if result is String:return result
-	return panels>0 or "No RCC panels over the tracks"
+	return true if panels>0 else "No RCC panels over the tracks"
 
 ## A crossing built before the file knew its tracks still gets a deck, and its lamps and
 ## lamp post are handed back for refresh().
@@ -149,7 +149,7 @@ func test_old_rows_build_and_hand_back_lamps():
 	var lamps: Array=x.node.get_meta("lamps",[])
 	for piece: Callable in x.node.get_meta("later",[]):piece.call(preload("res://game/geographic_mesh.gd").new())
 	var light=x.node.get_meta("light",null)
-	var result: Variant=(lamps.size()==2 and light is OmniLight3D) or "Lamps %s, light %s" % [lamps,light]
+	var result: Variant=true if (lamps.size()==2 and light is OmniLight3D) else "Lamps %s, light %s" % [lamps,light]
 	x.node.free()
 	return result
 
@@ -185,7 +185,7 @@ func test_whistle_boards_on_a_single_line_stand_either_side():
 	if boards.size()!=2:return "Expected two boards, got %s" % [boards]
 	var sides:=boards.map(func(b):return signf(b.point[2])*signf(b.forward[0]))
 	# Left of a train running +X is -Z; running -X, +Z.
-	return (sides==[-1.0,-1.0]) or "Boards not on the drivers' left: %s" % [boards]
+	return true if (sides==[-1.0,-1.0]) else "Boards not on the drivers' left: %s" % [boards]
 
 ## No board on a platform road: the walk back ends in a station, so the board comes nearer.
 func test_whistle_board_moves_nearer_rather_than_onto_a_platform():
@@ -197,7 +197,7 @@ func test_whistle_board_moves_nearer_rather_than_onto_a_platform():
 		if b.point[0]<800.0:return "Board on the platform road at %s" % [b.point]
 	var up:=boards.filter(func(b):return b.forward[0]>0)
 	if up.is_empty():return "No board for trains running +X"
-	return (up[0].point[0]>=800.0 and up[0].point[0]<=1100.0) or "Up board at %s" % [up[0].point]
+	return true if (up[0].point[0]>=800.0 and up[0].point[0]<=1100.0) else "Up board at %s" % [up[0].point]
 
 ## Approach furniture follows the mapped road where it bends, and stands nowhere on a side
 ## where the map has no road.
@@ -212,7 +212,7 @@ func test_approach_items_follow_the_mapped_road():
 	if at.distance_to(Vector2(6,18))>.5:return "Item at %s, not on the road" % at
 	var across: Vector3=(item.turn as Basis)*Vector3(1,0,0)
 	if absf(Vector2(across.x,across.z).dot(Vector2(6,8)/10.0))>.01:return "Item not square to the road"
-	return deck.frame(1,50.0).is_empty() or "Placed beyond the end of the mapped road"
+	return true if deck.frame(1,50.0).is_empty() else "Placed beyond the end of the mapped road"
 
 ## The ramp from the deck down to the road is laid along the road, also where that turns off right behind the gate
 ## (it ran on straight across the grass), and what stands on it stands at its height.
@@ -236,7 +236,7 @@ func test_a_ramp_follows_a_road_that_turns_off():
 			count+=1
 			if d.paths.get(s,[]).size()>1 and d.bends(s):bent+=1
 	print("Ramps along a bend: %d of %d" % [bent,count])
-	return absf(foot.x)>2.0 or "The foot at %s" % foot
+	return true if absf(foot.x)>2.0 else "The foot at %s" % foot
 
 ## The wing wall of a railway bridge right beside a gate does not stand in the gate's road (31543,63817 near Tirur).
 func test_no_wing_wall_stands_in_a_gates_road():
@@ -249,4 +249,4 @@ func test_no_wing_wall_stands_in_a_gates_road():
 		var a: Vector2=p+side*x;var b: Vector2=a+side*4.0
 		return dress.on_gate_road(Vector3(a.x,0,a.y),Vector3(b.x,0,b.y))
 	if not wall.call(-2.0):return "A wall across the road stands"
-	return not wall.call(40.0) or "A wall 40 m off is taken away"
+	return true if not wall.call(40.0) else "A wall 40 m off is taken away"

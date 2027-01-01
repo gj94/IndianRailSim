@@ -32,11 +32,17 @@ const USABLE:=1.5
 ## gets the boundary fence, as an outer platform does.
 const OPEN_BACK:=2.0*EDGE
 
+const Cuts:=preload("res://game/platform_cut_table_chennai.gd")
+static var uncut:=false   # tools/bake_platform_cuts.gd: as if there were no such table
+## The rules that the railway into Chennai brought to light (docs/chennai/stations.md) hold only while it is switched on: without
+## it every platform is as it was.
+static func chennai() -> bool:return preload("res://sim/layouts/kerala_coast.gd").chennai_line
+
 static func faces(station: Dictionary) -> Array:
 	var raw: Array=preload("res://sim/platform_faces.gd").entries(station)
 	var roads: Array=station.get("operating_roads",[])
 	var out:=[]
-	var island_gap:=ISLAND_GAP_EXTENSION if str(station.get("line","")) in preload("res://game/scenery_regions.gd").EXTENSION else ISLAND_GAP
+	var island_gap:=ISLAND_GAP_EXTENSION if preload("res://game/scenery_regions.gd").of_extension(str(station.get("line",""))) else ISLAND_GAP
 	for face: Dictionary in raw:
 		var f: Dictionary=face.duplicate()
 		var nominal: float=face.platform_width
@@ -62,6 +68,10 @@ static func faces(station: Dictionary) -> Array:
 				far=nearest-EDGE;f.guarded=true
 			f.behind=nearest-far
 		f.platform_width=maxf(0.0,far-EDGE)
+		# And short of a track the station's own roads do not tell of (platform_cut_table_chennai.gd): `cut` is the width along the road.
+		if not f.island and not uncut and chennai():
+			var cut: Array=Cuts.CUTS.get("%s|%d"%[face.edge,roundi(side)],[])
+			if not cut.is_empty():f.platform_width=minf(f.platform_width,cut[0]);f.cut=cut[1];f.guarded=true
 		out.append(f)
 	return out
 

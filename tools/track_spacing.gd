@@ -12,20 +12,21 @@ const LOOK := 5.0          # centre lines further apart are not asked
 const LONG := 23.54        # an LHB coach's body, and between its bogies: the longest of the stock
 const PIVOTS := 14.9
 const OVER := 3.0          # one line this far above the other: a flyover
+const Stock := preload("res://sim/stock/ported_stock.gd")
 const SWAY := preload("res://sim/track_fouling.gd").MARGIN   # what each body needs beside it
 
 ## Half the widest body in service (game/train_body_profiles.gd and what it takes in). The suburban EMU,
-## 3.67 m, is left out: no service runs one (tests/test_track_fouling.gd), and the margin lets one pass all others.
+## 3.66 m, old and new (ported_stock.gd WIDE_HALF), is left out: no service runs one (tests/test_track_fouling.gd), and the margin lets one pass all others.
 static func half_width() -> float:
 	var most := 0.0
 	for source in ["train_body_profiles", "train_body_units", "train_body_lhb", "train_body_loco_shapes"]:
 		var bodies: Dictionary = (load("res://game/%s.gd" % source) as GDScript).get_script_constant_map()
 		for name: String in bodies:
 			var value = bodies[name]
-			if not value is Dictionary or name == "EMU": continue
+			if not value is Dictionary or name == "EMU" or name.begins_with("CHENNAI_"): continue
 			var shapes := [value]
 			for model in value:
-				if str(model) != "ir_emu_dmc": shapes.append(value[model])
+				if not Stock.WIDE_HALF.has(str(model)): shapes.append(value[model])
 			for shape in shapes:
 				if not shape is Dictionary or not shape.has("section"): continue
 				# A front or a nose is a section along the body, not across it: those run to 8 m and more.

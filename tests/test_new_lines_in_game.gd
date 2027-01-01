@@ -26,6 +26,13 @@ func test_the_words_name_what_is_built():
 	if "Madurai" not in Words.places() or "Madurai" not in Words.subtitle(): return "Home leaves Madurai out"
 	for line: Dictionary in w.scenery.lines:
 		if not Words.LINES.has(str(line.id).get_slice(":", 0)): return "No name for line " + str(line.id)
+	# (The runner's railway is without the line into Chennai unless asked: the words follow the switch both ways.)
+	var chennai := Kerala.chennai_line
+	for on in [true, false]:
+		Kerala.chennai_line = on
+		if ("Chennai" in Words.subtitle()) != on or ("Chennai" in Words.places()) != on: Kerala.chennai_line = chennai; return "Chennai with its line %s: %s" % ["on" if on else "off", Words.subtitle()]
+	Kerala.chennai_line = chennai
+	if w.scenery.lines.any(func(line): return line.id == "villupuram") != ("Trichy" in text): return "Trichy in the railway's description: " + text
 	var was := Kerala.dindigul_line
 	Kerala.dindigul_line = false
 	var off := "Madurai" in Words.subtitle() or "Madurai" in Words.places()

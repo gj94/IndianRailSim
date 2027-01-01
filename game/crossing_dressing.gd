@@ -11,6 +11,7 @@ extends RefCounted
 ## - the gatekeeper's lodge only at the busier crossings (frames 26 and 27 show none).
 ## Deterministic per site (its id); render only. TRAIN_GAME_NO_CROSSING_DRESSING=1 turns
 ## it all off (level_crossing_view.gd then draws what it drew before), for measuring.
+const Words := preload("res://game/label_words.gd")
 
 const FENCE_LENGTH := 4.6     # along the railway from each gate post (pway_scenery.gd cabinets may stand 8 m out)
 const FENCE_FROM := .55       # beyond the gate line, away from the tracks
@@ -286,9 +287,9 @@ static func stop_look(assembly: Node3D, batch, deck, item: Dictionary, side: flo
 	var lines:=[["നിൽക്കുക  നോക്കുക",.12,64],["STOP · LOOK · GO",-.14,88]]
 	for line in lines:
 		var label:=Label3D.new()
-		label.font=font;label.text=line[0];label.font_size=line[2];label.pixel_size=.0014
-		label.modulate=Color("b0150f") if line[1]<0 else Color("141414")
-		label.outline_size=0;label.shaded=true;label.double_sided=false
+		Words.put(label,&"font",font);Words.put(label,&"text",line[0]);Words.put(label,&"font_size",line[2]);Words.put(label,&"pixel_size",.0014)
+		Words.put(label,&"modulate",Color("b0150f") if line[1]<0 else Color("141414"))
+		Words.put(label,&"outline_size",0);Words.put(label,&"shaded",true);Words.put(label,&"double_sided",false)
 		label.position=centre+out*.03+Vector3(0,float(line[1]),0)
 		label.basis=face
 		label.visibility_range_end=110

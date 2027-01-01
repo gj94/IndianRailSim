@@ -3,6 +3,8 @@ extends RefCounted
 ## start request, bad flags a clear message, and a request the railway Explore by time or
 ## the departures browser would load. The user, 5 Dec 2026: "a development launcher that
 ## jumps into a save or a service at a given time under AI control without the UI".
+# They read the installed day, which was recorded with the line into Chennai (tests/run_tests.gd).
+const NEEDS_THE_LINE := ["test_a_platform_or_a_track_becomes_explore_by_times_start_there", "test_a_service_at_a_time_rides_it_there_or_says_when_it_runs", "test_a_service_on_its_own_is_its_prepared_start_with_the_ai_or_you_driving", "test_a_time_between_the_five_minute_states_is_run_on_to_the_second"]
 const Dev := preload("res://game/dev_launch.gd")
 const Kerala := preload("res://sim/layouts/kerala_coast.gd")
 const Times := preload("res://persistence/railway_times.gd")

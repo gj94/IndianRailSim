@@ -1,5 +1,6 @@
 extends RefCounted
 ## Physical, double-sided lettering with measured widths and script shaping.
+const Words := preload("res://game/label_words.gd")
 const WIDTH := 5.6
 const HEIGHT := 1.5
 static var _font: SystemFont
@@ -40,13 +41,13 @@ static func add(root: Node3D,station: Dictionary,position: Vector3,basis: Basis)
 		for index in rows.size():
 			var label:=Label3D.new()
 			label.name="StationName_"+str(face)+"_"+str(index)
-			label.font=font();label.font_size=96;label.text=rows[index]
+			Words.put(label,&"font",font());Words.put(label,&"font_size",96);Words.put(label,&"text",rows[index])
 			var m:=measure(rows[index])
 			var measured:=maxf(1,m.x)
 			var row_height:=.40 if rows.size()==3 else .53
-			label.pixel_size=minf(row_height/m.y,(WIDTH-.42)/measured)
-			label.modulate=Color(.035,.035,.025);label.outline_size=0
-			label.no_depth_test=false;label.double_sided=false
+			Words.put(label,&"pixel_size",minf(row_height/m.y,(WIDTH-.42)/measured))
+			Words.put(label,&"modulate",Color(.035,.035,.025));Words.put(label,&"outline_size",0)
+			Words.put(label,&"no_depth_test",false);Words.put(label,&"double_sided",false)
 			var step:=.44 if rows.size()==3 else .58
 			label.position=position+basis.z*face*.061+Vector3.UP*((rows.size()-1)*step*.5-index*step)
 			label.basis=facing;label.visibility_range_end=330
